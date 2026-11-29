@@ -75,11 +75,14 @@ test("the account avatar and profile edit button open the appropriate profile se
   const avatar = page.getByRole("button", { name: "Account profile settings" });
   await avatar.click();
   const account = page.getByRole("dialog", { name: "Account profile settings" });
+  await account.getByRole("button", { name: "Linked player profile", exact: true }).click();
   await expect(account.getByRole("heading", { name: "Linked player profile" })).toBeVisible();
   await expect(account).toHaveCSS("animation-name", "signature-dialog-in");
+  await account.getByRole("button", { name: "Appearance", exact: true }).click();
   await account.getByRole("button", { name: "Gold", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await account.getByRole("button", { name: "Linked player profile", exact: true }).click();
   await account.getByRole("button", { name: "Edit player profile" }).click();
 
   const editor = page.getByRole("dialog", { name: "Edit player profile" });

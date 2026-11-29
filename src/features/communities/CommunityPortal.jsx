@@ -2,10 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { getRedirectResult, isSignInWithEmailLink, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import { auth, googleProvider } from "../../firebase";
 import { invalidateResources, setMatchdayWorkspace } from "../../lib/api";
+import { setBallersTitle } from "../../lib/ballersTitle";
 import CommunityAccess from "./CommunityAccess";
 import CommunityMembership from "./CommunityMembership";
 import CommunitySignIn, { PlatformEntry } from "./CommunitySignIn";
 import FootballIdentity from "./FootballIdentity";
+import AccountProfileSettings from "../players/AccountProfileSettings";
 import PreviousSubmissions from "./PreviousSubmissions";
 import Modal from "../../components/Modal";
 import { StartupScreen, WelcomeScreen } from "../../components/StartupExperience";
@@ -61,7 +63,7 @@ function CommunityHeader({ title, theme, setTheme, actions }) {
   </header>;
 }
 
-function CommunityHub({ theme, setTheme, logout, Matchday }) {
+function CommunityHub({ theme, setTheme, logout, Matchday, account }) {
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -118,9 +120,11 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
 
   useEffect(() => {
     if (selected) return;
+    setBallersTitle(panel === "profile" ? "Account settings" : "Communities");
     const icon = document.getElementById("gg-favicon");
     if (icon) icon.href = "/ballers.svg";
-  }, [selected]);
+    return () => setBallersTitle();
+  }, [panel, selected]);
 
   function select(community) {
     invalidateResources();
@@ -189,9 +193,8 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
         </section>
         <CommunityMembership identity={identity} requestId={requestId} invitation={invitation} refresh={refresh} enter={select} />
       </div>
-      {panel === "profile" && <Modal title="Account profile settings" onClose={() => setPanel(null)} className="gg-account-settings">
-        <FootballIdentity identity={identity} onSaved={saveProfile} />
-      </Modal>}
+      {panel === "profile" && <AccountProfileSettings account={account} identity={identity} onProfileSaved={saveProfile}
+        theme={theme} onTheme={setTheme} onClose={() => setPanel(null)} />}
     </>}
   </main></WorkspaceBrand.Provider>;
 }
@@ -232,12 +235,6 @@ export default function CommunityPortal({ Matchday }) {
     try { localStorage.setItem("gg-theme", theme); } catch { /* Session-only preference. */ }
   }, [theme]);
 
-  useEffect(() => {
-    document.title = "ballers. · Football communities";
-    const icon = document.getElementById("gg-favicon");
-    if (icon) icon.href = "/ballers.svg";
-  }, []);
-
   async function login() {
     setBusy(true);
     setError("");
@@ -271,7 +268,7 @@ export default function CommunityPortal({ Matchday }) {
     <Matchday onGuestSignIn={() => setStage("access")} />
   </WorkspaceBrand.Provider>;
   if (user || testIdentity) return <>
-    <CommunityHub key={user?.uid || "test-account"} theme={theme} setTheme={setTheme} logout={logout} Matchday={Matchday} />
+    <CommunityHub key={user?.uid || "test-account"} theme={theme} setTheme={setTheme} logout={logout} Matchday={Matchday} account={user} />
     {error && <p role="alert">{error}</p>}
   </>;
 

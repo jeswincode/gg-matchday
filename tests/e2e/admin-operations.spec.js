@@ -62,6 +62,7 @@ test("Profile administration selects its sidebar item and removes an account aft
   const avatar = page.getByRole("button", { name: "Account profile settings" });
   await avatar.click();
   const settings = page.getByRole("dialog", { name: "Account profile settings" });
+  await settings.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(settings.getByRole("heading", { name: "Appearance" })).toBeVisible();
   await expect(settings.getByRole("heading", { name: "Linked player profile" })).toHaveCount(0);
   await settings.getByRole("button", { name: "Close dialog" }).click();

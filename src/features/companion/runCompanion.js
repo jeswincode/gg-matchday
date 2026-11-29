@@ -1,7 +1,7 @@
 import { clamp, clubsPeekSelector, companionGravity, gripReleasedCompanion, jumpDuration, projectileY, readCompanionWorld, stepCompanion } from "./companionWorld";
 import { celebrationDestination, celebrationFrame, celebrationTiming } from "./companionCelebration";
 import { guideFor } from "./companionGuide";
-import { isSideGap, recoveryTab, skillFrame, wallJuggle } from "./companionSkills";
+import { isSideGap, recoveryTab, skillFrame, underDockTab, wallJuggle } from "./companionSkills";
 import { createCompanionSpeech } from "./companionSpeech";
 import { touchMenuAction, touchMenuLayout } from "./companionTouchLayout";
 import { pitchHeading, readPitch, walkOnPitch } from "./companionPitch";
@@ -407,11 +407,11 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     schedule();
   }
 
-  function recoverToDock(room) {
+  function recoverToDock(room, destination = recoveryTab(room, actor)) {
     if (fallingFromPitch || motion.matches || options.legacy) return false;
-    const destination = recoveryTab(room, actor);
     if (!destination) return false;
-    const direction = actor.x < (destination.left + destination.right) / 2 ? -1 : 1;
+    const direction = actor.rail ? (actor.rail === "left" ? -1 : 1)
+      : actor.x < (room.left + room.right) / 2 ? -1 : 1;
     startSkill("volley", direction, direction < 0 ? room.left + 4 : room.right - 4, destination);
     return true;
   }
@@ -1032,6 +1032,15 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         return;
       }
       const { clientX: x, clientY: y } = event;
+      const dockLanding = released && !motion.matches && underDockTab(room, x, y);
+      if (dockLanding) {
+        idle = false;
+        drag = undefined;
+        actor.x = clamp(actor.x, room.left + radius, room.right - radius);
+        actor.y = Math.min(actor.y, room.bottom - 8);
+        recoverToDock(room, dockLanding);
+        return;
+      }
       if (released && field?.players.length && options.guide().pitch &&
         x >= field.rect.left && x <= field.rect.right && y >= Math.max(field.rect.top, room.playTop) &&
         y <= Math.min(field.rect.bottom, room.playBottom)) {

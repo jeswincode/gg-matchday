@@ -1,5 +1,6 @@
 import {lazy, Suspense, useCallback, useRef} from 'react';
 import {API_URL, api, authenticatedFetch, invalidate, matchdayApiBase} from './lib/api';
+import { setBallersTitle } from './lib/ballersTitle';
 import { useWorkspaceBrand } from './features/communities/WorkspaceBrand.jsx';
 import { createAccountSync, fetchMatchdayAccount } from "./lib/accountSync";
 import { subscribeToProfileUpdates } from './lib/profileLive';
@@ -69,6 +70,14 @@ const TAB_ORDER = [
   TABS.CALENDAR,
   TABS.PLAYERS,
 ];
+
+const tabTitle = {
+  [TABS.RECORD]: "Record",
+  [TABS.LEADERBOARD]: "Leaderboard",
+  [TABS.CALENDAR]: "Calendar",
+  [TABS.PLAYERS]: "Players",
+  [TABS.ADMIN]: "Admin",
+};
 
 function toNumber(value) {
   const number = Number(value);
@@ -181,6 +190,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     activeTab,
     setActiveTab,
   ] = useState(() => readWorkspace() === "matchday" && TAB_ORDER.includes(readTab()) ? readTab() : TABS.HOME);
+  const ballersWorkspace = Boolean(onCommunities || onGuestSignIn);
+  useEffect(() => {
+    if (!ballersWorkspace) return;
+    const section = productMode === "clubs" ? "Clubs"
+      : modal === "chat" ? "Messages"
+        : modal === "account" ? "Account settings" : tabTitle[activeTab];
+    setBallersTitle(section);
+    return () => setBallersTitle();
+  }, [activeTab, ballersWorkspace, modal, productMode]);
+
   function switchProductMode(nextMode, destination, adminEntry = false) {
     if (nextMode === productMode || pendingWorkspace.current) return;
     const defaultTab = nextMode === "clubs" ? "overview" : TAB_ORDER.includes(activeTab) ? activeTab : TABS.HOME;

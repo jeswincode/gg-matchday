@@ -1,0 +1,133 @@
+html[data-theme] .gg-modal.gg-account-settings {
+  width: min(62rem, 100%);
+  max-height: min(48rem, 90dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--signature-popup-edge);
+  border-radius: 14px;
+  padding: 0;
+  background: var(--panel);
+}
+.gg-account-settings .gg-modal-head {
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: .875rem 1.5rem;
+}
+.gg-account-settings .gg-modal-head h2 { font-size: 1.125rem; font-weight: 750; letter-spacing: -.018em; }
+.gg-account-settings .gg-modal-head::after { display: none; }
+.ballers-account-layout {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(9.75rem, 12rem) minmax(0, 1fr);
+}
+.ballers-account-nav {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  align-items: stretch;
+  padding: 1rem .75rem;
+  border-inline-end: 1px solid var(--signature-popup-edge);
+  background: var(--signature-base);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ballers-account-nav button {
+  min-height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: .45rem .75rem;
+  background: transparent;
+  text-align: start;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 650;
+}
+.ballers-account-nav button:hover { background: var(--panel-soft); color: var(--text); }
+.ballers-account-nav button[aria-current] {
+  border-color: var(--signature-selection-edge);
+  background: var(--signature-selection);
+  color: var(--signature-selection-ink);
+}
+.ballers-account-body {
+  min-height: 0;
+  min-width: 0;
+  min-block-size: min(28rem, 57dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.ballers-account-body section:focus { outline: none; }
+.ballers-account-body section > h3 {
+  margin: 0 0 1rem;
+  font-size: 1.3rem;
+  letter-spacing: -.024em;
+}
+.ballers-account-body .gg-account-setting { border: 0; padding: 0; margin: 0; }
+.ballers-account-body .gg-account-setting > .muted { margin-top: 0; }
+.ballers-account-summary {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  min-width: 0;
+  padding: .875rem;
+  margin-bottom: .75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--signature-glass), var(--panel-soft);
+  overflow-wrap: anywhere;
+}
+.ballers-account-summary > :is(img, span) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--signature-selection);
+  color: var(--signature-selection-ink);
+  object-fit: cover;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.ballers-account-summary small { display: block; color: var(--muted); margin-top: .15rem; }
+.ballers-account-rows { margin: 0; }
+.ballers-account-rows > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: .5rem 1rem;
+  min-height: 3.5rem;
+  padding: .4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.ballers-account-rows dt { color: var(--muted); }
+.ballers-account-rows dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .4rem .75rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ballers-account-rows dd .secondary-button { min-height: 2.75rem; padding: .4rem .65rem; font-size: .875rem; }
+.ballers-account-body .community-fields { display: grid; gap: .875rem; }
+.ballers-account-body .community-fields textarea { min-height: 5.5rem; margin-top: 0; resize: vertical; }
+
+@media (max-width: 680px) {
+  .gg-account-settings .gg-modal-head { padding: .625rem 1rem; }
+  .ballers-account-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .ballers-account-nav {
+    flex-direction: row;
+    padding: .5rem .75rem;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--signature-popup-edge);
+  }
+  .ballers-account-nav button { white-space: nowrap; }
+  .ballers-account-body { min-block-size: 0; }
+  .ballers-account-rows > div { grid-template-columns: minmax(0, 1fr); gap: .375rem; padding: .5rem 0; }
+  .ballers-account-rows dd { justify-content: space-between; }
+}

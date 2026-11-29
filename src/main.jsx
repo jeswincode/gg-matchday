@@ -13,12 +13,19 @@ import './news-scroll.css'
 import './components/notifications.css'
 import App from './App.jsx'
 import { communitiesPreview, communitiesProduction } from './lib/api'
+import { setBallersTitle } from './lib/ballersTitle'
 import CommunityPortal from './features/communities/CommunityPortal.jsx'
+
+const ballersEnabled = communitiesPreview || communitiesProduction;
+if (ballersEnabled) {
+  setBallersTitle();
+  document.getElementById("gg-favicon").href = "/ballers.svg";
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <>
-      {communitiesPreview || communitiesProduction ? <CommunityPortal Matchday={App} /> : <App />}
+      {ballersEnabled ? <CommunityPortal Matchday={App} /> : <App />}
       <footer className="pr-footer">Made by <strong>Jeswin</strong></footer>
     </>
   </StrictMode>,

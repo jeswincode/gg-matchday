@@ -35,14 +35,15 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
+  await expect(page).toHaveTitle("ballers. · Football communities");
   await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
-  await expect(page.getByRole("dialog", { name: "Your football starts here." })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Sign in to ballers." })).toBeVisible();
   await expect(page.locator(".ballers-entry-backdrop")).toBeVisible();
   await page.getByRole("button", { name: "Explore GG Matchday as a guest" }).click();
   await expect(page.getByRole("heading", { name: "Welcome to GG Matchday" })).toBeVisible();
   await expect(page.getByText("Public read-only access")).toBeVisible();
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Your football starts here." })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Sign in to ballers." })).toBeVisible();
 
   await signIn(page, unlinked);
   await setupPlayer(page, "Playwright viewer", "friendly_viewer");
@@ -53,15 +54,33 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await signIn(page, linked);
   const before = await (await request.get(apiUrl + "/communities/me", { headers: linked })).json();
   await setupPlayer(page, "E2E Player Two", "player_two");
+  await expect(page).toHaveTitle("ballers. · Communities | Football communities");
   await page.getByRole("button", { name: "Open GG Matchday" }).click();
   await expect(page.getByRole("heading", { name: "Welcome to GG Matchday" })).toBeVisible();
+  await expect(page).toHaveTitle("ballers. · Football communities");
+  await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page).toHaveTitle("ballers. · Leaderboard | Football communities");
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
+  await expect(page).toHaveTitle("ballers. · Messages | Football communities");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveTitle("ballers. · Leaderboard | Football communities");
   await page.getByRole("button", { name: "Account profile settings" }).click();
   const profile = page.getByRole("dialog", { name: "Account profile settings" });
+  await expect(page).toHaveTitle("ballers. · Account settings | Football communities");
+  await expect(profile.getByText("@player_two").first()).toBeVisible();
+  await profile.getByRole("button", { name: "Show email" }).click();
+  await expect(profile.getByRole("button", { name: "Hide email" })).toBeVisible();
+  await profile.getByRole("button", { name: "Edit profile" }).click();
   const id = before.profile._id;
   expect(id).toMatch(/^[\da-f-]{36}$/);
   await expect(profile.getByLabel("Player name")).toHaveValue("E2E Player Two");
   await profile.getByLabel("Player name").fill("Updated Player Two");
   await profile.getByLabel("Player ID").fill("updated_player_two");
+  await profile.getByRole("button", { name: "Appearance", exact: true }).click();
+  await expect(profile.getByRole("group", { name: "Account appearance" })).toBeVisible();
+  await profile.getByRole("button", { name: "Football profile", exact: true }).click();
+  await expect(profile.getByLabel("Player ID")).toHaveValue("updated_player_two");
   await profile.getByRole("button", { name: "Save profile" }).click();
   await expect(profile.getByText("Profile saved.")).toBeVisible();
 
@@ -110,7 +129,7 @@ test("private communities use shared football workflows and isolate access and d
   await expect(member.getByLabel("Invitation code")).toHaveValue(code);
   await member.getByRole("button", { name: "Join with code" }).click();
   await expect(member.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();
-  expect((await request.post(path + "/redeem", { headers: linked, data: { token } })).status()).toBe(404);
+  expect((await request.post(path + "/redeem", { headers: linked, data: { token }, maxRetries: 1 })).status()).toBe(404);
   expect((await request.get(path + "/join-requests", { headers: unlinked })).status()).toBe(404);
 
   const requestLink = await page.getByLabel("Request link").inputValue();
@@ -249,6 +268,23 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     await expect.poll(async () => {
       const landed = await companion.boundingBox();
       return landed.x > dock.x && Math.abs(landed.y + landed.height - dock.y) < 3;
+    }).toBe(true);
+
+    const afterRail = await companion.boundingBox();
+    const middle = await tabs.getByRole("button", { name: "Leaderboard" }).boundingBox();
+    const viewport = page.viewportSize();
+    await page.mouse.move(afterRail.x + afterRail.width / 2, afterRail.y + afterRail.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + middle.width / 2, Math.min(viewport.height - 3, dock.y + dock.height + 4), { steps: 12 });
+    await page.waitForTimeout(125);
+    await page.mouse.up();
+    await expect(companion).toHaveAttribute("data-skill", "volley");
+    await expect(page.locator(".gg-companion-ball")).toBeVisible();
+    await expect(companion).toHaveAttribute("data-pose", "stand");
+    await expect.poll(async () => {
+      const landed = await companion.boundingBox();
+      const center = landed.x + landed.width / 2;
+      return center >= middle.x && center <= middle.x + middle.width && Math.abs(landed.y + landed.height - dock.y) < 3;
     }).toBe(true);
 
     const rail = await page.locator(".gg-companion-rail--" + gapSide).boundingBox();

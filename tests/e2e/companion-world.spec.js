@@ -292,6 +292,7 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
   }
 
   await avatar.click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByLabel("Matchday kit").selectOption("away");
   await page.getByLabel("Character").selectOption("captain");
   const angles = page.getByRole("group", { name: "Kit preview angle" });
@@ -603,6 +604,7 @@ test("admins can switch celebrations and choose the Winger", async ({ page }) =>
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
   await page.getByRole("button", { name: "Account profile settings" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByLabel("Character").selectOption("winger");
   await page.getByRole("radio", { name: /Messi/ }).check();
   await page.getByRole("button", { name: "Save companion" }).click();
@@ -610,5 +612,6 @@ test("admins can switch celebrations and choose the Winger", async ({ page }) =>
   await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(page.locator(".gg-companion-token .gg-footballer")).toHaveAttribute("data-character", "winger");
   await page.getByRole("button", { name: "Account profile settings" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   await expect(page.getByRole("radio", { name: /Messi/ })).toBeChecked();
 });

@@ -47,10 +47,6 @@
   font-weight: 800;
 }
 .gg-account-avatar .gg-avatar-action-mark { width: 17px; height: 17px; font-size: 10px; }
-.gg-account-details { display: grid; gap: 10px; margin: 0 0 16px; }
-.gg-account-details div { display: grid; gap: 2px; }
-.gg-account-details dt { color: var(--signature-muted); font-size: .8rem; }
-.gg-account-details dd { margin: 0; overflow-wrap: anywhere; }
 .gg-account-role { text-transform: capitalize; }
 .gg-account-setting { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border); }
 .gg-account-setting h3 { margin: 0 0 8px; }
