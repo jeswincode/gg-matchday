@@ -58,12 +58,20 @@ test("a desktop edge catches a firm throw and lets the Companion slide", () => {
 test("a wall volley recovers to navigation while a direct throw can land on a higher panel", () => {
   const panel = { left: 10, right: 130, top: 290, element: {} };
   const dock = { left: 40, right: 100, top: 510, element: {} };
-  const room = { ...field, railMode: true, tabs: [dock], surfaces: [panel, dock] };
+  const room = { ...field, railMode: true, dockBounds: dock, tabs: [dock], surfaces: [panel, dock] };
   const sliding = flying({ rail: "right", cling: 0, x: 125, vy: 100 });
   assert.equal(recoveryTab(room, { ...sliding, y: 330 }), undefined);
   assert.equal(recoveryTab(room, { ...sliding, y: 529 }), dock);
   assert.equal(recoveryTab({ ...room, tabs: [] }, { ...sliding, y: 529 }), undefined);
-  assert.equal(recoveryTab(room, { ...sliding, rail: "", y: 529 }), undefined);
+  for (const x of [24, 125]) {
+    const gap = flying({ x, y: 529, vx: 0, vy: 0 });
+    assert.equal(recoveryTab(room, gap), dock);
+    assert.equal(recoveryTab(room, { ...gap, y: 330 }), undefined);
+    assert.equal(recoveryTab(room, { ...gap, vy: -200 }), undefined);
+    assert.equal(recoveryTab({ ...room, railMode: false }, gap), undefined);
+    assert.equal(recoveryTab({ ...room, clubs: true }, gap), undefined);
+  }
+  assert.equal(recoveryTab(room, flying({ x: 75, y: 529 })), undefined);
   const direct = flying({ x: 95, y: 270, vx: 0, vy: 420 });
   assert.equal(recoveryTab(room, direct), undefined);
   for (let i = 0; i < 4; i++) stepCompanion(direct, room, .016, 12);

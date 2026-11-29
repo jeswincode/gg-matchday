@@ -210,7 +210,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
   const rails = page.locator(".gg-companion-rail");
   const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
 
-  async function checkRails(companionName) {
+  async function checkRails(companionName, gapSide) {
     const companion = page.getByRole("button", { name: companionName, exact: true });
     await expect(companion).toBeVisible({ timeout: 25_000 });
     await expect(rails).toHaveCount(2);
@@ -250,13 +250,33 @@ test("community pages use desktop Companion rails and keep them hidden on phones
       const landed = await companion.boundingBox();
       return landed.x > dock.x && Math.abs(landed.y + landed.height - dock.y) < 3;
     }).toBe(true);
+
+    const rail = await page.locator(".gg-companion-rail--" + gapSide).boundingBox();
+    const dockEdge = gapSide === "left" ? dock.x : dock.x + dock.width;
+    const gapX = (rail.x + dockEdge) / 2;
+    const settled = await companion.boundingBox();
+    await page.mouse.move(settled.x + settled.width / 2, settled.y + settled.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gapX, dock.y - 92, { steps: 12 });
+    // Hold the final point long enough that this gesture is a drop rather than a throw.
+    await page.waitForTimeout(125);
+    await page.mouse.up();
+    await expect(companion).toHaveAttribute("data-skill", "volley");
+    await expect(page.locator(".gg-companion-ball")).toBeVisible();
+    await expect(companion).toHaveAttribute("data-pose", "stand");
+    await expect.poll(async () => {
+      const landed = await companion.boundingBox();
+      const center = landed.x + landed.width / 2;
+      const distance = Math.abs(center - dockEdge);
+      return distance < dock.width / 4 && Math.abs(landed.y + landed.height - dock.y) < 3;
+    }).toBe(true);
   }
 
   await signIn(page, editor);
   await page.getByRole("button", { name: "Open GG Matchday", exact: true }).click();
-  await checkRails("GG Companion");
+  await checkRails("GG Companion", "left");
   await page.getByRole("button", { name: "Communities", exact: true }).click();
   await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
-  await checkRails("Companion");
+  await checkRails("Companion", "right");
 });

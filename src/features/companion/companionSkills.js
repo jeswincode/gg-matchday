@@ -11,9 +11,15 @@ export function wallJuggle(x, direction, wallX) {
   return { footX, contactX, period };
 }
 
+export function isSideGap(room, x) {
+  const dock = room.dockBounds;
+  return Boolean(room.railMode && !room.clubs && !room.vertical && room.tabs.length && dock &&
+    (x < dock.left || x > dock.right));
+}
+
 export function recoveryTab(room, actor) {
-  if (room.clubs || !room.railMode || room.vertical || !actor.rail || actor.cling > 0 || actor.vy < 0 || actor.y >= room.bottom) return;
-  if (!room.tabs.length) return;
+  if (room.clubs || !room.railMode || room.vertical || !room.tabs.length || actor.vy < 0 || actor.y >= room.bottom) return;
+  if (actor.rail ? actor.cling > 0 : !isSideGap(room, actor.x)) return;
   const edge = room.tabs.reduce((nearest, tab) => {
     const distance = tab => Math.abs(clamp(actor.x, tab.left, tab.right) - actor.x);
     return distance(tab) < distance(nearest) ? tab : nearest;
