@@ -4,7 +4,7 @@
 }
 
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
-  #root:has([data-companion-world]) > .gg-companion-rail {
+  #root:has([data-companion-world]) .gg-companion-rail {
     display: block;
     position: fixed;
     inset-block: 7px;

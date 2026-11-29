@@ -88,6 +88,7 @@ Take the next user-selected feature through local implementation, focused tests,
 - All three footballers use purple neon trim in Dark and green neon trim on gold in Gold. The locker shows front, left, right, and back views. Iconic Celebrations start from the current tab when supported and vary travel distance. An awake Companion can perform ball juggles, rainbow flicks, stepovers, and wall juggles beside the desktop rails. A desktop wall volley returns the Companion to the bottom navigation. Resting and hidden tabs stop the frame loop.
 - **Games** and **Community World** currently show “Work in Progress.” The multiplayer prototype stays on the V4 branch. The published app mounts the authenticated Companion appearance API.
 - Use `tests/e2e/companion-world.spec.js` with the isolated browser fixture to check the account locker, dock movements, gestures and placeholder.
+- The community browser suite checks the desktop rails, wall volley and dock landing inside GG Matchday and a private community. The phone check verifies that the rails stay hidden.
 
 ### Isolated V4.2 preview setup
 

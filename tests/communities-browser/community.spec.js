@@ -199,3 +199,64 @@ test("accounts that already share a GG roster link can still enter without takin
   const currentProfiles = await (await request.get(apiUrl + "/players", { headers: secondAccount })).json();
   expect(currentProfiles.find(player => player._id === playerOne).name).toBe(originalName);
 });
+
+test("community pages use desktop Companion rails and keep them hidden on phones", async ({ page, request }, info) => {
+  test.slow();
+  const profile = await request.patch(apiUrl + "/communities/me", {
+    headers: editor, data: { username: "rails_editor" },
+  });
+  expect(profile.ok()).toBeTruthy();
+  const desktop = info.project.name === "chromium-desktop";
+  const rails = page.locator(".gg-companion-rail");
+  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
+
+  async function checkRails(companionName) {
+    const companion = page.getByRole("button", { name: companionName, exact: true });
+    await expect(companion).toBeVisible({ timeout: 25_000 });
+    await expect(rails).toHaveCount(2);
+    for (const rail of await rails.all()) {
+      if (desktop) await expect(rail).toBeVisible();
+      else await expect(rail).toBeHidden();
+    }
+    if (!desktop) return;
+
+    await companion.click();
+    await expect(companion).toHaveAttribute("data-pose", "stand");
+    await tabs.getByRole("button", { name: "Calendar" }).click();
+    await expect(companion).toHaveAttribute("data-travel", "walk");
+    await expect(companion).not.toHaveAttribute("data-travel", "walk");
+    const dock = await tabs.boundingBox();
+    const actor = await companion.boundingBox();
+    const wall = await rails.first().boundingBox();
+    const panel = await page.locator('[data-companion-surface="calendar-panel"]').boundingBox();
+    await companion.evaluate(token => {
+      const observer = new MutationObserver(records => {
+        if (token.dataset.pose !== "slide" && !records.some(record => record.oldValue === "slide")) return;
+        token.dataset.sawRailSlide = "true";
+        observer.disconnect();
+      });
+      observer.observe(token, { attributes: true, attributeFilter: ["data-pose"], attributeOldValue: true });
+    });
+    await page.mouse.move(actor.x + actor.width / 2, actor.y + actor.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(dock.x / 2, panel.y - 30, { steps: 12 });
+    await page.mouse.move(wall.x + wall.width + 5, panel.y - 30, { steps: 8 });
+    await page.mouse.up();
+    await expect(companion).toHaveAttribute("data-saw-rail-slide", "true");
+    await expect(companion).toHaveAttribute("data-skill", "volley");
+    await expect(page.locator(".gg-companion-ball")).toBeVisible();
+    await expect(companion).toHaveAttribute("data-pose", "stand");
+    await expect.poll(async () => {
+      const landed = await companion.boundingBox();
+      return landed.x > dock.x && Math.abs(landed.y + landed.height - dock.y) < 3;
+    }).toBe(true);
+  }
+
+  await signIn(page, editor);
+  await page.getByRole("button", { name: "Open GG Matchday", exact: true }).click();
+  await checkRails("GG Companion");
+  await page.getByRole("button", { name: "Communities", exact: true }).click();
+  await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
+  await page.getByRole("button", { name: "Create community", exact: true }).click();
+  await checkRails("Companion");
+});
