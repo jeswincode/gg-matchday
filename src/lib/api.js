@@ -2,6 +2,26 @@ import {auth} from '../firebase';
 
 const VITE_ENV = import.meta.env || {};
 export const API_URL = VITE_ENV.VITE_API_URL || 'http://localhost:5000/api';
+export const communitiesPreview = VITE_ENV.VITE_V42_COMMUNITIES === 'true';
+export const communitiesProduction = VITE_ENV.VITE_BALLERS_PUBLIC === 'true';
+let activeWorkspace = null;
+
+export function setMatchdayWorkspace(id) {
+  if (activeWorkspace !== id) invalidateResources();
+  activeWorkspace = id;
+}
+
+export function matchdayApiBase() {
+  return activeWorkspace ? API_URL + '/workspaces/' + activeWorkspace : API_URL;
+}
+
+export function inPrivateWorkspace() {
+  return Boolean(activeWorkspace);
+}
+
+function apiUrl(path) {
+  return (/^\/(?:communities|health)(?:\/|\?|$)/.test(path) ? API_URL : matchdayApiBase()) + path;
+}
 const cache = new Map();
 const pending = new Map();
 let cacheRevision = 0;
@@ -93,18 +113,22 @@ export function invalidate(path) {
 }
 
 export async function authenticatedFetch(url, options = {}) {
+  const destination = url.startsWith(API_URL + '/') ? apiUrl(url.slice(API_URL.length)) : url;
   if (VITE_ENV.VITE_E2E_TEST_AUTH_SECRET) {
-    return fetch(url, { ...options, headers: { ...(options.headers || {}), ...e2eAuthHeaders() } });
+    return fetch(destination, { ...options, headers: { ...(options.headers || {}), ...e2eAuthHeaders() } });
   }
   if (!auth?.currentUser) throw new Error('Authentication required.');
   const token = await auth.currentUser.getIdToken();
-  return fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+  return fetch(destination, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
 }
 
-export async function api(path, { method = 'GET', body, signal, publicRead = false, ...options } = {}) {
+export async function api(path, { method = 'GET', body, signal, publicRead = false, headers, ...options } = {}) {
   const normalizedMethod = String(method || 'GET').toUpperCase();
-  const anonymous = publicRead && normalizedMethod === 'GET';
-  const key = `${anonymous ? 'anonymous' : auth?.currentUser?.uid || 'public'}:${path}`;
+  const platform = communitiesPreview || communitiesProduction;
+  const anonymous = !activeWorkspace && publicRead && normalizedMethod === 'GET' &&
+    (!platform || (!auth?.currentUser && Object.keys(e2eAuthHeaders()).length === 0));
+  const destination = apiUrl(path);
+  const key = `${anonymous ? 'anonymous' : auth?.currentUser?.uid || 'public'}:${destination}`;
   const hit = cache.get(key);
   if (normalizedMethod === 'GET' && !signal && hit && hit.until > Date.now()) return hit.data;
   if (normalizedMethod === 'GET' && !signal && pending.has(key)) return pending.get(key).task;
@@ -114,11 +138,12 @@ export async function api(path, { method = 'GET', body, signal, publicRead = fal
     const token = anonymous ? null : await auth?.currentUser?.getIdToken();
     let response;
     try {
-      response = await fetch(`${API_URL}${path}`, {
+      response = await fetch(destination, {
         ...options,
         method: normalizedMethod,
         signal,
         headers: {
+          ...headers,
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(anonymous ? {} : e2eAuthHeaders()),

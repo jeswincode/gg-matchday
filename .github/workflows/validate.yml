@@ -159,3 +159,23 @@ jobs:
         run: npm run test:e2e -- --project=chromium-mobile --workers=1
         env:
           CI: true
+
+  community-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, chromium-mobile]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Verify the community entry, identity, isolation and Clubs lifecycle
+        run: npm run test:e2e -- --config playwright.communities.config.js --project=${{ matrix.project }} --workers=1
+        env:
+          CI: true

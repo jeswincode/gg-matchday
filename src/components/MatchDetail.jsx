@@ -1,3 +1,4 @@
+import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { useState } from "react";
 import Modal from "./Modal";
 import useResource from "./useResource";
@@ -6,6 +7,7 @@ import { useLiveRevision } from "../lib/liveData";
 import { Status, PlayerButton } from "./common";
 import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
+import ShareMatch from "../features/matches/ShareMatch";
 
 export default function MatchDetail({
   matchId,
@@ -15,7 +17,9 @@ export default function MatchDetail({
   isAdmin,
   currentPlayerId,
   onUpdated,
+  shareEnabled,
 }) {
+  const brand = useWorkspaceBrand();
   const [revision, setRevision] = useState(0);
   const matchRevision = useLiveRevision("matchday");
   const [chosen, setChosen] = useState("");
@@ -78,6 +82,7 @@ export default function MatchDetail({
             <b>{match.teamA.score}–{match.teamB.score}</b>
             <div><strong>{match.teamB.label}</strong>{scorerLine("B")}{ownGoalLine("B")}</div>
           </div>
+          {shareEnabled && <ShareMatch match={match} />}
 
           <section className="card">
             <div className="section-heading">
@@ -151,7 +156,7 @@ export default function MatchDetail({
           <section className="card">
             <p className="eyebrow">MATCH RECOGNITION</p>
             <h3>Player of the Match</h3>
-            <p className="muted">One account, one final vote. Voting does not affect GG Rating.</p>
+            <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
             {!isSignedIn && <p>Sign in to vote.</p>}
             <div className="gg-vote-options">
               {voting.counts.map(player => (

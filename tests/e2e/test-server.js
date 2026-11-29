@@ -9,6 +9,7 @@ process.env.CHAT_ENABLED = "true";
 
 const database = await MongoMemoryReplSet.create({
   binary: { version: "8.2.6" },
+  instanceOpts: [{ launchTimeout: 45_000 }],
   replSet: { count: 1 },
 });
 
@@ -19,6 +20,8 @@ const { connectClubsDatabase, disconnectClubsDatabase } = await import("../../se
 await connectClubsDatabase();
 
 const { default: app } = await import("../../server/app.js");
+const { prepareCommunityPlatform } = await import("../../server/services/communityPlatform.js");
+await prepareCommunityPlatform();
 const { closeLiveData } = await import("../../server/services/liveData.js");
 const { default: Player } = await import("../../server/models/Player.js");
 const { default: Match } = await import("../../server/models/Match.js");
@@ -249,6 +252,29 @@ await ClubFormationApplication.create({
   detailsApprovedBy: [adminApplicationMembers[0]],
   status: "pendingAdminApproval",
 });
+
+if (process.env.V42_COMMUNITIES === "true") {
+  const { inWorkspace } = await import("../../server/config/workspaceModels.js");
+  const { default: ClubMatch } = await import("../../server/models/clubs/ClubMatch.js");
+  const { clubDateStartUtc } = await import("../../server/config/clubsRules.js");
+  app.post("/__fixtures/communities/:community/played-fixture", async (req, res) => {
+    if (req.get("X-E2E-Test-Token") !== process.env.E2E_TEST_AUTH_SECRET ||
+        !/^[a-f0-9]{64}$/.test(req.params.community) ||
+        !mongoose.isValidObjectId(req.body?.fixtureId) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(req.body?.date)) return res.sendStatus(404);
+    return inWorkspace(req.params.community, async () => {
+      const fixture = await ClubMatch.findOne({ _id: req.body.fixtureId, status: "accepted" });
+      if (!fixture) return res.sendStatus(404);
+      const scheduledAt = clubDateStartUtc(req.body.date);
+      fixture.set({ scheduledAt, fixtureDate: req.body.date });
+      await fixture.save();
+      await ClubContract.updateMany({
+        clubId: { $in: [fixture.clubAId, fixture.clubBId] },
+      }, { $min: { startAt: scheduledAt } });
+      return res.sendStatus(204);
+    });
+  });
+}
 
 const server = app.listen(5000, "127.0.0.1", () => {
   console.log("GG Matchday isolated Playwright API ready on port 5000");

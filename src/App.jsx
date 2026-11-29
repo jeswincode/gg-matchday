@@ -1,5 +1,6 @@
 import {lazy, Suspense, useCallback, useRef} from 'react';
-import {API_URL, api, authenticatedFetch, invalidate} from './lib/api';
+import {API_URL, api, authenticatedFetch, invalidate, matchdayApiBase} from './lib/api';
+import { useWorkspaceBrand } from './features/communities/WorkspaceBrand.jsx';
 import { createAccountSync, fetchMatchdayAccount } from "./lib/accountSync";
 import { subscribeToProfileUpdates } from './lib/profileLive';
 import { refreshLiveTopics, subscribeToAccountUpdates, useLiveRevision } from './lib/liveData';
@@ -95,11 +96,12 @@ function localDateString(
   return `${year}-${month}-${day}`;
 }
 
-function App() {
+function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, identity, onProfileSaved }) {
+  const brand = useWorkspaceBrand();
   const dockDrag = useDockDrag();
   const [experience,setExperience]=useState('startup');
   const [mobileEntry] = useState(() => window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse)").matches);
-  const [mobileEntryComplete, setMobileEntryComplete] = useState(() => Boolean(document.fullscreenElement));
+  const [mobileEntryComplete, setMobileEntryComplete] = useState(() => Boolean(identity || onGuestSignIn || document.fullscreenElement));
   const [productMode,setProductMode]=useState(readWorkspace);
   const [clubsAdminEntry, setClubsAdminEntry] = useState(false);
   const [profileRequestMode, setProfileRequestMode] = useState(null);
@@ -109,8 +111,11 @@ function App() {
   const playerDirectoryReturn = useRef(null);
   const ownProfileRequest = useRef(null);
   const [recordSection,setRecordSection]=useState('record');
-  const [modal,setModal]=useState(null);
-  const [detailId,setDetailId]=useState(null);
+  const [detailId,setDetailId]=useState(() => {
+    const match = new URLSearchParams(window.location.search).get("match");
+    return /^[a-f0-9]{24}$/i.test(match || "") ? match : null;
+  });
+  const [modal,setModal]=useState(() => detailId ? "match" : null);
   const refreshKey = useLiveRevision("matchday");
   const newsRevision = useLiveRevision("news");
   const [overview,setOverview]=useState(null);
@@ -122,7 +127,15 @@ function App() {
   const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('gg-theme')==='golden'?'golden':'dark';}catch{return 'dark';}});
   const [modeTransition,setModeTransition]=useState(null);
   const pendingWorkspace = useRef(null);
-  const closeModal=useCallback(()=>{setModal(null);setDetailId(null);},[]);
+  const closeModal=useCallback(()=>{
+    setModal(null);
+    setDetailId(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("match")) {
+      url.searchParams.delete("match");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  },[]);
 
   useEffect(()=>{
     try{
@@ -139,9 +152,9 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     const icon = document.getElementById("gg-favicon");
-    if (icon) icon.href = theme === "golden" ? icon.dataset.gold : icon.dataset.dark;
+    if (icon) icon.href = brand.founding ? (theme === "golden" ? icon.dataset.gold : icon.dataset.dark) : "/ballers.svg";
     try { localStorage.setItem("gg-theme", theme); } catch { /* Storage can be disabled. */ }
-  }, [theme]);
+  }, [theme, brand.founding]);
   useEffect(() => {
     document.documentElement.dataset.productMode = productMode;
   }, [productMode]);
@@ -482,11 +495,11 @@ function App() {
         setAuthLoading(true);
       },
       async load(firebaseUser, signal) {
-        if (testHeaders) return fetchMatchdayAccount(API_URL, testHeaders, signal);
+        if (testHeaders) return fetchMatchdayAccount(matchdayApiBase(), testHeaders, signal);
         async function loadWithToken(forceRefresh) {
           const token = await firebaseUser.getIdToken(forceRefresh);
           signal.throwIfAborted();
-          return fetchMatchdayAccount(API_URL, { Authorization: `Bearer ${token}` }, signal);
+          return fetchMatchdayAccount(matchdayApiBase(), { Authorization: `Bearer ${token}` }, signal);
         }
         try {
           return await loadWithToken(false);
@@ -574,7 +587,7 @@ function App() {
   }
 
   const signedInEntry = experience === "entry" && Boolean(authUser);
-  const activeExperience = signedInEntry || experience === "welcome"
+  const activeExperience = (identity || onGuestSignIn) ? "app" : signedInEntry || experience === "welcome"
     ? (mobileEntry ? "app" : "welcome")
     : experience;
   const fullscreenPromptOpen = mobileEntry && !mobileEntryComplete;
@@ -760,6 +773,7 @@ function App() {
   }
 
   async function logout() {
+    if (onSignOut) return onSignOut();
     try {
       await signOut(auth);
       closeModal();
@@ -2075,7 +2089,8 @@ function App() {
       </section>
     </main>;
   } else if (productMode === "clubs") {
-    workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")} authUser={backendUser} isAdmin={isAdmin}
+    workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")} onCommunities={onCommunities}
+      onCommunitySettings={onCommunitySettings} authUser={backendUser} isAdmin={isAdmin}
       adminEntry={clubsAdminEntry} onOpenOwnProfile={linkedPlayerId ? openOwnProfile : null}
       openingOwnProfile={openingOwnProfile} ownProfileError={linkedPlayerId ? ownProfileError : ""} />;
   } else if (activeExperience === "entry") {
@@ -2091,7 +2106,7 @@ function App() {
       <header className="topbar" data-companion-surface="matchday-header">
         <div>
           <p className="eyebrow">
-            GG MATCHDAY
+            {brand.name.toUpperCase()}
           </p>
 
           <h1>
@@ -2103,7 +2118,7 @@ function App() {
           <span />
           LIVE
         </div>
-        <div className="gg-header-actions"><button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button><div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden','Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
+        <div className="gg-header-actions">{onCommunities && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}<button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button><div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden','Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
       </header>
 
       {/* ACCOUNT */}
@@ -2145,7 +2160,7 @@ function App() {
               <div>
                 <strong>
                   {
-                    backendUser?.name || authUser.displayName || "GG Matchday User"
+                    identity?.profile.displayName || backendUser?.name || authUser.displayName || "Player"
                   }
                 </strong>
 
@@ -2196,6 +2211,7 @@ function App() {
               {linkedPlayerId && <button type="button" className="secondary-button" onClick={() => openOwnProfile()} disabled={openingOwnProfile}>
                 {openingOwnProfile ? "Opening profile…" : "Player Profile"}
               </button>}
+              {onCommunitySettings && <button type="button" className="secondary-button" onClick={onCommunitySettings}>Community settings</button>}
               <button
                 type="button"
                 className="secondary-button"
@@ -2219,7 +2235,7 @@ function App() {
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => setExperience("entry")}
+                onClick={onGuestSignIn || (() => setExperience("entry"))}
               >
                 Sign In
               </button>
@@ -2294,7 +2310,7 @@ function App() {
       {pane === TABS.RECORD && <section className="tab-content">
         <div className="gg-secondary-tabs" role="tablist" aria-label="Record sections"><button role="tab" aria-selected={recordSection==='record'} onClick={()=>setRecordSection('record')}>Match Record</button><button role="tab" aria-selected={recordSection==='clasico'} onClick={()=>setRecordSection('clasico')}>El Clásico</button></div>
         {recordSection==='clasico'?<Suspense fallback={<div className="loading-panel" role="status">Preparing El Clásico…</div>}><Clasico onPlayer={showPlayer} onMatch={showMatch} refreshKey={refreshKey} isSignedIn={isSignedIn}/></Suspense>:<>
-        <div className="page-title"><p className="eyebrow">MATCH DAY</p><h2>{isEditor?(editingMatchId?'Edit Match':'Record a Match'):'Match Record'}</h2><p>{isEditor?'Assign sides, record performances, and let the match tell the story.':'Explore the GG Matchday archive.'}</p></div>
+        <div className="page-title"><p className="eyebrow">MATCH DAY</p><h2>{isEditor?(editingMatchId?'Edit Match':'Record a Match'):'Match Record'}</h2><p>{isEditor?'Assign sides, record performances, and let the match tell the story.':`Explore the ${brand.name} archive.`}</p></div>
         {isEditor && (
           <MatchRecordForm
             onSubmit={saveMatch}
@@ -2544,6 +2560,10 @@ function App() {
       <Suspense fallback={<div className="loading-panel">Opening…</div>}>
       {modal === "account" && authUser && <AccountProfileSettings
         account={authUser} role={backendUser?.role} linked={Boolean(linkedPlayerId)} clasicoSide={clasicoSide}
+        identity={identity} onProfileSaved={profile => {
+          onProfileSaved(profile);
+          invalidate("/players");
+        }}
         theme={theme} onTheme={setTheme}
         key={accountId || authUser.uid} companion={backendUser?.companion}
         onCompanionSave={accountId ? companion => setBackendUser(current =>
@@ -2557,7 +2577,7 @@ function App() {
       {modal==='awards'&&<Awards onClose={closeModal} onPlayer={showPlayer} refreshKey={refreshKey}/>}
       {modal==='hall'&&<HallOfFame onClose={closeModal} onPlayer={showPlayer} refreshKey={refreshKey}/>}
       {modal==='chat'&&isSignedIn&&<Chat onClose={closeModal}/>}
-      {modal==='match'&&detailId&&<MatchDetail key={`${detailId}:${isSignedIn}`} matchId={detailId} onClose={closeModal} onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={backendUser?.playerProfile}/>}
+      {modal==='match'&&detailId&&<MatchDetail key={`${detailId}:${isSignedIn}`} matchId={detailId} onClose={closeModal} onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={backendUser?.playerProfile} shareEnabled={Boolean(identity)}/>}
       {((profileRequestMode === "admin" && isAdmin) || (profileRequestMode === "edit" && linkedPlayerId)) &&
         <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode}
           playerId={linkedPlayerId} onClose={() => setProfileRequestMode(null)} />}
