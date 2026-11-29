@@ -1,7 +1,7 @@
 import { clamp, clubsPeekSelector, companionGravity, gripReleasedCompanion, jumpDuration, projectileY, readCompanionWorld, stepCompanion } from "./companionWorld";
 import { celebrationDestination, celebrationFrame, celebrationTiming } from "./companionCelebration";
 import { guideFor } from "./companionGuide";
-import { recoveryTab, skillFrame, wallJuggle } from "./companionSkills";
+import { isSideGap, recoveryTab, skillFrame, wallJuggle } from "./companionSkills";
 import { createCompanionSpeech } from "./companionSpeech";
 import { touchMenuAction, touchMenuLayout } from "./companionTouchLayout";
 import { pitchHeading, readPitch, walkOnPitch } from "./companionPitch";
@@ -405,6 +405,15 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       actor.vx = actor.vy = 0;
     }
     schedule();
+  }
+
+  function recoverToDock(room) {
+    if (fallingFromPitch || motion.matches || options.legacy) return false;
+    const destination = recoveryTab(room, actor);
+    if (!destination) return false;
+    const direction = actor.x < (destination.left + destination.right) / 2 ? -1 : 1;
+    startSkill("volley", direction, direction < 0 ? room.left + 4 : room.right - 4, destination);
+    return true;
   }
 
   function playSkill(room, random) {
@@ -848,13 +857,13 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     const wasAirborne = actor.pose === "air" || Boolean(actor.rail);
     if (!drag && !travel && !emote && !skill && wasAirborne) {
       const elapsed = Math.min((now - (lastFrame || now)) / 1000, .045);
-      const rescue = !fallingFromPitch && !motion.matches && !options.legacy && recoveryTab(room, actor);
-      if (rescue) {
-        const direction = actor.x < (rescue.left + rescue.right) / 2 ? -1 : 1;
-        startSkill("volley", direction, direction < 0 ? room.left + 4 : room.right - 4, rescue);
-      } else if (fallingFromPitch && !room.vertical && room.tabs.length) {
+      if (fallingFromPitch && !room.vertical && room.tabs.length) {
         stepCompanion(actor, { ...room, railMode: false, dockTop: room.tabs[0].top, surfaces: room.tabs }, elapsed, radius);
-      } else stepCompanion(actor, room, elapsed, radius);
+      } else if (!recoverToDock(room)) {
+        stepCompanion(actor, room, elapsed, radius);
+        // A fast drop can reach the floor between renders.
+        if (actor.pose === "stand" && !actor.surface) recoverToDock(room);
+      }
     }
     if (fallingFromPitch && (!wasAirborne || actor.pose === "stand")) {
       fallingFromPitch = false;
@@ -1046,7 +1055,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         actor.x = clamp(actor.x, below.left + inset, below.right - inset);
         actor.y = below.top;
       }
-      if (released && ((idle && !below) || motion.matches)) {
+      if (released && ((idle && !below && !isSideGap(room, x)) || motion.matches)) {
         drag = undefined;
         wake();
         return;

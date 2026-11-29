@@ -59,7 +59,8 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
     : clubsDock && !isVerticalDock ? ".clubs-nav-main button[data-primary-tab]:not(:disabled)"
       : "button:not(:disabled)";
   const clips = new Map();
-  const footing = dock && !isVerticalDock ? dock.getBoundingClientRect().top : null;
+  const dockBounds = isVerticalDock ? null : dock?.getBoundingClientRect();
+  const footing = dockBounds?.top ?? null;
   const tabs = dock ? [...dock.querySelectorAll(selector)]
     .map(element => visibleTab(element, viewport, clips))
     .filter(tab => tab && (isVerticalDock || footing >= viewport.top + bodyHeight))
@@ -89,7 +90,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       (dockTop == null || tab.bottom <= dockTop)) : [];
   const peekTabs = [...contentTabs, ...tabs.filter(tab => tab.top >= viewport.top + bodyHeight * .65)];
   const pitch = currentPane.querySelector("[data-companion-pitch]");
-  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, contentTabs, peekTabs, dockTop, perch, vertical, blocked,
+  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, contentTabs, peekTabs, dockBounds, dockTop, perch, vertical, blocked,
     pitch: pitch?.closest(unavailableSelector) ? null : pitch, playTop, playBottom };
 }
 
