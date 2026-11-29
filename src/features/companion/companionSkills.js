@@ -13,17 +13,28 @@ export function wallJuggle(x, direction, wallX) {
 
 export function isSideGap(room, x) {
   const dock = room.dockBounds;
-  return Boolean(room.railMode && !room.clubs && !room.vertical && room.tabs.length && dock &&
-    (x < dock.left || x > dock.right));
+  return hasRecoveryDock(room) && (x < dock.left || x > dock.right);
+}
+
+function hasRecoveryDock(room) {
+  return Boolean(room.railMode && !room.clubs && !room.vertical && room.tabs.length && room.dockBounds);
+}
+
+function closestDockTab(room, x) {
+  const distance = tab => Math.abs(clamp(x, tab.left, tab.right) - x);
+  return room.tabs.reduce((nearest, tab) => distance(tab) < distance(nearest) ? tab : nearest);
+}
+
+export function underDockTab(room, x, y) {
+  const dock = room.dockBounds;
+  if (!hasRecoveryDock(room) || x < dock.left || x > dock.right || y < dock.top) return;
+  return closestDockTab(room, x);
 }
 
 export function recoveryTab(room, actor) {
-  if (room.clubs || !room.railMode || room.vertical || !room.tabs.length || actor.vy < 0 || actor.y >= room.bottom) return;
+  if (!hasRecoveryDock(room) || actor.vy < 0 || actor.y >= room.bottom) return;
   if (actor.rail ? actor.cling > 0 : !isSideGap(room, actor.x)) return;
-  const edge = room.tabs.reduce((nearest, tab) => {
-    const distance = tab => Math.abs(clamp(actor.x, tab.left, tab.right) - actor.x);
-    return distance(tab) < distance(nearest) ? tab : nearest;
-  });
+  const edge = closestDockTab(room, actor.x);
   if (actor.y >= Math.min(room.bottom - 36, edge.top + 12)) return edge;
 }
 

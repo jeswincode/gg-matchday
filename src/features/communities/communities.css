@@ -32,43 +32,126 @@
     radial-gradient(ellipse at 8% 0%, var(--signature-wave) 0%, transparent 62%),
     var(--signature-surface);
 }
-.ballers-entry-panel .gg-entry-google { width: 100%; margin-block: .8rem .25rem; }
+html[data-theme] .gg-modal.ballers-auth-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  width: min(58rem, 100%);
+  min-height: min(33rem, 84dvh);
+  padding: 0;
+  border: 1px solid var(--signature-popup-edge);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.ballers-auth-panel .gg-modal-head {
+  grid-column: 2;
+  margin: 0;
+  padding: clamp(1.25rem, 3vw, 2.75rem) clamp(1.25rem, 3vw, 2.75rem) 0;
+  border-bottom: 0;
+  align-items: center;
+}
+.ballers-auth-panel .gg-modal-head::after { display: none; }
+.ballers-auth-panel .gg-modal-head h2 {
+  font-size: clamp(1.5rem, 4vw, 2.125rem);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.ballers-auth-visual {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  color: #f0f5ff;
+  background: linear-gradient(180deg, #091023a8 0%, #09102308 28%, #09102312 45%, #091023f0 100%) center / cover,
+    #111a29 url("/ballers-entry.webp") 53% center / cover no-repeat;
+  border-inline-end: 1px solid var(--signature-popup-edge);
+}
+.ballers-auth-brand { font-size: 2rem; letter-spacing: -.075em; font-weight: 900; line-height: 1; }
+.ballers-auth-visual p {
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 3.625rem);
+  line-height: .98;
+  font-weight: 850;
+  letter-spacing: -.06em;
+}
+.ballers-auth-content { grid-column: 2; min-width: 0; padding: 0 clamp(1.25rem, 3vw, 2.75rem) 2rem; }
+.ballers-auth-content .ballers-entry-intro { margin: .75rem 0 1.5rem; line-height: 1.5; }
 .ballers-entry-intro, .ballers-account-email { color: var(--muted); overflow-wrap: anywhere; }
 .ballers-sign-in, .ballers-email-form, .ballers-email-form label { display: grid; gap: .75rem; }
-.ballers-email-form label { gap: .375rem; }
-.ballers-email-form input { width: 100%; min-width: 0; }
-.ballers-email-form p { margin: 0; }
-.ballers-sign-in-divider {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  font-size: .8125rem;
+.ballers-email-form label { gap: .375rem; font-weight: 650; }
+.ballers-email-form input { width: 100%; min-width: 0; min-height: 3rem; }
+.ballers-auth-provider, .ballers-auth-primary {
+  position: relative;
+  min-height: 3.125rem;
+  padding: .65rem 2.5rem;
+  border: 1px solid var(--signature-popup-edge);
+  border-radius: 8px;
+  font-weight: 700;
+  background: var(--panel-soft);
+  color: var(--text);
+}
+.ballers-auth-provider .gg-google-g {
+  position: absolute;
+  inset-inline-start: .875rem;
+  top: 50%;
+  translate: 0 -50%;
+}
+.ballers-auth-primary { padding-inline: .875rem; background: var(--accent); color: var(--accent-dark); border-color: transparent; }
+.ballers-auth-provider:hover:not(:disabled) { border-color: var(--signature-secondary); }
+.ballers-auth-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.ballers-auth-text {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: .25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 650;
+  text-underline-offset: .22em;
+}
+.ballers-auth-text:hover:not(:disabled) { text-decoration: underline; }
+.ballers-auth-switch { margin: .75rem 0; color: var(--muted); }
+.ballers-auth-notice {
+  margin: 0;
+  padding: .75rem;
+  border-inline-start: 2px solid var(--signature-secondary);
+  background: var(--panel-soft);
   color: var(--muted);
 }
-.ballers-sign-in-divider::before, .ballers-sign-in-divider::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: var(--signature-border);
-}
 .ballers-guest-entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem .875rem;
-  margin-top: 1.25rem;
-  padding-top: 1rem;
+  display: grid;
+  margin-top: 1rem;
+  padding-top: .5rem;
   border-top: 1px solid var(--signature-border);
   color: var(--muted);
 }
 .ballers-feedback { overflow-wrap: anywhere; }
+@media (max-width: 680px) {
+  html[data-theme] .gg-modal.ballers-auth-panel { grid-template: auto auto auto / minmax(0, 1fr); min-height: 0; }
+  .ballers-auth-panel .gg-modal-head { grid-area: 2 / 1; padding: 1.125rem 1rem 0; }
+  .ballers-auth-content { grid-area: 3 / 1; padding: 0 1rem 1.25rem; }
+  .ballers-auth-content .ballers-entry-intro { margin-bottom: 1rem; }
+  .ballers-auth-provider { padding-inline: 2rem .875rem; }
+  .ballers-auth-visual {
+    grid-row: 1;
+    min-height: clamp(4rem, 16vw, 6rem);
+    padding: 1rem;
+    justify-content: center;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--signature-popup-edge);
+    background-position: center, 53% 44%;
+  }
+  .ballers-auth-visual p { display: none; }
+  .ballers-auth-brand { font-size: 1.5rem; }
+}
 .gg-match-sharing { margin: 1rem 0; }
 .gg-match-sharing summary { color: var(--accent); cursor: pointer; }
 .gg-match-sharing label { display: grid; gap: .375rem; }
 .gg-match-sharing input { width: 100%; }
 .gg-match-sharing small { display: block; margin-top: .5rem; color: var(--muted); }
 .gg-match-sharing button { margin-top: .625rem; }
-.community-copy-id { margin-top: .85rem; }
 .ballers-entry-panel .gg-account-setting { border-top: 0; padding-top: 0; }
 .ballers-community-hero::after { content: "b." / ""; }
 .community-crest {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { gripReleasedCompanion, jumpDuration, projectileY, stepCompanion } from "../src/features/companion/companionWorld.js";
 import { celebrationDestination } from "../src/features/companion/companionCelebration.js";
 import { touchMenuAction, touchMenuLayout } from "../src/features/companion/companionTouchLayout.js";
-import { recoveryTab } from "../src/features/companion/companionSkills.js";
+import { recoveryTab, underDockTab } from "../src/features/companion/companionSkills.js";
 import { gripOffset, gripPose } from "../src/features/companion/companionGrip.js";
 
 function flying(overrides) {
@@ -77,6 +77,18 @@ test("a wall volley recovers to navigation while a direct throw can land on a hi
   for (let i = 0; i < 4; i++) stepCompanion(direct, room, .016, 12);
   assert.equal(direct.surface, panel.element);
   assert.equal(direct.y, panel.top);
+});
+
+test("a desktop drop beneath the dock can volley onto the tab above it", () => {
+  const left = { left: 40, right: 65, top: 510 };
+  const right = { left: 70, right: 100, top: 510 };
+  const room = { ...field, railMode: true, dockBounds: { left: 38, right: 102, top: 510 }, tabs: [left, right] };
+  assert.equal(underDockTab(room, 53, 530), left);
+  assert.equal(underDockTab(room, 84, 550), right);
+  assert.equal(underDockTab(room, 84, 509), undefined);
+  assert.equal(underDockTab(room, 35, 550), undefined);
+  assert.equal(underDockTab({ ...room, railMode: false }, 84, 550), undefined);
+  assert.equal(underDockTab({ ...room, clubs: true }, 84, 550), undefined);
 });
 
 test("a slow release against a desktop rail grips while a mobile edge stays free", () => {

@@ -1,25 +1,14 @@
-import { useState } from "react";
+import { useId } from "react";
 import CommunityForm from "./CommunityForm";
 import { submitCommunity } from "./communityApi";
 
 export default function FootballIdentity({ identity, onSaved, setup = false }) {
   const { profile, email, linkNeedsReview } = identity;
-  const [copyMessage, setCopyMessage] = useState("");
-
-  async function copyId() {
-    try {
-      await navigator.clipboard.writeText(profile.username);
-      setCopyMessage("Player ID copied.");
-    } catch {
-      setCopyMessage("Select and copy your player ID.");
-    }
-  }
+  const idHelp = useId();
 
   return <section className="gg-account-setting">
-    {!setup && <h3>Football identity</h3>}
     <p className="muted">Use one player name and Player ID across your communities.</p>
-    {email && <p className="ballers-account-email">Signed in as <strong>{email}</strong></p>}
-    {copyMessage && <p role="status">{copyMessage}</p>}
+    {setup && email && <p className="ballers-account-email">Signed in as <strong>{email}</strong></p>}
     {linkNeedsReview && <p role="status">An administrator needs to confirm your GG Matchday player link before you can rename that roster profile.</p>}
     <CommunityForm label={setup ? "Continue to communities" : "Save profile"} success="Profile saved." save={async data => {
       const username = String(data.get("username")).trim();
@@ -41,8 +30,8 @@ export default function FootballIdentity({ identity, onSaved, setup = false }) {
         <label>Player name<input required name="name" maxLength={80} defaultValue={profile.displayName} /></label>
         <label>Player ID<input name="username" autoComplete="username" spellCheck={false} required
           pattern="[A-Za-z0-9_]{3,30}" maxLength={30} defaultValue={profile.username}
-          aria-describedby="player-id-help" />
-          <small id="player-id-help">Use 3–30 letters, numbers or underscores.</small>
+          aria-describedby={idHelp} />
+          <small id={idHelp}>Use 3–30 letters, numbers or underscores.</small>
         </label>
         {!setup && <>
         <label>Preferred positions<input name="positions" placeholder="ST, CM" defaultValue={profile.preferredPositions?.join(", ")} /></label>
@@ -55,6 +44,5 @@ export default function FootballIdentity({ identity, onSaved, setup = false }) {
         </>}
       </div>
     </CommunityForm>
-    {!setup && profile.username && <button className="secondary-button community-copy-id" type="button" onClick={copyId}>Copy your Player ID</button>}
   </section>;
 }

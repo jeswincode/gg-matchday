@@ -31,10 +31,11 @@ function entryUrl() {
   return url;
 }
 
-export function PlatformEntry({ children, title, onClose, closeLabel }) {
+export function PlatformEntry({ children, title, onClose, closeLabel, signIn = false }) {
   return <WorkspaceBrand.Provider value={platformBrand}>
     <div className="ballers-entry-backdrop"><WelcomeScreen brand={platformBrand} background /></div>
-    <Modal title={title} onClose={onClose} closeLabel={closeLabel} className="ballers-entry-panel">
+    <Modal title={title} onClose={onClose} closeLabel={closeLabel} showBrand={!signIn}
+      className={signIn ? "ballers-entry-panel ballers-auth-panel" : "ballers-entry-panel"}>
       {children}
     </Modal>
   </WorkspaceBrand.Provider>;
@@ -42,11 +43,15 @@ export function PlatformEntry({ children, title, onClose, closeLabel }) {
 
 export default function CommunitySignIn({ busy, loading, error, onGoogle, onGuest, onClose, invited }) {
   const [confirmation, setConfirmation] = useState(isBallersEmailLink);
+  const [mode, setMode] = useState("signIn");
+  const [method, setMethod] = useState("providers");
   const [email, setEmail] = useState(() => confirmation ? emailFromDevice() : "");
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailMessage, setEmailMessage] = useState("");
   const [emailError, setEmailError] = useState("");
   const disabled = busy || loading || emailBusy;
+  const creating = mode === "create";
+  const usingEmail = confirmation || method === "email";
 
   async function submitEmail(event) {
     event.preventDefault();
@@ -77,40 +82,65 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
   function requestNewLink() {
     window.history.replaceState(null, "", entryUrl());
     setConfirmation(false);
+    setMethod(emailEnabled ? "email" : "providers");
+    setEmailMessage("");
     setEmailError("");
   }
 
-  return <PlatformEntry title="Your football starts here." onClose={onClose}>
-    <p className="ballers-entry-intro">{invited
-      ? "Sign in to continue to your community invitation."
-      : "Sign in or create an account to record matches and track your game."}</p>
-    {(error || emailError) && <p className="ballers-feedback" role="alert">{emailError || error}</p>}
-    {auth ? <div className="ballers-sign-in">
-      {!confirmation && <button type="button" className="gg-entry-google" onClick={onGoogle} disabled={disabled}>
-        <span className="gg-google-g" aria-hidden="true">G</span>
-        {busy ? "Opening Google…" : loading ? "Checking your session…" : "Continue with Google"}
-      </button>}
-      {(emailEnabled || confirmation) && <>
-        {!confirmation && <div className="ballers-sign-in-divider"><span>or continue with email</span></div>}
-        <form className="ballers-email-form" onSubmit={submitEmail}>
-          <label>{confirmation ? "Confirm the email you used" : "Email address"}
+  function switchMethod(next) {
+    setMethod(next);
+    setEmailError("");
+    setEmailMessage("");
+  }
+
+  const title = confirmation ? "Confirm your email" : creating ? "Create your account" : "Sign in to ballers.";
+  return <PlatformEntry title={title} onClose={onClose} signIn>
+    <div className="ballers-auth-visual" aria-hidden="true">
+      <span className="ballers-auth-brand">ballers.</span>
+      <p>Your football.<br />Your record.</p>
+    </div>
+    <div className="ballers-auth-content">
+      <p className="ballers-entry-intro">{confirmation ? "Enter the email address you used to request this link."
+        : invited ? "Continue to your community invitation."
+          : creating ? "Set up a player profile to join your group and track your matches."
+            : "Use the same account you already use for your football community."}</p>
+      {(error || emailError) && <p className="ballers-feedback" role="alert">{emailError || error}</p>}
+      {auth ? <div className="ballers-sign-in">
+        {usingEmail ? <form className="ballers-email-form" onSubmit={submitEmail}>
+          <label>Email address
             <input name="email" type="email" autoComplete="email" required value={email}
               onChange={event => setEmail(event.target.value)} disabled={disabled} />
           </label>
-          <button type="submit" className="secondary-button" disabled={disabled}>
+          <button type="submit" className="ballers-auth-primary" disabled={disabled}>
             {emailBusy ? "Please wait…" : confirmation ? "Finish signing in" : "Send sign-in link"}
           </button>
-          {emailMessage && <p role="status">{emailMessage}</p>}
-          {confirmation && <button type="button" className="secondary-button" disabled={disabled}
-            onClick={requestNewLink}>Request a new link</button>}
-        </form>
-      </>}
-    </div> : <p role="status">Sign-in is unavailable in this environment.</p>}
-    <div className="ballers-guest-entry">
-      <button type="button" className="secondary-button" onClick={onGuest} disabled={busy || emailBusy}>
-        Explore GG Matchday as a guest
-      </button>
-      <small>Read-only access</small>
+          {emailMessage && <p className="ballers-auth-notice" role="status">{emailMessage}</p>}
+          <button type="button" className="ballers-auth-text" disabled={disabled}
+            onClick={confirmation ? requestNewLink : () => switchMethod("providers")}>
+            {confirmation ? "Request a new link" : "Back to sign-in options"}
+          </button>
+        </form> : <>
+          <button type="button" className="ballers-auth-provider" onClick={onGoogle} disabled={disabled}>
+            <span className="gg-google-g" aria-hidden="true">G</span>
+            {busy ? "Opening Google…" : loading ? "Checking your session…" : "Continue with Google"}
+          </button>
+          {emailEnabled && <button type="button" className="ballers-auth-primary" disabled={disabled}
+            onClick={() => switchMethod("email")}>Continue with email</button>}
+        </>}
+      </div> : <p role="status">Sign-in is unavailable in this environment.</p>}
+      {auth && !confirmation && <p className="ballers-auth-switch">
+        {creating ? "Already have an account?" : "New here?"}{" "}
+        <button type="button" className="ballers-auth-text" disabled={disabled}
+          onClick={() => { setMode(creating ? "signIn" : "create"); switchMethod("providers"); }}>
+          {creating ? "Sign in" : "Create an account"}
+        </button>
+      </p>}
+      <div className="ballers-guest-entry">
+        <button type="button" className="ballers-auth-text" onClick={onGuest} disabled={busy || emailBusy}>
+          Explore GG Matchday as a guest
+        </button>
+        <small>Browse public matches and stats with read-only access.</small>
+      </div>
     </div>
   </PlatformEntry>;
 }
