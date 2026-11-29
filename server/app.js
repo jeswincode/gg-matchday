@@ -63,6 +63,9 @@ app.use((req, res, next) => {
 app.use(observeRequestMiddleware);
 app.use(cors(createCorsOptions()));
 app.use(express.json({limit:"64kb"}));
+app.get("/api/platform", (_req, res) => res.set("Cache-Control", "no-store").json({
+  communities: communitiesEnabled(),
+}));
 app.use("/api/communities", communityRoutes);
 app.use("/api/workspaces/:workspaceId", (req, res, next) => {
   if (!communitiesEnabled()) return res.sendStatus(404);
@@ -79,6 +82,11 @@ app.use("/api/workspaces/:workspaceId", (req, res, next) => {
 app.use("/api", (req, res, next) => {
   if (!communitiesEnabled() || ["/health", "/auth/me", "/world/appearance"].includes(req.path)) return next();
   res.set("Cache-Control", "private, no-store");
+  // GG Matchday already offers these reads to guests. Workspace routes above
+  // always require an authenticated membership, including for the same reads.
+  if (["GET", "HEAD"].includes(req.method) && !req.get("Authorization") && !req.get("X-E2E-Test-Token") &&
+      (/^\/(?:players|matches|stats|news|weather|clubs|rating-explanations)(?:\/|$)/i.test(req.path) ||
+        req.path === "/live/profile-updates")) return next();
   return requireAuth(req, res, async error => {
     if (error) return next(error);
     try {

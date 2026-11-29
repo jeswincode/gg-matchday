@@ -1,4 +1,4 @@
-import { API_URL, communitiesEnabled, invalidateResources } from "./api";
+import { API_URL, inPrivateWorkspace, invalidateResources } from "./api";
 import { matchdayTopics, refreshLiveTopics, subscribeToLiveUpdates } from "./liveData";
 
 // One connection per browser page. Events contain only identifiers; canonical
@@ -15,7 +15,7 @@ export function subscribeToProfileUpdates({ onProfile }) {
     if (id) { invalidateResources(["/players"]); void onProfile(id); }
   };
   window.addEventListener("gg-player-updated", changed);
-  if (communitiesEnabled) {
+  if (inPrivateWorkspace()) {
     const stop = subscribeToLiveUpdates("/live/profile-updates", matchdayTopics, playerId => {
       invalidateResources(["/players"]);
       void onProfile(playerId);

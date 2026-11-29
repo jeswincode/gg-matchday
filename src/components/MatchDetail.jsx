@@ -7,6 +7,7 @@ import { useLiveRevision } from "../lib/liveData";
 import { Status, PlayerButton } from "./common";
 import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
+import ShareMatch from "../features/matches/ShareMatch";
 
 export default function MatchDetail({
   matchId,
@@ -16,6 +17,7 @@ export default function MatchDetail({
   isAdmin,
   currentPlayerId,
   onUpdated,
+  shareEnabled,
 }) {
   const brand = useWorkspaceBrand();
   const [revision, setRevision] = useState(0);
@@ -80,6 +82,7 @@ export default function MatchDetail({
             <b>{match.teamA.score}–{match.teamB.score}</b>
             <div><strong>{match.teamB.label}</strong>{scorerLine("B")}{ownGoalLine("B")}</div>
           </div>
+          {shareEnabled && <ShareMatch match={match} />}
 
           <section className="card">
             <div className="section-heading">

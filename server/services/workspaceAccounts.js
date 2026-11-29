@@ -58,7 +58,7 @@ export async function withCommunityWorkspace(req, res, next) {
   }
   if (!membership.playerId) return res.status(403).json({ message: "Your community player is unavailable." });
   const profile = await platform.profile(account);
-  if (!profile?.username) return res.status(409).json({ message: "Choose a player name and Player ID first." });
+  if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Player ID first." });
   return inWorkspace(id, async () => {
     const connection = await initializeWorkspace();
     await importWorkspaceRecords(id, connection);
@@ -78,7 +78,10 @@ export async function updateWorkspaceProfile(account, patch, req) {
   return mongoose.connection.getClient().withSession(session => session.withTransaction(async () => {
     const rootPlayer = req.user.playerProfile;
     if (rootPlayer && founding?.legacyPlayerId === String(rootPlayer)) {
-      await Player.updateOne({ _id: rootPlayer }, { $set: { name } }, { session });
+      const links = await User.find({ playerProfile: rootPlayer }).select("_id").limit(2).session(session).lean();
+      if (links.length === 1 && String(links[0]._id) === String(req.user._id)) {
+        await Player.updateOne({ _id: rootPlayer }, { $set: { name } }, { session });
+      }
     }
     const memberships = db.collection("platform_football_communityPlayers").find({ globalPlayerId: account.globalPlayerId,
       communityId: { $ne: foundingCommunityId } }, { session });

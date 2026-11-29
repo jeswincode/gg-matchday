@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
-import { getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
+import { getRedirectResult, isSignInWithEmailLink, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import { auth, googleProvider } from "../../firebase";
 import { invalidateResources, setMatchdayWorkspace } from "../../lib/api";
-import CommunityForm from "./CommunityForm";
 import CommunityAccess from "./CommunityAccess";
+import CommunityMembership from "./CommunityMembership";
+import CommunitySignIn, { PlatformEntry } from "./CommunitySignIn";
 import FootballIdentity from "./FootballIdentity";
 import PreviousSubmissions from "./PreviousSubmissions";
 import Modal from "../../components/Modal";
 import { StartupScreen, WelcomeScreen } from "../../components/StartupExperience";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
-import { communityPages, communityRequest, submitCommunity, validCommunityCode } from "./communityApi";
+import { communityPages, communityRequest, invitationFromUrl, validCommunityCode } from "./communityApi";
 import "./communities.css";
 
 const testIdentity = import.meta.env.VITE_E2E_TEST_AUTH_SECRET &&
@@ -25,6 +26,10 @@ function initialTheme() {
 function visibleRequest() {
   const id = new URLSearchParams(window.location.search).get("joinCommunity") || "";
   return validCommunityCode(id) ? id : "";
+}
+
+function visibleInvite() {
+  return invitationFromUrl(new URL(window.location.href));
 }
 
 function requestedWorkspace() {
@@ -56,54 +61,6 @@ function CommunityHeader({ title, theme, setTheme, actions }) {
   </header>;
 }
 
-function MembershipForms({ identity, requestId, refresh, enter }) {
-  async function requestAccess(id) {
-    if (!validCommunityCode(id)) throw new Error("Enter a valid community ID or join request link.");
-    const result = await submitCommunity("/" + id + "/join", {});
-    if (result.status === "approved") refresh();
-    return {
-      approved: "You already have access to " + result.name + ".",
-      pending: "Request sent to " + result.name + ".",
-      declined: "Your request was declined by " + result.name + ".",
-    }[result.status];
-  }
-
-  return <div className="community-grid">
-    <section className="card community-panel">
-      <h2>Create a community</h2>
-      <CommunityForm label="Create community" save={async (data, key) => {
-        const created = await submitCommunity("/", { name: data.get("name") }, key);
-        enter(created);
-        refresh();
-      }}>
-        <label>Community name<input name="name" required maxLength={100} /></label>
-      </CommunityForm>
-    </section>
-    <section className="card community-panel">
-      <h2>Join a community</h2>
-      <CommunityForm label="Join with code" save={async data => {
-        const [id, token, extra] = String(data.get("code")).trim().split(".");
-        if (!validCommunityCode(id) || !/^[A-Za-z0-9_-]{43}$/.test(token || "") || extra !== undefined) {
-          throw new Error("Paste the complete invitation code.");
-        }
-        const joined = await submitCommunity("/" + id + "/redeem", { token });
-        enter(joined);
-        refresh();
-      }}>
-        <label>Invitation code<input name="code" required autoComplete="off" spellCheck={false} /></label>
-      </CommunityForm>
-      <CommunityForm label="Send join request" save={async data => {
-        const value = String(data.get("request")).trim();
-        const id = value.startsWith("https://") ? new URL(value).searchParams.get("joinCommunity") : value;
-        return requestAccess(id);
-      }}>
-        <label>Join request link or community ID<input name="request" required defaultValue={requestId} autoComplete="off" /></label>
-      </CommunityForm>
-      {!identity.foundingAccess && <CommunityForm label="Request to join GG Matchday" save={() => requestAccess(identity.foundingCommunityId)} />}
-    </section>
-  </div>;
-}
-
 function CommunityHub({ theme, setTheme, logout, Matchday }) {
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
@@ -112,13 +69,17 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
   const [error, setError] = useState("");
   const [panel, setPanel] = useState(null);
   const [requestId] = useState(visibleRequest);
+  const [invitation] = useState(visibleInvite);
   const [initialId, setInitialId] = useState(requestedWorkspace);
   const refresh = () => setRevision(value => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
+    let checking = false;
     async function load() {
+      if (checking) return;
+      checking = true;
       try {
         const me = await communityRequest("/me", options);
         const memberships = await communityPages("/directory", controller.signal);
@@ -132,6 +93,8 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
         });
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure.message);
+      } finally {
+        checking = false;
       }
     }
     void load();
@@ -164,10 +127,13 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
     const url = new URL(window.location.href);
     url.searchParams.delete("tab");
     url.searchParams.delete("view");
+    url.searchParams.delete("match");
     url.searchParams.delete("joinCommunity");
+    if (url.hash.startsWith("#invite=")) url.hash = "";
     if (community) url.searchParams.set("community", community.id);
     else url.searchParams.delete("community");
     window.history.replaceState(null, "", url);
+    window.scrollTo(0, 0);
     setInitialId(null);
     setPanel(null);
     setSelected(community);
@@ -175,12 +141,9 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
   }
 
   const saveProfile = profile => setIdentity(current => ({ ...current, profile }));
-  if (identity && !identity.profile.username) return <WorkspaceBrand.Provider value={platformBrand}>
-    <div className="ballers-entry-backdrop"><WelcomeScreen brand={platformBrand} background /></div>
-    <Modal title="Set up your player profile" onClose={logout} className="ballers-entry-panel" closeLabel="Sign out">
-      <FootballIdentity identity={identity} onSaved={saveProfile} setup />
-    </Modal>
-  </WorkspaceBrand.Provider>;
+  if (identity && (!identity.profile.username || !identity.profile.displayName)) return <PlatformEntry title="Set up your player profile" onClose={logout} closeLabel="Sign out">
+    <FootballIdentity identity={identity} onSaved={saveProfile} setup />
+  </PlatformEntry>;
 
   if (selected && identity) {
     const brand = selected.id === identity.foundingCommunityId ? foundingBrand : {
@@ -209,20 +172,23 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
     {identity && <>
       <section className="home-hero community-hero ballers-community-hero">
         <h2>{communities.length ? "Choose your community" : "Start with your community"}</h2>
-        <p className="home-intro">Play with your group, record matches, and build your football profile.</p>
       </section>
-      <section className="community-grid" aria-label="Your communities">
-        {!communities.length && <p className="muted">Your communities will appear here after you create or join one.</p>}
-        {communities.map(community => <section key={community.id} className="card community-panel community-card">
-          <span className="community-crest" aria-hidden="true">{community.brand.monogram}</span>
-          <div className="community-card-name">
-            <span className="eyebrow">{community.role}</span>
-            <h2>{community.brand.name}</h2>
-          </div>
-          <button type="button" className="secondary-button" onClick={() => select(community)}>Open {community.brand.name}</button>
-        </section>)}
-      </section>
-      <MembershipForms identity={identity} requestId={requestId} refresh={refresh} enter={select} />
+      <div className="ballers-community-layout" data-invited={Boolean(requestId || invitation)}>
+        <section className="card community-panel ballers-community-directory" aria-label="Your communities">
+          <h2>Your communities</h2>
+          {communities.length ? <ul className="ballers-community-list">
+            {communities.map(community => <li key={community.id}>
+              <button type="button" className="ballers-community-open" aria-label={"Open " + community.brand.name}
+                onClick={() => select(community)}>
+                <span className="community-crest" aria-hidden="true">{community.brand.monogram}</span>
+                <span className="community-card-name"><strong>{community.brand.name}</strong><small>{community.role}</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </li>)}
+          </ul> : <p className="muted">Create a community for your group or join one with an invitation.</p>}
+        </section>
+        <CommunityMembership identity={identity} requestId={requestId} invitation={invitation} refresh={refresh} enter={select} />
+      </div>
       {panel === "profile" && <Modal title="Account profile settings" onClose={() => setPanel(null)} className="gg-account-settings">
         <FootballIdentity identity={identity} onSaved={saveProfile} />
       </Modal>}
@@ -232,7 +198,7 @@ function CommunityHub({ theme, setTheme, logout, Matchday }) {
 
 export default function CommunityPortal({ Matchday }) {
   const [theme, setTheme] = useState(initialTheme);
-  const [stage, setStage] = useState("loading");
+  const [stage, setStage] = useState(() => auth && isSignInWithEmailLink(auth, window.location.href) ? "access" : "loading");
   const loaded = useCallback(() => setStage("intro"), []);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(auth));
@@ -301,20 +267,14 @@ export default function CommunityPortal({ Matchday }) {
 
   if (stage === "loading") return <StartupScreen authLoading={loading && !testIdentity} onComplete={loaded} brand={platformBrand} />;
   if (stage === "intro") return <WelcomeScreen brand={platformBrand} onEnter={() => setStage("access")} />;
+  if (stage === "guest") return <WorkspaceBrand.Provider value={foundingBrand}>
+    <Matchday onGuestSignIn={() => setStage("access")} />
+  </WorkspaceBrand.Provider>;
   if (user || testIdentity) return <>
     <CommunityHub key={user?.uid || "test-account"} theme={theme} setTheme={setTheme} logout={logout} Matchday={Matchday} />
     {error && <p role="alert">{error}</p>}
   </>;
 
-  return <WorkspaceBrand.Provider value={platformBrand}>
-    <div className="ballers-entry-backdrop"><WelcomeScreen brand={platformBrand} background /></div>
-    <Modal title="Your football starts here." onClose={() => setStage("intro")} className="ballers-entry-panel">
-      <p>Sign in or create an account to join your group and track the football you play.</p>
-      {auth ? <button type="button" className="gg-entry-google" onClick={login} disabled={loading || busy}>
-        <span className="gg-google-g" aria-hidden="true">G</span>
-        {busy ? "Opening Google…" : loading ? "Checking your session…" : "Continue with Google"}
-      </button> : <p role="status">Sign-in is unavailable in this environment.</p>}
-      {error && <p role="alert">{error}</p>}
-    </Modal>
-  </WorkspaceBrand.Provider>;
+  return <CommunitySignIn busy={busy} loading={loading} error={error} invited={Boolean(visibleRequest() || visibleInvite())}
+    onGoogle={login} onGuest={() => setStage("guest")} onClose={() => setStage("intro")} />;
 }

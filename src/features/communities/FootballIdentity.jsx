@@ -17,9 +17,10 @@ export default function FootballIdentity({ identity, onSaved, setup = false }) {
 
   return <section className="gg-account-setting">
     {!setup && <h3>Football identity</h3>}
-    <p className="muted">Use one player name and Player ID across your communities.{email && <> Signed in as {email}.</>}</p>
+    <p className="muted">Use one player name and Player ID across your communities.</p>
+    {email && <p className="ballers-account-email">Signed in as <strong>{email}</strong></p>}
     {copyMessage && <p role="status">{copyMessage}</p>}
-    {linkNeedsReview && <p role="status">Your GG Matchday player link needs an administrator to confirm it.</p>}
+    {linkNeedsReview && <p role="status">An administrator needs to confirm your GG Matchday player link before you can rename that roster profile.</p>}
     <CommunityForm label={setup ? "Continue to communities" : "Save profile"} success="Profile saved." save={async data => {
       const username = String(data.get("username")).trim();
       const number = data.get("number");

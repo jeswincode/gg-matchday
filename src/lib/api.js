@@ -2,15 +2,21 @@ import {auth} from '../firebase';
 
 const VITE_ENV = import.meta.env || {};
 export const API_URL = VITE_ENV.VITE_API_URL || 'http://localhost:5000/api';
-export const communitiesEnabled = VITE_ENV.VITE_V42_COMMUNITIES === 'true';
+export const communitiesPreview = VITE_ENV.VITE_V42_COMMUNITIES === 'true';
+export const communitiesProduction = VITE_ENV.VITE_BALLERS_PUBLIC === 'true';
 let activeWorkspace = null;
 
 export function setMatchdayWorkspace(id) {
+  if (activeWorkspace !== id) invalidateResources();
   activeWorkspace = id;
 }
 
 export function matchdayApiBase() {
   return activeWorkspace ? API_URL + '/workspaces/' + activeWorkspace : API_URL;
+}
+
+export function inPrivateWorkspace() {
+  return Boolean(activeWorkspace);
 }
 
 function apiUrl(path) {
@@ -118,7 +124,9 @@ export async function authenticatedFetch(url, options = {}) {
 
 export async function api(path, { method = 'GET', body, signal, publicRead = false, headers, ...options } = {}) {
   const normalizedMethod = String(method || 'GET').toUpperCase();
-  const anonymous = !communitiesEnabled && publicRead && normalizedMethod === 'GET';
+  const platform = communitiesPreview || communitiesProduction;
+  const anonymous = !activeWorkspace && publicRead && normalizedMethod === 'GET' &&
+    (!platform || (!auth?.currentUser && Object.keys(e2eAuthHeaders()).length === 0));
   const destination = apiUrl(path);
   const key = `${anonymous ? 'anonymous' : auth?.currentUser?.uid || 'public'}:${destination}`;
   const hit = cache.get(key);

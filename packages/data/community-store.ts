@@ -12,6 +12,7 @@ type Member = {
   accountId: string;
   role: 'owner' | 'admin' | 'staff' | 'captain' | 'member';
   legacyPlayerId?: string;
+  sharedLegacyLink?: true;
   administrator?: true;
   admitted?: true;
 };
@@ -106,12 +107,21 @@ export class CommunityStore {
     return location.db.collection<Member>('memberships').findOne({ communityId: foundingCommunityId, accountId: account._id });
   }
 
-  async syncFounding(account: Account, legacyPlayerId: string | null, admin: boolean) {
+  async syncFounding(account: Account, legacyPlayerId: string | null, admin: boolean, sharedLegacyLink = false) {
     const { location } = await this.locate(foundingCommunityId);
     const members = location.db.collection<Member>('memberships');
     const filter = { communityId: foundingCommunityId, accountId: account._id };
+    if (sharedLegacyLink) {
+      await members.updateOne(filter, {
+        $set: { role: 'member', sharedLegacyLink: true },
+        $unset: { legacyPlayerId: '', administrator: '' },
+      }, { upsert: true });
+      return;
+    }
     if (!legacyPlayerId && !admin) {
-      await members.deleteOne({ ...filter, admitted: { $ne: true }, $or: [{ legacyPlayerId: { $exists: true } }, { administrator: true }] });
+      await members.deleteOne({ ...filter, admitted: { $ne: true }, $or: [
+        { legacyPlayerId: { $exists: true } }, { sharedLegacyLink: true }, { administrator: true },
+      ] });
       await members.updateOne({ ...filter, admitted: true, administrator: true }, {
         $set: { role: 'member' }, $unset: { administrator: '' },
       });
@@ -135,7 +145,7 @@ export class CommunityStore {
       }, { upsert: true, session });
       await members.updateOne(filter, {
         $set: { legacyPlayerId: legacyPlayerId!, role: 'member' },
-        $unset: { administrator: '' },
+        $unset: { administrator: '', sharedLegacyLink: '' },
       }, { upsert: true, session });
     }));
   }

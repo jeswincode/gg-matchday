@@ -13,12 +13,12 @@ const linked = identity("viewer", playerTwo);
 const unlinked = identity("viewer", "unlinked");
 const admin = identity("admin", "unlinked");
 
-async function signIn(page, headers, extra = {}) {
+async function signIn(page, headers, extra = {}, hash = "") {
   await page.goto("/?" + new URLSearchParams({
     e2eRole: headers["X-E2E-Test-Role"],
     e2ePlayerId: headers["X-E2E-Test-Player-Id"],
     ...extra,
-  }));
+  }) + hash);
   await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
 }
 
@@ -32,11 +32,17 @@ async function setupPlayer(page, expectedName, id) {
 
 
 test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }) => {
-  await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(401);
+  await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
+  expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
   await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
   await expect(page.getByRole("dialog", { name: "Your football starts here." })).toBeVisible();
   await expect(page.locator(".ballers-entry-backdrop")).toBeVisible();
+  await page.getByRole("button", { name: "Explore GG Matchday as a guest" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to GG Matchday" })).toBeVisible();
+  await expect(page.getByText("Public read-only access")).toBeVisible();
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Your football starts here." })).toBeVisible();
 
   await signIn(page, unlinked);
   await setupPlayer(page, "Playwright viewer", "friendly_viewer");
@@ -99,8 +105,9 @@ test("private communities use shared football workflows and isolate access and d
   expect((await request.get(workspace + "/clubs", { headers: admin })).status()).toBe(404);
 
   const member = await browser.newPage();
-  await signIn(member, unlinked);
-  await member.getByLabel("Invitation code").fill(code);
+  expect(code).toBeTruthy();
+  await signIn(member, unlinked, {}, "#invite=" + code);
+  await expect(member.getByLabel("Invitation code")).toHaveValue(code);
   await member.getByRole("button", { name: "Join with code" }).click();
   await expect(member.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();
   expect((await request.post(path + "/redeem", { headers: linked, data: { token } })).status()).toBe(404);
@@ -150,6 +157,16 @@ test("private communities use shared football workflows and isolate access and d
   expect(foundingMatches.some(entry => entry.name === "Rivals friendly")).toBe(false);
   expect((await request.get(workspace + "/SYSTEM/database-health", { headers: editor })).status()).toBe(404);
 
+  const linkParams = { community: communityId, tab: "calendar", match: matches[0]._id };
+  await signIn(applicant, linked, linkParams);
+  const matchDetail = applicant.getByRole("dialog", { name: "Rivals friendly" });
+  await expect(matchDetail).toBeVisible();
+  await matchDetail.getByText("Share match", { exact: true }).click();
+  await expect(matchDetail.getByLabel("Match link")).toHaveValue(new RegExp("community=" + communityId + ".*match=" + matches[0]._id));
+  await matchDetail.getByRole("button", { name: "Close dialog" }).click();
+  await expect(matchDetail).toHaveCount(0);
+  await expect(applicant).not.toHaveURL(/match=/);
+
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
   await tabs.getByRole("button", { name: "Calendar" }).click();
@@ -160,4 +177,25 @@ test("private communities use shared football workflows and isolate access and d
   expect(await (await request.get(workspace + "/clubs", { headers: linked })).json()).toEqual([]);
   await member.close();
   await applicant.close();
+});
+
+test("accounts that already share a GG roster link can still enter without taking over the roster name", async ({ request }) => {
+  const secondAccount = identity("viewer", playerOne);
+  const legacyProfiles = await (await request.get(apiUrl + "/players")).json();
+  const originalName = legacyProfiles.find(player => player._id === playerOne).name;
+  const readIdentity = async headers => (await request.get(apiUrl + "/communities/me", { headers })).json();
+  // Make both legacy links visible before either account updates its name.
+  await request.get(apiUrl + "/auth/me", { headers: editor });
+  await request.get(apiUrl + "/auth/me", { headers: secondAccount });
+  const [first, second] = await Promise.all([readIdentity(editor), readIdentity(secondAccount)]);
+  expect(first.foundingAccess && second.foundingAccess).toBe(true);
+  expect(first.linkNeedsReview && second.linkNeedsReview).toBe(true);
+  expect(first.profile._id).not.toBe(second.profile._id);
+  const update = await request.patch(apiUrl + "/communities/me", {
+    headers: secondAccount, data: { displayName: "Account display name" },
+  });
+  expect(update.status()).toBe(200);
+  expect(await update.json()).toMatchObject({ displayName: "Account display name" });
+  const currentProfiles = await (await request.get(apiUrl + "/players", { headers: secondAccount })).json();
+  expect(currentProfiles.find(player => player._id === playerOne).name).toBe(originalName);
 });

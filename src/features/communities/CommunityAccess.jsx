@@ -10,6 +10,8 @@ export default function CommunityAccess({ community }) {
   const path = "/" + community.id;
   const requestLink = new URL("/", window.location.origin);
   requestLink.searchParams.set("joinCommunity", community.id);
+  const invitationLink = new URL("/", window.location.origin);
+  if (invite) invitationLink.hash = new URLSearchParams({ invite }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,6 +54,7 @@ export default function CommunityAccess({ community }) {
         {invite && <div className="community-copy">
           <label>Invitation code<input readOnly value={invite} onFocus={event => event.target.select()} /></label>
           <button type="button" className="secondary-button" onClick={() => copy(invite, "Invitation code")}>Copy code</button>
+          <button type="button" className="secondary-button" onClick={() => copy(invitationLink.href, "Invitation link")}>Copy invite link</button>
         </div>}
       </div>
       <div>

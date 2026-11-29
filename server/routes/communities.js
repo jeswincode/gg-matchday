@@ -1,7 +1,7 @@
 import express from "express";
 import { requireAuth } from "../middleware/auth.js";
 import {
-  canEnterFounding, communitiesEnabled, communityStore, foundingCommunityId,
+  canEnterFounding, communitiesEnabled, communityStore, foundingCommunityId, initialPlayerName,
   synchronizeCommunityIdentity, verifiedCommunityIdentity,
 } from "../services/communityPlatform.js";
 import { AccessError, RequestConflict, isDuplicateKey } from "../../packages/data/community-store.ts";
@@ -47,7 +47,7 @@ function footballCommunity(req) {
 
 async function requirePlayerId(req, res, next) {
   const profile = await communityStore().profile(req.communityAccount);
-  if (!profile?.username) return res.status(409).json({ message: "Choose a player name and Player ID first." });
+  if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Player ID first." });
   next();
 }
 
@@ -63,7 +63,7 @@ router.use((_req, res, next) => {
   const platform = communityStore();
   const found = req.path === "/me" && req.method === "GET"
     ? await synchronizeCommunityIdentity(req)
-    : { account: await platform.account(req.firebaseUser.uid, { displayName: req.user.name.slice(0, 80) }) };
+    : { account: await platform.account(req.firebaseUser.uid, { displayName: initialPlayerName(req.user) }) };
   req.communityAccount = found.account;
   req.communityLinkNeedsReview = found.linkNeedsReview;
   next();

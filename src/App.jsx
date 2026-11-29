@@ -96,12 +96,12 @@ function localDateString(
   return `${year}-${month}-${day}`;
 }
 
-function App({ onCommunities, onSignOut, onCommunitySettings, identity, onProfileSaved }) {
+function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, identity, onProfileSaved }) {
   const brand = useWorkspaceBrand();
   const dockDrag = useDockDrag();
   const [experience,setExperience]=useState('startup');
   const [mobileEntry] = useState(() => window.matchMedia("(max-width: 767px), (hover: none) and (pointer: coarse)").matches);
-  const [mobileEntryComplete, setMobileEntryComplete] = useState(() => Boolean(identity || document.fullscreenElement));
+  const [mobileEntryComplete, setMobileEntryComplete] = useState(() => Boolean(identity || onGuestSignIn || document.fullscreenElement));
   const [productMode,setProductMode]=useState(readWorkspace);
   const [clubsAdminEntry, setClubsAdminEntry] = useState(false);
   const [profileRequestMode, setProfileRequestMode] = useState(null);
@@ -111,8 +111,11 @@ function App({ onCommunities, onSignOut, onCommunitySettings, identity, onProfil
   const playerDirectoryReturn = useRef(null);
   const ownProfileRequest = useRef(null);
   const [recordSection,setRecordSection]=useState('record');
-  const [modal,setModal]=useState(null);
-  const [detailId,setDetailId]=useState(null);
+  const [detailId,setDetailId]=useState(() => {
+    const match = new URLSearchParams(window.location.search).get("match");
+    return /^[a-f0-9]{24}$/i.test(match || "") ? match : null;
+  });
+  const [modal,setModal]=useState(() => detailId ? "match" : null);
   const refreshKey = useLiveRevision("matchday");
   const newsRevision = useLiveRevision("news");
   const [overview,setOverview]=useState(null);
@@ -124,7 +127,15 @@ function App({ onCommunities, onSignOut, onCommunitySettings, identity, onProfil
   const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('gg-theme')==='golden'?'golden':'dark';}catch{return 'dark';}});
   const [modeTransition,setModeTransition]=useState(null);
   const pendingWorkspace = useRef(null);
-  const closeModal=useCallback(()=>{setModal(null);setDetailId(null);},[]);
+  const closeModal=useCallback(()=>{
+    setModal(null);
+    setDetailId(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("match")) {
+      url.searchParams.delete("match");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  },[]);
 
   useEffect(()=>{
     try{
@@ -576,7 +587,7 @@ function App({ onCommunities, onSignOut, onCommunitySettings, identity, onProfil
   }
 
   const signedInEntry = experience === "entry" && Boolean(authUser);
-  const activeExperience = identity ? "app" : signedInEntry || experience === "welcome"
+  const activeExperience = (identity || onGuestSignIn) ? "app" : signedInEntry || experience === "welcome"
     ? (mobileEntry ? "app" : "welcome")
     : experience;
   const fullscreenPromptOpen = mobileEntry && !mobileEntryComplete;
@@ -2224,7 +2235,7 @@ function App({ onCommunities, onSignOut, onCommunitySettings, identity, onProfil
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => setExperience("entry")}
+                onClick={onGuestSignIn || (() => setExperience("entry"))}
               >
                 Sign In
               </button>
@@ -2566,7 +2577,7 @@ function App({ onCommunities, onSignOut, onCommunitySettings, identity, onProfil
       {modal==='awards'&&<Awards onClose={closeModal} onPlayer={showPlayer} refreshKey={refreshKey}/>}
       {modal==='hall'&&<HallOfFame onClose={closeModal} onPlayer={showPlayer} refreshKey={refreshKey}/>}
       {modal==='chat'&&isSignedIn&&<Chat onClose={closeModal}/>}
-      {modal==='match'&&detailId&&<MatchDetail key={`${detailId}:${isSignedIn}`} matchId={detailId} onClose={closeModal} onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={backendUser?.playerProfile}/>}
+      {modal==='match'&&detailId&&<MatchDetail key={`${detailId}:${isSignedIn}`} matchId={detailId} onClose={closeModal} onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={backendUser?.playerProfile} shareEnabled={Boolean(identity)}/>}
       {((profileRequestMode === "admin" && isAdmin) || (profileRequestMode === "edit" && linkedPlayerId)) &&
         <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode}
           playerId={linkedPlayerId} onClose={() => setProfileRequestMode(null)} />}
