@@ -10,7 +10,7 @@ import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
 import useBallersMobile from "../ballers/useBallersMobile";
 
-function AttributeRadar({ values }) {
+function AttributeRadar({ values, overall }) {
   const keys = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
   const numbers = keys.map(key => values?.[key]);
   if (!numbers.every(Number.isFinite)) return null;
@@ -18,10 +18,13 @@ function AttributeRadar({ values }) {
     const angle = (index / keys.length) * Math.PI * 2 - Math.PI / 2;
     return [60 + Math.cos(angle) * 49 * scale, 60 + Math.sin(angle) * 49 * scale].join(",");
   }).join(" ");
-  return <svg className="ballers-attribute-radar" viewBox="0 0 120 120" aria-hidden="true">
-    {[.25, .5, .75, 1].map(scale => <polygon key={scale} points={points(keys.map(() => scale))} />)}
-    <polygon className="ballers-radar-values" points={points(numbers.map(number => Math.max(0, Math.min(99, number)) / 99))} />
-  </svg>;
+  return <div className="ballers-radar-panel">
+    <svg className="ballers-attribute-radar" viewBox="0 0 120 120" aria-hidden="true">
+      {[.25, .5, .75, 1].map(scale => <polygon key={scale} points={points(keys.map(() => scale))} />)}
+      <polygon className="ballers-radar-values" points={points(numbers.map(number => Math.max(0, Math.min(99, number)) / 99))} />
+    </svg>
+    <div className="ballers-radar-ovr" aria-hidden="true"><strong>{overall ?? "—"}</strong><small>OVR</small></div>
+  </div>;
 }
 
 function PlayerCard({ player, attributes, onShare }) {
@@ -482,7 +485,7 @@ export default function PlayerProfile({
               <p className="muted">Player attributes are unavailable.</p>
             ) : <>
               <div className="profile-attributes-summary"><div><span>OVR</span><strong>{attributes.ovr ?? "—"}</strong></div><div><span>MATCHES</span><strong>{attributes.matchesPlayed}</strong></div><div><span>STATUS</span><strong>{attributes.sampleStage}</strong></div></div>
-              {mobile && <AttributeRadar values={attributes.attributes} />}
+              {mobile && <AttributeRadar values={attributes.attributes} overall={attributes.ovr} />}
               <div className="profile-attributes-grid">{Object.entries(attributes.attributes || {}).map(([key,value]) => <div key={key}><span>{key.toUpperCase()}</span><strong>{value ?? "—"}</strong></div>)}</div>
               <p className="muted">Evidence: {attributes.evidence.matchesAnalyzed} Match Record matches analyzed. OVR is derived and is not stored as a manual player field.</p>
             </>}
