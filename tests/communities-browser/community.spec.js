@@ -39,11 +39,15 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
   await expect(page).toHaveTitle("Ballers · Football communities");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers.svg");
   await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
   await expect(page.locator(".ballers-entry-backdrop")).toBeVisible();
   await page.getByRole("button", { name: "Explore GG Matchday as a guest" }).click();
   await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
+  const workspaceTitle = page.getByRole("heading", { name: "Ballers", level: 1, exact: true });
+  await expect(workspaceTitle).toBeVisible();
+  await expect.poll(() => workspaceTitle.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByText("Public read-only access")).toBeVisible();
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();

@@ -13,13 +13,14 @@ import './news-scroll.css'
 import './components/notifications.css'
 import App from './App.jsx'
 import { ballersEnabled } from './features/ballers/useBallersMobile'
-import { setBallersTitle } from './lib/ballersTitle'
 import CommunityPortal from './features/communities/CommunityPortal.jsx'
 
 if (ballersEnabled) {
   document.documentElement.dataset.ballers = "";
-  setBallersTitle();
-  document.getElementById("gg-favicon").href = "/ballers.svg";
+} else {
+  document.title = "GG Matchday · Football Journal";
+  const icon = document.getElementById("gg-favicon");
+  icon.href = document.documentElement.dataset.theme === "golden" ? icon.dataset.gold : icon.dataset.dark;
 }
 
 createRoot(document.getElementById('root')).render(

@@ -8,6 +8,19 @@
 .community-topbar h1, .community-panel h2 { margin: 0; }
 .community-topbar h1 { overflow-wrap: anywhere; }
 .community-app-brand { display: contents; }
+.topbar .ballers-workspace-title { display: flex; align-items: center; gap: .3em; }
+.ballers-header-mark { flex: none; width: 1em; height: 1em; }
+.ballers-wordmark::before,
+.ballers-intro-wordmark::before,
+.ballers-auth-brand::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .33em;
+  background: url("/ballers.svg") center / contain no-repeat;
+  vertical-align: -.1em;
+}
 .ballers-wordmark, .ballers-intro-wordmark {
   color: var(--text, #eef2ff);
   font-size: clamp(1.25rem, 3vw, 1.75rem);

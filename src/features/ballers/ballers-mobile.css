@@ -51,16 +51,6 @@
     background: var(--ballers-grain), #171a14;
     background-size: 7px 9px, 13px 11px, auto;
   }
-  html[data-ballers] .ballers-auth-brand::before,
-  html[data-ballers] .ballers-intro-wordmark::before {
-    content: "";
-    display: inline-block;
-    width: 1em;
-    height: 1em;
-    margin-inline-end: .33em;
-    background: url("/ballers.svg") center / contain no-repeat;
-    vertical-align: -.1em;
-  }
   html[data-ballers] #root .app--matchday .topbar {
     align-items: center;
     min-height: 3.75rem;
@@ -71,14 +61,10 @@
     box-shadow: none;
   }
   html[data-ballers] .app--matchday .topbar h1 {
-    display: flex;
-    align-items: center;
-    gap: .35rem;
     margin: 0;
     font-size: 1.15rem;
     line-height: 1.08;
   }
-  html[data-ballers] .ballers-header-mark { width: 1.15rem; height: 1.15rem; }
   html[data-ballers] .app--matchday .topbar .eyebrow { font-size: .57rem; letter-spacing: .07em; }
   html[data-ballers] .app--matchday .topbar .status-dot,
   html[data-ballers] .app--matchday .gg-header-actions .gg-theme { display: none; }

@@ -2158,8 +2158,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             {brand.name.toUpperCase()}
           </p>
 
-          <h1>
-            {ballersMobile ? <><img className="ballers-header-mark" src="/ballers.svg" alt="" />Ballers</> : "Football Stats"}
+          <h1 className={ballersWorkspace ? "ballers-workspace-title" : undefined}>
+            {ballersWorkspace ? <><img className="ballers-header-mark" src="/ballers.svg" alt="" />Ballers</> : "Football Stats"}
           </h1>
         </div>
 
