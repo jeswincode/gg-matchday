@@ -21,14 +21,14 @@ test('Player Comparisons keeps its player dependency stable and supports the com
   assert.match(source,/Recorded match ratings from oldest to newest/);
 });
 
-test('Latest News uses an internal scroll viewport rather than growing the page',()=>{
+test('Latest News retains desktop scrolling and supports stacked Ballers cards',()=>{
   const css=read('src/news-scroll.css');
   const home=read('src/features/home/HomePage.jsx');
   assert.match(css,/\.news-list\{[^}]*max-height:476px[^}]*overflow-y:auto/);
   assert.match(css,/\.news-card\{min-height:145px\}/);
   assert.match(css,/@media\(max-width:600px\)\{\.news-list\{max-height:440px/);
-  assert.match(home,/<div className="news-list">/);
-  assert.match(home,/news\s*\.slice\(\s*0\s*,\s*6\s*\)\s*\.map/);
+  assert.match(home,/<div className=\{"news-list" \+ \(mobile && !allNews \? " ballers-feed-stack"/);
+  assert.match(home,/news\.slice\(0, mobile && !allNews \? 3 : 6\)\.map/);
 });
 test('Calendar hover popover preserves all matches from the main baseline',()=>{
   const calendar=read('src/features/calendar/Calendar.jsx');

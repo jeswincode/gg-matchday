@@ -14,7 +14,7 @@ function ratingStatus(player) {
   return "Unrated";
 }
 
-export default function Leaderboard({ onPlayer, onAwards, refreshKey }) {
+export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, refreshKey }) {
   const brand = useWorkspaceBrand();
   const [period, setPeriod] = useState("all");
   const [position, setPosition] = useState("");
@@ -39,7 +39,9 @@ export default function Leaderboard({ onPlayer, onAwards, refreshKey }) {
 
   return <section className="tab-content gg-leaderboard-view">
     <div className="page-title">
-      <p className="eyebrow">{brand.monogram} RANKINGS</p><h2>Leaderboard</h2><p>Performance. Contribution. Results.</p>
+      {!mobile && <p className="eyebrow">{brand.monogram} RANKINGS</p>}
+      <h2>{mobile ? "Rankings" : "Leaderboard"}</h2>
+      {!mobile && <p>Performance. Contribution. Results.</p>}
     </div>
     <div className="gg-filters gg-ranking-filters" role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
       <label>Period<select value={period} onChange={event => setPeriod(event.target.value)}>
@@ -57,13 +59,13 @@ export default function Leaderboard({ onPlayer, onAwards, refreshKey }) {
     </div>
 
     {data ? <div className="gg-leaderboard-results" aria-busy={updating}>
-      {podium.length > 0 ? <div className="gg-podium">
+      {!mobile && podium.length > 0 ? <div className="gg-podium">
         {podium.map((player, index) => <article key={player.playerId} className={`card gg-place place-${index + 1}`}>
           <span>{["🥇", "🥈", "🥉"][index]} #{index + 1}</span>
           <PlayerButton player={player} onPlayer={onPlayer} />
           <strong className="gg-rating">{rating(player.ggRating)} <small>★</small></strong>
         </article>)}
-      </div> : <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
+      </div> : !podium.length && <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
       <div className="gg-table-scroll gg-leaderboard-table-scroll">
         <table className="gg-table gg-leaderboard-table">
           <caption className="sr-only">Player rankings</caption>
@@ -102,6 +104,7 @@ export default function Leaderboard({ onPlayer, onAwards, refreshKey }) {
     <section className="card gg-awards-entry">
       <div><p className="eyebrow">AWARDS</p><h3>The GG honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
       <button className="secondary-button" onClick={onAwards}>View Awards →</button>
+      {mobile && <button className="secondary-button" onClick={onHallOfFame}>Hall of Fame</button>}
     </section>
     <details className="card"><summary>How {brand.rating} works</summary>
       <p>40% average recorded match rating + 20% offensive rating + 20% defensive rating + 20% result score. Position does not add points. Votes never affect this rating.</p>

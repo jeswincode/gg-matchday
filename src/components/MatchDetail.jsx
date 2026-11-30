@@ -8,6 +8,21 @@ import { Status, PlayerButton } from "./common";
 import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
 import ShareMatch from "../features/matches/ShareMatch";
+import useBallersMobile from "../features/ballers/useBallersMobile";
+
+function MatchLineups({ match, onPlayer }) {
+  return <section className="ballers-match-lineups" aria-label="Recorded lineups">
+    {[["A", match.teamA], ["B", match.teamB]].map(([side, team]) => {
+      const players = match.participants.filter(participant => participant.team === side && participant.player);
+      return <div key={side}>
+        <h3>{team.label}</h3>
+        {players.length ? <ul>{players.map(({ player }) => <li key={player?._id || player}>
+          <PlayerButton player={player} onPlayer={onPlayer} />
+        </li>)}</ul> : <p className="muted">No players recorded.</p>}
+      </div>;
+    })}
+  </section>;
+}
 
 export default function MatchDetail({
   matchId,
@@ -20,6 +35,8 @@ export default function MatchDetail({
   shareEnabled,
 }) {
   const brand = useWorkspaceBrand();
+  const mobile = useBallersMobile();
+  const [section, setSection] = useState("Overview");
   const [revision, setRevision] = useState(0);
   const matchRevision = useLiveRevision("matchday");
   const [chosen, setChosen] = useState("");
@@ -73,7 +90,7 @@ export default function MatchDetail({
   const expandedParticipant = sortedParticipants.find(participant => pid(participant.player) === expandedRatingPlayerId);
 
   return (
-    <Modal title={match?.name || "Match details"} onClose={onClose}>
+    <Modal title={match?.name || "Match details"} onClose={onClose} className={mobile ? "ballers-match-detail" : ""}>
       {loading || error ? <Status loading={loading} error={error} /> : (
         <>
           <p className="eyebrow">{date(match.date)}</p>
@@ -84,7 +101,13 @@ export default function MatchDetail({
           </div>
           {shareEnabled && <ShareMatch match={match} />}
 
-          <section className="card">
+          {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
+            {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
+              onClick={() => setSection(view)}>{view}</button>)}
+          </div>}
+          {mobile && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
+
+          <section className="card" hidden={mobile && section !== "Stats"}>
             <div className="section-heading">
               <div><p className="eyebrow">PERFORMANCE</p><h3>Player performances</h3></div>
               <span className="muted">Choose “Explain rating” for the saved calculation</span>
@@ -153,7 +176,7 @@ export default function MatchDetail({
             )}
           </section>
 
-          <section className="card">
+          <section className="card" hidden={mobile && section !== "Overview"}>
             <p className="eyebrow">MATCH RECOGNITION</p>
             <h3>Player of the Match</h3>
             <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
@@ -181,7 +204,7 @@ export default function MatchDetail({
             {isAdmin && !voting.closed && <button className="secondary-button" disabled={busy || !voting.total} onClick={() => window.confirm("Close voting permanently and award Player of the Match?") && action(`/matches/${matchId}/finalize-vote`)}>Close voting & finalize winner</button>}
           </section>
 
-          <section className="card">
+          <section className="card" hidden={mobile && section !== "Overview"}>
             <p className="eyebrow">MATCH MOMENT</p>
             {moment ? <><h3>{moment.momentTitle}</h3><p>{moment.momentText}</p></> : <p className="muted">Commentary grounded in this match's recorded performances.</p>}
             <button className="secondary-button" disabled={!isSignedIn || busy || Boolean(moment)} onClick={commentary}>{busy ? "Preparing…" : "Generate AI Commentary"}</button>

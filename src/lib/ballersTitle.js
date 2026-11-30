@@ -1,3 +1,3 @@
 export function setBallersTitle(section) {
-  document.title = section ? `ballers. · ${section} | Football communities` : "ballers. · Football communities";
+  document.title = section ? `Ballers · ${section} | Football communities` : "Ballers · Football communities";
 }

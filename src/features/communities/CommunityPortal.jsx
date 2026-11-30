@@ -52,7 +52,7 @@ function ActiveWorkspace({ brand, community, children }) {
 
 function CommunityHeader({ title, theme, setTheme, actions }) {
   return <header className="topbar community-topbar">
-    <div><span className="ballers-wordmark">ballers.</span><h1>{title}</h1></div>
+    <div><span className="ballers-wordmark">Ballers</span><h1>{title}</h1></div>
     <div className="community-actions">
       <div className="gg-theme" role="group" aria-label="Theme">
         <button type="button" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>Dark</button>

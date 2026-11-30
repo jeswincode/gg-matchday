@@ -13,7 +13,7 @@ function account() {
   };
 }
 
-test("clubs form, book and settle an official Matchday result inside their community", async ({ request }) => {
+test("clubs form, book and settle an official Matchday result inside their community", async ({ page, request }, info) => {
   test.setTimeout(180_000);
   const [owner, ...players] = Array.from({ length: 9 }, account);
   const prefix = randomUUID().slice(0, 8);
@@ -71,6 +71,15 @@ test("clubs form, book and settle an official Matchday result inside their commu
 
   const date = day(-1);
   await call("POST", origin + "/__fixtures/communities/" + id + "/played-fixture", owner, { fixtureId: fixture._id, date }, 204);
+  if (info.project.name === "chromium-mobile") {
+    await page.goto("/?" + new URLSearchParams({ community: id, view: "clubs", tab: "matches",
+      e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
+    await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
+    await page.getByText("Record a booked fixture", { exact: true }).click();
+    await page.getByRole("button", { name: `${home.club.name} v ${away.club.name} · ${date}`, exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Match name" })).toHaveValue(`Clubs · ${home.club.name} vs ${away.club.name}`);
+    await expect(page.getByRole("textbox", { name: "Side 1 name" })).toHaveValue(home.club.name);
+  }
   const result = await call("POST", workspace + "/matches", owner, {
     clubFixtureId: fixture._id, date, name: prefix + " Clubs",
     teamA: { label: home.club.name, score: 1 }, teamB: { label: away.club.name, score: 0 },

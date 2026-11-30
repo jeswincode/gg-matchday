@@ -93,10 +93,10 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
     setEmailMessage("");
   }
 
-  const title = confirmation ? "Confirm your email" : creating ? "Create your account" : "Sign in to ballers.";
+  const title = confirmation ? "Confirm your email" : creating ? "Create your account" : "Sign in to Ballers";
   return <PlatformEntry title={title} onClose={onClose} signIn>
     <div className="ballers-auth-visual" aria-hidden="true">
-      <span className="ballers-auth-brand">ballers.</span>
+      <span className="ballers-auth-brand">Ballers</span>
       <p>Your football.<br />Your record.</p>
     </div>
     <div className="ballers-auth-content">

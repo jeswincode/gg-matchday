@@ -8,6 +8,7 @@ import ClubFixtures, { ClubCrest, FixtureTeams } from "./ClubFixtures";
 import ClubBetting from "./ClubBetting";
 import ClubsPlayerDesk from "./ClubsPlayerDesk";
 import ClubsNavigation, { ClubsAdminNavigation } from "./ClubsNavigation";
+import useBallersMobile from "../ballers/useBallersMobile";
 import { clubDateKey, fixtureDateLabel } from "./clubPresentation";
 import "./clubs-mode.css";
 import "./clubs-workspace.css";
@@ -187,9 +188,10 @@ function formationNextStep(application, playerId) {
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
-  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError,
+  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture,
 }) {
   const brand = useWorkspaceBrand();
+  const mobile = useBallersMobile();
   const [adminWorkspace, setAdminWorkspace] = useState(Boolean(adminEntry));
   const adminOnlyView = Boolean(isAdmin && (adminWorkspace || !authUser?.playerProfile));
   const [clubs, setClubs] = useState([]);
@@ -916,8 +918,8 @@ export default function ClubsMode({
       ...(currentPlayerId ? [{ key: "myClub", label: "My Club" }] : []),
       { key: "matches", label: "Matches", badge: incomingMatchCount },
       ...(currentPlayerId ? [
-        { key: "betting", label: "Betting" }, { key: "playerDesk", label: "My Player" },
-        { key: "market", label: "Market", secondary: true },
+        { key: "betting", label: "Betting", secondary: mobile }, { key: "playerDesk", label: "My Player", secondary: mobile },
+        { key: "market", label: "Market", secondary: !mobile },
       ] : []),
       { key: "players", label: "Players", secondary: Boolean(currentPlayerId) },
       ...(currentPlayerId ? [{ key: "reviews", label: "Reviews", secondary: true }] : []),
@@ -1650,7 +1652,7 @@ export default function ClubsMode({
       )}
         </>
       ) : pane === "matches" ? (
-        <ClubFixtures clubs={clubMap} fixtures={clubMatches} currentClub={currentClub}
+        <ClubFixtures clubs={clubMap} fixtures={clubMatches} currentClub={currentClub} onRecordFixture={onRecordFixture}
           captainClubs={myCaptainClubs} playerId={currentPlayerId} players={players} requests={captainRequests}
           notice={fixtureNotice} busyId={busyId} loading={loading} submitting={matchSubmitting}
           onRequest={requestClubMatch} onRespond={respondToClubMatch} onCancel={cancelClubMatch}
