@@ -8,6 +8,21 @@ import PlayerStyles from "../../components/PlayerStyles";
 import ProfileInsights from "./ProfileInsights";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
+import useBallersMobile from "../ballers/useBallersMobile";
+
+function AttributeRadar({ values }) {
+  const keys = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
+  const numbers = keys.map(key => values?.[key]);
+  if (!numbers.every(Number.isFinite)) return null;
+  const points = scales => scales.map((scale, index) => {
+    const angle = (index / keys.length) * Math.PI * 2 - Math.PI / 2;
+    return [60 + Math.cos(angle) * 49 * scale, 60 + Math.sin(angle) * 49 * scale].join(",");
+  }).join(" ");
+  return <svg className="ballers-attribute-radar" viewBox="0 0 120 120" aria-hidden="true">
+    {[.25, .5, .75, 1].map(scale => <polygon key={scale} points={points(keys.map(() => scale))} />)}
+    <polygon className="ballers-radar-values" points={points(numbers.map(number => Math.max(0, Math.min(99, number)) / 99))} />
+  </svg>;
+}
 
 function PlayerCard({ player, attributes, onShare }) {
   const brand = useWorkspaceBrand();
@@ -83,6 +98,7 @@ export default function PlayerProfile({
     else if(navigator.clipboard) await navigator.clipboard.writeText(text);
   };
   const editProfile = isEditor ? onOpenEditor : onRequestEdit;
+  const mobile = useBallersMobile();
   const portrait = player.profileImage
     ? <img src={player.profileImage} alt={player.name} className="profile-large-photo" />
     : <span className="profile-photo-fallback" aria-hidden="true">{player.name?.charAt(0).toUpperCase()}</span>;
@@ -102,9 +118,9 @@ export default function PlayerProfile({
         ← Back to Players
       </button>
     
-      <section className={`profile-hero card profile-hero-media${player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
+      <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
         <div className="profile-hero-backdrop" aria-hidden="true">
-          {visible && player.backgroundVideoUrl ? (
+          {!mobile && visible && player.backgroundVideoUrl ? (
             <video
               className="profile-hero-video"
               src={player.backgroundVideoUrl}
@@ -124,6 +140,7 @@ export default function PlayerProfile({
         <div className="profile-photo-wrap profile-hero-foreground">
           {portrait}
         </div>
+        {mobile && player.jerseyNumber != null && <span className="ballers-jersey" aria-label={`Shirt number ${player.jerseyNumber}`}>{player.jerseyNumber}</span>}
 
         <div className="profile-heading profile-hero-foreground">
     
@@ -460,11 +477,12 @@ export default function PlayerProfile({
     
           <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} />
           <section className="card">
-            <div className="section-heading"><div><p className="eyebrow">ATTRIBUTES & OVR</p><h3>Match-derived player profile</h3></div><button type="button" className="secondary-button" onClick={loadAttributes} disabled={attributesLoading}>{attributesLoading ? "Calculating..." : "Refresh"}</button></div>
+            <div className="section-heading"><div><p className="eyebrow">ATTRIBUTES & OVR</p><h3>{mobile ? `How good is ${player.name}?` : "Match-derived player profile"}</h3></div><button type="button" className="secondary-button" onClick={loadAttributes} disabled={attributesLoading}>{attributesLoading ? "Calculating..." : "Refresh"}</button></div>
             {attributesError ? <p className="muted">{attributesError}</p> : attributesLoading ? <p className="muted">Calculating from Match Record history...</p> : !attributesReady ? (
               <p className="muted">Player attributes are unavailable.</p>
             ) : <>
               <div className="profile-attributes-summary"><div><span>OVR</span><strong>{attributes.ovr ?? "—"}</strong></div><div><span>MATCHES</span><strong>{attributes.matchesPlayed}</strong></div><div><span>STATUS</span><strong>{attributes.sampleStage}</strong></div></div>
+              {mobile && <AttributeRadar values={attributes.attributes} />}
               <div className="profile-attributes-grid">{Object.entries(attributes.attributes || {}).map(([key,value]) => <div key={key}><span>{key.toUpperCase()}</span><strong>{value ?? "—"}</strong></div>)}</div>
               <p className="muted">Evidence: {attributes.evidence.matchesAnalyzed} Match Record matches analyzed. OVR is derived and is not stored as a manual player field.</p>
             </>}

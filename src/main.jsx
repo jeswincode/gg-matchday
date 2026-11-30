@@ -12,12 +12,12 @@ import './own-goals-ui.css'
 import './news-scroll.css'
 import './components/notifications.css'
 import App from './App.jsx'
-import { communitiesPreview, communitiesProduction } from './lib/api'
+import { ballersEnabled } from './features/ballers/useBallersMobile'
 import { setBallersTitle } from './lib/ballersTitle'
 import CommunityPortal from './features/communities/CommunityPortal.jsx'
 
-const ballersEnabled = communitiesPreview || communitiesProduction;
 if (ballersEnabled) {
+  document.documentElement.dataset.ballers = "";
   setBallersTitle();
   document.getElementById("gg-favicon").href = "/ballers.svg";
 }
@@ -38,3 +38,4 @@ import './gold-theme-refined.css';
 import './features/clubs/clubs-mode.css';
 import './matchday-signature.css';
 import './matchday-motion.css';
+import './features/ballers/ballers-mobile.css';

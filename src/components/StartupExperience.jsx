@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import useBallersMobile from "../features/ballers/useBallersMobile";
 
 function GGMark({ monogram = "GG" }){
   return <div className="gg-refined-mark" aria-hidden="true">
@@ -99,6 +100,7 @@ function IntroBackground({ fallback }) {
 }
 
 export function WelcomeScreen({ onEnter, background = false, brand }) {
+  const mobile = useBallersMobile();
   useEffect(() => {
     if (background) return;
     function handleGlobalEnter(event) {
@@ -115,7 +117,7 @@ export function WelcomeScreen({ onEnter, background = false, brand }) {
 
   return (
     <main className="gg-matchday-intro" aria-hidden={background || undefined} inert={background}>
-      <IntroBackground fallback={brand && "/ggmatchdaybg.mp4"} />
+      {!mobile && <IntroBackground fallback={brand && "/ggmatchdaybg.mp4"} />}
       {brand && <span className="ballers-intro-wordmark">{brand.name}</span>}
       <button type="button" className="gg-intro-desktop-button" onClick={onEnter}>
         <span>PRESS TO CONTINUE</span>

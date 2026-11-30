@@ -1,17 +1,25 @@
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { useEffect, useEffectEvent } from "react";
+import CompanionPlayer from "../features/companion/CompanionPlayer";
 
 const timing = { covering: 180, covered: 130, revealing: 230 };
+const mobileTiming = { covering: 145, covered: 16, revealing: 140 };
 
-export default function WorkspaceTransition({ workspace, phase, onPhaseDone }) {
+export default function WorkspaceTransition({ workspace, phase, onPhaseDone, mobile }) {
   const finish = useEffectEvent(() => onPhaseDone(phase));
-  const duration = timing[phase];
+  const duration = (mobile ? mobileTiming : timing)[phase];
 
   useEffect(() => {
     // The timer also runs if the browser skips an animation.
-    const timer = window.setTimeout(finish, duration + (phase === "covered" ? 0 : 80));
+    const timer = window.setTimeout(finish, duration + (mobile || phase === "covered" ? 0 : 80));
     return () => window.clearTimeout(timer);
-  }, [phase, duration]);
+  }, [phase, duration, mobile]);
+
+  if (mobile) return <div className="ballers-kick-transition" data-phase={phase} aria-hidden="true"
+    style={{ "--kick-duration": duration + "ms" }}>
+    <div className="ballers-kick-player"><CompanionPlayer action="volley" facing="right" /></div>
+    <span className="ballers-kick-ball" />
+  </div>;
 
   return (
     <div className="gg-workspace-transition" data-workspace={workspace} data-phase={phase}

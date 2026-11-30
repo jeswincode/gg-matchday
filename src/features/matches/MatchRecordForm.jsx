@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PerformancePicker from "../ratings/PerformancePicker";
 import { calculateMatchRatings } from "../ratings/matchCalculator";
 import useResource from "../../components/useResource";
@@ -37,7 +37,11 @@ export default function MatchRecordForm({
   performanceCodes, setPerformanceCodes, assignedPlayers, totalGoals, totalAssists,
   savingMatch, editingMatchId, resetMatchForm, changeCount,
   bookedFixture, onChooseFixture, fixtureRevision,
+  mobile,
 }) {
+  const [step, setStep] = useState(0);
+  const stepTitle = useRef(null);
+  const stepNames = ["Match details", "Player performances", "Review and save"];
   const [playerSearch, setPlayerSearch] = useState("");
   const [chooseFixture, setChooseFixture] = useState(false);
   const playerQuery = playerSearch.trim().toLocaleLowerCase();
@@ -45,9 +49,30 @@ export default function MatchRecordForm({
   const teamACount = assignedPlayers.filter(player => teams[String(player._id)] === 'A').length;
   const teamBCount = assignedPlayers.filter(player => teams[String(player._id)] === 'B').length;
 
+  function goToStep(next) {
+    if (next > step && step === 0 && !date) {
+      stepTitle.current?.closest("form").reportValidity();
+      return;
+    }
+    setStep(next);
+    requestAnimationFrame(() => stepTitle.current?.focus());
+  }
+
   return (
     <section className="card gg-match-form-card">
-      <form onSubmit={onSubmit}>
+      <form onSubmit={async event => {
+        if (!mobile || step === 2) {
+          if (await onSubmit(event)) setStep(0);
+          return;
+        }
+        event.preventDefault();
+        goToStep(step + 1);
+      }}>
+        {mobile && <div className="ballers-record-step">
+          <small>Step {step + 1} of {stepNames.length}</small>
+          <h3 ref={stepTitle} tabIndex={-1}>{stepNames[step]}</h3>
+        </div>}
+        <div hidden={mobile && step !== 0}>
         {!editingMatchId && <>
           <button type="button" className="secondary-button" aria-expanded={chooseFixture}
             onClick={() => setChooseFixture(value => !value)}>
@@ -65,16 +90,17 @@ export default function MatchRecordForm({
         </div>
 
         <div className="match-score-header">
-          <div className="side-block"><span>Side 1</span><input value={teamALabel} maxLength={80} onChange={e => setTeamALabel(e.target.value)} /><strong>{teamAScore}</strong></div>
+          <div className="side-block"><span>Side 1</span><input aria-label="Side 1 name" value={teamALabel} maxLength={80} onChange={e => setTeamALabel(e.target.value)} /><strong>{teamAScore}</strong></div>
           <span className="versus">:</span>
-          <div className="side-block"><span>Side 2</span><input value={teamBLabel} maxLength={80} onChange={e => setTeamBLabel(e.target.value)} /><strong>{teamBScore}</strong></div>
+          <div className="side-block"><span>Side 2</span><input aria-label="Side 2 name" value={teamBLabel} maxLength={80} onChange={e => setTeamBLabel(e.target.value)} /><strong>{teamBScore}</strong></div>
+        </div>
         </div>
 
 
 
-        <div className="subsection">
+        <div className="subsection" hidden={mobile && step !== 1}>
           <div className="section-heading">
-            <h3>Player performances</h3>
+            {!mobile && <h3>Player performances</h3>}
             <span className="muted">{assignedPlayers.length} participating</span>
           </div>
 
@@ -104,6 +130,7 @@ export default function MatchRecordForm({
                 <div className="team-switch">{['A','B'].map((team,i)=><button key={team} type="button" aria-label={`${player.name} Side ${i+1}`} aria-pressed={teams[id]===team} className={teams[id]===team?'active':''} onClick={()=>setPlayerTeam(id,team)}>{i+1}</button>)}</div>
                 {[[goals,setGoals,'Goals'],[assists,setAssists,'Assists'],[ownGoals,setOwnGoals,'Own Goal']].map(([values,setter,label])=>(
                   <div className="counter" key={label}>
+                    {mobile && <span className="ballers-counter-label">{label}</span>}
                     <button type="button" disabled={!assigned || !values[id]} aria-label={`Remove ${label.toLowerCase()} for ${player.name}`} onClick={()=>changeCount(setter,id,-1)}>−</button>
                     <strong>{assigned ? values[id] || 0 : 0}</strong>
                     <button type="button" disabled={!assigned} aria-label={`Add ${label.toLowerCase()} for ${player.name}`} onClick={()=>changeCount(setter,id,1)}>+</button>
@@ -137,8 +164,19 @@ export default function MatchRecordForm({
           })}
         </div>
 
-        <div className="match-total"><span>{totalGoals} goals</span><span>{totalAssists} assists</span></div>
-        <button type="submit" className="save-button" disabled={savingMatch}>{savingMatch ? 'Saving…' : editingMatchId ? 'Update Match' : 'Save Match'}</button>
+        {mobile && step === 2 && <div className="ballers-record-review">
+          <p>{matchName || "Football match"} <time dateTime={date}>{date}</time></p>
+          <div className="ballers-score-line"><span>{teamALabel}</span><strong>{teamAScore}–{teamBScore}</strong><span>{teamBLabel}</span></div>
+          <p>{teamACount} players on Side 1 · {teamBCount} players on Side 2</p>
+        </div>}
+        {(!mobile || step > 0) && <div className="match-total"><span>{totalGoals} goals</span><span>{totalAssists} assists</span></div>}
+        {mobile && <div className="ballers-record-controls">
+          {step > 0 && <button type="button" className="secondary-button" onClick={() => goToStep(step - 1)} disabled={savingMatch}>Back</button>}
+          {step < 2 && <button type="button" className="save-button" onClick={() => goToStep(step + 1)}>
+            {step === 0 ? "Continue to players" : "Review match"}
+          </button>}
+        </div>}
+        {(!mobile || step === 2) && <button type="submit" className="save-button" disabled={savingMatch}>{savingMatch ? 'Saving…' : editingMatchId ? 'Update Match' : 'Save Match'}</button>}
         {editingMatchId && <button type="button" className="secondary-button" onClick={resetMatchForm}>Cancel edit</button>}
       </form>
     </section>

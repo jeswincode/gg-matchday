@@ -1,4 +1,5 @@
 import Squad from "../../components/Squad";
+import { useState } from "react";
 
 export default function PlayersDirectory({
   players,
@@ -11,17 +12,26 @@ export default function PlayersDirectory({
   addPlayer,
   onPlayer,
   onOpenPlayer,
+  mobile,
 }) {
+  const [section, setSection] = useState("Squad");
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   return (
     <>
       <div className="page-title">
-        <p className="eyebrow">SQUAD</p>
+        {!mobile && <p className="eyebrow">SQUAD</p>}
         <h2>Players</h2>
-        <p>Profiles, player details and career statistics.</p>
+        {!mobile && <p>Profiles, player details and career statistics.</p>}
       </div>
+      {mobile && <div className="ballers-segments" role="group" aria-label="Player views">
+        {["Squad", "Directory"].map(view => <button key={view} type="button" aria-pressed={section === view}
+          onClick={() => setSection(view)}>{view}</button>)}
+      </div>}
 
       {isEditor && (
-        <section className="card" data-companion-surface="add-player">
+        <section className="card" data-companion-surface="add-player" hidden={mobile && section !== "Directory"}>
           <form onSubmit={addPlayer}>
             <label>
               <span>Add Player</span>
@@ -44,9 +54,11 @@ export default function PlayersDirectory({
         </section>
       )}
 
-      <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} />
+      <div hidden={mobile && section !== "Squad"}>
+        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} />
+      </div>
 
-      <section className="section-block">
+      <section className="section-block" hidden={mobile && section !== "Directory"}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">ROSTER</p>
@@ -54,6 +66,9 @@ export default function PlayersDirectory({
           </div>
           <span className="muted">{players.length}</span>
         </div>
+        {mobile && players.length > 0 && <label className="ballers-player-search">Search players
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
+        </label>}
 
         {loadingPlayers ? (
           <div className="loading-panel">Loading players...</div>
@@ -62,9 +77,9 @@ export default function PlayersDirectory({
             <span>👥</span>
             <h3>No players yet</h3>
           </div>
-        ) : (
+        ) : roster.length === 0 ? <p role="status">No matching players.</p> : (
           <div className="player-list">
-            {players.map(player => (
+            {roster.map(player => (
               <button
                 type="button"
                 className="player-profile-row"

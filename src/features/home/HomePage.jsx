@@ -3,6 +3,45 @@ import HomeAnalyticsHub from '../../components/HomeAnalyticsHub';
 import SectionHeading from '../../components/ui/SectionHeading';
 import {formatDate} from '../../lib/date';
 import {useWorkspaceBrand} from '../communities/WorkspaceBrand.jsx';
+import {useState} from 'react';
+import useResource from "../../components/useResource";
+import { clubDateKey, fixtureDateLabel } from "../clubs/clubPresentation";
+
+function MatchdayReminders({ refreshKey, onMatch, onFixtures }) {
+  const votes = useResource("/matches/pending-votes", refreshKey).data;
+  const clubs = useResource("/clubs/home", refreshKey).data;
+  const vote = Array.isArray(votes) ? votes[0] : null;
+  const today = clubDateKey();
+  const fixture = [...(clubs?.todayMatches || []), ...(clubs?.upcomingMatches || [])]
+    .find(match => match.status === "accepted" && match.source !== "unbooked" && match.fixtureDate >= today);
+  return <>
+    {vote && <div className="ballers-home-reminder"><span>Player of the Match vote open · {vote.name}</span>
+      <button type="button" className="text-button" onClick={() => onMatch(vote._id)}>Open vote</button></div>}
+    {fixture && <div className="ballers-home-reminder"><span>Your next Club fixture · {fixtureDateLabel(fixture)}</span>
+      <button type="button" className="text-button" onClick={onFixtures}>View fixtures</button></div>}
+  </>;
+}
+
+function RecentMatches({ matches, loading, error, onRetry, onMatch, onMatches }) {
+  return <section className="ballers-feed-section">
+    <SectionHeading title="Recent matches" action="See all matches" onAction={onMatches} />
+    {matches.length ? <ol className="ballers-feed-stack">
+      {matches.slice(0, 3).map(match => <li key={match._id}>
+        <button className="ballers-score-card" type="button" onClick={() => onMatch(match._id)}>
+          <span className="ballers-score-meta"><span>{match.name}</span><time dateTime={match.date}>{formatDate(match.date)}</time></span>
+          <span className="ballers-score-line">
+            <span>{match.teamA.label}</span>
+            <strong>{match.teamA.score}–{match.teamB.score}</strong>
+            <span>{match.teamB.label}</span>
+          </span>
+        </button>
+      </li>)}
+    </ol> : <div className="ballers-feed-empty">
+      <p role={error ? "alert" : "status"}>{loading ? "Loading matches…" : error ? "Couldn’t load matches." : "No matches recorded yet."}</p>
+      {error && <button type="button" className="secondary-button" onClick={onRetry}>Retry Matchday data</button>}
+    </div>}
+  </section>;
+}
 
 export default function HomePage({
   latestMatch,
@@ -25,10 +64,25 @@ export default function HomePage({
   onPlayers,
   onRecord,
   onOpenPlayer,
+  mobile,
+  onMatch,
+  onMatches,
+  onFixtures,
+  linked,
+  refreshKey,
 }) {
   const brand = useWorkspaceBrand();
+  const [allNews, setAllNews] = useState(false);
+  const analytics = <HomeAnalyticsHub
+    players={!players.length && (loadingPlayers || playersError) ? "…" : players.length}
+    matches={overview?.matches ?? ((loadingMatches || archiveError) && !matches.length ? "…" : matches.length)}
+    goals={overview?.goals ?? ((loadingMatches || archiveError) && !matches.length ? "…" : totalAllTimeGoals)}
+    onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />;
   return (
     <section className="tab-content home-page">
+      {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
+      {mobile ? <RecentMatches matches={matches} loading={loadingMatches} error={archiveError}
+        onRetry={onRetryArchive} onMatch={onMatch} onMatches={onMatches} /> : <>
       <section className="home-hero">
         <p className="eyebrow">YOUR FOOTBALL JOURNAL</p>
         <h2 className="home-hero-title">Welcome to<br />{brand.name}</h2>
@@ -82,18 +136,14 @@ export default function HomePage({
           </div>
         )}
       </section>
+      </>}
 
-      <HomeAnalyticsHub
-        players={!players.length && (loadingPlayers || playersError) ? "…" : players.length}
-        matches={overview?.matches ?? ((loadingMatches || archiveError) && !matches.length ? "…" : matches.length)}
-        goals={overview?.goals ?? ((loadingMatches || archiveError) && !matches.length ? "…" : totalAllTimeGoals)}
-        onPlayers={onPlayers}
-        onRecord={onRecord}
-        onPlayer={onPlayer}
-      />
+      {!mobile && analytics}
 
       <section className="home-section">
-        <SectionHeading eyebrow={`THE ${brand.monogram} DESK`} title="Latest News" />
+        <SectionHeading eyebrow={mobile ? undefined : `THE ${brand.monogram} DESK`} title="Latest News"
+          action={mobile && news.length > 3 ? (allNews ? "Show fewer stories" : "See all news") : undefined}
+          onAction={() => setAllNews(value => !value)} />
 
         {newsLoading ? (
           <div className="loading-panel">
@@ -109,10 +159,13 @@ export default function HomePage({
             </p>
           </div>
         ) : (
-          <div className="news-list">
-            {news.slice(0, 6).map((article) => (
+          <div className={"news-list" + (mobile && !allNews ? " ballers-feed-stack" : "")}>
+            {news.slice(0, mobile && !allNews ? 3 : 6).map((article, index) => (
               <article className="news-card" key={article._id}>
-                <div className="news-icon">{article.icon || "⚽"}</div>
+                {mobile && index === 0
+                  ? <img className="ballers-news-cover" loading="lazy" decoding="async"
+                      src={article.featuredPlayer?.profileImage || "/ballers-entry.webp"} alt="" />
+                  : <div className="news-icon">{article.icon || "⚽"}</div>}
                 <div className="news-content">
                   <span className="news-type">
                     {article.generatedBy === "gemini"
@@ -122,12 +175,18 @@ export default function HomePage({
                   <h3>{article.headline}</h3>
                   <p>{article.summary}</p>
                   <small>{formatDate(article.createdAt)}</small>
+                  {mobile && article.match?._id && <button type="button" className="text-button"
+                    onClick={() => onMatch(article.match._id)}>View match result</button>}
                 </div>
               </article>
             ))}
           </div>
         )}
       </section>
+      {mobile && <>
+        {analytics}
+        <button type="button" className="secondary-button" onClick={onHallOfFame}>Hall of Fame</button>
+      </>}
 
       <PlayerComparisons
         players={players}

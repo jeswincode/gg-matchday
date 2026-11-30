@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../../lib/api";
-import { refreshLiveTopics } from "../../lib/liveData";
+import { refreshLiveTopics, useLiveRevision } from "../../lib/liveData";
+import useResource from "../../components/useResource";
 import { clubDateKey, clubInitials, fixtureDateLabel } from "./clubPresentation";
 
 export function ClubCrest({ club, name }) {
@@ -111,7 +112,7 @@ function FixtureLineupForm({ fixture, club, players }) {
 
 export default function ClubFixtures({
   clubs, fixtures, currentClub, captainClubs, playerId, players, requests, notice, busyId, loading, submitting,
-  onRequest, onRespond, onCancel, onBetting,
+  onRequest, onRespond, onCancel, onBetting, onRecordFixture,
 }) {
   const [view, setView] = useState(currentClub ? "mine" : "upcoming");
   const [showForm, setShowForm] = useState(false);
@@ -122,6 +123,8 @@ export default function ClubFixtures({
   );
   const currentClubId = String(currentClub?._id || "");
   const activeView = view === "mine" && !currentClub ? "upcoming" : view;
+  const clubRevision = useLiveRevision("clubs");
+  const recordable = useResource(onRecordFixture ? "/clubs/matches/recordable" : null, clubRevision).data;
   const today = clubDateKey();
   const filtered = fixtures.filter(match => {
     if (activeView === "results") return match.status === "completed";
@@ -170,6 +173,14 @@ export default function ClubFixtures({
         </section>
       )}
       {notice && <p className="clubs-workspace-notice" role="status">{notice}</p>}
+      {Array.isArray(recordable) && recordable.length > 0 && <details className="clubs-workspace-card ballers-fixture-recorder">
+        <summary>Record a booked fixture</summary>
+        <ul>{recordable.map(fixture => <li key={fixture.id}>
+          <button type="button" className="clubs-secondary-button" onClick={() => onRecordFixture(fixture)}>
+            {fixture.clubA} v {fixture.clubB} · {fixture.date}
+          </button>
+        </li>)}</ul>
+      </details>}
       <div className="clubs-view-filters" aria-label="Filter fixtures">
         {[[currentClub ? "My fixtures" : null, "mine"], ["All fixtures", "upcoming"], ["Results", "results"]]
           .filter(([label]) => label).map(([label, key]) => (
