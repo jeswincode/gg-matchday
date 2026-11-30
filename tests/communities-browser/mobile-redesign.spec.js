@@ -27,6 +27,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible();
   await page.locator(".ballers-score-card").first().click();
   const match = page.getByRole("dialog");
+  await expect(match.locator(".gg-match-score > b")).toBeVisible();
   await match.getByRole("button", { name: "Stats", exact: true }).click();
   await expect(match.getByRole("heading", { name: "Player performances" })).toBeVisible();
   await match.getByRole("button", { name: "Lineups", exact: true }).click();
@@ -36,9 +37,18 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.locator(".calendar-grid")).toBeVisible();
   await dock.getByRole("button", { name: "Players", exact: true }).click();
   await expect(page.getByRole("region", { name: "Starting XI" })).toBeVisible();
+  const pitch = page.getByRole("group", { name: "4-3-3 football formation" });
+  await expect(pitch.locator(".gg-lineup-empty .gg-lineup-position").first()).toHaveCSS("border-radius", "50%");
   await page.getByRole("button", { name: "Directory", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search players" }).fill("E2E Player One");
   await page.locator(".player-profile-row").filter({ hasText: "E2E Player One" }).click();
+  await expect(page.getByRole("heading", { name: "How good is E2E Player One?" })).toBeVisible();
+  await dock.getByRole("button", { name: "Rankings", exact: true }).click();
+  const rankings = page.getByRole("region", { name: "Player rankings" });
+  await expect(rankings).toBeVisible();
+  await page.getByText("All ranking statistics", { exact: true }).click();
+  await expect(page.getByRole("table", { name: "Player ranking statistics" })).toBeVisible();
+  await rankings.getByRole("button", { name: /E2E Player One/ }).click();
   await expect(page.getByRole("heading", { name: "How good is E2E Player One?" })).toBeVisible();
   await dock.getByRole("button", { name: "Record", exact: true }).click();
   await page.getByRole("textbox", { name: "Match name" }).fill("Mobile recorder test");
