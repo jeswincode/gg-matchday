@@ -129,9 +129,9 @@ function Tickets({ view, clubMap, revision }) {
   );
 }
 
-export default function ClubFixedOdds({ clubs, fixtures, limits, revision }) {
+export default function ClubFixedOdds({ clubs, fixtures, limits, revision, initialFixtureId = "" }) {
   const [view, setView] = useState("markets");
-  const [fixtureId, setFixtureId] = useState("");
+  const [fixtureId, setFixtureId] = useState(initialFixtureId);
   const [notice, setNotice] = useState("");
   const [placed, setPlaced] = useState(0);
   const [now, setNow] = useState(Date.now);

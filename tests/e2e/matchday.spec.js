@@ -40,9 +40,9 @@ test("Calendar marks today separately from the selected date and the footer clea
   await dates.locator("button:enabled:not([aria-current])").first().click();
   await expect(today).toHaveAttribute("aria-pressed", "false");
   await expect(today).toHaveCSS("box-shadow", /inset/);
-  await page.getByRole("button", { name: "›", exact: true }).click();
+  await page.getByRole("button", { name: "Next month", exact: true }).click();
   await expect(today).toHaveCount(0);
-  await page.getByRole("button", { name: "‹", exact: true }).click();
+  await page.getByRole("button", { name: "Previous month", exact: true }).click();
   await expect(today).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const credit = page.locator(".pr-footer strong");
@@ -73,7 +73,7 @@ test("leaderboard filters stay visible and keep the old rankings while applying 
   });
   await enterGuestMatchday(page);
   await page.locator(".bottom-nav").getByRole("button", { name: "Leaderboard" }).click();
-  const table = page.getByRole("table", { name: "Player rankings" });
+  const table = page.getByRole("table", { name: "Player ranking statistics" });
   const filters = page.getByRole("group", { name: "Leaderboard filters" });
   try {
     await table.getByRole("button", { name: "Ranked player 25", exact: true }).evaluate(row => row.scrollIntoView({ block: "center" }));

@@ -68,8 +68,8 @@ function BetHistory({ items, clubs }) {
   );
 }
 
-export default function ClubBetting({ clubs, fixtures, limits, revision, onWallet }) {
-  const [format, setFormat] = useState("pooled");
+export default function ClubBetting({ clubs, fixtures, limits, revision, onWallet, initialFixtureId }) {
+  const [format, setFormat] = useState(() => initialFixtureId ? "fixed" : "pooled");
   const [view, setView] = useState("available");
   const [page, setPage] = useState(1);
   const [now, setNow] = useState(Date.now);
@@ -133,7 +133,7 @@ export default function ClubBetting({ clubs, fixtures, limits, revision, onWalle
         <button type="button" aria-pressed={format === "pooled"} onClick={() => setFormat("pooled")}>Pooled bets</button>
         <button type="button" aria-pressed={format === "fixed"} onClick={() => setFormat("fixed")}>Fixed odds</button>
       </div>
-      {format === "fixed" ? <ClubFixedOdds clubs={clubs} fixtures={fixtures} limits={limits} revision={revision} /> : <>
+      {format === "fixed" ? <ClubFixedOdds clubs={clubs} fixtures={fixtures} limits={limits} revision={revision} initialFixtureId={initialFixtureId} /> : <>
       <div className="clubs-workspace-card clubs-betting-balance">
         <div><span>Available player credits</span><strong>{wallet.loading || wallet.error ? "—" : credits(creditsAvailable)}</strong></div>
         <p>{minStake}–{maxStake} credits per bet · One pick per fixture · Closes at the scheduled start</p>

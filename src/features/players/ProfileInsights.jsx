@@ -5,7 +5,7 @@ import { Status, StatGrid } from "../../components/common";
 import { rating, date } from "../../lib/format";
 import { awardName } from "../../lib/awards";
 
-function PlayerStats({ playerId, stats, matches, onMatch }) {
+function PlayerStats({ playerId, stats, matches, onMatch, mobile }) {
   const brand = useWorkspaceBrand();
   const [performanceOpen, setPerformanceOpen] = useState(false);
   const lastFive = matches.slice(0, 5).map(match => {
@@ -31,6 +31,21 @@ function PlayerStats({ playerId, stats, matches, onMatch }) {
       <p className="muted">{stats.ratedMatches} rated / {stats.matches} appearances{stats.matches < 5 ? " · 5 appearances needed for eligibility" : ""}</p>
       <StatGrid stats={{ Performance: rating(stats.performanceRating), Offensive: rating(stats.offensiveRating), Defensive: rating(stats.defensiveRating), Results: rating(stats.resultScore) }} />
     </section>
+    {mobile && lastFive.length > 0 && <section className="ballers-activity-card">
+      <h3>Recent match activity</h3>
+      <div className="ballers-activity-pitch">
+        {[...lastFive].reverse().map(match => {
+          const events = (match.events || []).filter(event => String(event.player?._id ?? event.player) === String(playerId));
+          const goals = events.filter(event => event.type === "goal").length;
+          const assists = events.filter(event => event.type === "assist").length;
+          return <button key={match._id} type="button" onClick={() => onMatch(match._id)}
+            aria-label={match.name + ", " + goals + " goals, " + assists + " assists"} data-result={match.result}>
+            <strong>{goals + assists}</strong><small>{new Date(match.date).getUTCDate()}</small>
+          </button>;
+        })}
+      </div>
+      <p className="muted">Goals and assists across your latest matches. Tap a match to open it.</p>
+    </section>}
     <section className="card">
       <h3>Career statistics</h3>
       <StatGrid stats={{
@@ -54,7 +69,7 @@ function PlayerStats({ playerId, stats, matches, onMatch }) {
   </>;
 }
 
-export default function ProfileInsights({ resource, playerId, onMatch }) {
+export default function ProfileInsights({ resource, playerId, onMatch, mobile }) {
   const { data, loading, error } = resource;
   if (loading || error) return <Status loading={loading} error={error} />;
   if (!data?.stats) return <Status empty="Player statistics are unavailable." />;
@@ -63,7 +78,7 @@ export default function ProfileInsights({ resource, playerId, onMatch }) {
     String(b._id).localeCompare(String(a._id)));
   const clasico = data.clasico;
   return <>
-    <PlayerStats playerId={playerId} stats={data.stats} matches={matches} onMatch={onMatch} />
+    <PlayerStats playerId={playerId} stats={data.stats} matches={matches} onMatch={onMatch} mobile={mobile} />
     <section className="card">
       <h3>Career milestones</h3>
       <div className="gg-two-column">{data.milestones.map(milestone => <div key={milestone.key}>

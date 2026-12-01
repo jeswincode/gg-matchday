@@ -8,16 +8,22 @@ import { Status, PlayerButton } from "./common";
 import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
 import ShareMatch from "../features/matches/ShareMatch";
+import MatchTimeline from "../features/ballers/MatchTimeline";
 import useBallersMobile from "../features/ballers/useBallersMobile";
 
 function MatchLineups({ match, onPlayer }) {
   return <section className="ballers-match-lineups" aria-label="Recorded lineups">
+    <h3>Recorded lineups</h3>
     {[["A", match.teamA], ["B", match.teamB]].map(([side, team]) => {
       const players = match.participants.filter(participant => participant.team === side && participant.player);
-      return <div key={side}>
-        <h3>{team.label}</h3>
+      return <div key={side} data-side={side}>
+        <h4>{team.label}</h4>
         {players.length ? <ul>{players.map(({ player }) => <li key={player?._id || player}>
-          <PlayerButton player={player} onPlayer={onPlayer} />
+          <button type="button" className="ballers-lineup-player" onClick={() => onPlayer(player._id)}>
+            {player.profileImage ? <img src={player.profileImage} alt="" loading="lazy" /> :
+              <span aria-hidden="true">{player.name?.charAt(0)}</span>}
+            <strong>{player.name}</strong>
+          </button>
         </li>)}</ul> : <p className="muted">No players recorded.</p>}
       </div>;
     })}
@@ -93,7 +99,7 @@ export default function MatchDetail({
     <Modal title={match?.name || "Match details"} onClose={onClose} className={mobile ? "ballers-match-detail" : ""}>
       {loading || error ? <Status loading={loading} error={error} /> : (
         <>
-          <p className="eyebrow">{date(match.date)}</p>
+          <p className={mobile ? "ballers-final-status" : "eyebrow"}>{mobile && "Final · "}{date(match.date)}</p>
           <div className="gg-match-score">
             <div><strong>{match.teamA.label}</strong>{scorerLine("A")}{ownGoalLine("A")}</div>
             <b>{match.teamA.score}–{match.teamB.score}</b>
@@ -102,9 +108,10 @@ export default function MatchDetail({
           {shareEnabled && <ShareMatch match={match} />}
 
           {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
-            {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
+            {["Overview", "Timeline", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
               onClick={() => setSection(view)}>{view}</button>)}
           </div>}
+          {mobile && section === "Timeline" && <MatchTimeline match={match} onPlayer={onPlayer} />}
           {mobile && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
 
           <section className="card" hidden={mobile && section !== "Stats"}>

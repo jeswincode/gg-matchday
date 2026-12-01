@@ -65,6 +65,15 @@ const TABS = {
   ADMIN: "admin",
 };
 
+const MOBILE_NAV = {
+  [TABS.HOME]: { icon: "home", label: "Home" },
+  [TABS.CALENDAR]: { icon: "calendar", label: "Matches" },
+  [TABS.RECORD]: { icon: "record", label: "Record" },
+  [TABS.PLAYERS]: { icon: "players", label: "Players" },
+  [TABS.LEADERBOARD]: { icon: "leaderboard", label: "Rankings" },
+};
+const MOBILE_TAB_ORDER = [TABS.HOME, TABS.CALENDAR, TABS.RECORD, TABS.PLAYERS, TABS.LEADERBOARD];
+
 const TAB_ORDER = [
   TABS.HOME,
   TABS.RECORD,
@@ -123,6 +132,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [profileFocusRequest, setProfileFocusRequest] = useState(null);
   const playerDirectoryReturn = useRef(null);
   const ownProfileRequest = useRef(null);
+  const [predictionFixture, setPredictionFixture] = useState("");
+  const [eventMinutes, setEventMinutes] = useState({});
   const [recordSection,setRecordSection]=useState('record');
   const [detailId,setDetailId]=useState(() => {
     const match = new URLSearchParams(window.location.search).get("match");
@@ -178,7 +189,15 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }
 
   function showPlayer(playerId){const player=players.find(p=>String(p._id)===String(playerId));if(player){closeModal();openPlayerProfile(player);navigateMatchdayTab(TABS.PLAYERS);}}
-  function showMatch(matchId){navigateMatchdayTab(TABS.CALENDAR);setDetailId(matchId);setModal('match');}
+  function openMatchDetail(matchId) {
+    setDetailId(matchId);
+    setModal("match");
+  }
+
+  function showMatch(matchId) {
+    navigateMatchdayTab(TABS.CALENDAR);
+    openMatchDetail(matchId);
+  }
   function openCompanionVote(matchId) {
     if (productMode === "matchday") return showMatch(matchId);
     setActiveTab(TABS.CALENDAR);
@@ -213,6 +232,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       setClubsAdminEntry(adminEntry);
       setProductMode(nextMode);
       if (nextMode === "matchday") {
+        setPredictionFixture("");
         setExperience("app");
         if (TAB_ORDER.includes(destination)) setActiveTab(destination);
       }
@@ -1026,7 +1046,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     if (productMode === "matchday" && activeTab === TABS.PLAYERS && !selectedPlayer) {
       playerDirectoryReturn.current = { top: window.scrollY, focus: document.activeElement };
     }
-    setProfileFocusRequest({});
+    setProfileFocusRequest(previous => ({ version: (previous?.version || 0) + 1 }));
     setSelectedPlayer(
       player
     );
@@ -1269,6 +1289,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     setTeams({});
     setGoals({});
     setAssists({});
+    setEventMinutes({});
     setOwnGoals({});
     setLegacyMatchContext(null);
     setPerformanceCodes({});
@@ -1284,6 +1305,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     setTeams({});
     setGoals({});
     setAssists({});
+    setEventMinutes({});
     setOwnGoals({});
     setPerformanceCodes({});
   }
@@ -1326,6 +1348,13 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   ) {
     const id =
       String(playerId);
+
+    const kind = setter === setGoals ? "goal" : setter === setAssists ? "assist" : null;
+    if (kind && amount < 0) {
+      const key = id + ":" + kind;
+      const count = Math.max(0, ((kind === "goal" ? goals : assists)[id] || 0) + amount);
+      setEventMinutes(current => current[key] ? { ...current, [key]: current[key].slice(0, count) } : current);
+    }
 
     setter(
       (current) => ({
@@ -1419,6 +1448,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       }
     }
 
+    const minutes = {};
+    for (const entry of match.events || []) {
+      const key = String(entry.player?._id ?? entry.player) + ":" + entry.type;
+      (minutes[key] ||= []).push(entry.minute ?? "");
+    }
+    setEventMinutes(minutes);
     setEditingMatchId(
       match._id
     );
@@ -1572,6 +1607,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               player._id,
             type:
               "goal",
+            minute: eventMinutes[id + ":goal"]?.[i] === "" ? undefined : eventMinutes[id + ":goal"]?.[i],
           });
         }
 
@@ -1586,6 +1622,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               player._id,
             type:
               "assist",
+            minute: eventMinutes[id + ":assist"]?.[i] === "" ? undefined : eventMinutes[id + ":assist"]?.[i],
           });
         }
       }
@@ -2140,7 +2177,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         setRecordSection("record");
         switchProductMode("matchday", TABS.RECORD);
       } : undefined}
-      adminEntry={clubsAdminEntry} onOpenOwnProfile={linkedPlayerId ? openOwnProfile : null}
+      initialPredictionFixture={predictionFixture} adminEntry={clubsAdminEntry} onOpenOwnProfile={linkedPlayerId ? openOwnProfile : null}
       openingOwnProfile={openingOwnProfile} ownProfileError={linkedPlayerId ? ownProfileError : ""} />;
   } else if (activeExperience === "entry") {
     workspaceContent = <LoginDashboard onSignIn={signIn} onGuest={enterGuestMode} busy={authLoading} signingIn={signingIn} message={message} />;
@@ -2325,7 +2362,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           HOME
       ===================================================== */}
 
-      {activeTab !== TABS.ADMIN && <SwipePager id="matchday-pager" tabs={TAB_ORDER} active={activeTab} onNavigate={navigateMatchdayTab}
+      {activeTab !== TABS.ADMIN && <SwipePager id="matchday-pager" tabs={ballersMobile ? MOBILE_TAB_ORDER : TAB_ORDER} active={activeTab} onNavigate={navigateMatchdayTab}
         onMotionChange={pauseBackgroundForSwipe}
         renderPane={pane => <>
       {pane === TABS.HOME && (
@@ -2333,7 +2370,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           latestMatch={latestMatch}
           latestTopScorer={latestTopScorer}
           mobile={ballersMobile}
-          onMatch={showMatch}
+          onMatch={openMatchDetail}
           onMatches={() => navigateMatchdayTab(TABS.CALENDAR)}
           onFixtures={() => switchProductMode("clubs", "matches")}
           linked={Boolean(linkedPlayerId)}
@@ -2395,6 +2432,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             setGoals={setGoals}
             assists={assists}
             setAssists={setAssists}
+            eventMinutes={eventMinutes}
+            setEventMinutes={setEventMinutes}
             ownGoals={ownGoals}
             setOwnGoals={setOwnGoals}
             performanceCodes={performanceCodes}
@@ -2450,6 +2489,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onEdit={startEditingMatch}
           onDelete={deleteMatch}
           onFixtures={() => switchProductMode("clubs", "matches")}
+          onPredictions={linkedPlayerId ? fixtureId => {
+            setPredictionFixture(fixtureId);
+            switchProductMode("clubs", "betting");
+          } : undefined}
           refreshKey={refreshKey}
         />
       )}
@@ -2479,7 +2522,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           </div>
           {selectedPlayer && (
             <PlayerProfile
-              key={selectedPlayer._id}
+              key={ballersMobile ? selectedPlayer._id + ":" + profileFocusRequest?.version : selectedPlayer._id}
               player={selectedPlayer}
               isEditor={isEditor}
               editingProfile={editingProfile}
@@ -2494,7 +2537,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               playerReviewLoading={playerReviewLoading}
               onLoadPlayerReview={loadPlayerReview}
               onDeletePlayer={deletePlayer}
-              onMatch={showMatch}
+              onMatch={ballersMobile ? openMatchDetail : showMatch}
               refreshKey={refreshKey}
               onBack={() => {
                 const previous = playerDirectoryReturn.current;
@@ -2550,12 +2593,17 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       {activeTab !== TABS.ADMIN && <nav className="bottom-nav" aria-label="Matchday tabs" {...dockDrag}>
 
+        {ballersMobile ? MOBILE_TAB_ORDER.map(tab => {
+          const { icon, label } = MOBILE_NAV[tab];
+          return <NavButton key={tab} active={activeTab === tab} icon={<BallersIcon name={icon} />}
+            label={label} tabKey={tab} onClick={() => navigateMatchdayTab(tab)} />;
+        }) : <>
         <NavButton
           active={
             activeTab ===
             TABS.HOME
           }
-          icon={ballersMobile ? <BallersIcon name="home" /> : "⌂"}
+          icon={"⌂"}
           label="Home"
           onClick={() =>
             navigateMatchdayTab(
@@ -2564,15 +2612,15 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           }
         />
 
-        <NavButton active={activeTab===TABS.RECORD} icon={ballersMobile ? <BallersIcon name="record" /> : "＋"} label="Record" onClick={()=>navigateMatchdayTab(TABS.RECORD)}/>
+        <NavButton active={activeTab===TABS.RECORD} icon={"＋"} label="Record" onClick={()=>navigateMatchdayTab(TABS.RECORD)}/>
 
         <NavButton
           active={
             activeTab ===
             TABS.LEADERBOARD
           }
-          icon={ballersMobile ? <BallersIcon name="leaderboard" /> : "🏆"}
-          label={ballersMobile ? "Rankings" : "Leaderboard"}
+          icon={"🏆"}
+          label="Leaderboard"
           tabKey="leaderboard"
           onClick={() =>
             navigateMatchdayTab(
@@ -2586,8 +2634,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             activeTab ===
             TABS.CALENDAR
           }
-          icon={ballersMobile ? <BallersIcon name="calendar" /> : "📅"}
-          label={ballersMobile ? "Matches" : "Calendar"}
+          icon={"📅"}
+          label="Calendar"
           tabKey="calendar"
           onClick={() =>
             navigateMatchdayTab(
@@ -2601,7 +2649,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             activeTab ===
             TABS.PLAYERS
           }
-          icon={ballersMobile ? <BallersIcon name="players" /> : "👥"}
+          icon={"👥"}
           label="Players"
           onClick={() =>
             navigateMatchdayTab(
@@ -2609,6 +2657,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             )
           }
         />
+
+        </>}
 
         {ballersMobile && <NavButton icon={<BallersIcon name="clubs" />} label="Clubs"
           onClick={() => switchProductMode("clubs")} />}

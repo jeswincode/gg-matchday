@@ -188,7 +188,7 @@ function formationNextStep(application, playerId) {
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
-  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture,
+  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -1658,7 +1658,7 @@ export default function ClubsMode({
           onRequest={requestClubMatch} onRespond={respondToClubMatch} onCancel={cancelClubMatch}
           onBetting={currentPlayerId ? () => navigatePrimaryTab("betting") : undefined} />
       ) : pane === "betting" && currentPlayerId ? (
-        <ClubBetting key={currentPlayerId} clubs={clubMap} fixtures={clubMatches}
+        <ClubBetting key={currentPlayerId} clubs={clubMap} fixtures={clubMatches} initialFixtureId={initialPredictionFixture}
           limits={meta?.betting} revision={clubsRevision} onWallet={() => navigatePrimaryTab("playerDesk")} />
       ) : pane === "playerDesk" && currentPlayerId ? (
         <ClubsPlayerDesk key={currentPlayerId} player={players.find(player => String(player._id) === currentPlayerId)}

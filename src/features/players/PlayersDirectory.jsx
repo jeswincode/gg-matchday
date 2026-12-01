@@ -1,4 +1,5 @@
 import Squad from "../../components/Squad";
+import { rating } from "../../lib/format";
 import { useState } from "react";
 
 export default function PlayersDirectory({
@@ -18,6 +19,7 @@ export default function PlayersDirectory({
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
+  const ratings = new Map(mobile ? leaderboard.map(row => [String(row.playerId), row.ggRating]) : []);
   return (
     <>
       <div className="page-title">
@@ -79,35 +81,41 @@ export default function PlayersDirectory({
           </div>
         ) : roster.length === 0 ? <p role="status">No matching players.</p> : (
           <div className="player-list">
-            {roster.map(player => (
-              <button
-                type="button"
-                className="player-profile-row"
-                key={player._id}
-                onClick={() => onOpenPlayer(player)}
-              >
-                {player.profileImage ? (
-                  <img
-                    className="player-photo"
-                    src={player.profileImage}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <div className="player-avatar">
-                    {player.name?.charAt(0).toUpperCase()}
+            {roster.map(player => {
+              const playerRating = ratings.get(String(player._id));
+              return (
+                <button
+                  type="button"
+                  className="player-profile-row"
+                  key={player._id}
+                  onClick={() => onOpenPlayer(player)}
+                >
+                  {player.profileImage ? (
+                    <img
+                      className="player-photo"
+                      src={player.profileImage}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className="player-avatar">
+                      {player.name?.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+
+                  <div className="managed-player-info">
+                    <strong>{player.name}</strong>
+                    <span>{player.position || "Position not set"}</span>
                   </div>
-                )}
 
-                <div className="managed-player-info">
-                  <strong>{player.name}</strong>
-                  <span>{player.position || "Position not set"}</span>
-                </div>
-
-                <span className="profile-arrow">→</span>
-              </button>
-            ))}
+                  {mobile ? <span className="ballers-directory-rating">
+                    <strong>{rating(playerRating)}</strong>
+                    <small>{playerRating == null ? "Unrated" : "Rating"}</small>
+                  </span> : <span className="profile-arrow">→</span>}
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

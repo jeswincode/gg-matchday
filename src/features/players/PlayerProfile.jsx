@@ -85,6 +85,7 @@ export default function PlayerProfile({
     });
     return () => cancelAnimationFrame(frame);
   }, [profileFocusRequest]);
+  const [profileView, setProfileView] = useState("Overview");
   const [attributesRevision,setAttributesRevision]=useState(0);
   const attributesPath = "/players/" + player._id + "/attributes";
   const {data: attributes, loading: attributesLoading, error: attributesError} =
@@ -106,8 +107,23 @@ export default function PlayerProfile({
     ? <img src={player.profileImage} alt={player.name} className="profile-large-photo" />
     : <span className="profile-photo-fallback" aria-hidden="true">{player.name?.charAt(0).toUpperCase()}</span>;
 
+  const ratingsPanel = <>
+    <section className="card">
+      <div className="section-heading"><div><p className="eyebrow">ATTRIBUTES & OVR</p><h3>{mobile ? `How good is ${player.name}?` : "Match-derived player profile"}</h3></div><button type="button" className="secondary-button" onClick={loadAttributes} disabled={attributesLoading}>{attributesLoading ? "Calculating..." : "Refresh"}</button></div>
+      {attributesError ? <p className="muted">{attributesError}</p> : attributesLoading ? <p className="muted">Calculating from Match Record history...</p> : !attributesReady ? (
+        <p className="muted">Player attributes are unavailable.</p>
+      ) : <>
+        <div className="profile-attributes-summary"><div><span>OVR</span><strong>{attributes.ovr ?? "—"}</strong></div><div><span>MATCHES</span><strong>{attributes.matchesPlayed}</strong></div><div><span>STATUS</span><strong>{attributes.sampleStage}</strong></div></div>
+        {mobile && <AttributeRadar values={attributes.attributes} overall={attributes.ovr} />}
+        <div className="profile-attributes-grid">{Object.entries(attributes.attributes || {}).map(([key,value]) => <div key={key}><span>{key.toUpperCase()}</span><strong>{value ?? "—"}</strong></div>)}</div>
+        <p className="muted">Evidence: {attributes.evidence.matchesAnalyzed} Match Record matches analyzed. OVR is derived and is not stored as a manual player field.</p>
+      </>}
+    </section>
+    {attributesReady && !attributesError && <PlayerCard player={player} attributes={attributes} onShare={shareCard} />}
+  </>;
+
   return (
-    <section className="player-profile" ref={profileSection} data-signature-page-enter>
+    <section className={mobile ? "player-profile ballers-player-profile" : "player-profile"} ref={profileSection} data-signature-page-enter>
     
       <button
         type="button"
@@ -173,6 +189,13 @@ export default function PlayerProfile({
     
       </section>
     
+      {mobile && <div className="ballers-segments ballers-profile-switch" role="group" aria-label="Player profile views">
+        {["Overview", "Career", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
+          onClick={() => setProfileView(view)}>{view}</button>)}
+      </div>}
+      {mobile && profileView === "Overview" && ratingsPanel}
+      {mobile && profileView === "Career" && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} mobile />}
+
       {visible && editingProfile && isEditor && (
         <Modal title="Edit player profile" onClose={onCloseEditor} className="gg-player-edit-modal">
     
@@ -422,7 +445,7 @@ export default function PlayerProfile({
     
         </Modal>
       )}
-        <>
+        <div hidden={mobile && profileView !== "About"}>
           <div className="profile-info-grid">
     
             <ProfileInfoItem
@@ -478,19 +501,8 @@ export default function PlayerProfile({
     
           </div>
     
-          <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} />
-          <section className="card">
-            <div className="section-heading"><div><p className="eyebrow">ATTRIBUTES & OVR</p><h3>{mobile ? `How good is ${player.name}?` : "Match-derived player profile"}</h3></div><button type="button" className="secondary-button" onClick={loadAttributes} disabled={attributesLoading}>{attributesLoading ? "Calculating..." : "Refresh"}</button></div>
-            {attributesError ? <p className="muted">{attributesError}</p> : attributesLoading ? <p className="muted">Calculating from Match Record history...</p> : !attributesReady ? (
-              <p className="muted">Player attributes are unavailable.</p>
-            ) : <>
-              <div className="profile-attributes-summary"><div><span>OVR</span><strong>{attributes.ovr ?? "—"}</strong></div><div><span>MATCHES</span><strong>{attributes.matchesPlayed}</strong></div><div><span>STATUS</span><strong>{attributes.sampleStage}</strong></div></div>
-              {mobile && <AttributeRadar values={attributes.attributes} overall={attributes.ovr} />}
-              <div className="profile-attributes-grid">{Object.entries(attributes.attributes || {}).map(([key,value]) => <div key={key}><span>{key.toUpperCase()}</span><strong>{value ?? "—"}</strong></div>)}</div>
-              <p className="muted">Evidence: {attributes.evidence.matchesAnalyzed} Match Record matches analyzed. OVR is derived and is not stored as a manual player field.</p>
-            </>}
-          </section>
-          {attributesReady && !attributesError && <PlayerCard player={player} attributes={attributes} onShare={shareCard} />}
+          {!mobile && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} />}
+          {!mobile && ratingsPanel}
 
           <section className="card">
     
@@ -573,7 +585,7 @@ export default function PlayerProfile({
             </button>
           )}
 
-        </>
+        </div>
     
     </section>
   );

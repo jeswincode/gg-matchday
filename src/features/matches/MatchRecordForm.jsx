@@ -34,7 +34,7 @@ function PointsLine({ items }) {
 export default function MatchRecordForm({
   onSubmit, date, setDate, matchName, setMatchName, teamALabel, setTeamALabel, teamBLabel, setTeamBLabel,
   teamAScore, teamBScore, players, teams, setPlayerTeam, goals, setGoals, assists, setAssists, ownGoals, setOwnGoals,
-  performanceCodes, setPerformanceCodes, assignedPlayers, totalGoals, totalAssists,
+  eventMinutes, setEventMinutes, performanceCodes, setPerformanceCodes, assignedPlayers, totalGoals, totalAssists,
   savingMatch, editingMatchId, resetMatchForm, changeCount,
   bookedFixture, onChooseFixture, fixtureRevision,
   mobile,
@@ -142,6 +142,28 @@ export default function MatchRecordForm({
                     disabled={!assigned}
                     onChange={next => setPerformanceCodes(old => ({ ...old, [id]: next }))}
                   />
+                  {assigned && (goals[id] > 0 || assists[id] > 0) && <details className="ballers-event-inputs">
+                    <summary>Event minutes</summary>
+                    <div>
+                      {["goal", "assist"].map(type => {
+                        const count = (type === "goal" ? goals : assists)[id] || 0;
+                        const key = id + ":" + type;
+                        return Array.from({ length: count }, (_, index) => <label key={key + index}>
+                          <span>{type === "goal" ? "Goal" : "Assist"} {index + 1}</span>
+                          <input type="number" min="0" max="150" step="1" inputMode="numeric"
+                            aria-label={player.name + " " + type + " " + (index + 1) + " minute"}
+                            value={eventMinutes[key]?.[index] ?? ""} onChange={event => {
+                              const value = event.target.value === "" ? "" : event.target.valueAsNumber;
+                              setEventMinutes(current => {
+                                const minutes = [...(current[key] || [])];
+                                minutes[index] = value;
+                                return { ...current, [key]: minutes };
+                              });
+                            }} />
+                        </label>);
+                      })}
+                    </div>
+                  </details>}
                   {calculated && (
                     <div className="gg-calculated-ratings">
                       <strong>🛡️ {calculated.defensiveRating.toFixed(1)}</strong>

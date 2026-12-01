@@ -1,3 +1,4 @@
+import MobileMatchTile from "../ballers/MobileMatchTile";
 import PlayerComparisons from '../../components/PlayerComparisons';
 import HomeAnalyticsHub from '../../components/HomeAnalyticsHub';
 import SectionHeading from '../../components/ui/SectionHeading';
@@ -27,14 +28,7 @@ function RecentMatches({ matches, loading, error, onRetry, onMatch, onMatches })
     <SectionHeading title="Recent matches" action="See all matches" onAction={onMatches} />
     {matches.length ? <ol className="ballers-feed-stack">
       {matches.slice(0, 3).map(match => <li key={match._id}>
-        <button className="ballers-score-card" type="button" onClick={() => onMatch(match._id)}>
-          <span className="ballers-score-meta"><span>{match.name}</span><time dateTime={match.date}>{formatDate(match.date)}</time></span>
-          <span className="ballers-score-line">
-            <span>{match.teamA.label}</span>
-            <strong>{match.teamA.score}–{match.teamB.score}</strong>
-            <span>{match.teamB.label}</span>
-          </span>
-        </button>
+        <MobileMatchTile match={match} onOpen={() => onMatch(match._id)} />
       </li>)}
     </ol> : <div className="ballers-feed-empty">
       <p role={error ? "alert" : "status"}>{loading ? "Loading matches…" : error ? "Couldn’t load matches." : "No matches recorded yet."}</p>
@@ -80,9 +74,6 @@ export default function HomePage({
     onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />;
   return (
     <section className="tab-content home-page">
-      {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
-      {mobile ? <RecentMatches matches={matches} loading={loadingMatches} error={archiveError}
-        onRetry={onRetryArchive} onMatch={onMatch} onMatches={onMatches} /> : <>
       <section className="home-hero">
         <p className="eyebrow">YOUR FOOTBALL JOURNAL</p>
         <h2 className="home-hero-title">Welcome to<br />{brand.name}</h2>
@@ -136,8 +127,9 @@ export default function HomePage({
           </div>
         )}
       </section>
-      </>}
-
+      {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
+      {mobile && <RecentMatches matches={matches} loading={loadingMatches} error={archiveError}
+        onRetry={onRetryArchive} onMatch={onMatch} onMatches={onMatches} />}
       {!mobile && analytics}
 
       <section className="home-section">
@@ -183,10 +175,7 @@ export default function HomePage({
           </div>
         )}
       </section>
-      {mobile && <>
-        {analytics}
-        <button type="button" className="secondary-button" onClick={onHallOfFame}>Hall of Fame</button>
-      </>}
+      {mobile && analytics}
 
       <PlayerComparisons
         players={players}
