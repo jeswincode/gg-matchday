@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 
 const tabbable = "button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex='0']";
@@ -25,7 +25,7 @@ export default function Modal({ title, onClose, children, className = "", closeL
     return () => window.clearTimeout(timer);
   }, [closing]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     const prior = document.activeElement;
     const overflow = document.body.style.overflow;
@@ -51,7 +51,9 @@ export default function Modal({ title, onClose, children, className = "", closeL
     return () => {
       document.body.style.overflow = overflow;
       document.removeEventListener("keydown", handleKey);
-      prior?.focus();
+      if (prior?.isConnected && (document.activeElement === document.body || dialog?.contains(document.activeElement))) {
+        prior.focus({ preventScroll: true });
+      }
     };
   }, []);
 
