@@ -40,3 +40,5 @@ import './features/clubs/clubs-mode.css';
 import './matchday-signature.css';
 import './matchday-motion.css';
 import './features/ballers/ballers-mobile.css';
+
+import "./features/ballers/ballers-redesign.css";

@@ -1,4 +1,4 @@
-import MobileMatchTile from "../ballers/MobileMatchTile";
+import MobileHighlights from "./MobileHighlights";
 import PlayerComparisons from '../../components/PlayerComparisons';
 import HomeAnalyticsHub from '../../components/HomeAnalyticsHub';
 import SectionHeading from '../../components/ui/SectionHeading';
@@ -6,11 +6,13 @@ import {formatDate} from '../../lib/date';
 import {useWorkspaceBrand} from '../communities/WorkspaceBrand.jsx';
 import {useState} from 'react';
 import useResource from "../../components/useResource";
+import { useLiveRevision } from "../../lib/liveData";
 import { clubDateKey, fixtureDateLabel } from "../clubs/clubPresentation";
 
 function MatchdayReminders({ refreshKey, onMatch, onFixtures }) {
   const votes = useResource("/matches/pending-votes", refreshKey).data;
-  const clubs = useResource("/clubs/home", refreshKey).data;
+  const clubRevision = useLiveRevision("clubs", "club-account");
+  const clubs = useResource("/clubs/home", clubRevision).data;
   const vote = Array.isArray(votes) ? votes[0] : null;
   const today = clubDateKey();
   const fixture = [...(clubs?.todayMatches || []), ...(clubs?.upcomingMatches || [])]
@@ -21,20 +23,6 @@ function MatchdayReminders({ refreshKey, onMatch, onFixtures }) {
     {fixture && <div className="ballers-home-reminder"><span>Your next Club fixture · {fixtureDateLabel(fixture)}</span>
       <button type="button" className="text-button" onClick={onFixtures}>View fixtures</button></div>}
   </>;
-}
-
-function RecentMatches({ matches, loading, error, onRetry, onMatch, onMatches }) {
-  return <section className="ballers-feed-section">
-    <SectionHeading title="Recent matches" action="See all matches" onAction={onMatches} />
-    {matches.length ? <ol className="ballers-feed-stack">
-      {matches.slice(0, 3).map(match => <li key={match._id}>
-        <MobileMatchTile match={match} onOpen={() => onMatch(match._id)} />
-      </li>)}
-    </ol> : <div className="ballers-feed-empty">
-      <p role={error ? "alert" : "status"}>{loading ? "Loading matches…" : error ? "Couldn’t load matches." : "No matches recorded yet."}</p>
-      {error && <button type="button" className="secondary-button" onClick={onRetry}>Retry Matchday data</button>}
-    </div>}
-  </section>;
 }
 
 export default function HomePage({
@@ -72,6 +60,51 @@ export default function HomePage({
     matches={overview?.matches ?? ((loadingMatches || archiveError) && !matches.length ? "…" : matches.length)}
     goals={overview?.goals ?? ((loadingMatches || archiveError) && !matches.length ? "…" : totalAllTimeGoals)}
     onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />;
+  const newsFeed = (
+      <section className="home-section">
+        <SectionHeading eyebrow={mobile ? undefined : `THE ${brand.monogram} DESK`} title="Latest News"
+          action={mobile && news.length > 3 ? (allNews ? "Show fewer stories" : "See all news") : undefined}
+          onAction={() => setAllNews(value => !value)} />
+
+        {newsLoading ? (
+          <div className="loading-panel">
+            Loading the football desk...
+          </div>
+        ) : news.length === 0 ? (
+          <div className="empty-state">
+            <span>📰</span>
+            <h3>No stories yet</h3>
+            <p>
+              Match reports will appear here as
+              your football archive grows.
+            </p>
+          </div>
+        ) : (
+          <div className={"news-list" + (mobile && !allNews ? " ballers-feed-stack" : "")}>
+            {news.slice(0, mobile && !allNews ? 3 : 6).map((article, index) => (
+              <article className="news-card" key={article._id}>
+                {mobile && index === 0
+                  ? <img className="ballers-news-cover" loading="lazy" decoding="async"
+                      src={article.featuredPlayer?.profileImage || "/ballers-entry.webp"} alt="" />
+                  : <div className="news-icon">{article.icon || "⚽"}</div>}
+                <div className="news-content">
+                  <span className="news-type">
+                    {article.generatedBy === "gemini"
+                      ? "THE GG DESK"
+                      : "MATCH REPORT"}
+                  </span>
+                  <h3>{article.headline}</h3>
+                  <p>{article.summary}</p>
+                  <small>{formatDate(article.createdAt)}</small>
+                  {mobile && article.match?._id && <button type="button" className="text-button"
+                    onClick={() => onMatch(article.match._id)}>View match result</button>}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+  );
   return (
     <section className="tab-content home-page">
       <section className="home-hero">
@@ -127,55 +160,11 @@ export default function HomePage({
           </div>
         )}
       </section>
+      {analytics}
       {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
-      {mobile && <RecentMatches matches={matches} loading={loadingMatches} error={archiveError}
-        onRetry={onRetryArchive} onMatch={onMatch} onMatches={onMatches} />}
-      {!mobile && analytics}
 
-      <section className="home-section">
-        <SectionHeading eyebrow={mobile ? undefined : `THE ${brand.monogram} DESK`} title="Latest News"
-          action={mobile && news.length > 3 ? (allNews ? "Show fewer stories" : "See all news") : undefined}
-          onAction={() => setAllNews(value => !value)} />
-
-        {newsLoading ? (
-          <div className="loading-panel">
-            Loading the football desk...
-          </div>
-        ) : news.length === 0 ? (
-          <div className="empty-state">
-            <span>📰</span>
-            <h3>No stories yet</h3>
-            <p>
-              Match reports will appear here as
-              your football archive grows.
-            </p>
-          </div>
-        ) : (
-          <div className={"news-list" + (mobile && !allNews ? " ballers-feed-stack" : "")}>
-            {news.slice(0, mobile && !allNews ? 3 : 6).map((article, index) => (
-              <article className="news-card" key={article._id}>
-                {mobile && index === 0
-                  ? <img className="ballers-news-cover" loading="lazy" decoding="async"
-                      src={article.featuredPlayer?.profileImage || "/ballers-entry.webp"} alt="" />
-                  : <div className="news-icon">{article.icon || "⚽"}</div>}
-                <div className="news-content">
-                  <span className="news-type">
-                    {article.generatedBy === "gemini"
-                      ? "THE GG DESK"
-                      : "MATCH REPORT"}
-                  </span>
-                  <h3>{article.headline}</h3>
-                  <p>{article.summary}</p>
-                  <small>{formatDate(article.createdAt)}</small>
-                  {mobile && article.match?._id && <button type="button" className="text-button"
-                    onClick={() => onMatch(article.match._id)}>View match result</button>}
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-      {mobile && analytics}
+      {mobile ? <MobileHighlights community={brand.name} matches={matches} loading={loadingMatches}
+        error={archiveError} onRetry={onRetryArchive} onMatch={onMatch} onMatches={onMatches} news={newsFeed} /> : newsFeed}
 
       <PlayerComparisons
         players={players}

@@ -8,7 +8,6 @@ import { Status, PlayerButton } from "./common";
 import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
 import ShareMatch from "../features/matches/ShareMatch";
-import MatchTimeline from "../features/ballers/MatchTimeline";
 import useBallersMobile from "../features/ballers/useBallersMobile";
 
 function MatchLineups({ match, onPlayer }) {
@@ -108,10 +107,9 @@ export default function MatchDetail({
           {shareEnabled && <ShareMatch match={match} />}
 
           {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
-            {["Overview", "Timeline", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
+            {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
               onClick={() => setSection(view)}>{view}</button>)}
           </div>}
-          {mobile && section === "Timeline" && <MatchTimeline match={match} onPlayer={onPlayer} />}
           {mobile && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
 
           <section className="card" hidden={mobile && section !== "Stats"}>

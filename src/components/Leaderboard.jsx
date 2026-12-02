@@ -104,13 +104,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
           <strong className="gg-rating">{rating(player.ggRating)} <small>★</small></strong>
         </article>)}
       </div> : !podium.length && <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
-      {mobile && rows.length > 0 ? <>
-        <MobileRankings rows={rows} onPlayer={onPlayer} ratingName={brand.rating} />
-        <details className="ballers-rank-stats">
-          <summary>All ranking statistics</summary>
-          {rankingTable}
-        </details>
-      </> : rankingTable}
+      {mobile && rows.length > 0 ? <MobileRankings rows={rows} onPlayer={onPlayer} ratingName={brand.rating} /> : rankingTable}
       <div className="gg-two-column">
         {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
           <section className="card" key={key}><h3>{title}</h3>

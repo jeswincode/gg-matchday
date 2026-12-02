@@ -1,24 +1,23 @@
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { useEffect, useEffectEvent } from "react";
-import CompanionPlayer from "../features/companion/CompanionPlayer";
 
 const timing = { covering: 180, covered: 130, revealing: 230 };
-const mobileTiming = { covering: 145, covered: 16, revealing: 140 };
+const ballersTiming = { covering: 145, covered: 16, revealing: 140 };
 
-export default function WorkspaceTransition({ workspace, phase, onPhaseDone, mobile }) {
+export default function WorkspaceTransition({ workspace, phase, onPhaseDone, ballers }) {
   const finish = useEffectEvent(() => onPhaseDone(phase));
-  const duration = (mobile ? mobileTiming : timing)[phase];
+  const duration = (ballers ? ballersTiming : timing)[phase];
 
   useEffect(() => {
     // The timer also runs if the browser skips an animation.
-    const timer = window.setTimeout(finish, duration + (mobile || phase === "covered" ? 0 : 80));
+    const timer = window.setTimeout(finish, duration + (ballers || phase === "covered" ? 0 : 80));
     return () => window.clearTimeout(timer);
-  }, [phase, duration, mobile]);
+  }, [phase, duration, ballers]);
 
-  if (mobile) return <div className="ballers-kick-transition" data-phase={phase} aria-hidden="true"
-    style={{ "--kick-duration": duration + "ms" }}>
-    <div className="ballers-kick-player"><CompanionPlayer action="volley" facing="right" /></div>
-    <span className="ballers-kick-ball" />
+  if (ballers) return <div className="ballers-workspace-reveal" data-phase={phase}
+    data-workspace={workspace} aria-hidden="true" style={{ "--reveal-duration": duration + "ms" }}>
+    <img src="/ballers-mark.png" alt="" />
+    <span>{workspace === "clubs" ? "Clubs" : "Matchday"}</span>
   </div>;
 
   return (

@@ -5,6 +5,8 @@ import useResource from "../../components/useResource";
 import MobileMatchTile from "../ballers/MobileMatchTile";
 import { FixtureCard, FixturePreview } from "../ballers/FixtureSchedule";
 import { clubDateKey } from "../clubs/clubPresentation";
+import { matchDateKey } from "../../lib/date";
+import { useMatchClubs } from "../ballers/useMatchClubs";
 
 function getCalendarDays(year,month){
   const firstDay=new Date(year,month-1,1).getDay();
@@ -27,27 +29,18 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
   const [calendarYear,setCalendarYear]=useState(today.getFullYear());
   const [hoveredDay,setHoveredDay]=useState(null);
   const [selectedDay,setSelectedDay]=useState(() => mobile ? null : today.getDate());
-  const [showCalendar,setShowCalendar]=useState(false);
   const [scheduleDay, setScheduleDay] = useState("");
   const {data,loading: calendarLoading,error} = useResource(
     `/stats/calendar?year=${calendarYear}&month=${calendarMonth}`,
     refreshKey,
   );
   const calendarMatches = Array.isArray(data?.matches) ? data.matches : [];
-  const fixtureResource = useResource(mobile ? "/clubs/matches" : null, refreshKey);
-  const clubResource = useResource(mobile ? "/clubs" : null, refreshKey);
+  const { revision: clubRevision, fixtures: fixtureResource, teamsFor, clubsForMatch } = useMatchClubs(mobile);
   const fixtures = fixtureResource.data;
-  const clubs = new Map((Array.isArray(clubResource.data) ? clubResource.data : []).map(club => [String(club._id), club]));
-  const teamsFor = fixture => [
-    clubs.get(String(fixture.clubAId)) || { name: fixture.clubAName },
-    clubs.get(String(fixture.clubBId)) || { name: fixture.clubBName },
-  ];
   const todayKey = clubDateKey();
   const upcoming = Array.isArray(fixtures) ? fixtures
     .filter(fixture => fixture.status === "accepted" && fixture.source !== "unbooked" && fixture.fixtureDate >= todayKey)
     .sort((a, b) => a.fixtureDate.localeCompare(b.fixtureDate)) : [];
-  const linkedFixtures = new Map((Array.isArray(fixtures) ? fixtures : [])
-    .filter(fixture => fixture.mainMatchId).map(fixture => [String(fixture.mainMatchId), fixture]));
   const week = Array.from({ length: 7 }, (_, index) => {
     const value = new Date(todayKey + "T12:00:00Z");
     value.setUTCDate(value.getUTCDate() + index);
@@ -55,14 +48,18 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
   });
   const scheduled = scheduleDay ? upcoming.filter(fixture => fixture.fixtureDate === scheduleDay) : upcoming;
   const selectedFixture = upcoming.find(fixture => String(fixture._id) === fixtureId);
-  const recordedDays = [...new Set(calendarMatches.map(match => new Date(match.date).getDate()))].sort((a, b) => a - b);
+  const calendarMonthKey = `${calendarYear}-${String(calendarMonth).padStart(2, "0")}-`;
+  const matchesByDay = new Map();
+  for (const match of calendarMatches) {
+    const key = matchDateKey(match.date);
+    if (!key.startsWith(calendarMonthKey)) continue;
+    const day = Number(key.slice(-2));
+    if (!matchesByDay.has(day)) matchesByDay.set(day, []);
+    matchesByDay.get(day).push(match);
+  }
 
   function matchesForDay(day){
-    if(!day) return [];
-    return calendarMatches.filter(match=>{
-      const value=new Date(match.date);
-      return value.getFullYear()===calendarYear&&value.getMonth()+1===calendarMonth&&value.getDate()===day;
-    });
+    return matchesByDay.get(day) ?? [];
   }
 
   function previousMonth(){
@@ -91,7 +88,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
     <section className="tab-content ballers-matches" data-view={mobile ? view.toLowerCase() : undefined}>
       <div className="page-title">
         {!mobile && <p className="eyebrow">MATCH JOURNAL</p>}
-        <h2>{mobile ? "Matches" : "Calendar"}</h2>
+        <h2>Calendar</h2>
         {!mobile && <p>Browse Matchday history day by day.</p>}
       </div>
 
@@ -113,16 +110,6 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           <div className="loading-panel">Loading calendar...</div>
         ) : error ? <p role="alert">{error}</p> : (
           <>
-            {mobile && <div className="ballers-match-dates">
-              <div className="ballers-date-strip" role="group" aria-label="Match dates">
-                <button type="button" aria-pressed={!selectedDay} onClick={() => setSelectedDay(null)}>All dates</button>
-                {recordedDays.map(day => <button type="button" key={day} aria-pressed={selectedDay === day}
-                  aria-label={`${monthName(calendarMonth)} ${day}`} onClick={() => setSelectedDay(day)}>{day}</button>)}
-              </div>
-              <button className="secondary-button" type="button" aria-expanded={showCalendar}
-                onClick={() => setShowCalendar(value => !value)}>{showCalendar ? "Hide calendar" : "Open calendar"}</button>
-            </div>}
-            {(!mobile || showCalendar) && <>
             <div className="calendar-weekdays">
               <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
             </div>
@@ -164,10 +151,19 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
                 );
               })}
             </div>
-            </>}
           </>
         )}
       </section>
+      {mobile && view === "Results" && !calendarLoading && !error && <div className="ballers-calendar-quick" data-no-tab-swipe>
+        <div className="ballers-date-strip" role="group" aria-label="Quick calendar dates">
+          <button type="button" aria-pressed={!selectedDay} onClick={() => setSelectedDay(null)}>All dates</button>
+          {getCalendarDays(calendarYear, calendarMonth).filter(Boolean).map(day => <button key={day} type="button"
+            aria-pressed={selectedDay === day} data-has-match={matchesByDay.has(day) || undefined}
+            aria-label={monthName(calendarMonth) + " " + day} onClick={() => setSelectedDay(day)}>
+            {day}
+          </button>)}
+        </div>
+      </div>}
       {mobile && view === "Schedule" && <section className="ballers-fixtures">
         <SectionHeading title="Match schedule" action="Clubs fixtures" onAction={onFixtures} />
         <div className="ballers-schedule-week" role="group" aria-label="Schedule dates">
@@ -186,7 +182,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
             {scheduled.map(fixture => <FixtureCard key={fixture._id} fixture={fixture} teams={teamsFor(fixture)}
               onOpen={() => setFixtureId(String(fixture._id))} />)}
           </div> : <p role="status">{scheduleDay ? "No Club fixtures on this date." : "No upcoming Club fixtures."}</p>}
-        {selectedFixture && <FixturePreview fixture={selectedFixture} teams={teamsFor(selectedFixture)}
+        {selectedFixture && <FixturePreview fixture={selectedFixture} teams={teamsFor(selectedFixture)} revision={clubRevision}
           onClose={() => setFixtureId(null)} onFixtures={onFixtures} onPredictions={onPredictions} />}
       </section>}
       <section hidden={mobile && view !== "Results"} className="section-block">
@@ -198,7 +194,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
         {visibleMatches.length>0?(
           <div className={mobile ? "ballers-tile-stack" : "match-list"}>
             {visibleMatches.map(match=> mobile ? (
-              <MobileMatchTile key={match._id} match={match} clubs={linkedFixtures.has(String(match._id)) ? teamsFor(linkedFixtures.get(String(match._id))) : undefined}
+              <MobileMatchTile key={match._id} match={match} clubs={clubsForMatch(match._id)}
                 onOpen={() => onOpen(match._id)}
                 onEdit={canEdit ? () => onEdit(match) : undefined}
                 onDelete={canEdit ? () => onDelete(match._id) : undefined} />

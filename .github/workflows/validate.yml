@@ -136,7 +136,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -148,14 +148,18 @@ jobs:
           npm audit fix --package-lock-only
           npm ci
       - run: npx playwright install --with-deps chromium
+        id: browser_setup
       # Each browser project starts its own isolated in-memory MongoDB fixture.
       # Running both projects in one Playwright process shares mutable Clubs,
       # matches and disputes state, so the second project sees stale fixtures.
       - name: Run desktop browser end-to-end suite
+        timeout-minutes: 15
         run: npm run test:e2e -- --project=chromium-desktop --workers=1
         env:
           CI: true
       - name: Run mobile browser end-to-end suite with fresh fixtures
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        timeout-minutes: 15
         run: npm run test:e2e -- --project=chromium-mobile --workers=1
         env:
           CI: true

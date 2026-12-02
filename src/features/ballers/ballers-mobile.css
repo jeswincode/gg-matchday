@@ -7,21 +7,6 @@
 }
 
 @media (max-width: 767px) {
-  html[data-ballers][data-theme="dark"] {
-    --signature-base: #111310;
-    --signature-surface: #21251e;
-    --signature-ink: #f2eee2;
-    --signature-muted: #b8beb0;
-    --signature-accent: #c5d69b;
-    --signature-on-accent: #161d0d;
-    --signature-secondary: #adc489;
-    --signature-edge: #666f5c;
-    --signature-wave: #313b2b;
-    --signature-selection: #333f29;
-    --signature-selection-ink: #ecf5d7;
-    --signature-selection-edge: #566846;
-    --signature-selection-mark: #c5d69b;
-  }
   html[data-ballers] {
     --ballers-paper: #eee5c9;
     --ballers-grain: radial-gradient(circle, rgb(238 229 201 / .09) .5px, transparent .75px),
@@ -351,33 +336,6 @@
   .ballers-radar-ovr small { color: var(--muted); font-size: .62rem; }
 }
 
-.ballers-kick-transition {
-  position: fixed;
-  inset: 0;
-  z-index: 190;
-  pointer-events: none;
-  overflow: hidden;
-  color: var(--signature-ink);
-  background: var(--signature-base);
-}
-.ballers-kick-transition[data-phase="covering"] { animation: ballers-kick-cover var(--kick-duration) ease-out both; }
-.ballers-kick-transition[data-phase="revealing"] { animation: ballers-kick-reveal var(--kick-duration) ease-in both; }
-.ballers-kick-player { position: absolute; left: 20%; top: 44%; width: 3.8rem; height: 4.8rem; }
-.ballers-kick-player .gg-footballer { width: 100%; height: 100%; }
-.ballers-kick-ball {
-  position: absolute;
-  left: 36%;
-  top: 52%;
-  width: .82rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #444 0 24%, #eee5c9 26% 65%, #90866a 73%);
-  animation: ballers-kick-ball 285ms ease-out both;
-}
-@keyframes ballers-kick-cover { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes ballers-kick-reveal { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
-@keyframes ballers-kick-ball { to { transform: translate(67vw, -11vh) rotate(2turn); } }
-
 @media (max-width: 767px) {
   html[data-ballers] .home-page > :is(.home-feature-card, .ballers-home-reminder) {
     margin-block-end: 1rem;
@@ -645,44 +603,6 @@
   .ballers-prediction-track span:nth-child(2) { background: #896579; }
   .ballers-prediction-track span:nth-child(3) { background: #c27f9e; }
   .ballers-final-status { color: #ff948a; text-align: center; font-family: var(--ballers-score-font); }
-  .ballers-match-timeline {
-    padding: .9rem;
-    border: 1px solid #34333f;
-    border-radius: 1rem;
-    background: #121116;
-    color: #f6f2fa;
-  }
-  .ballers-match-timeline ol { padding: 0; list-style: none; }
-  .ballers-match-timeline li {
-    display: grid;
-    grid-template-columns: 3rem 3rem minmax(0, 1fr);
-    align-items: center;
-    gap: .5rem;
-    border-top: 1px solid #302d38;
-    min-height: 2.75rem;
-  }
-  .ballers-event-minute, .ballers-event-axis { font-family: var(--ballers-score-font); }
-  .ballers-event-legend, .ballers-event-axis { display: flex; justify-content: space-between; gap: .5rem; }
-  .ballers-event-legend > :first-child, .ballers-match-timeline [data-side="A"] .ballers-event-minute { color: #7adaf1; }
-  .ballers-event-legend > :last-child, .ballers-match-timeline [data-side="B"] .ballers-event-minute { color: #f39bce; }
-  .ballers-event-chart {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    height: 6rem;
-    margin-block: .75rem .25rem;
-    background: radial-gradient(circle, #ffffff27 1px, transparent 1.5px) center / .5rem .5rem;
-  }
-  .ballers-event-chart > div { display: grid; grid-template-rows: 1fr 1fr; justify-items: center; }
-  .ballers-event-chart i {
-    align-self: end;
-    width: .5rem;
-    height: calc(var(--events) * .5rem);
-    background: radial-gradient(circle, #7adaf1 2px, transparent 3px) center / .5rem .5rem;
-  }
-  .ballers-event-chart i:last-child {
-    align-self: start;
-    background-image: radial-gradient(circle, #f39bce 2px, transparent 3px);
-  }
   .ballers-activity-card { padding: .9rem; border-radius: 1rem; border: 1px solid var(--border); background: var(--panel); }
   .ballers-activity-pitch {
     display: flex;
@@ -707,9 +627,6 @@
   .ballers-activity-pitch button[data-result="L"] { color: #ffc3a6; }
   .ballers-activity-pitch button small { font-size: .72rem; }
 }
-.ballers-event-inputs { margin-block: .5rem; }
-.ballers-event-inputs summary { cursor: pointer; color: var(--accent); }
-.ballers-event-inputs > div { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
 
 @media (max-width: 767px) {
   .ballers-schedule-week {

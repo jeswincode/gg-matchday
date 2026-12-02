@@ -12,6 +12,8 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const videoRequests = [];
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
   page.on("request", request => {
     if (request.resourceType() === "media" || new URL(request.url()).pathname === "/ggmatchdaybg.mp4") {
       videoRequests.push(request.url());
@@ -24,7 +26,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
     prediction: { clubAPercent: 55, clubBPercent: 45 },
   }] }));
   await page.route(url => url.pathname.endsWith("/clubs"), route => route.fulfill({ json: [
-    { _id: "home-test", name: "Test Home", logoUrl: "/ballers.svg" }, { _id: "away-test", name: "Test Away" },
+    { _id: "home-test", name: "Test Home", logoUrl: "/ballers-mark.png" }, { _id: "away-test", name: "Test Away" },
   ] }));
   await page.route(url => url.pathname.endsWith("/clubs/fixed-odds/fixture-test"), route => route.fulfill({ json: {
     confirmedLineups: 0, history: [0, 0], playerGroups: [],
@@ -34,35 +36,52 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
       { key: "away", name: "Test Away", market: "result", probability: .3, odds: 3 },
     ],
   } }));
-  await page.goto("/?e2eRole=editor&tab=home");
-  await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
+  const identityLoad = Promise.withResolvers();
+  await page.route(url => url.pathname.endsWith("/communities/me"), async route => {
+    await identityLoad.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await page.goto("/?e2eRole=editor&tab=home", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("status", { name: "Loading Ballers" }).locator("img"))
+      .toHaveAttribute("src", "/ballers-mark.png");
+  } finally {
+    identityLoad.resolve();
+  }
   const dock = page.getByRole("navigation", { name: "Matchday tabs" });
-  await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Record", "Players", "Rankings", "Clubs"]);
+  await expect(dock.getByRole("button")).toHaveText(["Home", "Record", "Leaderboard", "Calendar", "Players", "Clubs"]);
   const box = await dock.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
-  await expect(page.getByRole("heading", { name: "Recent matches" })).toBeVisible();
+  const highlights = page.getByRole("region", { name: "Matchday highlights" });
+  await expect(page.getByRole("region", { name: "Matchday overview" })).toBeVisible();
+  await highlights.getByRole("button", { name: "Featured match", exact: true }).click();
+  await expect(highlights.getByRole("heading", { name: "The Best Football Match" })).toBeVisible();
+  await highlights.getByRole("button", { name: "Recent matches", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Welcome to GG Matchday" })).toBeVisible();
   await expect(page.getByText("MATCHDAY MOMENT")).toBeVisible();
-  await page.locator('[data-pane="current"] .ballers-tile-open').first().click();
+  await highlights.getByRole("heading", { name: "GG Matchday", exact: true }).waitFor();
+  await highlights.locator(".ballers-highlight-page").first().locator(".ballers-tile-open").first().click();
   const match = page.getByRole("dialog");
   await expect(match.locator(".gg-match-score > b")).toBeVisible();
-  await match.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect(match.getByRole("region", { name: "Match timeline" })).toBeVisible();
+  await expect.poll(async () => Math.round((await match.boundingBox()).width)).toBe(320);
+  await expect.poll(async () => Math.round((await match.boundingBox()).height)).toBe(700);
+  await expect(match.getByRole("button", { name: "Timeline", exact: true })).toHaveCount(0);
   await match.getByRole("button", { name: "Stats", exact: true }).click();
   await expect(match.getByRole("heading", { name: "Player performances" })).toBeVisible();
   await match.getByRole("button", { name: "Lineups", exact: true }).click();
   await expect(match.getByRole("region", { name: "Recorded lineups" })).toBeVisible();
   await match.getByRole("button", { name: "Close dialog" }).click();
   await expect(dock.getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
-  await dock.getByRole("button", { name: "Matches", exact: true }).click();
-  await page.getByRole("button", { name: "Open calendar" }).click();
+  await dock.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".calendar-grid")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Quick calendar dates" })).toBeVisible();
+  await expect(page.locator(".ballers-calendar-quick")).toHaveCSS("position", "sticky");
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await page.getByRole("button", { name: /Confirmed fixture Test Home Test Away/ }).click();
   const preview = page.getByRole("dialog", { name: "Fixture preview" });
   await expect(preview.getByText("Draw", { exact: true })).toBeVisible();
-  await expect(preview.locator('img[src="/ballers.svg"]')).toBeVisible();
+  await expect(preview.locator('img[src="/ballers-mark.png"]')).toBeVisible();
   await preview.getByRole("button", { name: "Open fixed odds" }).click();
   await expect(page.getByLabel("Booked fixture")).toHaveValue("fixture-test");
   await page.getByRole("button", { name: "← Matchday" }).click();
@@ -80,11 +99,10 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.getByRole("heading", { name: "Recent match activity" })).toBeVisible();
   await page.getByRole("button", { name: "About", exact: true }).click();
   await expect(page.getByText("Preferred Foot", { exact: true })).toBeVisible();
-  await dock.getByRole("button", { name: "Rankings", exact: true }).click();
+  await dock.getByRole("button", { name: "Leaderboard", exact: true }).click();
   const rankings = page.getByRole("region", { name: "Player rankings" });
   await expect(rankings).toBeVisible();
-  await page.getByText("All ranking statistics", { exact: true }).click();
-  await expect(page.getByRole("table", { name: "Player ranking statistics" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Player ranking statistics" })).toHaveCount(0);
   await rankings.getByRole("button", { name: /E2E Player One/ }).click();
   await expect(page.getByRole("heading", { name: "How good is E2E Player One?" })).toBeVisible();
   await dock.getByRole("button", { name: "Record", exact: true }).click();
@@ -95,23 +113,18 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   const addGoal = page.getByRole("button", { name: "Add goals for E2E Player One", exact: true });
   await addGoal.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
   await addGoal.click();
-  const eventMinutes = page.getByText("Event minutes", { exact: true });
-  await eventMinutes.evaluate(summary => summary.scrollIntoView({ block: "center", behavior: "instant" }));
-  await eventMinutes.click();
-  await page.getByRole("spinbutton", { name: "E2E Player One goal 1 minute" }).fill("23");
   await page.getByRole("button", { name: "Review match" }).click();
   await expect(page.getByText("Mobile recorder test", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Save Match", exact: true }).click();
   await expect(page.getByText("Match recorded.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue to players" })).toBeVisible();
   await dock.getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: /Mobile recorder test/ }).click();
-  await match.getByRole("button", { name: "Timeline", exact: true }).click();
-  await expect(match.getByText("23′", { exact: true })).toBeVisible();
+  await highlights.getByRole("list").getByRole("button", { name: /Mobile recorder test/ }).click();
+  await expect(match.locator(".gg-match-score > b")).toContainText("1");
   await match.getByRole("button", { name: "Close dialog" }).click();
-  const kick = page.locator(".ballers-kick-transition");
+  const reveal = page.locator(".ballers-workspace-reveal");
   await Promise.all([
-    kick.waitFor({ state: "visible" }),
+    reveal.waitFor({ state: "visible" }),
     dock.getByRole("button", { name: "Clubs", exact: true }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Club Hub", exact: true })).toBeVisible();
@@ -122,6 +135,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "← Matchday" }).click();
   await expect(dock.getByRole("button", { name: "Clubs", exact: true })).toBeVisible();
-  await expect(kick).toHaveCount(0);
+  await expect(reveal).toHaveCount(0);
   expect(videoRequests).toEqual([]);
+  expect(pageErrors).toEqual([]);
 });

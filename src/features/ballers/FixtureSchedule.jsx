@@ -26,8 +26,8 @@ export function FixtureCard({ fixture, teams, onOpen }) {
   </button>;
 }
 
-export function FixturePreview({ fixture, teams, onClose, onFixtures, onPredictions }) {
-  const market = useResource(onPredictions ? "/clubs/fixed-odds/" + fixture._id : null);
+export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, onPredictions }) {
+  const market = useResource(onPredictions ? "/clubs/fixed-odds/" + fixture._id : null, revision);
   const result = market.data?.selections?.filter(selection => selection.market === "result") || [];
   const { clubAPercent, clubBPercent } = fixture.prediction || {};
   const fallback = [clubAPercent, clubBPercent].every(Number.isFinite)

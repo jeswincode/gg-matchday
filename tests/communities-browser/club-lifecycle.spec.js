@@ -66,15 +66,28 @@ test("clubs form, book and settle an official Matchday result inside their commu
   const fixture = await call("POST", clubs + "/matches", home.captain, {
     clubAId: home.club._id, clubBId: away.club._id, fixtureDate: day(2),
   }, 201);
+  const mobile = info.project.name === "chromium-mobile";
+  if (mobile) {
+    const live = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/workspaces/${id}/live/profile-updates` && response.ok());
+    await page.goto("/?" + new URLSearchParams({ community: id, tab: "calendar",
+      e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
+    await page.getByRole("button", { name: "Schedule", exact: true }).click();
+    await expect(page.getByText("No upcoming Club fixtures.")).toBeVisible();
+    await live;
+  }
   const accepted = await call("POST", clubs + "/matches/" + fixture._id + "/respond", away.captain, { accept: true });
   expect(accepted.status).toBe("accepted");
+  if (mobile) {
+    const card = page.getByRole("button", { name: new RegExp(`Confirmed fixture ${home.club.name} ${away.club.name}`) });
+    await expect(card).toBeVisible();
+  }
 
   const date = day(-1);
   await call("POST", origin + "/__fixtures/communities/" + id + "/played-fixture", owner, { fixtureId: fixture._id, date }, 204);
-  if (info.project.name === "chromium-mobile") {
+  if (mobile) {
     await page.goto("/?" + new URLSearchParams({ community: id, view: "clubs", tab: "matches",
       e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
-    await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
     await page.getByText("Record a booked fixture", { exact: true }).click();
     await page.getByRole("button", { name: `${home.club.name} v ${away.club.name} · ${date}`, exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Match name" })).toHaveValue(`Clubs · ${home.club.name} vs ${away.club.name}`);

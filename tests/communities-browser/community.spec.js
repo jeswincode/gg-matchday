@@ -19,7 +19,6 @@ async function signIn(page, headers, extra = {}, hash = "") {
     e2ePlayerId: headers["X-E2E-Test-Player-Id"],
     ...extra,
   }) + hash);
-  await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
 }
 
 async function setupPlayer(page, expectedName, id) {
@@ -31,16 +30,14 @@ async function setupPlayer(page, expectedName, id) {
 }
 
 
-test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }, info) => {
-  const mobile = info.project.name === "chromium-mobile";
-  const rankings = mobile ? "Rankings" : "Leaderboard";
-  const homeHeading = mobile ? "Recent matches" : "Welcome to GG Matchday";
+test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }) => {
+  const rankings = "Leaderboard";
+  const homeHeading = "Welcome to GG Matchday";
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
   await expect(page).toHaveTitle("Ballers · Football communities");
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers.svg");
-  await page.getByRole("button", { name: "PRESS TO CONTINUE" }).click();
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers-mark.png");
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
   await expect(page.locator(".ballers-entry-backdrop")).toBeVisible();
   await page.getByRole("button", { name: "Explore GG Matchday as a guest" }).click();
@@ -200,7 +197,7 @@ test("private communities use shared football workflows and isolate access and d
 
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  const matchesTab = mobile ? "Matches" : "Calendar";
+  const matchesTab = "Calendar";
   await tabs.getByRole("button", { name: matchesTab }).click();
   await expect(page.getByRole("heading", { name: matchesTab, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clubs", exact: true }).click();

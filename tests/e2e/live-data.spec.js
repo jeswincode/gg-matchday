@@ -31,7 +31,7 @@ test("open calendar and leaderboard follow a saved match and recover after recon
       calendar.locator(".bottom-nav").getByRole("button", { name: /Calendar/ }).click(),
     ]);
     await expect(calendar.locator(".calendar-day.selected-day")).toBeVisible();
-    const row = page.getByRole("table", { name: "Player rankings" }).getByRole("row").filter({ hasText: "E2E Player One" });
+    const row = page.getByRole("table", { name: "Player ranking statistics" }).getByRole("row").filter({ hasText: "E2E Player One" });
     const played = row.getByText(/\d+\/5 matches/);
     await expect(played).toBeVisible();
     const before = Number((await played.textContent()).split("/")[0]);
@@ -71,6 +71,51 @@ test("open calendar and leaderboard follow a saved match and recover after recon
     }
   } finally {
     await calendar.close();
+  }
+});
+
+test("the Calendar and match editor preserve the recorded day across time zones", async ({ browser, request }, testInfo) => {
+  const { viewport, isMobile, hasTouch, deviceScaleFactor } = testInfo.project.use;
+  const editor = auth("editor", playerOne);
+  const date = "2025-12-31";
+  const name = "Timezone boundary fixture";
+  const saved = await request.post(api + "/matches", { headers: editor, data: {
+    date, name, teamA: { label: "Home", score: 0 }, teamB: { label: "Away", score: 0 },
+    participants: [
+      { player: playerOne, team: "A", performanceCodes: [] },
+      { player: playerTwo, team: "B", performanceCodes: [] },
+    ],
+    events: [],
+  } });
+  expect(saved.status(), await saved.text()).toBe(201);
+  const { match } = await saved.json();
+  const page = await browser.newPage({ baseURL: testInfo.project.use.baseURL, viewport, isMobile, hasTouch,
+    deviceScaleFactor, timezoneId: "Pacific/Auckland" });
+  try {
+    await page.clock.setFixedTime(new Date("2025-12-31T12:30:00Z"));
+    await enter(page, "editor", playerOne);
+    const dock = page.getByRole("navigation", { name: "Matchday tabs" });
+    await dock.locator('button[data-primary-tab="calendar"]').click();
+    await expect(page.getByRole("heading", { name: "January 2026" })).toBeVisible();
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.locator(".calendar-day").filter({ hasText: /^31$/ }).click();
+    const card = page.locator(".match-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(card.locator(".match-date")).toHaveText(await page.evaluate(() =>
+      new Date("2025-12-31T12:00:00Z").toLocaleDateString(undefined, {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      }),
+    ));
+    await card.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByLabel("Date", { exact: true })).toHaveValue(date);
+    await page.getByLabel("Match name").fill(name + " edited");
+    await page.getByRole("button", { name: "Update Match" }).click();
+    await expect(page.getByText("Match updated.")).toBeVisible();
+    const updated = await request.get(api + "/matches/" + match._id, { headers: editor });
+    expect(updated.ok()).toBe(true);
+    expect((await updated.json()).match.date).toBe(match.date);
+  } finally {
+    await page.close();
+    await request.delete(api + "/matches/" + match._id, { headers: editor });
   }
 });
 

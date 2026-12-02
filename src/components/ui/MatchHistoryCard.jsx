@@ -1,4 +1,4 @@
-import {formatDate} from "../../lib/date";
+import {date as formatMatchDate} from "../../lib/format";
 
 export default function MatchHistoryCard({match,canEdit,onEdit,onDelete,onOpen}){
   const scorers=team=>{
@@ -10,5 +10,5 @@ export default function MatchHistoryCard({match,canEdit,onEdit,onDelete,onOpen})
     }
     return [...counts].map(([name,n])=>`${name}(${n})`).join(', ')||'—';
   };
-  return <article className="match-card"><button className="gg-match-open" onClick={onOpen}><div className="match-main"><div><p className="match-date">{formatDate(match.date)}</p><h3>{match.name}</h3></div><div className="match-score"><strong>{match.teamA.score}–{match.teamB.score}</strong><span>{match.teamA.score===match.teamB.score?'DRAW':'FINAL'}</span></div></div><div className="v14-history-summary"><div className="v14-history-team"><strong>{match.teamA.label}</strong><div className="v14-history-scorers">{scorers('A')}</div></div><div className="v14-history-team v14-history-team-b"><strong>{match.teamB.label}</strong><div className="v14-history-scorers">{scorers('B')}</div></div></div><small className="muted">View match details →</small></button>{canEdit&&<div className="match-actions"><button className="secondary-button" onClick={onEdit}>Edit</button><button className="danger-button" onClick={onDelete}>Delete</button></div>}</article>;
+  return <article className="match-card"><button className="gg-match-open" onClick={onOpen}><div className="match-main"><div><p className="match-date">{formatMatchDate(match.date)}</p><h3>{match.name}</h3></div><div className="match-score"><strong>{match.teamA.score}–{match.teamB.score}</strong><span>{match.teamA.score===match.teamB.score?'DRAW':'FINAL'}</span></div></div><div className="v14-history-summary"><div className="v14-history-team"><strong>{match.teamA.label}</strong><div className="v14-history-scorers">{scorers('A')}</div></div><div className="v14-history-team v14-history-team-b"><strong>{match.teamB.label}</strong><div className="v14-history-scorers">{scorers('B')}</div></div></div><small className="muted">View match details →</small></button>{canEdit&&<div className="match-actions"><button className="secondary-button" onClick={onEdit}>Edit</button><button className="danger-button" onClick={onDelete}>Delete</button></div>}</article>;
 }
