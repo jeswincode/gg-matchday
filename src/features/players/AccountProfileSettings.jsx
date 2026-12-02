@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import CompanionSettings from "../companion/CompanionSettings";
 import Modal from "../../components/Modal";
 import FootballIdentity from "../communities/FootballIdentity";
+import useBallersMobile from "../ballers/useBallersMobile";
 import "./account-settings.css";
 
 const signInMethods = { "google.com": "Google", "apple.com": "Apple", password: "Email" };
@@ -48,6 +49,7 @@ export default function AccountProfileSettings({
   account, role, linked, theme, onTheme, onOpenPlayer, onEditPlayer, identity, onProfileSaved,
   canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave,
 }) {
+  const mobile = useBallersMobile();
   const id = useId();
   const [section, setSection] = useState("account");
   const name = identity?.profile.displayName || account?.displayName || "Player";
@@ -74,7 +76,7 @@ export default function AccountProfileSettings({
       <p className="muted">Choose how ballers looks on this device.</p>
       <div className="gg-theme" role="group" aria-label="Account appearance">
         <button type="button" aria-pressed={theme === "dark"} onClick={() => onTheme("dark")}>Dark</button>
-        <button type="button" aria-pressed={theme === "golden"} onClick={() => onTheme("golden")}>{identity ? "Light" : "Gold"}</button>
+        <button type="button" aria-pressed={theme === "golden"} onClick={() => onTheme("golden")}>{mobile ? "Light" : "Gold"}</button>
       </div>
     </> },
     onCompanionSave && { id: "companion", label: "Companion", content:

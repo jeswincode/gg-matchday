@@ -21,10 +21,10 @@ function monthName(month){
   return new Date(2026,month-1,1).toLocaleString(undefined,{month:"long"});
 }
 
-export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,ballers,onFixtures,onPredictions}){
+export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onPredictions}){
   const today=new Date();
   const todayKey = clubDateKey();
-  const [todayYear, todayMonth, todayDay] = ballers ? todayKey.split("-").map(Number)
+  const [todayYear, todayMonth, todayDay] = mobile ? todayKey.split("-").map(Number)
     : [today.getFullYear(), today.getMonth() + 1, today.getDate()];
   const [fixtureId, setFixtureId] = useState(null);
   const [calendarMonth,setCalendarMonth]=useState(todayMonth);
@@ -48,7 +48,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
     refreshKey,
   );
   const calendarMatches = Array.isArray(data?.matches) ? data.matches : [];
-  const { revision: clubRevision, fixtures: fixtureResource, teamsFor, clubsForMatch } = useMatchClubs(ballers);
+  const { revision: clubRevision, fixtures: fixtureResource, teamsFor, clubsForMatch } = useMatchClubs(mobile);
   const fixtures = fixtureResource.data;
   const upcoming = Array.isArray(fixtures) ? fixtures
     .filter(fixture => fixture.status === "accepted" && fixture.source !== "unbooked" && fixture.fixtureDate >= todayKey)
@@ -99,7 +99,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
     }
   }
 
-  const visibleMatches = future && ballers ? [] : ballers && !selectedDay ? calendarMatches : matchesForDay(selectedDay);
+  const visibleMatches = future && mobile ? [] : mobile && !selectedDay ? calendarMatches : matchesForDay(selectedDay);
 
   return (
     <section className="tab-content ballers-matches">
@@ -186,7 +186,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           </button>)}
         </div>
       </div>}
-      {ballers && (future || scheduled.length > 0) && <section className="ballers-fixtures">
+      {mobile && (future || scheduled.length > 0) && <section className="ballers-fixtures">
         <SectionHeading title="Upcoming matches" action="Clubs fixtures" onAction={onFixtures} />
         {fixtureResource.loading ? <p role="status">Loading fixtures…</p> :
           fixtureResource.error ? <p role="alert">{fixtureResource.error}</p> :
@@ -197,10 +197,10 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
         {selectedFixture && <FixturePreview fixture={selectedFixture} teams={teamsFor(selectedFixture)} revision={clubRevision}
           onClose={() => setFixtureId(null)} onFixtures={onFixtures} onPredictions={onPredictions} />}
       </section>}
-      <section hidden={ballers && (future || (scheduled.length > 0 && !visibleMatches.length))} className="section-block">
+      <section hidden={mobile && (future || (scheduled.length > 0 && !visibleMatches.length))} className="section-block">
         <SectionHeading
           eyebrow={mobile ? undefined : "DAY DETAILS"}
-          title={selectedDay ? `${monthName(calendarMonth)} ${selectedDay}` : ballers ? "Results" : "Select a date"}
+          title={selectedDay ? `${monthName(calendarMonth)} ${selectedDay}` : mobile ? "Results" : "Select a date"}
         />
 
         {visibleMatches.length>0?(

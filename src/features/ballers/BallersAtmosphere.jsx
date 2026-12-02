@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
+import useBallersMobile from "./useBallersMobile";
 
 export default function BallersAtmosphere() {
+  const mobile = useBallersMobile();
   const surface = useRef(null);
 
   useEffect(() => {
+    if (!mobile) return;
     const layer = surface.current;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let x = 0, y = 0, frame = 0, elapsed = 0, companion = null, lastCompanion = null;
@@ -43,7 +46,7 @@ export default function BallersAtmosphere() {
       document.removeEventListener("visibilitychange", sync);
       motion.removeEventListener("change", sync);
     };
-  }, []);
+  }, [mobile]);
 
-  return <div className="ballers-atmosphere" aria-hidden="true"><div ref={surface} /></div>;
+  return mobile ? <div className="ballers-atmosphere" aria-hidden="true"><div ref={surface} /></div> : null;
 }

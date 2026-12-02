@@ -228,10 +228,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     const section = productMode === "clubs" ? "Clubs"
       : modal === "chat" ? "Messages"
         : modal === "account" ? "Account settings"
-          : activeTab === TABS.LEADERBOARD ? "Rankings" : tabTitle[activeTab];
+          : ballersMobile && activeTab === TABS.LEADERBOARD ? "Rankings" : tabTitle[activeTab];
     setBallersTitle(section);
     return () => setBallersTitle();
-  }, [activeTab, ballersWorkspace, modal, productMode]);
+  }, [activeTab, ballersMobile, ballersWorkspace, modal, productMode]);
 
   function switchProductMode(nextMode, destination, adminEntry = false) {
     if (nextMode === productMode || pendingWorkspace.current) return;
@@ -650,8 +650,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const liveActive = !fullscreenPromptOpen && (activeExperience === "app" || productMode === "clubs");
   const accountId = isSignedIn ? backendUser?.id : null;
   const matchdayActive = liveActive && productMode === "matchday";
-  const backgroundActive = !ballersWorkspace && productMode === "matchday" && (activeExperience === "startup" || matchdayActive);
-  const showHighlights = ballersWorkspace && highlightsOpen && matchdayActive && activeTab === TABS.HOME && !authLoading && !modal;
+  const backgroundActive = !ballersMobile && productMode === "matchday" && (activeExperience === "startup" || matchdayActive);
+  const showHighlights = ballersMobile && highlightsOpen && matchdayActive && activeTab === TABS.HOME && !authLoading && !modal;
   const primaryTabsActive = matchdayActive && activeTab !== TABS.ADMIN;
 
   useEffect(() => {
@@ -2177,7 +2177,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     </main>;
   } else if (productMode === "clubs") {
     workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")} onCommunities={onCommunities}
-      transitioning={ballersWorkspace && Boolean(modeTransition)}
+      transitioning={ballersMobile && Boolean(modeTransition)}
       onCommunitySettings={onCommunitySettings} authUser={backendUser} isAdmin={isAdmin}
       onRecordFixture={ballersMobile && isEditor ? fixture => {
         resetMatchForm();
@@ -2193,7 +2193,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     workspaceContent = <WelcomeScreen onEnter={() => setExperience("app")} />;
   } else workspaceContent = (
     <main className={"app" + (activeTab === TABS.ADMIN ? " app--admin" : " app--matchday")}
-      data-ballers-tab={ballersMobile ? activeTab : undefined} inert={showHighlights || (ballersWorkspace && Boolean(modeTransition)) || undefined}
+      data-ballers-tab={ballersMobile ? activeTab : undefined} inert={showHighlights || (ballersMobile && Boolean(modeTransition)) || undefined}
       data-page-swipes={activeTab === TABS.ADMIN ? undefined : ""} data-companion-world>
       <NotificationIndicator accountId={accountId} />
 
@@ -2213,7 +2213,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           <span />
           LIVE
         </div>
-        <div className="gg-header-actions">{onCommunities && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}{!ballersWorkspace && <button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button>}<div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden',ballersWorkspace ? 'Light' : 'Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
+        <div className="gg-header-actions">{onCommunities && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}{!ballersMobile && <button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button>}<div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden',ballersMobile ? 'Light' : 'Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
       </header>
 
       {/* ACCOUNT */}
@@ -2371,8 +2371,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           HOME
       ===================================================== */}
 
-      {activeTab !== TABS.ADMIN && <SwipePager id="matchday-pager" tabs={ballersWorkspace ? BALLERS_TAB_ORDER : TAB_ORDER} active={activeTab} onNavigate={navigateMatchdayTab}
-        immersive={ballersWorkspace} onMotionChange={pauseBackgroundForSwipe}
+      {activeTab !== TABS.ADMIN && <SwipePager id="matchday-pager" tabs={ballersMobile ? BALLERS_TAB_ORDER : TAB_ORDER} active={activeTab} onNavigate={navigateMatchdayTab}
+        immersive={ballersMobile} onMotionChange={pauseBackgroundForSwipe}
         renderPane={pane => <>
       {pane === TABS.HOME && (
         <HomePage
@@ -2380,7 +2380,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           latestTopScorer={latestTopScorer}
           mobile={ballersMobile}
           onMatch={openMatchDetail}
-          onHighlights={ballersWorkspace ? () => { setHighlightView(0); setHighlightsOpen(true); } : undefined}
+          onHighlights={ballersMobile ? () => { setHighlightView(0); setHighlightsOpen(true); } : undefined}
           onFixtures={() => switchProductMode("clubs", "matches")}
           linked={Boolean(linkedPlayerId)}
           refreshKey={refreshKey}
@@ -2464,7 +2464,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             {matches.map(match => ballersMobile ? <MobileMatchTile key={match._id} match={match} clubs={clubsForMatch(match._id)}
               onOpen={() => openMatchDetail(match._id)} onEdit={isEditor ? () => startEditingMatch(match) : undefined}
               onDelete={isEditor ? () => deleteMatch(match._id) : undefined} /> : <MatchHistoryCard key={match._id} match={match} canEdit={isEditor}
-              onOpen={() => (ballersWorkspace ? openMatchDetail : showMatch)(match._id)}
+              onOpen={() => showMatch(match._id)}
               onEdit={() => startEditingMatch(match)} onDelete={() => deleteMatch(match._id)} />)}
           </div> : loadingMatches ? <div className="loading-panel">Loading matches…</div> :
             !archiveError && <div className="empty-state">No matches recorded yet.</div>}
@@ -2485,7 +2485,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       ===================================================== */}
 
       {pane === TABS.LEADERBOARD && <LeaderboardView onPlayer={showPlayer} onAwards={()=>setModal('awards')}
-        onHallOfFame={() => setModal("hall")} mobile={ballersMobile} ballers={ballersWorkspace}
+        onHallOfFame={() => setModal("hall")} mobile={ballersMobile}
         onHome={() => navigateMatchdayTab(TABS.HOME)} ownPlayer={linkedPlayerId}
         onProfile={authUser ? () => setModal("account") : onGuestSignIn} refreshKey={refreshKey}/>}
 
@@ -2496,7 +2496,6 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {pane === TABS.CALENDAR && (
         <Calendar
           mobile={ballersMobile}
-          ballers={ballersWorkspace}
           canEdit={isEditor}
           onOpen={showMatch}
           onEdit={startEditingMatch}
@@ -2524,7 +2523,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               players={players}
               leaderboard={leaderboard}
               loadingPlayers={loadingPlayers}
-              isEditor={isEditor && !ballersWorkspace}
+              isEditor={isEditor && !ballersMobile}
               onProfile={authUser ? () => setModal("account") : onGuestSignIn}
               newPlayerName={newPlayerName}
               setNewPlayerName={setNewPlayerName}
@@ -2607,7 +2606,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       {activeTab !== TABS.ADMIN && <nav ref={dock} className="bottom-nav" aria-label="Matchday tabs" {...dockDrag}>
 
-        {ballersWorkspace ? BALLERS_TAB_ORDER.map(tab => {
+        {ballersMobile ? BALLERS_TAB_ORDER.map(tab => {
           const { icon, label } = MOBILE_NAV[tab];
           return <NavButton key={tab} active={activeTab === tab} icon={<BallersIcon name={icon} />}
             label={label} tabKey={tab} onClick={() => navigateMatchdayTab(tab)} />;
@@ -2674,7 +2673,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
         </>}
 
-        {ballersWorkspace && <NavButton icon={<BallersIcon name="clubs" />} label="Clubs"
+        {ballersMobile && <NavButton icon={<BallersIcon name="clubs" />} label="Clubs"
           onClick={() => switchProductMode("clubs")} />}
       </nav>}
 

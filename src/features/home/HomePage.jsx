@@ -54,8 +54,9 @@ export default function HomePage({
 }) {
   const brand = useWorkspaceBrand();
   const [allNews, setAllNews] = useState(false);
-  const leader = leaderboard.find(player => player.rank === 1 && player.ggRating != null);
-  const analytics = <HomeAnalyticsHub
+  const leader = mobile ? leaderboard.find(player => player.rank === 1 && player.ggRating != null) : leaderboard[0];
+  const Score = mobile ? "button" : "div";
+  const analytics = <HomeAnalyticsHub mobile={mobile}
     players={!players.length && (loadingPlayers || playersError) ? "…" : players.length}
     matches={overview?.matches ?? ((loadingMatches || archiveError) && !matches.length ? "…" : matches.length)}
     goals={overview?.goals ?? ((loadingMatches || archiveError) && !matches.length ? "…" : totalAllTimeGoals)}
@@ -90,7 +91,7 @@ export default function HomePage({
                 <div className="news-content">
                   <span className="news-type">
                     {article.generatedBy === "gemini"
-                      ? `THE ${brand.monogram} DESK`
+                      ? `THE ${mobile ? brand.monogram : "GG"} DESK`
                       : "MATCH REPORT"}
                   </span>
                   <h3>{article.headline}</h3>
@@ -147,7 +148,8 @@ export default function HomePage({
         </button>}
 
         {latestMatch && (
-          <button type="button" className="feature-score ballers-home-score" onClick={() => onMatch(latestMatch._id)} aria-label="Open latest match">
+          <Score className={mobile ? "feature-score ballers-home-score" : "feature-score"}
+            {...(mobile ? { type: "button", onClick: () => onMatch(latestMatch._id), "aria-label": "Open latest match" } : {})}>
             <div>
               <span>{latestMatch.teamA?.label}</span>
               <strong>{latestMatch.teamA?.score}</strong>
@@ -157,7 +159,7 @@ export default function HomePage({
               <span>{latestMatch.teamB?.label}</span>
               <strong>{latestMatch.teamB?.score}</strong>
             </div>
-          </button>
+          </Score>
         )}
         {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
       </section>
@@ -173,7 +175,7 @@ export default function HomePage({
       {(leader || onHighlights) && (
         <section className="home-section">
           <SectionHeading
-            eyebrow={`${brand.monogram} RANKINGS`}
+            eyebrow={`${mobile ? brand.monogram : "GG"} RANKINGS`}
             title="Current Leader"
             action={onHighlights ? "Rankings" : "Leaderboard"}
             onAction={onLeaderboard}

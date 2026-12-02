@@ -74,7 +74,7 @@ function GoalLeaders({ onClose, onPlayer }) {
   );
 }
 
-export default function HomeAnalyticsHub({ players, matches, goals, onPlayers, onRecord, onPlayer }) {
+export default function HomeAnalyticsHub({ mobile, players, matches, goals, onPlayers, onRecord, onPlayer }) {
   const brand = useWorkspaceBrand();
   const [panel, setPanel] = useState(null);
   const revision = useLiveRevision("matchday");
@@ -94,7 +94,7 @@ export default function HomeAnalyticsHub({ players, matches, goals, onPlayers, o
         onPlayer(id);
       }} />}
       {panel === "seasons" && (
-        <Modal title={`${brand.founding ? "GG" : brand.name} Seasons`} onClose={() => setPanel(null)}>
+        <Modal title={`${(!mobile || brand.founding) ? "GG" : brand.name} Seasons`} onClose={() => setPanel(null)}>
           {loading || error || !seasons.length ? (
             <Status loading={loading} error={error} empty="No seasons recorded yet." />
           ) : (

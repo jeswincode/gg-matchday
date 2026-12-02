@@ -41,7 +41,7 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
   </section>;
 }
 
-export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, ballers, onHome, onProfile, ownPlayer, refreshKey }) {
+export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, onHome, onProfile, ownPlayer, refreshKey }) {
   const brand = useWorkspaceBrand();
   const [period, setPeriod] = useState("all");
   const [position, setPosition] = useState("");
@@ -114,7 +114,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
       <h2 key={sectionTitle}>{sectionTitle}</h2>
     </header> : <div className="page-title">
       {!mobile && <p className="eyebrow">{brand.monogram} RANKINGS</p>}
-      <h2>{ballers ? "Rankings" : "Leaderboard"}</h2>
+      <h2>Leaderboard</h2>
       {!mobile && <p>Performance. Contribution. Results.</p>}
     </div>}
     {mobile && topPlayer && <div className="ballers-ranking-summary">
@@ -162,7 +162,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
         <small>Finalized after the period ends.</small>
       </section>)}</div>
     <section className="card gg-awards-entry">
-      <div><p className="eyebrow">AWARDS</p><h3>The {brand.monogram} honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
+      <div><p className="eyebrow">AWARDS</p><h3>The {mobile ? brand.monogram : "GG"} honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
       <button className="secondary-button" onClick={onAwards}>View Awards →</button>
       {mobile && <button className="secondary-button" onClick={onHallOfFame}>Hall of Fame</button>}
     </section>
