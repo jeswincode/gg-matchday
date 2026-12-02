@@ -10,24 +10,25 @@ function isHorizontalScroller(target, root) {
   return false;
 }
 
-export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id }) {
+export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false }) {
   const surface = useRef(null);
   const swipeArrival = useRef(null);
   const readTabs = useEffectEvent(() => tabs);
   const navigate = useEffectEvent(tab => onNavigate(tab));
   const reportMotion = useEffectEvent(moving => onMotionChange?.(moving));
   const activeIndex = tabs.indexOf(active);
-  useTabScroll(id, active);
+  useTabScroll(immersive ? undefined : id, active);
 
   useLayoutEffect(() => {
     const arrivedBySwipe = swipeArrival.current === active;
     swipeArrival.current = null;
-    if (arrivedBySwipe) return;
+    if (immersive) window.scrollTo({ top: 0, behavior: "instant" });
+    else if (arrivedBySwipe) return;
     const pane = surface.current.querySelector(':scope > [data-pane="current"]');
     if (!pane) return;
     pane.dataset.signaturePageEnter = "";
     return () => { delete pane.dataset.signaturePageEnter; };
-  }, [active]);
+  }, [active, immersive]);
 
   useEffect(() => {
     const pager = surface.current;
@@ -62,6 +63,10 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
       movingNeighbor = neighbor;
       const activeDirection = direction === 1 ? "next" : "previous";
       if (pager.dataset.swiping !== activeDirection) pager.dataset.swiping = activeDirection;
+      if (immersive) {
+        movingPane.style.transform = `translate3d(${offset * .09}px, 0, 0)`;
+        return;
+      }
       movingPane.style.transform = `translate3d(${offset}px, 0, 0)`;
       if (movingNeighbor) {
         if (!current.destinationScroll.has(neighbor)) {
@@ -155,7 +160,7 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
       completeSettle = () => {
         clearMotion();
         if (next === undefined || activePane() !== current.pane) return;
-        saveTabScroll(pager.id, current.pane.dataset.tab);
+        if (!immersive) saveTabScroll(pager.id, current.pane.dataset.tab);
         swipeArrival.current = next;
         flushSync(() => navigate(next));
       };
@@ -201,10 +206,10 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
       area.removeEventListener("click", captureClick, true);
       pager.removeEventListener("transitionend", finishTransition);
     };
-  }, []);
+  }, [immersive]);
 
   return (
-    <div id={id} ref={surface} className="swipe-pager">
+    <div id={id} ref={surface} className="swipe-pager" data-immersive={immersive || undefined}>
       {tabs.map((tab, index) => (
         <div className="swipe-pane" key={tab} data-tab={tab} data-pane={index === activeIndex ? "current" :
           index === activeIndex + 1 ? "next" : index === activeIndex - 1 ? "previous" : "parked"}

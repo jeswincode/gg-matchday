@@ -56,7 +56,7 @@ function CommunityHeader({ title, theme, setTheme, actions }) {
     <div className="community-actions">
       <div className="gg-theme" role="group" aria-label="Theme">
         <button type="button" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>Dark</button>
-        <button type="button" aria-pressed={theme === "golden"} onClick={() => setTheme("golden")}>Gold</button>
+        <button type="button" aria-pressed={theme === "golden"} onClick={() => setTheme("golden")}>Light</button>
       </div>
       {actions}
     </div>
@@ -74,6 +74,7 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady }) {
   const [invitation] = useState(visibleInvite);
   const [initialId, setInitialId] = useState(requestedWorkspace);
   const selectionVersion = useRef(0);
+  const choseInitialWorkspace = useRef(false);
   const refresh = () => setRevision(value => value + 1);
 
   useEffect(() => {
@@ -91,9 +92,17 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady }) {
         setIdentity(me);
         setCommunities(memberships);
         setError("");
+        const boot = !choseInitialWorkspace.current && Boolean(me.profile.username && me.profile.displayName);
+        if (boot) choseInitialWorkspace.current = true;
+        const defaultId = boot && !requestId && !invitation && !initialId && memberships.length === 1 ? memberships[0].id : null;
+        if (defaultId && selectionVersion.current === version) {
+          const url = new URL(window.location.href);
+          url.searchParams.set("community", defaultId);
+          window.history.replaceState(null, "", url);
+        }
         setSelected(current => {
           if (selectionVersion.current !== version) return current;
-          const active = current?.id || (initialId === "founding" ? me.foundingCommunityId : initialId);
+          const active = current?.id || (initialId === "founding" ? me.foundingCommunityId : initialId) || defaultId;
           return memberships.find(community => community.id === active) || null;
         });
       } catch (failure) {
@@ -107,7 +116,7 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady }) {
     const timer = window.setInterval(check, 20_000);
     window.addEventListener("focus", check);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", check); };
-  }, [revision, initialId]);
+  }, [revision, initialId, requestId, invitation]);
 
   useEffect(() => {
     function restore() {
@@ -131,6 +140,7 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady }) {
   }, [panel, selected]);
 
   function select(community) {
+    choseInitialWorkspace.current = true;
     selectionVersion.current += 1;
     invalidateResources();
     const url = new URL(window.location.href);
@@ -150,11 +160,14 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady }) {
   }
 
   useEffect(() => {
-    if (identity || error) onReady();
-  }, [identity, error, onReady]);
+    if (!selected && (identity || error)) onReady();
+  }, [selected, identity, error, onReady]);
 
   if (!identity && !error) return null;
-  const saveProfile = profile => setIdentity(current => ({ ...current, profile }));
+  const saveProfile = profile => {
+    setIdentity(current => ({ ...current, profile }));
+    if (!choseInitialWorkspace.current) refresh();
+  };
   if (identity && (!identity.profile.username || !identity.profile.displayName)) return <PlatformEntry title="Set up your player profile" onClose={logout} closeLabel="Sign out">
     <FootballIdentity identity={identity} onSaved={saveProfile} setup />
   </PlatformEntry>;
@@ -167,7 +180,7 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady }) {
     return <ActiveWorkspace brand={brand} community={selected}>
         <Matchday key={selected.id} onCommunities={() => select(null)} onSignOut={logout}
           onCommunitySettings={canManage ? () => setPanel("membership") : null}
-          identity={identity} onProfileSaved={saveProfile} />
+          identity={identity} onProfileSaved={saveProfile} onWorkspaceReady={onReady} />
       {panel === "membership" && <Modal title="Community settings" onClose={() => setPanel(null)}>
         <CommunityAccess community={selected} />
         {!brand.founding && <PreviousSubmissions communityId={selected.id} />}
@@ -251,6 +264,15 @@ export default function CommunityPortal({ Matchday }) {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("gg-theme", theme); } catch { /* Session-only preference. */ }
   }, [theme]);
+
+  useEffect(() => {
+    if (!document.fullscreenEnabled) return;
+    function fullscreen() {
+      if (!document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    }
+    window.addEventListener("click", fullscreen, { once: true });
+    return () => window.removeEventListener("click", fullscreen);
+  }, []);
 
   async function login() {
     setBusy(true);

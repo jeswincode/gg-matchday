@@ -1,4 +1,3 @@
-import MobileHighlights from "./MobileHighlights";
 import PlayerComparisons from '../../components/PlayerComparisons';
 import HomeAnalyticsHub from '../../components/HomeAnalyticsHub';
 import SectionHeading from '../../components/ui/SectionHeading';
@@ -48,7 +47,7 @@ export default function HomePage({
   onOpenPlayer,
   mobile,
   onMatch,
-  onMatches,
+  onHighlights,
   onFixtures,
   linked,
   refreshKey,
@@ -147,7 +146,7 @@ export default function HomePage({
         </button>}
 
         {latestMatch && (
-          <div className="feature-score">
+          <button type="button" className="feature-score ballers-home-score" onClick={() => onMatch(latestMatch._id)} aria-label="Open latest match">
             <div>
               <span>{latestMatch.teamA?.label}</span>
               <strong>{latestMatch.teamA?.score}</strong>
@@ -157,14 +156,12 @@ export default function HomePage({
               <span>{latestMatch.teamB?.label}</span>
               <strong>{latestMatch.teamB?.score}</strong>
             </div>
-          </div>
+          </button>
         )}
+        {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
       </section>
       {analytics}
-      {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
-
-      {mobile ? <MobileHighlights community={brand.name} matches={matches} loading={loadingMatches}
-        error={archiveError} onRetry={onRetryArchive} onMatch={onMatch} onMatches={onMatches} news={newsFeed} /> : newsFeed}
+      {newsFeed}
 
       <PlayerComparisons
         players={players}
@@ -175,9 +172,9 @@ export default function HomePage({
       {leaderboard.length > 0 && (
         <section className="home-section">
           <SectionHeading
-            eyebrow="GG RANKINGS"
+            eyebrow={`${brand.monogram} RANKINGS`}
             title="Current Leader"
-            action="Leaderboard"
+            action={onHighlights ? "Rankings" : "Leaderboard"}
             onAction={onLeaderboard}
           />
 
@@ -203,6 +200,9 @@ export default function HomePage({
           </button>
         </section>
       )}
+      {onHighlights && <button className="ballers-home-highlights secondary-button" type="button" onClick={onHighlights}>
+        {brand.founding ? "GG" : brand.name} Highlights <span aria-hidden="true">↗</span>
+      </button>}
     </section>
   );
 }

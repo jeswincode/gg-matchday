@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import useDockDrag from "../../components/useDockDrag";
+import useBallersDock from "../ballers/useBallersDock";
 
 const icons = {
   overview: "M3 10 12 3l9 7v10H3Z M9 20v-6h6v6",
@@ -81,10 +82,10 @@ export function ClubsAdminNavigation({ items, active, onNavigate }) {
   );
 }
 
-export default function ClubsNavigation({ items, active, onNavigate }) {
+export default function ClubsNavigation({ items, active, onNavigate, mobile }) {
   const dockDrag = useDockDrag();
   const [moreOpen, setMoreOpen] = useState(false);
-  const navigation = useRef(null);
+  const navigation = useBallersDock(mobile, active);
   const moreButton = useRef(null);
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export default function ClubsNavigation({ items, active, onNavigate }) {
     };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
-  }, [moreOpen]);
+  }, [moreOpen, navigation]);
 
   function choose(item, event) {
     if (item.secondary && moreButton.current?.getClientRects().length && event.detail === 0) {

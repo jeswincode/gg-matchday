@@ -341,18 +341,6 @@
     margin-block-end: 1rem;
   }
 
-  html[data-ballers][data-theme="dark"] #root .home-page > :is(.home-hero, .home-feature-card) {
-    --signature-base: #0b111b;
-    --signature-surface: #191f31;
-    --signature-wave: #383447;
-    --signature-edge: #6f6986;
-    --signature-secondary: #b4a1de;
-    --signature-muted: #bdc9da;
-    --text: #f0f5ff;
-    --muted: #bdc9da;
-    color: var(--text);
-  }
-
   html[data-ballers] .ballers-matches .page-title h2 {
     font-family: "Barlow Condensed", Impact, "Arial Narrow", sans-serif;
     font-size: clamp(3rem, 13vw, 5.5rem);
@@ -363,10 +351,7 @@
 
   html[data-ballers] .ballers-matches .calendar-card {
     padding: .875rem;
-    border-color: #e46f55;
     border-radius: 1.125rem;
-    background: linear-gradient(155deg, #8c2814, #42201e 70%, #26191b);
-    color: #fff4ee;
   }
 
   .ballers-tile-stack, .ballers-feed-section .ballers-feed-stack {
@@ -478,20 +463,10 @@
   .ballers-match-detail .gg-match-score > div:first-child > strong { color: #7adaf1; }
   .ballers-match-detail .gg-match-score > div:last-child > strong { color: #f39bce; }
 
-  html[data-ballers][data-theme="dark"] :is(.ballers-rank-list, .ballers-player-directory, .ballers-player-profile) {
-    --panel: #141a1a;
-    --text: #f5f9f7;
-    --muted: #b4c3bd;
-    --border: #344440;
-    --accent: #8ae1b5;
-  }
   html[data-ballers] .ballers-player-directory .player-profile-row {
     min-height: 4rem;
     border-radius: .95rem;
     background: var(--panel);
-  }
-  html[data-ballers][data-theme="dark"] .ballers-player-profile .profile-hero.profile-hero-media {
-    background: radial-gradient(ellipse at 80% 0, #26443b, transparent 70%), var(--panel);
   }
   html[data-ballers] .ballers-rank-list [data-leader] button {
     background: color-mix(in srgb, var(--accent) 9%, transparent);

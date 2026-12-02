@@ -29,6 +29,29 @@ function MatchLineups({ match, onPlayer }) {
   </section>;
 }
 
+function MatchRecap({ match }) {
+  const sideByPlayer = new Map(match.participants.map(item => [String(item.player?._id || item.player), item.team]));
+  const assists = { A: 0, B: 0 };
+  for (const event of match.events) {
+    const side = sideByPlayer.get(String(event.player?._id || event.player));
+    if (event.type === "assist" && side) assists[side] += 1;
+  }
+  return <section className="card ballers-match-recap" aria-label="Match recap">
+    <h3>Match recap</h3>
+    {[["Goals", match.teamA.score, match.teamB.score], ["Assists", assists.A, assists.B]].map(([label, home, away]) => {
+      const scale = Math.max(8, home, away);
+      return <div className="ballers-recap-row" key={label}>
+        <div className="ballers-recap-values"><strong>{home}</strong><span>{label}</span><strong>{away}</strong></div>
+        <div className="ballers-recap-bar" aria-hidden="true">
+          <span><i style={{ width: (home / scale) * 100 + "%" }} /></span>
+          <span><i style={{ width: (away / scale) * 100 + "%" }} /></span>
+        </div>
+      </div>;
+    })}
+    <div className="ballers-recap-values"><span>{match.teamA.label}</span><span>{match.teamB.label}</span></div>
+  </section>;
+}
+
 export default function MatchDetail({
   matchId,
   onClose,
@@ -95,7 +118,8 @@ export default function MatchDetail({
   const expandedParticipant = sortedParticipants.find(participant => pid(participant.player) === expandedRatingPlayerId);
 
   return (
-    <Modal title={match?.name || "Match details"} onClose={onClose} className={mobile ? "ballers-match-detail" : ""}>
+    <Modal title={match?.name || "Match details"} onClose={onClose} closeIcon={mobile ? "←" : undefined}
+      showBrand={!mobile} className={mobile ? "ballers-match-detail" : ""}>
       {loading || error ? <Status loading={loading} error={error} /> : (
         <>
           <p className={mobile ? "ballers-final-status" : "eyebrow"}>{mobile && "Final · "}{date(match.date)}</p>
@@ -111,6 +135,7 @@ export default function MatchDetail({
               onClick={() => setSection(view)}>{view}</button>)}
           </div>}
           {mobile && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
+          {mobile && section === "Overview" && <MatchRecap match={match} />}
 
           <section className="card" hidden={mobile && section !== "Stats"}>
             <div className="section-heading">

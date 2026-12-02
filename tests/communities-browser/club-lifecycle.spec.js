@@ -72,14 +72,16 @@ test("clubs form, book and settle an official Matchday result inside their commu
       new URL(response.url()).pathname === `/api/workspaces/${id}/live/profile-updates` && response.ok());
     await page.goto("/?" + new URLSearchParams({ community: id, tab: "calendar",
       e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
-    await page.getByRole("button", { name: "Schedule", exact: true }).click();
-    await expect(page.getByText("No upcoming Club fixtures.")).toBeVisible();
+    const fixtureDay = new Date(day(2) + "T12:00:00Z");
+    if (fixtureDay.getUTCMonth() !== new Date().getUTCMonth()) await page.getByRole("button", { name: "Next month" }).click();
+    await page.locator(".calendar-grid").getByRole("button", { name: String(fixtureDay.getUTCDate()), exact: true }).click();
+    await expect(page.getByText("No Club fixtures on this date.")).toBeVisible();
     await live;
   }
   const accepted = await call("POST", clubs + "/matches/" + fixture._id + "/respond", away.captain, { accept: true });
   expect(accepted.status).toBe("accepted");
   if (mobile) {
-    const card = page.getByRole("button", { name: new RegExp(`Confirmed fixture ${home.club.name} ${away.club.name}`) });
+    const card = page.getByRole("button", { name: new RegExp(`Upcoming fixture ${home.club.name} ${away.club.name}`) });
     await expect(card).toBeVisible();
   }
 

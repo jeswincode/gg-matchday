@@ -20,7 +20,7 @@ function FixtureTeams({ teams }) {
 
 export function FixtureCard({ fixture, teams, onOpen }) {
   return <button type="button" className="ballers-schedule-card" onClick={onOpen}>
-    <span className="ballers-fixture-status">Confirmed fixture</span>
+    <span className="ballers-fixture-status">Upcoming fixture</span>
     <FixtureTeams teams={teams} />
     <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
   </button>;

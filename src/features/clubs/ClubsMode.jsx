@@ -1262,7 +1262,7 @@ export default function ClubsMode({
       </header>
       <div className="clubs-workspace-layout">
         {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
-          : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} />}
+          : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
         <div className="clubs-workspace-content" ref={adminContent} tabIndex={adminOnlyView ? 0 : undefined}
           role={adminOnlyView ? "region" : undefined} aria-label={adminOnlyView ? "Clubs admin workspace" : undefined}>
           {adminOnlyView && <p className="clubs-admin-location">
@@ -1291,6 +1291,7 @@ export default function ClubsMode({
       <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
       <SwipePager id={adminOnlyView ? undefined : "clubs-pager"}
+        immersive={mobile && !adminOnlyView}
         tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
         active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={pane => <>
       {pane === "overview" ? (

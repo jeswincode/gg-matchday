@@ -14,6 +14,7 @@ import './components/notifications.css'
 import App from './App.jsx'
 import { ballersEnabled } from './features/ballers/useBallersMobile'
 import CommunityPortal from './features/communities/CommunityPortal.jsx'
+import BallersAtmosphere from './features/ballers/BallersAtmosphere.jsx'
 
 if (ballersEnabled) {
   document.documentElement.dataset.ballers = "";
@@ -26,7 +27,7 @@ if (ballersEnabled) {
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <>
-      {ballersEnabled ? <CommunityPortal Matchday={App} /> : <App />}
+      {ballersEnabled ? <><BallersAtmosphere /><CommunityPortal Matchday={App} /></> : <App />}
       <footer className="pr-footer">Made by <strong>Jeswin</strong></footer>
     </>
   </StrictMode>,
@@ -42,3 +43,4 @@ import './matchday-motion.css';
 import './features/ballers/ballers-mobile.css';
 
 import "./features/ballers/ballers-redesign.css";
+import "./features/ballers/ballers-immersive.css";

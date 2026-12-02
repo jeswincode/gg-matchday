@@ -76,7 +76,7 @@ textarea:focus-visible { outline: 2px solid #f5f7fb; outline-offset: 3px; }
   .account-actions { width:100%; }
   .account-actions button { min-height:42px; }
   .signed-out-account { align-items:flex-start; flex-direction:column; }
-  .gg-modal:not(.ballers-match-detail) { padding:14px !important; width:calc(100% - 16px) !important; max-height:calc(100dvh - 16px) !important; }
+  .gg-modal:not(.ballers-match-detail, .ballers-highlights-dialog, html[data-ballers] .gg-account-settings) { padding:14px !important; width:calc(100% - 16px) !important; max-height:calc(100dvh - 16px) !important; }
   .gg-modal-head { gap:10px; }
   .gg-modal-head h2 { font-size:1.35rem; }
   .gg-chat { min-height:calc(100dvh - 120px); }

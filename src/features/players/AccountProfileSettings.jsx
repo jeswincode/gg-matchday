@@ -74,7 +74,7 @@ export default function AccountProfileSettings({
       <p className="muted">Choose how ballers looks on this device.</p>
       <div className="gg-theme" role="group" aria-label="Account appearance">
         <button type="button" aria-pressed={theme === "dark"} onClick={() => onTheme("dark")}>Dark</button>
-        <button type="button" aria-pressed={theme === "golden"} onClick={() => onTheme("golden")}>Gold</button>
+        <button type="button" aria-pressed={theme === "golden"} onClick={() => onTheme("golden")}>{identity ? "Light" : "Gold"}</button>
       </div>
     </> },
     onCompanionSave && { id: "companion", label: "Companion", content:

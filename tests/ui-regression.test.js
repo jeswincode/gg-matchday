@@ -142,7 +142,8 @@ test('admin player video inputs fall back to loaded player video URLs',()=>{cons
 test('mobile navigation supports ordered horizontal tab swipes without wrapping',()=>{
   const app=read('src/App.jsx');
   assert.match(app,/const TAB_ORDER = \[\s*TABS\.HOME,\s*TABS\.RECORD,\s*TABS\.LEADERBOARD,\s*TABS\.CALENDAR,\s*TABS\.PLAYERS,\s*\]/);
-  assert.match(app,/<SwipePager id="matchday-pager" tabs=\{TAB_ORDER\}/);
+  assert.match(app,/const BALLERS_TAB_ORDER = \[TABS\.HOME, TABS\.LEADERBOARD, TABS\.RECORD, TABS\.CALENDAR, TABS\.PLAYERS\]/);
+  assert.match(app,/<SwipePager id="matchday-pager" tabs=\{ballersWorkspace \? BALLERS_TAB_ORDER : TAB_ORDER\}/);
 });
 
 test('mobile calendar hides hover match popovers while preserving day details',()=>{

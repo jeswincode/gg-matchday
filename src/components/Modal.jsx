@@ -5,7 +5,7 @@ import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 const tabbable = "button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex='0']";
 const exitDuration = 145;
 
-export default function Modal({ title, onClose, children, className = "", closeLabel = "Close dialog", showBrand = true }) {
+export default function Modal({ title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true }) {
   const { name } = useWorkspaceBrand();
   const dialogRef = useRef(null);
   const heading = useId();
@@ -66,7 +66,7 @@ export default function Modal({ title, onClose, children, className = "", closeL
         }}>
         <header className="gg-modal-head">
           <div>{showBrand && <p className="eyebrow">{name.toUpperCase()}</p>}<h2 id={heading}>{title}</h2></div>
-          <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeLabel === "Close dialog" ? "×" : closeLabel}</button>
+          <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (closeLabel === "Close dialog" ? "×" : closeLabel)}</button>
         </header>
         {children}
       </section>

@@ -1,6 +1,6 @@
 import Squad from "../../components/Squad";
 import { rating } from "../../lib/format";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function PlayersDirectory({
   players,
@@ -13,27 +13,31 @@ export default function PlayersDirectory({
   addPlayer,
   onPlayer,
   onOpenPlayer,
+  onProfile,
   mobile,
 }) {
-  const [section, setSection] = useState("Squad");
+  const [readingDirectory, setReadingDirectory] = useState(false);
   const [search, setSearch] = useState("");
+  const directory = useRef(null);
+  useEffect(() => {
+    if (!mobile || !directory.current) return;
+    const observer = new IntersectionObserver(([entry]) => setReadingDirectory(entry.isIntersecting),
+      { rootMargin: "0px 0px -25% 0px" });
+    observer.observe(directory.current);
+    return () => observer.disconnect();
+  }, [mobile]);
   const query = search.trim().toLowerCase();
   const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(mobile ? leaderboard.map(row => [String(row.playerId), row.ggRating]) : []);
   return (
     <>
-      <div className="page-title">
+      <div className={mobile ? "ballers-screen-heading" : "page-title"}>
         {!mobile && <p className="eyebrow">SQUAD</p>}
-        <h2>Players</h2>
+        <h2>{mobile ? "Lineup" : "Players"}</h2>
         {!mobile && <p>Profiles, player details and career statistics.</p>}
       </div>
-      {mobile && <div className="ballers-segments" role="group" aria-label="Player views">
-        {["Squad", "Directory"].map(view => <button key={view} type="button" aria-pressed={section === view}
-          onClick={() => setSection(view)}>{view}</button>)}
-      </div>}
-
       {isEditor && (
-        <section className="card" data-companion-surface="add-player" hidden={mobile && section !== "Directory"}>
+        <section className="card" data-companion-surface="add-player">
           <form onSubmit={addPlayer}>
             <label>
               <span>Add Player</span>
@@ -56,11 +60,15 @@ export default function PlayersDirectory({
         </section>
       )}
 
-      <div hidden={mobile && section !== "Squad"}>
+      <div className={mobile ? "ballers-lineup-screen" : undefined}>
         <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} />
+        {mobile && <details className="ballers-lineup-help">
+          <summary>ⓘ How it works</summary>
+          <p>Choose a formation to place eligible players at their approved positions. Open a player on the pitch to view their profile.</p>
+        </details>}
       </div>
 
-      <section className="section-block" hidden={mobile && section !== "Directory"}>
+      <section className="section-block ballers-roster-directory" ref={directory}>
         <div className="section-heading">
           <div>
             <p className="eyebrow">ROSTER</p>
@@ -119,6 +127,7 @@ export default function PlayersDirectory({
           </div>
         )}
       </section>
+      {mobile && onProfile && readingDirectory && <button type="button" className="ballers-profile-fab" onClick={onProfile}>Profile</button>}
     </>
   );
 }

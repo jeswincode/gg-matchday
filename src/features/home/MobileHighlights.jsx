@@ -1,19 +1,26 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMatchClubs } from "../ballers/useMatchClubs";
 import MobileMatchTile from "../ballers/MobileMatchTile";
+import Modal from "../../components/Modal";
 
 const views = ["Recent matches", "Featured match"];
 
-export default function MobileHighlights({ community, matches, loading, error, onRetry, onMatch, onMatches, news }) {
-  const [active, setActive] = useState(0);
+export default function MobileHighlights({ community, matches, loading, error, onRetry, onMatch, onMatches, onClose, active, onViewChange }) {
+  const [initialView] = useState(active);
   const { clubsForMatch } = useMatchClubs();
   const rail = useRef(null);
+  const titleSeparator = community.lastIndexOf(" ");
   const recent = matches.slice(0, 4);
   const emptyMessage = loading ? "Loading matches…" : error ? "Couldn’t load matches." : "No matches recorded yet.";
   const featured = matches.slice(0, 8).reduce((best, match) => {
     const goals = match.teamA.score + match.teamB.score;
     return !best || goals > best.teamA.score + best.teamB.score ? match : best;
   }, null);
+
+  useLayoutEffect(() => {
+    const slider = rail.current;
+    slider.scrollLeft = initialView * slider.clientWidth;
+  }, [initialView]);
 
   function showPage(index) {
     const slider = rail.current;
@@ -22,7 +29,8 @@ export default function MobileHighlights({ community, matches, loading, error, o
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
-  return <section className="ballers-highlights" aria-label="Matchday highlights">
+  return <Modal title={`${community} highlights`} onClose={onClose} closeLabel="Close highlights" closeIcon="×" showBrand={false}
+    className="ballers-highlights-dialog"><section className="ballers-highlights" aria-label="Matchday highlights">
     <div className="ballers-highlights-top">
       <img src="/ballers-mark.png" alt="" width="32" height="30" />
       <div className="ballers-highlight-tabs" role="group" aria-label="Highlight view">
@@ -32,19 +40,22 @@ export default function MobileHighlights({ community, matches, loading, error, o
     </div>
     <div className="ballers-highlight-rail" ref={rail} data-no-tab-swipe onScroll={event => {
       const { scrollLeft, clientWidth } = event.currentTarget;
-      if (clientWidth) setActive(Math.min(1, Math.max(0, Math.round(scrollLeft / clientWidth))));
+      if (!clientWidth) return;
+      const next = Math.min(1, Math.max(0, Math.round(scrollLeft / clientWidth)));
+      if (next !== active) onViewChange(next);
     }}>
       <div className="ballers-highlight-page" inert={active !== 0 || undefined}>
-        <h2 className="ballers-display-heading">{community}</h2>
+        <h3 className="ballers-display-heading">{titleSeparator > 0 ? <>
+          <span>{community.slice(0, titleSeparator)}</span>{" "}<em>{community.slice(titleSeparator + 1)}</em>
+        </> : community}</h3>
         {recent.length ? <ol className="ballers-tile-stack">
           {recent.map(match => <li key={match._id}><MobileMatchTile match={match} clubs={clubsForMatch(match._id)} onOpen={() => onMatch(match._id)} /></li>)}
         </ol> : <p role={error ? "alert" : "status"}>{emptyMessage}</p>}
         {error && <button type="button" className="secondary-button" onClick={onRetry}>Retry Matchday data</button>}
         <button type="button" className="text-button" onClick={onMatches}>See all matches</button>
-        {news}
       </div>
       <div className="ballers-highlight-page ballers-highlight-featured" inert={active !== 1 || undefined}>
-        <h2 className="ballers-display-heading">The Best Football <em>Match</em></h2>
+        <h3 className="ballers-display-heading"><span>The Best</span>{" "}<span>Football</span>{" "}<em>Match</em></h3>
         {featured ? <>
           <p className="ballers-highlight-label">Highest-scoring recent match</p>
           <div className="ballers-highlight-goals" aria-label={`${featured.teamA.score} goals for ${featured.teamA.label}, ${featured.teamB.score} for ${featured.teamB.label}`}>
@@ -61,5 +72,5 @@ export default function MobileHighlights({ community, matches, loading, error, o
         </>}
       </div>
     </div>
-  </section>;
+  </section></Modal>;
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useResource from "./useResource";
 import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
@@ -14,15 +14,16 @@ function ratingStatus(player) {
   return "Unrated";
 }
 
-function MobileRankings({ rows, onPlayer, ratingName }) {
-  return <section className="ballers-rank-list" aria-label="Player rankings">
-    <div className="ballers-rank-header" aria-hidden="true"><span>Rank</span><span>Player</span><span>{ratingName}</span></div>
+function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
+  return <section className="ballers-rank-list" aria-label={ratingName}>
     <ol>
-      {rows.map(player => <li key={player.playerId} data-leader={player.rank === 1 || undefined}>
+      {rows.map((player, index) => {
+        const rank = scoreKey === "ggRating" ? player.rank : index + 1;
+        return <li key={player.playerId} data-leader={rank === 1 || undefined}>
         <button type="button" onClick={() => onPlayer(player.playerId)}>
           <span className="ballers-rank-number">
-            <span className="sr-only">{player.rank ? "Rank " : "Unranked"}</span>
-            <span aria-hidden={!player.rank}>{player.rank || "—"}</span>
+            <span className="sr-only">{rank ? "Rank " : "Unranked"}</span>
+            <span aria-hidden={!rank}>{rank || "—"}</span>
           </span>
           {player.profileImage ? <img src={player.profileImage} alt="" loading="lazy" decoding="async" />
             : <span className="ballers-rank-avatar" aria-hidden="true">{player.name?.charAt(0).toUpperCase()}</span>}
@@ -31,20 +32,36 @@ function MobileRankings({ rows, onPlayer, ratingName }) {
             <small>{player.position || player.preferredPositions?.join(" / ") || `${player.matches} matches`}</small>
           </span>
           <span className="ballers-rank-rating">
-            <strong>{rating(player.ggRating)}</strong>
-            {player.ggRating == null && <small>{ratingStatus(player)}</small>}
+            <strong>{rating(player[scoreKey])}</strong>
+            {player[scoreKey] == null && <small>{ratingStatus(player)}</small>}
           </span>
         </button>
-      </li>)}
+      </li>})}
     </ol>
   </section>;
 }
 
-export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, refreshKey }) {
+export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, ballers, onHome, onProfile, ownPlayer, refreshKey }) {
   const brand = useWorkspaceBrand();
   const [period, setPeriod] = useState("all");
   const [position, setPosition] = useState("");
   const [clasico, setClasico] = useState(false);
+  const [sectionTitle, setSectionTitle] = useState("Leaders");
+  const rankingSections = useRef(null);
+  useEffect(() => {
+    if (!mobile) return;
+    function syncTitle() {
+      const sections = rankingSections.current?.querySelectorAll("[data-ranking-title]");
+      let title = "Leaders";
+      for (const section of sections || []) {
+        const bounds = section.getBoundingClientRect();
+        if (bounds.width && bounds.top <= 120 && bounds.bottom > 60) title = section.dataset.rankingTitle;
+      }
+      setSectionTitle(title);
+    }
+    window.addEventListener("scroll", syncTitle, { passive: true });
+    return () => window.removeEventListener("scroll", syncTitle);
+  }, [mobile]);
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
@@ -62,6 +79,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
   const rows = data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
+  const topPlayer = rows.find(row => String(row.playerId) === String(ownPlayer)) || podium[0];
   const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll">
     <table className="gg-table gg-leaderboard-table">
       <caption className="sr-only">Player ranking statistics</caption>
@@ -75,13 +93,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
     </table>
   </div>;
 
-  return <section className="tab-content gg-leaderboard-view">
-    <div className="page-title">
-      {!mobile && <p className="eyebrow">{brand.monogram} RANKINGS</p>}
-      <h2>{mobile ? "Rankings" : "Leaderboard"}</h2>
-      {!mobile && <p>Performance. Contribution. Results.</p>}
-    </div>
-    <div className="gg-filters gg-ranking-filters" role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
+  const filters = <div className="gg-filters gg-ranking-filters" role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
       <label>Period<select value={period} onChange={event => setPeriod(event.target.value)}>
         <option value="all">All Time</option><option value="month">Current Month</option>
         {[...new Set([year, ...(history.data?.years || [])])].map(season => <option key={season} value={season}>
@@ -94,7 +106,22 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
       </select></label>
       <label className="gg-check"><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
       {updating && <span className="gg-ranking-pending" role="status">Updating rankings…</span>}
-    </div>
+    </div>;
+
+  return <section className="tab-content gg-leaderboard-view">
+    {mobile ? <header className="ballers-screen-heading ballers-rank-title" data-no-tab-swipe>
+      <button type="button" className="ballers-back" onClick={onHome} aria-label="Back to Home">←</button>
+      <h2 key={sectionTitle}>{sectionTitle}</h2>
+    </header> : <div className="page-title">
+      {!mobile && <p className="eyebrow">{brand.monogram} RANKINGS</p>}
+      <h2>{ballers ? "Rankings" : "Leaderboard"}</h2>
+      {!mobile && <p>Performance. Contribution. Results.</p>}
+    </div>}
+    {mobile && topPlayer && <div className="ballers-ranking-summary">
+      <PlayerButton player={topPlayer} onPlayer={onPlayer} />
+      <div><strong>{rating(topPlayer.ggRating)}</strong><small>{brand.rating}</small></div>
+    </div>}
+    {mobile ? <details className="ballers-ranking-options"><summary>Filters</summary>{filters}</details> : filters}
 
     {data ? <div className="gg-leaderboard-results" aria-busy={updating}>
       {!mobile && podium.length > 0 ? <div className="gg-podium">
@@ -104,8 +131,14 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
           <strong className="gg-rating">{rating(player.ggRating)} <small>★</small></strong>
         </article>)}
       </div> : !podium.length && <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
-      {mobile && rows.length > 0 ? <MobileRankings rows={rows} onPlayer={onPlayer} ratingName={brand.rating} /> : rankingTable}
-      <div className="gg-two-column">
+      {mobile ? <div ref={rankingSections} className="ballers-ranking-sections">
+        <section data-ranking-title="Leaders"><MobileRankings rows={rows} onPlayer={onPlayer} ratingName="Player rankings" /></section>
+        {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
+          <section key={key} data-ranking-title={title}><h3>{title}</h3>
+            {list?.length ? <MobileRankings rows={list.slice(0, 10)} onPlayer={onPlayer} ratingName={title} scoreKey={key} />
+              : <p className="muted">No eligible players yet.</p>}
+          </section>)}
+      </div> : <>{rankingTable}<div className="gg-two-column">
         {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
           <section className="card" key={key}><h3>{title}</h3>
             {list?.slice(0, 10).map(player => <div className="gg-ranking" key={player.playerId}>
@@ -116,7 +149,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
             </div>)}
             {!list?.length && <p className="muted">No eligible players yet.</p>}
           </section>)}
-      </div>
+      </div></>}
     </div> : <Status loading={loading} error={error} />}
 
     <div className="gg-two-column">{[["Player of the Month", monthly], ["Player of the Year", yearly]].map(([title, resource]) =>
@@ -137,5 +170,6 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
       <p>40% average recorded match rating + 20% offensive rating + 20% defensive rating + 20% result score. Position does not add points. Votes never affect this rating.</p>
       <p>Defensive rating: 70% individual defensive performance + 25% clean-sheet score + 5% own-goal discipline. Win rate is not part of defensive rating. Three defensive-performance records are required before the defensive component becomes active.</p>
     </details>
+    {mobile && onProfile && <button type="button" className="ballers-profile-fab" onClick={onProfile}>Profile</button>}
   </section>;
 }
