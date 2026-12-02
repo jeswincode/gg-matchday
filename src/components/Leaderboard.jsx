@@ -162,7 +162,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
         <small>Finalized after the period ends.</small>
       </section>)}</div>
     <section className="card gg-awards-entry">
-      <div><p className="eyebrow">AWARDS</p><h3>The GG honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
+      <div><p className="eyebrow">AWARDS</p><h3>The {brand.monogram} honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
       <button className="secondary-button" onClick={onAwards}>View Awards →</button>
       {mobile && <button className="secondary-button" onClick={onHallOfFame}>Hall of Fame</button>}
     </section>

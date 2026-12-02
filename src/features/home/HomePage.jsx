@@ -54,6 +54,7 @@ export default function HomePage({
 }) {
   const brand = useWorkspaceBrand();
   const [allNews, setAllNews] = useState(false);
+  const leader = leaderboard.find(player => player.rank === 1 && player.ggRating != null);
   const analytics = <HomeAnalyticsHub
     players={!players.length && (loadingPlayers || playersError) ? "…" : players.length}
     matches={overview?.matches ?? ((loadingMatches || archiveError) && !matches.length ? "…" : matches.length)}
@@ -89,7 +90,7 @@ export default function HomePage({
                 <div className="news-content">
                   <span className="news-type">
                     {article.generatedBy === "gemini"
-                      ? "THE GG DESK"
+                      ? `THE ${brand.monogram} DESK`
                       : "MATCH REPORT"}
                   </span>
                   <h3>{article.headline}</h3>
@@ -169,7 +170,7 @@ export default function HomePage({
         playersError={playersError}
       />
 
-      {leaderboard.length > 0 && (
+      {(leader || onHighlights) && (
         <section className="home-section">
           <SectionHeading
             eyebrow={`${brand.monogram} RANKINGS`}
@@ -178,12 +179,12 @@ export default function HomePage({
             onAction={onLeaderboard}
           />
 
-          <button
+          {leader ? <button
             type="button"
             className="home-player-feature"
             onClick={() => {
               const player = players.find(
-                (item) => String(item._id) === String(leaderboard[0].playerId)
+                (item) => String(item._id) === String(leader.playerId)
               );
               if (player) onOpenPlayer(player);
             }}
@@ -191,13 +192,13 @@ export default function HomePage({
             <div className="home-player-medal">🥇</div>
             <div>
               <span>CURRENT #1</span>
-              <strong>{leaderboard[0].name}</strong>
+              <strong>{leader.name}</strong>
               <small>
-                {leaderboard[0].goals} goals · {leaderboard[0].assists} assists
+                {leader.goals} goals · {leader.assists} assists
               </small>
             </div>
             <b>→</b>
-          </button>
+          </button> : <p className="muted">A leader will appear once a player earns an eligible rating.</p>}
         </section>
       )}
       {onHighlights && <button className="ballers-home-highlights secondary-button" type="button" onClick={onHighlights}>

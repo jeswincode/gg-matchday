@@ -3,6 +3,7 @@ import Modal from "./Modal";
 import useResource from "./useResource";
 import { Status, PlayerButton } from "./common";
 import { useLiveRevision } from "../lib/liveData";
+import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import "./home-analytics.css";
 
 const awardLabels = {
@@ -74,6 +75,7 @@ function GoalLeaders({ onClose, onPlayer }) {
 }
 
 export default function HomeAnalyticsHub({ players, matches, goals, onPlayers, onRecord, onPlayer }) {
+  const brand = useWorkspaceBrand();
   const [panel, setPanel] = useState(null);
   const revision = useLiveRevision("matchday");
   const { data, loading, error } = useResource("/stats/seasons", revision);
@@ -92,7 +94,7 @@ export default function HomeAnalyticsHub({ players, matches, goals, onPlayers, o
         onPlayer(id);
       }} />}
       {panel === "seasons" && (
-        <Modal title="GG Seasons" onClose={() => setPanel(null)}>
+        <Modal title={`${brand.founding ? "GG" : brand.name} Seasons`} onClose={() => setPanel(null)}>
           {loading || error || !seasons.length ? (
             <Status loading={loading} error={error} empty="No seasons recorded yet." />
           ) : (
