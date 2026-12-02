@@ -150,6 +150,10 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await dock.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: "GG Highlights" }).click();
+  const tiles = highlights.locator(".ballers-highlight-page").first().locator(".ballers-match-tile");
+  await expect(tiles.nth(0)).toHaveCSS("background-color", "rgb(42, 39, 32)");
+  await expect(tiles.nth(1)).toHaveCSS("background-color", "rgb(38, 48, 52)");
+  await expect(tiles.nth(1)).toHaveCSS("color", "rgb(240, 231, 206)");
   await highlights.getByRole("list").getByRole("button", { name: /Mobile recorder test/ }).click();
   await expect(match.locator(".gg-match-score > b")).toContainText("1");
   await match.getByRole("button", { name: "Close dialog" }).click();

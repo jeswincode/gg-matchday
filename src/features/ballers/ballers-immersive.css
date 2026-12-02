@@ -20,6 +20,8 @@ html[data-ballers] {
   --ballers-cool: #87d6e9;
   --ballers-warm: #e7acd3;
   --ballers-ink-on-tile: #151510;
+  --ballers-muted-on-tile: #494438;
+  --ballers-tile-fold: #fff6dc;
   --ballers-tile-one: #ddd4b7;
   --ballers-tile-two: #a7c1c4;
   --ballers-tile-three: #b3c5ac;
@@ -45,6 +47,13 @@ html[data-ballers][data-theme="golden"] {
   --danger: #8b3339;
   --ballers-cool: #225565;
   --ballers-warm: #744459;
+  --ballers-ink-on-tile: #f0e7ce;
+  --ballers-muted-on-tile: #d8cdb6;
+  --ballers-tile-fold: #b9a787;
+  --ballers-tile-one: #2a2720;
+  --ballers-tile-two: #263034;
+  --ballers-tile-three: #293228;
+  --ballers-tile-four: #372b22;
   color-scheme: light;
 }
 html[data-ballers],
@@ -299,16 +308,18 @@ html[data-ballers] .ballers-highlights-dialog .ballers-highlight-tabs button[ari
 .ballers-highlights-dialog .ballers-highlight-teams { display: flex; justify-content: space-between; gap: .75rem; margin-block: 1rem; }
 .ballers-highlights-dialog .ballers-highlight-teams dd { margin: 0; font-weight: 850; }
 .ballers-highlight-teams > div:last-child { text-align: end; }
-html[data-ballers] .ballers-match-tile { --tile-paper: var(--ballers-tile-one); --tile-ink: var(--ballers-ink-on-tile); --tile-muted: #494438; --tile-edge: #fff6dc; }
-html[data-ballers] .ballers-tile-stack > :is(.ballers-match-tile, li > .ballers-match-tile) {
+html[data-ballers] .ballers-match-tile {
+  --tile-paper: var(--ballers-tile-one);
+  --tile-ink: var(--ballers-ink-on-tile);
+  --tile-muted: var(--ballers-muted-on-tile);
+  --tile-edge: var(--ballers-tile-fold);
   background: var(--tile-paper);
   border-color: color-mix(in srgb, var(--tile-paper) 85%, var(--ballers-night));
   color: var(--tile-ink);
 }
-html[data-ballers] .ballers-tile-stack > :is(.ballers-match-tile:nth-child(4n+2), li:nth-child(4n+2) > .ballers-match-tile) { --tile-paper: var(--ballers-tile-two); }
-html[data-ballers] .ballers-tile-stack > :is(.ballers-match-tile:nth-child(4n+3), li:nth-child(4n+3) > .ballers-match-tile) { --tile-paper: var(--ballers-tile-three); }
-html[data-ballers] .ballers-tile-stack > :is(.ballers-match-tile:nth-child(4n+4), li:nth-child(4n+4) > .ballers-match-tile) { --tile-paper: var(--ballers-tile-four); }
-html[data-ballers] .ballers-highlight-featured .ballers-match-tile { background: var(--ballers-tile-one); color: var(--tile-ink); }
+html[data-ballers] :is(.ballers-tile-stack > .ballers-match-tile:nth-child(4n+2), .ballers-tile-stack > li:nth-child(4n+2) > .ballers-match-tile) { --tile-paper: var(--ballers-tile-two); }
+html[data-ballers] :is(.ballers-tile-stack > .ballers-match-tile:nth-child(4n+3), .ballers-tile-stack > li:nth-child(4n+3) > .ballers-match-tile) { --tile-paper: var(--ballers-tile-three); }
+html[data-ballers] :is(.ballers-tile-stack > .ballers-match-tile:nth-child(4n+4), .ballers-tile-stack > li:nth-child(4n+4) > .ballers-match-tile) { --tile-paper: var(--ballers-tile-four); }
 
 @media (min-width: 768px) {
   .ballers-highlights-dialog .ballers-match-tile { border-radius: .85rem; }

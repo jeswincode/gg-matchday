@@ -151,9 +151,6 @@ html[data-ballers] .ballers-workspace-reveal[data-phase="revealing"] { animation
     background: linear-gradient(120deg, color-mix(in srgb, var(--tile-edge) 22%, var(--tile-paper)), var(--tile-paper) 74%);
     border: 1px solid color-mix(in srgb, var(--tile-edge) 40%, var(--signature-base));
   }
-  .ballers-tile-stack > :nth-child(4n+2).ballers-match-tile, .ballers-tile-stack > li:nth-child(4n+2) > .ballers-match-tile { --tile-paper: var(--signature-surface); --tile-edge: var(--ballers-cool); --tile-muted: var(--muted); }
-  .ballers-tile-stack > :nth-child(4n+3).ballers-match-tile, .ballers-tile-stack > li:nth-child(4n+3) > .ballers-match-tile { --tile-paper: var(--signature-surface); --tile-edge: var(--ballers-warm); --tile-muted: var(--muted); }
-  .ballers-tile-stack > :nth-child(4n+4).ballers-match-tile, .ballers-tile-stack > li:nth-child(4n+4) > .ballers-match-tile { --tile-paper: var(--signature-surface); --tile-edge: var(--signature-accent); --tile-muted: var(--muted); }
   .ballers-match-tile::before { background: color-mix(in srgb, var(--tile-edge) 44%, transparent); }
   html[data-ballers] .ballers-tile-open { min-height: 7.4rem; gap: .7rem; }
   .ballers-tile-meta time { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem; }
