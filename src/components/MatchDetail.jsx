@@ -101,7 +101,7 @@ export default function MatchDetail({
           <p className={mobile ? "ballers-final-status" : "eyebrow"}>{mobile && "Final · "}{date(match.date)}</p>
           <div className="gg-match-score">
             <div><strong>{match.teamA.label}</strong>{scorerLine("A")}{ownGoalLine("A")}</div>
-            <b>{match.teamA.score}–{match.teamB.score}</b>
+            <b>{match.teamA.score}{mobile ? ":" : "–"}{match.teamB.score}</b>
             <div><strong>{match.teamB.label}</strong>{scorerLine("B")}{ownGoalLine("B")}</div>
           </div>
           {shareEnabled && <ShareMatch match={match} />}

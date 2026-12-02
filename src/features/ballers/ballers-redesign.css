@@ -41,7 +41,7 @@ html[data-ballers] .ballers-workspace-reveal[data-phase="revealing"] { animation
 @media (max-width: 767px) {
   html[data-ballers] {
     --ballers-display: "Ballers Display", Impact, "Arial Narrow", sans-serif;
-    --ballers-card-surface: color-mix(in srgb, var(--signature-base) 76%, var(--signature-accent));
+    --ballers-card-surface: color-mix(in srgb, var(--signature-base) 90%, var(--signature-accent));
     --ballers-cool: #86def8;
     --ballers-warm: #f7acd2;
   }
@@ -214,7 +214,7 @@ html[data-ballers] .ballers-workspace-reveal[data-phase="revealing"] { animation
     padding: max(1rem, env(safe-area-inset-top)) 1rem max(1.3rem, env(safe-area-inset-bottom));
     background: var(--signature-base);
   }
-  .ballers-match-detail .gg-modal-head { background: none; border-color: var(--border); }
+  html[data-ballers] .ballers-match-detail .gg-modal-head { background: none; border-color: var(--border); }
   .ballers-match-detail .gg-modal-head h2 { font: 800 clamp(1.8rem, 8vw, 2.6rem)/.95 var(--ballers-display); }
   .ballers-match-detail .ballers-final-status {
     color: var(--muted); font-size: .76rem; margin: 1.15rem 0 .6rem; letter-spacing: .12em; text-transform: uppercase;
@@ -232,7 +232,9 @@ html[data-ballers] .ballers-workspace-reveal[data-phase="revealing"] { animation
     background: radial-gradient(circle, #ffffff20 .6px, transparent .95px) center / 7px 7px, var(--ballers-card-surface);
   }
   html[data-ballers] .ballers-match-detail .gg-match-score > b {
-    color: var(--text); font-size: clamp(2.4rem, 12vw, 4.8rem); letter-spacing: -.08em;
+    color: var(--text);
+    font: 900 clamp(2.4rem, 12vw, 4.8rem)/1 "Ballers Scoreboard", var(--ballers-score-font);
+    letter-spacing: -.08em;
   }
   .ballers-match-detail .gg-match-score > div:first-child > strong { color: var(--ballers-cool); }
   .ballers-match-detail .gg-match-score > div:last-child > strong { color: var(--ballers-warm); }
