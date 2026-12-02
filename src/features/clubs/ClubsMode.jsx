@@ -188,7 +188,7 @@ function formationNextStep(application, playerId) {
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
-  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture,
+  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -1246,7 +1246,7 @@ export default function ClubsMode({
 
   return (
     <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
-      data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
+      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
       <header className="clubs-topbar clubs-compact-header">
         <div className="clubs-header-identity">
           <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>

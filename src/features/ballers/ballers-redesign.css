@@ -27,7 +27,7 @@ html[data-ballers] .ballers-workspace-reveal {
 .ballers-launch[data-reveal] { pointer-events: none; animation: ballers-launch-reveal 420ms cubic-bezier(.24,.7,.33,1) both; }
 .ballers-launch[data-reveal] img { animation: ballers-logo-expand 420ms cubic-bezier(.22,.72,.3,1) both; }
 .ballers-workspace-reveal img { width: 3.65rem; height: auto; }
-.ballers-workspace-reveal { pointer-events: none; }
+.ballers-workspace-reveal { pointer-events: auto; }
 body:has(.ballers-workspace-reveal) :is(.gg-companion-token, .gg-companion-speech) { visibility: hidden; }
 .ballers-workspace-reveal > span { font-size: .9rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 html[data-ballers] .ballers-workspace-reveal[data-phase="covering"] { animation: ballers-workspace-in var(--reveal-duration) ease-out both; }

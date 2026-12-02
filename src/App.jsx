@@ -2177,6 +2177,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     </main>;
   } else if (productMode === "clubs") {
     workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")} onCommunities={onCommunities}
+      transitioning={ballersWorkspace && Boolean(modeTransition)}
       onCommunitySettings={onCommunitySettings} authUser={backendUser} isAdmin={isAdmin}
       onRecordFixture={ballersMobile && isEditor ? fixture => {
         resetMatchForm();
@@ -2192,7 +2193,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     workspaceContent = <WelcomeScreen onEnter={() => setExperience("app")} />;
   } else workspaceContent = (
     <main className={"app" + (activeTab === TABS.ADMIN ? " app--admin" : " app--matchday")}
-      data-ballers-tab={ballersMobile ? activeTab : undefined} inert={showHighlights || undefined}
+      data-ballers-tab={ballersMobile ? activeTab : undefined} inert={showHighlights || (ballersWorkspace && Boolean(modeTransition)) || undefined}
       data-page-swipes={activeTab === TABS.ADMIN ? undefined : ""} data-companion-world>
       <NotificationIndicator accountId={accountId} />
 
