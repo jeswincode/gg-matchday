@@ -110,8 +110,13 @@ test("private communities use shared football workflows and isolate access and d
   await setup.getByRole("button", { name: "Continue to communities" }).click();
   await expect(setup.getByText("That Player ID is already taken. Choose another one.")).toBeVisible();
   await setupPlayer(page, "E2E Player One", "rivals_owner");
-  await page.getByLabel("Community name", { exact: true }).fill(name);
+  const communityName = page.getByLabel("Community name", { exact: true });
+  await communityName.scrollIntoViewIfNeeded();
+  await communityName.fill(name);
+  await expect(communityName).toHaveValue(name);
+  const creation = page.waitForResponse(response => response.url() === apiUrl + "/communities/" && response.request().method() === "POST");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
+  expect((await creation).status()).toBe(201);
   if (mobile) await expect(page.locator(".topbar")).toContainText("RIVALS UNITED");
   else {
     await expect(page.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();

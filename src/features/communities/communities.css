@@ -223,7 +223,8 @@ html[data-theme] .gg-modal.ballers-auth-panel {
 }
 .community-card, .community-request { justify-content: space-between; }
 .community-copy label { flex: 1; min-width: min(12rem, 100%); }
-.community-hero { min-height: auto; margin: 0; padding: clamp(1.25rem, 4vw, 3rem); }
+.community-shell > .community-hero { min-height: auto; margin: 0; padding: clamp(1.25rem, 4vw, 3rem); }
+html[data-ballers]:has(.community-shell) { scroll-behavior: auto; }
 .community-hero button { margin-top: 1rem; }
 .community-grid, .community-fields {
   display: grid;

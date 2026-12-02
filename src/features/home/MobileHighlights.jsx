@@ -9,6 +9,7 @@ export default function MobileHighlights({ community, matches, loading, error, o
   const { clubsForMatch } = useMatchClubs();
   const rail = useRef(null);
   const recent = matches.slice(0, 4);
+  const emptyMessage = loading ? "Loading matches…" : error ? "Couldn’t load matches." : "No matches recorded yet.";
   const featured = matches.slice(0, 8).reduce((best, match) => {
     const goals = match.teamA.score + match.teamB.score;
     return !best || goals > best.teamA.score + best.teamB.score ? match : best;
@@ -37,7 +38,7 @@ export default function MobileHighlights({ community, matches, loading, error, o
         <h2 className="ballers-display-heading">{community}</h2>
         {recent.length ? <ol className="ballers-tile-stack">
           {recent.map(match => <li key={match._id}><MobileMatchTile match={match} clubs={clubsForMatch(match._id)} onOpen={() => onMatch(match._id)} /></li>)}
-        </ol> : <p role={error ? "alert" : "status"}>{loading ? "Loading matches…" : error ? "Couldn’t load matches." : "No matches recorded yet."}</p>}
+        </ol> : <p role={error ? "alert" : "status"}>{emptyMessage}</p>}
         {error && <button type="button" className="secondary-button" onClick={onRetry}>Retry Matchday data</button>}
         <button type="button" className="text-button" onClick={onMatches}>See all matches</button>
         {news}
@@ -54,7 +55,10 @@ export default function MobileHighlights({ community, matches, loading, error, o
           </dl>
           <MobileMatchTile match={featured} clubs={clubsForMatch(featured._id)} onOpen={() => onMatch(featured._id)} />
           <button className="ballers-highlight-cta" type="button" onClick={() => onMatch(featured._id)}>View match details</button>
-        </> : <p role="status">Match highlights appear after a result is recorded.</p>}
+        </> : <>
+          <p role={error ? "alert" : "status"}>{emptyMessage}</p>
+          {error && <button type="button" className="secondary-button" onClick={onRetry}>Retry Matchday data</button>}
+        </>}
       </div>
     </div>
   </section>;
