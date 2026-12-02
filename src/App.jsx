@@ -2212,7 +2212,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           <span />
           LIVE
         </div>
-        <div className="gg-header-actions">{onCommunities && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}{!ballersMobile && <button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button>}<div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden',ballersWorkspace ? 'Light' : 'Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
+        <div className="gg-header-actions">{onCommunities && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}{!ballersWorkspace && <button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button>}<div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden',ballersWorkspace ? 'Light' : 'Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
       </header>
 
       {/* ACCOUNT */}
@@ -2606,7 +2606,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       {activeTab !== TABS.ADMIN && <nav ref={dock} className="bottom-nav" aria-label="Matchday tabs" {...dockDrag}>
 
-        {ballersMobile ? BALLERS_TAB_ORDER.map(tab => {
+        {ballersWorkspace ? BALLERS_TAB_ORDER.map(tab => {
           const { icon, label } = MOBILE_NAV[tab];
           return <NavButton key={tab} active={activeTab === tab} icon={<BallersIcon name={icon} />}
             label={label} tabKey={tab} onClick={() => navigateMatchdayTab(tab)} />;
@@ -2633,7 +2633,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             TABS.LEADERBOARD
           }
           icon={"🏆"}
-          label={ballersWorkspace ? "Rankings" : "Leaderboard"}
+          label="Leaderboard"
           tabKey="leaderboard"
           onClick={() =>
             navigateMatchdayTab(
@@ -2673,7 +2673,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
         </>}
 
-        {ballersMobile && <NavButton icon={<BallersIcon name="clubs" />} label="Clubs"
+        {ballersWorkspace && <NavButton icon={<BallersIcon name="clubs" />} label="Clubs"
           onClick={() => switchProductMode("clubs")} />}
       </nav>}
 

@@ -101,6 +101,7 @@ html[data-ballers][data-theme] #root :is(.app .topbar, .app .account-bar, .clubs
   box-shadow: none;
 }
 html[data-ballers] :is(.topbar, .account-bar)::before { display: none; }
+html[data-ballers] #root .app--matchday .bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 html[data-ballers][data-theme] :is(.card, .home-stat-card, .news-card, .home-player-feature, .gg-modal, .pr-modal, .pr-card) {
   color: var(--text);
   border-color: var(--border);
