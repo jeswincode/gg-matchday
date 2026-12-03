@@ -14,6 +14,7 @@ export default function PlayersDirectory({
   onPlayer,
   onOpenPlayer,
   onProfile,
+  ownPlayer,
   mobile,
 }) {
   const [readingDirectory, setReadingDirectory] = useState(false);
@@ -61,11 +62,7 @@ export default function PlayersDirectory({
       )}
 
       <div className={mobile ? "ballers-lineup-screen" : undefined}>
-        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} />
-        {mobile && <details className="ballers-lineup-help">
-          <summary>ⓘ How it works</summary>
-          <p>Choose a formation to place eligible players at their approved positions. Open a player on the pitch to view their profile.</p>
-        </details>}
+        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
       </div>
 
       <section className="section-block ballers-roster-directory" ref={directory}>

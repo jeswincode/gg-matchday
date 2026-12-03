@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import useResource from "./useResource";
 import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { rating } from "../lib/format";
+import BallersIcon from "../features/ballers/BallersIcon";
 
 const positions = ["Attackers", "Midfielders", "Defenders", "Goalkeepers"];
 const columns = ["Rank", "Player", "Position", "MP", "W", "D", "L", "G", "A", "CS"];
 const statKeys = ["matches", "wins", "draws", "losses", "goals", "assists", "cleanSheets"];
+const mobileRankings = [
+  { key: "overall", title: "Leaders", score: "ggRating" },
+  { key: "offensive", title: "Best Offensive", score: "offensiveRating" },
+  { key: "defensive", title: "Best Defensive", score: "defensiveRating" },
+];
 
 function ratingStatus(player) {
   if (player.matches < player.minimumMatches) return `${player.matches}/${player.minimumMatches} matches`;
@@ -46,22 +52,9 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
   const [period, setPeriod] = useState("all");
   const [position, setPosition] = useState("");
   const [clasico, setClasico] = useState(false);
-  const [sectionTitle, setSectionTitle] = useState("Leaders");
-  const rankingSections = useRef(null);
-  useEffect(() => {
-    if (!mobile) return;
-    function syncTitle() {
-      const sections = rankingSections.current?.querySelectorAll("[data-ranking-title]");
-      let title = "Leaders";
-      for (const section of sections || []) {
-        const bounds = section.getBoundingClientRect();
-        if (bounds.width && bounds.top <= 120 && bounds.bottom > 60) title = section.dataset.rankingTitle;
-      }
-      setSectionTitle(title);
-    }
-    window.addEventListener("scroll", syncTitle, { passive: true });
-    return () => window.removeEventListener("scroll", syncTitle);
-  }, [mobile]);
+  const [category, setCategory] = useState(mobileRankings[0]);
+  const [showUnrated, setShowUnrated] = useState(false);
+  const options = useRef(null);
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
@@ -73,13 +66,12 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
 
   const path = query.size ? `/stats/leaderboard?${query}` : "/stats/leaderboard";
   const { data, error, loading } = useResource(path, refreshKey, { keepPreviousData: true });
-  const monthly = useResource(`/stats/awards?year=${year}&month=${month}`, refreshKey);
-  const yearly = useResource(`/stats/awards?year=${year}`, refreshKey);
+  const monthly = useResource(mobile ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
+  const yearly = useResource(mobile ? null : `/stats/awards?year=${year}`, refreshKey);
   const history = useResource("/stats/award-history", refreshKey);
   const rows = data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
-  const topPlayer = rows.find(row => String(row.playerId) === String(ownPlayer)) || podium[0];
   const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll">
     <table className="gg-table gg-leaderboard-table">
       <caption className="sr-only">Player ranking statistics</caption>
@@ -108,37 +100,76 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
       {updating && <span className="gg-ranking-pending" role="status">Updating rankings…</span>}
     </div>;
 
+  const ratingExplanation = <>
+    <p>40% average recorded match rating + 20% offensive rating + 20% defensive rating + 20% result score. Position does not add points. Votes never affect this rating.</p>
+    <p>Defensive rating uses 70% individual defensive performance, 25% clean-sheet score and 5% own-goal discipline. It activates after three defensive-performance records.</p>
+  </>;
+
+  if (mobile) {
+    const combined = category.key === "overall";
+    const eligible = rows.filter(player => player.rank && player.ggRating != null);
+    const ranked = combined ? eligible.length && !showUnrated ? eligible : rows : data?.[category.key] || [];
+    const topPlayer = ranked.find(row => ownPlayer && String(row.playerId) === String(ownPlayer))
+      || (combined ? rows.find(row => ownPlayer && String(row.playerId) === String(ownPlayer)) : null) || ranked[0];
+    return <section className="tab-content ballers-leaders">
+      <header className="ballers-screen-heading ballers-rank-title">
+        <button type="button" className="ballers-back" onClick={onHome} aria-label="Back to Home">←</button>
+        <h2 key={category.key}>{category.title}</h2>
+        <details ref={options} className="ballers-ranking-options">
+          <summary aria-label="Ranking options">☷</summary>
+          <div className="ballers-ranking-menu">
+            <div role="group" aria-label="Ranking categories">
+              {mobileRankings.map(item => <button type="button" key={item.key} aria-pressed={category.key === item.key}
+                onClick={() => { setCategory(item); options.current.open = false; }}>{item.title}</button>)}
+            </div>
+            {filters}
+            {combined && eligible.length > 0 && eligible.length !== rows.length && <label>
+              <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
+            </label>}
+            <div className="ballers-ranking-links">
+              <button type="button" className="text-button" onClick={() => { options.current.open = false; onAwards(); }}>View Awards</button>
+              <button type="button" className="text-button" onClick={() => { options.current.open = false; onHallOfFame(); }}>Hall of Fame</button>
+            </div>
+            <details><summary>How {brand.rating} works</summary>{ratingExplanation}</details>
+          </div>
+        </details>
+      </header>
+      {topPlayer && <div className="ballers-ranking-summary">
+        <button type="button" className="ballers-ranking-person" onClick={() => onPlayer(topPlayer.playerId)}>
+          {topPlayer.profileImage ? <img src={topPlayer.profileImage} alt="" />
+            : <span className="ballers-rank-avatar" aria-hidden="true">{topPlayer.name?.charAt(0).toUpperCase()}</span>}
+          <span><strong>{topPlayer.name}</strong><small>{topPlayer.matches} {topPlayer.matches === 1 ? "match" : "matches"}</small></span>
+        </button>
+        <div><strong>{rating(topPlayer[category.score])}</strong><small>{combined ? brand.rating : category.title}</small></div>
+      </div>}
+      <div className="ballers-ranking-scroll" key={category.key} aria-busy={updating}>
+        {ranked.length ? <MobileRankings rows={ranked} onPlayer={onPlayer}
+          ratingName={combined ? "Player rankings" : category.title} scoreKey={category.score} />
+          : <Status loading={loading} error={error} empty="No eligible players yet." />}
+      </div>
+      {onProfile && <div className="ballers-ranking-footer"><button type="button" className="ballers-ranking-profile" onClick={onProfile}>
+        <BallersIcon name="players" />Profile
+      </button></div>}
+    </section>;
+  }
+
   return <section className="tab-content gg-leaderboard-view">
-    {mobile ? <header className="ballers-screen-heading ballers-rank-title" data-no-tab-swipe>
-      <button type="button" className="ballers-back" onClick={onHome} aria-label="Back to Home">←</button>
-      <h2 key={sectionTitle}>{sectionTitle}</h2>
-    </header> : <div className="page-title">
-      {!mobile && <p className="eyebrow">{brand.monogram} RANKINGS</p>}
+    <div className="page-title">
+      <p className="eyebrow">{brand.monogram} RANKINGS</p>
       <h2>Leaderboard</h2>
-      {!mobile && <p>Performance. Contribution. Results.</p>}
-    </div>}
-    {mobile && topPlayer && <div className="ballers-ranking-summary">
-      <PlayerButton player={topPlayer} onPlayer={onPlayer} />
-      <div><strong>{rating(topPlayer.ggRating)}</strong><small>{brand.rating}</small></div>
-    </div>}
-    {mobile ? <details className="ballers-ranking-options"><summary>Filters</summary>{filters}</details> : filters}
+      <p>Performance. Contribution. Results.</p>
+    </div>
+    {filters}
 
     {data ? <div className="gg-leaderboard-results" aria-busy={updating}>
-      {!mobile && podium.length > 0 ? <div className="gg-podium">
+      {podium.length > 0 ? <div className="gg-podium">
         {podium.map((player, index) => <article key={player.playerId} className={`card gg-place place-${index + 1}`}>
           <span>{["🥇", "🥈", "🥉"][index]} #{index + 1}</span>
           <PlayerButton player={player} onPlayer={onPlayer} />
           <strong className="gg-rating">{rating(player.ggRating)} <small>★</small></strong>
         </article>)}
-      </div> : !podium.length && <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
-      {mobile ? <div ref={rankingSections} className="ballers-ranking-sections">
-        <section data-ranking-title="Leaders"><MobileRankings rows={rows} onPlayer={onPlayer} ratingName="Player rankings" /></section>
-        {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
-          <section key={key} data-ranking-title={title}><h3>{title}</h3>
-            {list?.length ? <MobileRankings rows={list.slice(0, 10)} onPlayer={onPlayer} ratingName={title} scoreKey={key} />
-              : <p className="muted">No eligible players yet.</p>}
-          </section>)}
-      </div> : <>{rankingTable}<div className="gg-two-column">
+      </div> : <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
+      {rankingTable}<div className="gg-two-column">
         {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
           <section className="card" key={key}><h3>{title}</h3>
             {list?.slice(0, 10).map(player => <div className="gg-ranking" key={player.playerId}>
@@ -149,7 +180,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
             </div>)}
             {!list?.length && <p className="muted">No eligible players yet.</p>}
           </section>)}
-      </div></>}
+      </div>
     </div> : <Status loading={loading} error={error} />}
 
     <div className="gg-two-column">{[["Player of the Month", monthly], ["Player of the Year", yearly]].map(([title, resource]) =>
@@ -162,14 +193,12 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
         <small>Finalized after the period ends.</small>
       </section>)}</div>
     <section className="card gg-awards-entry">
-      <div><p className="eyebrow">AWARDS</p><h3>The {mobile ? brand.monogram : "GG"} honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
+      <div><p className="eyebrow">AWARDS</p><h3>The GG honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
       <button className="secondary-button" onClick={onAwards}>View Awards →</button>
-      {mobile && <button className="secondary-button" onClick={onHallOfFame}>Hall of Fame</button>}
     </section>
     <details className="card"><summary>How {brand.rating} works</summary>
       <p>40% average recorded match rating + 20% offensive rating + 20% defensive rating + 20% result score. Position does not add points. Votes never affect this rating.</p>
       <p>Defensive rating: 70% individual defensive performance + 25% clean-sheet score + 5% own-goal discipline. Win rate is not part of defensive rating. Three defensive-performance records are required before the defensive component becomes active.</p>
     </details>
-    {mobile && onProfile && <button type="button" className="ballers-profile-fab" onClick={onProfile}>Profile</button>}
   </section>;
 }

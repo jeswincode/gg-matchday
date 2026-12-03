@@ -188,7 +188,7 @@ function formationNextStep(application, playerId) {
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
-  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning,
+  onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -934,6 +934,11 @@ export default function ClubsMode({
   const navigatePrimaryTab = (key, fromHistory = false) => {
     const item = navigationItems.find(entry => entry.key === key);
     if (!item) return;
+    if (mobile && !adminOnlyView && activePrimaryTabKey !== key) {
+      fadePage(() => openPrimaryTab(key, fromHistory, item.label));
+    } else openPrimaryTab(key, fromHistory, item.label);
+  };
+  function openPrimaryTab(key, fromHistory, label) {
     if (key === "admin" && isAdmin) {
       setAdminWorkspace(true);
       setActiveSection("adminDashboard");
@@ -956,8 +961,8 @@ export default function ClubsMode({
       setActiveSection(key);
     }
     if (activePrimaryTabKey !== key && !fromHistory) pushTab("clubs", key);
-    announce("Opened " + item.label + ".");
-  };
+    announce("Opened " + label + ".");
+  }
   useTabHistory((workspace, tab) => {
     if (workspace !== "clubs" || adminOnlyView) return;
     const destination = navigationItems.some(item => item.key === tab && item.key !== "admin") ? tab : "overview";

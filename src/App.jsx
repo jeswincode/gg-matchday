@@ -14,6 +14,8 @@ import { pauseBackgroundForSwipe, setBackgroundActive } from "./video-background
 import useBallersMobile from "./features/ballers/useBallersMobile";
 import BallersIcon from "./features/ballers/BallersIcon";
 import useBallersDock from "./features/ballers/useBallersDock";
+import useMobilePageFade from "./features/ballers/useMobilePageFade";
+import { MobilePageFade } from "./features/ballers/MobilePageFade";
 import MobileHighlights from "./features/home/MobileHighlights";
 import MobileMatchTile from "./features/ballers/MobileMatchTile";
 import { useMatchClubs } from "./features/ballers/useMatchClubs";
@@ -125,6 +127,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const ballersWorkspace = Boolean(onCommunities || onGuestSignIn);
   const brand = useWorkspaceBrand();
   const dockDrag = useDockDrag();
+  const { phase: pageFade, fade: fadePage, cancel: cancelPageFade } = useMobilePageFade(ballersMobile);
   const [highlightsOpen, setHighlightsOpen] = useState(() => readWorkspace() === "matchday" && [null, TABS.HOME].includes(readTab()) && !new URLSearchParams(location.search).has("match"));
   const [highlightView, setHighlightView] = useState(0);
   const [experience,setExperience]=useState('startup');
@@ -190,9 +193,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     document.documentElement.dataset.productMode = productMode;
   }, [productMode]);
   function navigateMatchdayTab(tab) {
-    if (activeTab !== tab) pushTab("matchday", tab);
-    if (tab !== TABS.HOME) setHighlightsOpen(false);
-    setActiveTab(tab);
+    if (activeTab === tab) return;
+    fadePage(() => {
+      pushTab("matchday", tab);
+      if (tab !== TABS.HOME) setHighlightsOpen(false);
+      setActiveTab(tab);
+    });
   }
 
   function showPlayer(playerId){const player=players.find(p=>String(p._id)===String(playerId));if(player){closeModal();openPlayerProfile(player);navigateMatchdayTab(TABS.PLAYERS);}}
@@ -247,6 +253,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       pushTab(nextMode, destination ?? defaultTab);
     }
 
+    if (ballersMobile) {
+      fadePage(openWorkspace);
+      return;
+    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       openWorkspace();
       return;
@@ -270,17 +280,22 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }
 
   useTabHistory((workspace, tab) => {
+    if (workspace !== "clubs" || productMode !== "clubs") cancelPageFade();
     if (pendingWorkspace.current) {
       pendingWorkspace.current = null;
       setModeTransition(null);
     }
-    setProductMode(workspace);
-    setClubsAdminEntry(false);
-    closeModal();
-    if (workspace === "matchday") {
-      setActiveTab(TAB_ORDER.includes(tab) ? tab : TABS.HOME);
-      setExperience("app");
-    }
+    const restore = () => {
+      setProductMode(workspace);
+      setClubsAdminEntry(false);
+      closeModal();
+      if (workspace === "matchday") {
+        setActiveTab(TAB_ORDER.includes(tab) ? tab : TABS.HOME);
+        setExperience("app");
+      }
+    };
+    if (workspace !== productMode || (workspace === "matchday" && activeTab !== (tab || TABS.HOME))) fadePage(restore);
+    else restore();
   }, true);
 
   // =========================================================
@@ -2177,7 +2192,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     </main>;
   } else if (productMode === "clubs") {
     workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")} onCommunities={onCommunities}
-      transitioning={ballersMobile && Boolean(modeTransition)}
+      transitioning={Boolean(pageFade)} fadePage={fadePage}
       onCommunitySettings={onCommunitySettings} authUser={backendUser} isAdmin={isAdmin}
       onRecordFixture={ballersMobile && isEditor ? fixture => {
         resetMatchForm();
@@ -2193,7 +2208,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     workspaceContent = <WelcomeScreen onEnter={() => setExperience("app")} />;
   } else workspaceContent = (
     <main className={"app" + (activeTab === TABS.ADMIN ? " app--admin" : " app--matchday")}
-      data-ballers-tab={ballersMobile ? activeTab : undefined} inert={showHighlights || (ballersMobile && Boolean(modeTransition)) || undefined}
+      data-ballers-tab={ballersMobile ? activeTab : undefined} inert={showHighlights || Boolean(pageFade) || undefined}
       data-page-swipes={activeTab === TABS.ADMIN ? undefined : ""} data-companion-world>
       <NotificationIndicator accountId={accountId} />
 
@@ -2524,6 +2539,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               leaderboard={leaderboard}
               loadingPlayers={loadingPlayers}
               isEditor={isEditor && !ballersMobile}
+              ownPlayer={linkedPlayerId}
               onProfile={authUser ? () => setModal("account") : onGuestSignIn}
               newPlayerName={newPlayerName}
               setNewPlayerName={setNewPlayerName}
@@ -2716,6 +2732,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       onVote={openCompanionVote}
       onFixture={productMode === "matchday" ? () => switchProductMode("clubs", "matches") : undefined} />
     {modeTransition && <WorkspaceTransition {...modeTransition} ballers={ballersWorkspace} onPhaseDone={advanceWorkspaceTransition} />}
+    <MobilePageFade phase={pageFade} />
   </>;
 }
 

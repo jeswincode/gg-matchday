@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { formations, selectSquad } from "../lib/formations";
+import { formations, lineupPositions, selectSquad } from "../lib/formations";
 import { rating } from "../lib/format";
 import { pitchNote } from "../features/companion/companionGuide";
 import "./starting-xi.css";
@@ -21,11 +21,23 @@ function LineupPlayer({ player, position, playerRating, onPlayer }) {
   </button>;
 }
 
-export default function Squad({ players, statistics = [], onPlayer }) {
+function PitchMarker({ player, position, onPlayer }) {
+  if (!player) return <span className="ballers-pitch-open gg-lineup-empty" aria-label={`${position}, open position`}>
+    <span className="gg-lineup-position" aria-hidden="true">+</span>
+  </span>;
+  return <button type="button" aria-label={`${player.name}, ${position}`} onClick={() => onPlayer(player._id)}>
+    {player.profileImage ? <img src={player.profileImage} alt="" loading="lazy" /> : <span aria-hidden="true">{player.name?.charAt(0)}</span>}
+  </button>;
+}
+
+export default function Squad({ players, statistics = [], onPlayer, mobile, ownPlayer }) {
   const [formation, setFormation] = useState("4-3-3");
   const [view, setView] = useState("pitch");
   const formationId = useId();
-  const { starting, bench, slots } = useMemo(() => selectSquad(players, statistics, formation), [players, statistics, formation]);
+  const { starting, bench, slots } = useMemo(() => selectSquad(mobile
+    ? players.map(player => ({ ...player, preferredPositions: lineupPositions(player) })) : players,
+  statistics, formation), [mobile, players, statistics, formation]);
+  const representative = players.find(player => ownPlayer && String(player._id) === String(ownPlayer)) || starting[0]?.player;
   const bySlot = new Map(starting.map(({ slot, player }) => [slot, player]));
   const statsById = new Map(statistics.map(row => [String(row.playerId), row]));
   const topGoals = Math.max(0, ...statistics.map(row => row.goals || 0));
@@ -34,6 +46,11 @@ export default function Squad({ players, statistics = [], onPlayer }) {
     const player = bySlot.get(index);
     const key = player ? `player-${player._id}` : `open-${index}`;
     const stats = statsById.get(String(player?._id));
+    if (mobile && view === "pitch") return <div key={key} className="ballers-pitch-marker"
+      data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
+      style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${6 + slot.y * .86}%` }}>
+      <PitchMarker player={player} position={slot.position} onPlayer={onPlayer} />
+    </div>;
     const card = <LineupPlayer player={player} position={slot.position} playerRating={stats?.ggRating} onPlayer={onPlayer} />;
     return view === "pitch" ? <div key={key} className="gg-pitch-spot"
       data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
@@ -41,6 +58,10 @@ export default function Squad({ players, statistics = [], onPlayer }) {
   });
 
   return <section className="gg-squad" aria-label="Starting XI">
+    {mobile && representative && <button type="button" className="ballers-lineup-person" onClick={() => onPlayer(representative._id)}>
+      {representative.profileImage ? <img src={representative.profileImage} alt="" /> : <span aria-hidden="true">{representative.name?.charAt(0)}</span>}
+      <span><strong>{representative.name}</strong><small>{starting.length}/{slots.length} positions filled</small></span>
+    </button>}
     <div className="gg-lineup-heading">
       <h2>Starting XI</h2>
       <div className="gg-glass-tabs gg-lineup-view" role="group" aria-label="Lineup view">
@@ -62,14 +83,18 @@ export default function Squad({ players, statistics = [], onPlayer }) {
       </div>
     </div>
 
-    {starting.length < slots.length && <p className="gg-lineup-availability muted">
+    {(!mobile || !representative) && starting.length < slots.length && <p className="gg-lineup-availability muted">
       {starting.length} of {slots.length} positions filled. Open spots need players with approved positions.
     </p>}
     <div className="gg-lineup-content">
-      {view === "pitch" ? <div className="gg-pitch" data-companion-pitch={formation} role="group" aria-label={`${formation} football formation`}>
-        <div className="gg-pitch-lines" aria-hidden="true"><span /><span /><span /></div>
+      {view === "pitch" ? <div className={mobile ? "ballers-pitch" : "gg-pitch"} data-companion-pitch={formation} role="group" aria-label={`${formation} football formation`}>
+        <div className={mobile ? "ballers-pitch-lines" : "gg-pitch-lines"} aria-hidden="true"><span /><span /><span /></div>
         {lineup}
       </div> : <ul className="gg-lineup-list" aria-label={`${formation} player lineup`}>{lineup}</ul>}
+      {mobile && <details className="ballers-lineup-help">
+        <summary>ⓘ How it works</summary>
+        <p>The pitch uses saved player positions. Choose a formation to see who fits each spot, or tap a player to open their profile.</p>
+      </details>}
       <aside className="gg-lineup-bench" aria-label="Bench">
         <h3>Bench <small>{bench.length}</small></h3>
         {bench.length ? <ul className="gg-bench" aria-label="Substitute seats" role="list">

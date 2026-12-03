@@ -22,8 +22,11 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
   useLayoutEffect(() => {
     const arrivedBySwipe = swipeArrival.current === active;
     swipeArrival.current = null;
-    if (immersive) window.scrollTo({ top: 0, behavior: "instant" });
-    else if (arrivedBySwipe) return;
+    if (immersive) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    if (arrivedBySwipe) return;
     const pane = surface.current.querySelector(':scope > [data-pane="current"]');
     if (!pane) return;
     pane.dataset.signaturePageEnter = "";
@@ -63,10 +66,7 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
       movingNeighbor = neighbor;
       const activeDirection = direction === 1 ? "next" : "previous";
       if (pager.dataset.swiping !== activeDirection) pager.dataset.swiping = activeDirection;
-      if (immersive) {
-        movingPane.style.transform = `translate3d(${offset * .09}px, 0, 0)`;
-        return;
-      }
+      if (immersive) return;
       movingPane.style.transform = `translate3d(${offset}px, 0, 0)`;
       if (movingNeighbor) {
         if (!current.destinationScroll.has(neighbor)) {
@@ -164,7 +164,7 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
         swipeArrival.current = next;
         flushSync(() => navigate(next));
       };
-      if (reducedMotion.matches || !pager.dataset.swiping) {
+      if (immersive || reducedMotion.matches || !pager.dataset.swiping) {
         completeSettle();
         return;
       }
