@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { formations, lineupPositions, selectSquad } from "../lib/formations";
 import { rating } from "../lib/format";
 import { pitchNote } from "../features/companion/companionGuide";
+import BallersAvatar from "../features/ballers/BallersAvatar";
 import "./starting-xi.css";
 
 const quickFormations = ["4-3-3", "4-4-2", "4-2-3-1"];
@@ -26,7 +27,7 @@ function PitchMarker({ player, position, onPlayer }) {
     <span className="gg-lineup-position" aria-hidden="true">+</span>
   </span>;
   return <button type="button" aria-label={`${player.name}, ${position}`} onClick={() => onPlayer(player._id)}>
-    {player.profileImage ? <img src={player.profileImage} alt="" loading="lazy" /> : <span aria-hidden="true">{player.name?.charAt(0)}</span>}
+    <BallersAvatar player={player} lazy />
   </button>;
 }
 
@@ -59,7 +60,7 @@ export default function Squad({ players, statistics = [], onPlayer, mobile, ownP
 
   return <section className="gg-squad" aria-label="Starting XI">
     {mobile && representative && <button type="button" className="ballers-lineup-person" onClick={() => onPlayer(representative._id)}>
-      {representative.profileImage ? <img src={representative.profileImage} alt="" /> : <span aria-hidden="true">{representative.name?.charAt(0)}</span>}
+      <BallersAvatar player={representative} />
       <span><strong>{representative.name}</strong><small>{starting.length}/{slots.length} positions filled</small></span>
     </button>}
     <div className="gg-lineup-heading">

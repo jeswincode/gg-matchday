@@ -4,6 +4,7 @@ import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { rating } from "../lib/format";
 import BallersIcon from "../features/ballers/BallersIcon";
+import BallersAvatar from "../features/ballers/BallersAvatar";
 
 const positions = ["Attackers", "Midfielders", "Defenders", "Goalkeepers"];
 const columns = ["Rank", "Player", "Position", "MP", "W", "D", "L", "G", "A", "CS"];
@@ -31,8 +32,7 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
             <span className="sr-only">{rank ? "Rank " : "Unranked"}</span>
             <span aria-hidden={!rank}>{rank || "—"}</span>
           </span>
-          {player.profileImage ? <img src={player.profileImage} alt="" loading="lazy" decoding="async" />
-            : <span className="ballers-rank-avatar" aria-hidden="true">{player.name?.charAt(0).toUpperCase()}</span>}
+          <BallersAvatar player={player} lazy />
           <span className="ballers-rank-player">
             <strong>{player.name}</strong>
             <small>{player.position || player.preferredPositions?.join(" / ") || `${player.matches} matches`}</small>
@@ -136,8 +136,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
       </header>
       {topPlayer && <div className="ballers-ranking-summary">
         <button type="button" className="ballers-ranking-person" onClick={() => onPlayer(topPlayer.playerId)}>
-          {topPlayer.profileImage ? <img src={topPlayer.profileImage} alt="" />
-            : <span className="ballers-rank-avatar" aria-hidden="true">{topPlayer.name?.charAt(0).toUpperCase()}</span>}
+          <BallersAvatar player={topPlayer} />
           <span><strong>{topPlayer.name}</strong><small>{topPlayer.matches} {topPlayer.matches === 1 ? "match" : "matches"}</small></span>
         </button>
         <div><strong>{rating(topPlayer[category.score])}</strong><small>{combined ? brand.rating : category.title}</small></div>

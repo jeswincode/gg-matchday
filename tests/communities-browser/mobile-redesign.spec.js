@@ -125,7 +125,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await dock.getByRole("button", { name: "Players", exact: true }).click();
   await expect(page.getByRole("region", { name: "Starting XI" })).toBeVisible();
   const pitch = page.getByRole("group", { name: "4-3-3 football formation" });
-  await expect(pitch.getByRole("button").first()).toBeVisible();
+  await expect(pitch.getByRole("button").first().locator(".ballers-player-avatar")).toHaveText(/\S/);
   await expect(pitch.locator(".gg-lineup-empty .gg-lineup-position").first()).toHaveCSS("border-radius", "50%");
   await expect(page.getByText("How it works", { exact: false })).toBeVisible();
   await expect(page.getByText("Add Player", { exact: true })).toHaveCount(0);
@@ -160,6 +160,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await profile.getByRole("button", { name: "Close dialog" }).click();
   const rankings = page.getByRole("region", { name: "Player rankings" });
   await expect(rankings).toBeVisible();
+  await expect(rankings.getByRole("button", { name: /E2E Player One/ }).locator(".ballers-player-avatar")).toHaveText("E");
   await expect(page.getByRole("table", { name: "Player ranking statistics" })).toHaveCount(0);
   await rankings.getByRole("button", { name: /E2E Player One/ }).click();
   await expect(page.getByRole("heading", { name: "How good is E2E Player One?" })).toBeVisible();

@@ -289,17 +289,6 @@
   }
   .ballers-rank-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .ballers-rank-number { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ballers-rank-list :is(img, .ballers-rank-avatar) {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--signature-selection-edge);
-    border-radius: 50%;
-    background: var(--signature-selection);
-    color: var(--signature-selection-ink);
-    object-fit: cover;
-  }
   .ballers-rank-player { display: grid; gap: .14rem; overflow-wrap: anywhere; }
   .ballers-rank-player small, .ballers-rank-rating small { color: var(--muted); font-size: .68rem; }
   .ballers-rank-rating { display: grid; max-width: 5.25rem; text-align: end; }

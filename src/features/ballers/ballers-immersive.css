@@ -425,8 +425,7 @@
     font-size: .88rem;
   }
   .ballers-ranking-person > span:last-child { display: grid; gap: .12rem; }
-  .ballers-ranking-person :is(img, .ballers-rank-avatar) { width: 2.3rem; height: 2.3rem; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .ballers-ranking-person .ballers-rank-avatar { display: grid; place-items: center; background: var(--accent); color: var(--accent-dark); }
+  .ballers-ranking-person .ballers-player-avatar { width: 2.3rem; height: 2.3rem; flex-shrink: 0; }
   .ballers-ranking-summary small { color: var(--muted); font-size: .73rem; }
   .ballers-ranking-options { margin-inline-start: auto; }
   .ballers-ranking-options > summary {
@@ -455,11 +454,11 @@
     min-height: 3.15rem;
     padding-block: .36rem;
   }
-  html[data-ballers] .ballers-rank-list button :is(img, .ballers-rank-avatar) { grid-area: 1 / 1; width: 2.25rem; height: 2.25rem; border-color: transparent; }
+  .ballers-rank-list .ballers-player-avatar { grid-area: 1 / 1; width: 2.25rem; height: 2.25rem; }
   .ballers-rank-number { grid-area: 1 / 2; text-align: center; font-size: .76rem; }
   html[data-ballers] .ballers-rank-player strong { font-size: .9rem; font-weight: 580; }
   html[data-ballers] .ballers-rank-list [data-leader] button { background: none; }
-  html[data-ballers] .ballers-rank-list [data-leader] button :is(img, .ballers-rank-avatar) { border: 2px solid #dbb568; }
+  .ballers-rank-list [data-leader] .ballers-player-avatar { border: 2px solid #dbb568; }
   html[data-ballers] .ballers-rank-list [data-leader] .ballers-rank-rating strong { color: #dbb568; }
   html[data-ballers][data-theme="golden"] .ballers-rank-list [data-leader] .ballers-rank-rating strong { color: #715021; }
   .ballers-ranking-footer {
@@ -557,7 +556,25 @@
     background: var(--signature-base);
     color: var(--text);
   }
-  .ballers-pitch-marker img { width: 100%; height: 100%; object-fit: cover; }
+  .ballers-player-avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--panel-soft);
+    color: var(--text);
+  }
+  .ballers-player-avatar > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+  }
+  .ballers-player-avatar > img[data-loaded] { opacity: 1; }
+  .ballers-pitch-marker .ballers-player-avatar { width: 100%; height: 100%; background: transparent; }
   .ballers-pitch-open .gg-lineup-position { border-radius: 50%; color: var(--muted); font-size: 1.07rem; }
   .ballers-lineup-help { margin-block: .15rem; }
   .ballers-lineup-help summary { width: fit-content; cursor: pointer; padding: .7rem .95rem; background: var(--panel-soft); border-radius: 999px; min-height: 2.75rem; }
