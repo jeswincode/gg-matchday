@@ -33,6 +33,12 @@
   html[data-ballers] body:not(:has(.gg-modal)) #root .app--matchday .bottom-nav:not([data-scroll-hidden]) {
     z-index: 203;
   }
+  /* Clip the scene at the dock's top edge too: a separate stacking context must
+     not let Pip's interactive artwork overlap the phone navigation targets. */
+  html[data-ballers] body:not(:has(.gg-modal)):has(#root .app--matchday .bottom-nav:not([data-scroll-hidden]))
+    .gg-companion-stage:not([data-shutters]) {
+    clip-path: inset(0 0 calc(4.1rem + max(.6rem, env(safe-area-inset-bottom))) 0);
+  }
   html[data-ballers][data-theme="dark"] #root .app--matchday .bottom-nav {
     background: #141619; border: 1px solid #2e3236; box-shadow: none; backdrop-filter: none;
   }

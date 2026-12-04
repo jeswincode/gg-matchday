@@ -188,6 +188,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.getByText("Match recorded.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue to players" })).toBeVisible();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(page.locator(".gg-companion-stage")).not.toHaveCSS("clip-path", "none");
   await dock.getByRole("button", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: "GG Highlights" }).click();
   const tiles = highlights.locator(".ballers-highlight-page").first().locator(".ballers-match-tile");
