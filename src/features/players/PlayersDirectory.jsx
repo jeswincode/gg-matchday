@@ -14,12 +14,14 @@ export default function PlayersDirectory({
   onPlayer,
   onOpenPlayer,
   onProfile,
+  onLeaders,
   ownPlayer,
   mobile,
 }) {
   const [readingDirectory, setReadingDirectory] = useState(false);
   const [search, setSearch] = useState("");
   const directory = useRef(null);
+  const lineup = useRef(null);
   useEffect(() => {
     if (!mobile || !directory.current) return;
     const observer = new IntersectionObserver(([entry]) => setReadingDirectory(entry.isIntersecting),
@@ -34,9 +36,14 @@ export default function PlayersDirectory({
     <>
       <div className={mobile ? "ballers-screen-heading" : "page-title"}>
         {!mobile && <p className="eyebrow">SQUAD</p>}
-        <h2>{mobile ? "Lineup" : "Players"}</h2>
+        <h2>{mobile ? "Squad" : "Players"}</h2>
         {!mobile && <p>Profiles, player details and career statistics.</p>}
       </div>
+      {mobile && <div className="ballers-segments ballers-squad-sections" role="group" aria-label="Squad views">
+        <button type="button" onClick={() => lineup.current?.scrollIntoView({ block: "start" })}>Starting XI</button>
+        <button type="button" onClick={() => directory.current?.scrollIntoView({ block: "start" })}>Roster</button>
+        <button type="button" onClick={onLeaders}>Leaders</button>
+      </div>}
       {isEditor && (
         <section className="card" data-companion-surface="add-player">
           <form onSubmit={addPlayer}>
@@ -61,7 +68,7 @@ export default function PlayersDirectory({
         </section>
       )}
 
-      <div className={mobile ? "ballers-lineup-screen" : undefined}>
+      <div ref={lineup} className={mobile ? "ballers-lineup-screen" : undefined}>
         <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
       </div>
 

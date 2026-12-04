@@ -10,10 +10,10 @@ function isHorizontalScroller(target, root) {
   return false;
 }
 
-export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false }) {
+export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false, gestureTabs }) {
   const surface = useRef(null);
   const swipeArrival = useRef(null);
-  const readTabs = useEffectEvent(() => tabs);
+  const readTabs = useEffectEvent(() => gestureTabs ?? tabs);
   const navigate = useEffectEvent(tab => onNavigate(tab));
   const reportMotion = useEffectEvent(moving => onMotionChange?.(moving));
   const activeIndex = tabs.indexOf(active);
@@ -60,7 +60,8 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
     }
 
     function paint(current, offset, direction) {
-      const neighbor = direction === 1 ? current.pane.nextElementSibling : current.pane.previousElementSibling;
+      const neighbor = current.order[current.index + direction] === undefined ? null
+        : direction === 1 ? current.pane.nextElementSibling : current.pane.previousElementSibling;
       if (movingNeighbor !== neighbor) movingNeighbor?.style.removeProperty("transform");
       movingPane = current.pane;
       movingNeighbor = neighbor;

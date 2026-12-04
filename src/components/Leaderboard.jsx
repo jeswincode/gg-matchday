@@ -113,7 +113,7 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
       || (combined ? rows.find(row => ownPlayer && String(row.playerId) === String(ownPlayer)) : null) || ranked[0];
     return <section className="tab-content ballers-leaders">
       <header className="ballers-screen-heading ballers-rank-title">
-        <button type="button" className="ballers-back" onClick={onHome} aria-label="Back to Home">←</button>
+        <button type="button" className="ballers-back" onClick={onHome} aria-label="Back to Squad">←</button>
         <h2 key={category.key}>{category.title}</h2>
         <details ref={options} className="ballers-ranking-options">
           <summary aria-label="Ranking options">☷</summary>
