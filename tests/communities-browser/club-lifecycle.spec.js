@@ -74,7 +74,8 @@ test("clubs form, book and settle an official Matchday result inside their commu
       e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
     const fixtureDay = new Date(day(2) + "T12:00:00Z");
     if (fixtureDay.getUTCMonth() !== new Date().getUTCMonth()) await page.getByRole("button", { name: "Next month" }).click();
-    await page.locator(".calendar-grid").getByRole("button", { name: String(fixtureDay.getUTCDate()), exact: true }).click();
+    const matchDates = page.getByRole("group", { name: "Quick calendar dates" });
+    await matchDates.getByRole("button", { name: new RegExp(" " + fixtureDay.getUTCDate() + "$") }).click();
     await expect(page.getByText("No Club fixtures on this date.")).toBeVisible();
     await live;
   }

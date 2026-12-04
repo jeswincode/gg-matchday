@@ -28,6 +28,11 @@
     background: #111416; border-color: #2e3236; box-shadow: none; backdrop-filter: none;
   }
   html[data-ballers] #root .app--matchday .bottom-nav { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  /* Pip may perch by the dock, but can't sit on top of a navigation target.
+     Preserve the normal overlay order if a dialog is open. */
+  html[data-ballers] body:not(:has(.gg-modal)) #root .app--matchday .bottom-nav:not([data-scroll-hidden]) {
+    z-index: 203;
+  }
   html[data-ballers][data-theme="dark"] #root .app--matchday .bottom-nav {
     background: #141619; border: 1px solid #2e3236; box-shadow: none; backdrop-filter: none;
   }

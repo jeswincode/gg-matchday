@@ -174,7 +174,8 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await page.getByRole("button", { name: "+ Record", exact: true }).click();
   await expect(page.locator("[data-ballers-tab]")).toHaveAttribute("data-ballers-tab", "record");
   await expect(page.locator(".ballers-page-fade")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Match name" }).fill("Mobile recorder test");
+  const recordedMatchName = "Mobile recorder test " + Date.now();
+  await page.getByRole("textbox", { name: "Match name" }).fill(recordedMatchName);
   await page.getByRole("button", { name: "Continue to players" }).click();
   await page.getByRole("button", { name: "E2E Player One Side 1", exact: true }).click();
   await page.getByRole("button", { name: /^(E2E|Updated) Player Two Side 2$/ }).click();
@@ -182,7 +183,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await addGoal.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
   await addGoal.click();
   await page.getByRole("button", { name: "Review match" }).click();
-  await expect(page.getByText("Mobile recorder test", { exact: false })).toBeVisible();
+  await expect(page.locator(".ballers-record-review")).toContainText(recordedMatchName);
   await page.getByRole("button", { name: "Save Match", exact: true }).click();
   await expect(page.getByText("Match recorded.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue to players" })).toBeVisible();
@@ -193,7 +194,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(tiles.nth(0)).toHaveCSS("background-color", "rgb(17, 20, 22)");
   await expect(tiles.nth(1)).toHaveCSS("background-color", "rgb(17, 20, 22)");
   await expect(tiles.nth(1)).toHaveCSS("color", "rgb(241, 243, 244)");
-  await highlights.getByRole("list").getByRole("button", { name: /Mobile recorder test/ }).click();
+  await highlights.getByRole("list").getByRole("button", { name: new RegExp(recordedMatchName) }).click();
   await expect(match.locator(".gg-match-score > b")).toContainText("1");
   await match.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("button", { name: "Close highlights" }).click();
