@@ -88,7 +88,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   else await page.getByRole("button", { name: "Open GG Matchday" }).click();
   await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
   await expect(page).toHaveTitle("Ballers · Football communities");
-  await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: mobile ? "Squad" : rankings, exact: true }).click();
+  const rankingsDock = page.getByRole("navigation", { name: "Matchday tabs" });
+  await rankingsDock.locator(mobile ? 'button[data-primary-tab="players"]' : 'button[data-primary-tab="leaderboard"]').click();
   if (mobile) await page.getByRole("group", { name: "Squad views" }).getByRole("button", { name: rankings, exact: true }).click();
   await expect(page).toHaveTitle(`Ballers · ${rankings} | Football communities`);
   if (mobile) await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: "Home", exact: true }).click();
