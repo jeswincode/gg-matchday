@@ -74,10 +74,8 @@ const TABS = {
 
 const MOBILE_NAV = {
   [TABS.HOME]: { icon: "home", label: "Home" },
-  [TABS.CALENDAR]: { icon: "calendar", label: "Calendar" },
-  [TABS.RECORD]: { icon: "record", label: "Record" },
-  [TABS.PLAYERS]: { icon: "players", label: "Players" },
-  [TABS.LEADERBOARD]: { icon: "leaderboard", label: "Rankings" },
+  [TABS.CALENDAR]: { icon: "calendar", label: "Matches" },
+  [TABS.PLAYERS]: { icon: "players", label: "Squad" },
 };
 const TAB_ORDER = [
   TABS.HOME,
@@ -86,7 +84,8 @@ const TAB_ORDER = [
   TABS.CALENDAR,
   TABS.PLAYERS,
 ];
-const BALLERS_TAB_ORDER = [TABS.HOME, TABS.LEADERBOARD, TABS.RECORD, TABS.CALENDAR, TABS.PLAYERS];
+const BALLERS_DOCK_TABS = [TABS.HOME, TABS.CALENDAR, TABS.PLAYERS];
+const BALLERS_TAB_ORDER = [...BALLERS_DOCK_TABS, TABS.LEADERBOARD, TABS.RECORD];
 
 const tabTitle = {
   [TABS.RECORD]: "Record",
@@ -168,7 +167,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       url.searchParams.delete("match");
       window.history.replaceState(window.history.state, "", url);
     }
-  },[]);
+  },[setModal]);
 
   useEffect(()=>{
     try{
@@ -234,7 +233,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     const section = productMode === "clubs" ? "Clubs"
       : modal === "chat" ? "Messages"
         : modal === "account" ? "Account settings"
-          : ballersMobile && activeTab === TABS.LEADERBOARD ? "Rankings" : tabTitle[activeTab];
+          : ballersMobile && activeTab === TABS.LEADERBOARD ? "Leaders"
+            : ballersMobile && activeTab === TABS.PLAYERS ? "Squad"
+              : ballersMobile && activeTab === TABS.CALENDAR ? "Matches" : tabTitle[activeTab];
     setBallersTitle(section);
     return () => setBallersTitle();
   }, [activeTab, ballersMobile, ballersWorkspace, modal, productMode]);
@@ -1071,8 +1072,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }
 
   function openPlayerProfile(player) {
-    if (productMode === "matchday" && activeTab === TABS.PLAYERS && !selectedPlayer) {
-      playerDirectoryReturn.current = { top: window.scrollY, focus: document.activeElement };
+    if (productMode === "matchday" && (activeTab === TABS.PLAYERS || (ballersMobile && activeTab === TABS.LEADERBOARD)) && !selectedPlayer) {
+      playerDirectoryReturn.current = { tab: activeTab, top: window.scrollY, focus: document.activeElement };
     }
     setProfileFocusRequest(previous => ({ version: (previous?.version || 0) + 1 }));
     setSelectedPlayer(
@@ -2386,7 +2387,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           HOME
       ===================================================== */}
 
-      {activeTab !== TABS.ADMIN && <SwipePager id="matchday-pager" tabs={ballersMobile ? BALLERS_TAB_ORDER : TAB_ORDER} active={activeTab} onNavigate={navigateMatchdayTab}
+      {activeTab !== TABS.ADMIN && <SwipePager id="matchday-pager" tabs={ballersMobile ? BALLERS_TAB_ORDER : TAB_ORDER} gestureTabs={ballersMobile ? BALLERS_DOCK_TABS : undefined} active={activeTab} onNavigate={navigateMatchdayTab}
         immersive={ballersMobile} onMotionChange={pauseBackgroundForSwipe}
         renderPane={pane => <>
       {pane === TABS.HOME && (
@@ -2501,7 +2502,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       {pane === TABS.LEADERBOARD && <LeaderboardView onPlayer={showPlayer} onAwards={()=>setModal('awards')}
         onHallOfFame={() => setModal("hall")} mobile={ballersMobile}
-        onHome={() => navigateMatchdayTab(TABS.HOME)} ownPlayer={linkedPlayerId}
+        onHome={() => navigateMatchdayTab(ballersMobile ? TABS.PLAYERS : TABS.HOME)}
+        ownPlayer={linkedPlayerId}
         onProfile={authUser ? () => setModal("account") : onGuestSignIn} refreshKey={refreshKey}/>}
 
       {/* =====================================================
@@ -2511,6 +2513,14 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {pane === TABS.CALENDAR && (
         <Calendar
           mobile={ballersMobile}
+          onRecord={isEditor ? () => {
+            setRecordSection("record");
+            navigateMatchdayTab(TABS.RECORD);
+          } : undefined}
+          onArchive={() => {
+            setRecordSection("record");
+            navigateMatchdayTab(TABS.RECORD);
+          }}
           canEdit={isEditor}
           onOpen={showMatch}
           onEdit={startEditingMatch}
@@ -2539,6 +2549,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               leaderboard={leaderboard}
               loadingPlayers={loadingPlayers}
               isEditor={isEditor && !ballersMobile}
+              onLeaders={ballersMobile ? () => navigateMatchdayTab(TABS.LEADERBOARD) : undefined}
               ownPlayer={linkedPlayerId}
               onProfile={authUser ? () => setModal("account") : onGuestSignIn}
               newPlayerName={newPlayerName}
@@ -2568,14 +2579,18 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               onDeletePlayer={deletePlayer}
               onMatch={ballersMobile ? openMatchDetail : showMatch}
               refreshKey={refreshKey}
+              backLabel={ballersMobile ? (playerDirectoryReturn.current?.tab === TABS.LEADERBOARD ? "Leaders" : "Squad") : undefined}
               onBack={() => {
                 const previous = playerDirectoryReturn.current;
                 playerDirectoryReturn.current = null;
                 setSelectedPlayer(null);
-                if (previous) requestAnimationFrame(() => {
-                  window.scrollTo({ top: previous.top, behavior: "instant" });
-                  if (previous.focus instanceof HTMLElement) previous.focus.focus({ preventScroll: true });
-                });
+                if (previous) {
+                  if (previous.tab !== activeTab) navigateMatchdayTab(previous.tab);
+                  requestAnimationFrame(() => {
+                    window.scrollTo({ top: previous.top, behavior: "instant" });
+                    if (previous.focus instanceof HTMLElement) previous.focus.focus({ preventScroll: true });
+                  });
+                }
               }}
               onClearReview={()=>setPlayerReview(null)}
               onRequestEdit={!isEditor && sameId(selectedPlayer._id, linkedPlayerId) ? () => setProfileRequestMode("edit") : null}
@@ -2622,9 +2637,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       {activeTab !== TABS.ADMIN && <nav ref={dock} className="bottom-nav" aria-label="Matchday tabs" {...dockDrag}>
 
-        {ballersMobile ? BALLERS_TAB_ORDER.map(tab => {
+        {ballersMobile ? BALLERS_DOCK_TABS.map(tab => {
           const { icon, label } = MOBILE_NAV[tab];
-          return <NavButton key={tab} active={activeTab === tab} icon={<BallersIcon name={icon} />}
+          return <NavButton key={tab} active={activeTab === tab || (tab === TABS.PLAYERS && activeTab === TABS.LEADERBOARD)}
+            icon={<BallersIcon name={icon} />}
             label={label} tabKey={tab} onClick={() => navigateMatchdayTab(tab)} />;
         }) : <>
         <NavButton

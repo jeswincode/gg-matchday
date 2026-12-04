@@ -36,7 +36,7 @@ async function closeHighlights(page) {
 
 test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }, info) => {
   const mobile = info.project.name === "chromium-mobile";
-  const rankings = mobile ? "Rankings" : "Leaderboard";
+  const rankings = mobile ? "Leaders" : "Leaderboard";
   const homeHeading = "Welcome to GG Matchday";
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
@@ -52,6 +52,14 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(workspaceTitle).toBeVisible();
   await expect.poll(() => workspaceTitle.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByText("Public read-only access")).toBeVisible();
+  if (mobile) {
+    const dock = page.getByRole("navigation", { name: "Matchday tabs" });
+    await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Squad", "Clubs"]);
+    await dock.getByRole("button", { name: "Matches", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "+ Record", exact: true })).toHaveCount(0);
+    await dock.getByRole("button", { name: "Home", exact: true }).click();
+  }
   if (!mobile) {
     const header = page.locator(".topbar");
     const dock = page.getByRole("navigation", { name: "Matchday tabs" });
@@ -80,7 +88,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   else await page.getByRole("button", { name: "Open GG Matchday" }).click();
   await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
   await expect(page).toHaveTitle("Ballers · Football communities");
-  await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: rankings }).click();
+  await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: mobile ? "Squad" : rankings, exact: true }).click();
+  if (mobile) await page.getByRole("group", { name: "Squad views" }).getByRole("button", { name: rankings, exact: true }).click();
   await expect(page).toHaveTitle(`Ballers · ${rankings} | Football communities`);
   if (mobile) await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: "Home", exact: true }).click();
   await page.getByRole("button", { name: "Chat", exact: true }).click();
@@ -229,7 +238,7 @@ test("private communities use shared football workflows and isolate access and d
 
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  const matchesTab = "Calendar";
+  const matchesTab = test.info().project.name === "chromium-mobile" ? "Matches" : "Calendar";
   await tabs.getByRole("button", { name: matchesTab }).click();
   await expect(page.getByRole("heading", { name: matchesTab, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clubs", exact: true }).click();

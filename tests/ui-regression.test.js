@@ -142,7 +142,8 @@ test('admin player video inputs fall back to loaded player video URLs',()=>{cons
 test('mobile navigation supports ordered horizontal tab swipes without wrapping',()=>{
   const app=read('src/App.jsx');
   assert.match(app,/const TAB_ORDER = \[\s*TABS\.HOME,\s*TABS\.RECORD,\s*TABS\.LEADERBOARD,\s*TABS\.CALENDAR,\s*TABS\.PLAYERS,\s*\]/);
-  assert.match(app,/const BALLERS_TAB_ORDER = \[TABS\.HOME, TABS\.LEADERBOARD, TABS\.RECORD, TABS\.CALENDAR, TABS\.PLAYERS\]/);
+  assert.match(app,/const BALLERS_DOCK_TABS = \[TABS\.HOME, TABS\.CALENDAR, TABS\.PLAYERS\]/);
+  assert.match(app,/const BALLERS_TAB_ORDER = \[\.\.\.BALLERS_DOCK_TABS, TABS\.LEADERBOARD, TABS\.RECORD\]/);
   assert.match(app,/<SwipePager id="matchday-pager" tabs=\{ballersMobile \? BALLERS_TAB_ORDER : TAB_ORDER\}/);
 });
 

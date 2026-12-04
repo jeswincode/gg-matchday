@@ -74,6 +74,7 @@ export default function PlayerProfile({
   onMatch,
   refreshKey,
   onBack,
+  backLabel = "Players",
   onClearReview,
   onRequestEdit,
   profileFocusRequest,
@@ -139,7 +140,7 @@ export default function PlayerProfile({
           onClearReview();
         }}
       >
-        ← Back to Players
+        ← Back to {backLabel}
       </button>
     
       <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
