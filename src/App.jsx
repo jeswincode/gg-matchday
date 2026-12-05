@@ -2588,7 +2588,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
           <div className="ballers-player-directory" hidden={Boolean(selectedPlayer)}>
             <PlayersDirectory
-              headingActions={mobileAccountShortcuts}
+              headingActions={activeTab === TABS.PLAYERS && !selectedPlayer ? mobileAccountShortcuts : null}
               mobile={ballersMobile}
               players={players}
               leaderboard={leaderboard}

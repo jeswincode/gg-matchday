@@ -226,12 +226,16 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(match.locator(".gg-match-score > b")).toContainText("1");
   await match.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("button", { name: "Close highlights" }).click();
+  await expect(highlightsDialog).toHaveCount(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   const reveal = page.locator(".ballers-page-fade");
-  await Promise.all([
-    reveal.waitFor({ state: "visible" }),
-    dock.getByRole("button", { name: "Clubs", exact: true }).click(),
-  ]);
+  const clubs = dock.getByRole("button", { name: "Clubs", exact: true });
+  await expect.poll(() => clubs.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    return button.contains(hit);
+  })).toBe(true);
+  await clubs.click();
   await expect(page.getByRole("heading", { name: "Club Hub", exact: true })).toBeVisible();
   await expect(page.locator(".clubs-app")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const clubDock = page.getByRole("navigation", { name: "Clubs navigation" });

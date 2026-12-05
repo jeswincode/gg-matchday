@@ -38,7 +38,7 @@ async function mobileHome(page) {
 }
 
 async function switchCommunity(page, mobile) {
-  if (mobile) await page.getByLabel("Account shortcuts").click();
+  if (mobile) await page.getByRole("button", { name: "Account shortcuts", exact: true }).click();
   await page.getByRole("button", { name: mobile ? "Switch community" : "Communities", exact: true }).click();
 }
 
