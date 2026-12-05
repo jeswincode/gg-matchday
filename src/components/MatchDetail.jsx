@@ -119,7 +119,7 @@ export default function MatchDetail({
 
   return (
     <Modal title={match?.name || "Match details"} onClose={onClose} closeIcon={mobile ? "←" : undefined}
-      showBrand={!mobile} className={mobile ? "ballers-match-detail" : ""}>
+      showBrand={!mobile} headerActions={mobile && shareEnabled && match ? <ShareMatch match={match} /> : undefined} className={mobile ? "ballers-match-detail" : ""}>
       {loading || error ? <Status loading={loading} error={error} /> : (
         <>
           <p className={mobile ? "ballers-final-status" : "eyebrow"}>{mobile && "Final · "}{date(match.date)}</p>
@@ -128,7 +128,7 @@ export default function MatchDetail({
             <b>{match.teamA.score}{mobile ? ":" : "–"}{match.teamB.score}</b>
             <div><strong>{match.teamB.label}</strong>{scorerLine("B")}{ownGoalLine("B")}</div>
           </div>
-          {shareEnabled && <ShareMatch match={match} />}
+          {!mobile && shareEnabled && <ShareMatch match={match} />}
 
           {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
             {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}

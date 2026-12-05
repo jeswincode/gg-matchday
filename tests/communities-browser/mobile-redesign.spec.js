@@ -1,10 +1,13 @@
 import { test, expect } from "@playwright/test";
+import localTestConfig from "../../playwright.config.js";
+
+const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 
 test("Ballers mobile connects the feed, match views, player tools, recorder and permanent Clubs tab", async ({ page, request }, info) => {
   test.skip(info.project.name !== "chromium-mobile");
   test.setTimeout(90_000);
   const identity = await request.patch("http://127.0.0.1:5000/api/communities/me", {
-    headers: { "X-E2E-Test-Token": "gg-matchday-e2e-only-secret", "X-E2E-Test-Role": "editor",
+    headers: { "X-E2E-Test-Token": localTestToken, "X-E2E-Test-Role": "editor",
       "X-E2E-Test-Player-Id": "65a000000000000000000001" },
     data: { username: "mobile_recorder_test" },
   });
@@ -51,6 +54,8 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   const dock = page.getByRole("navigation", { name: "Matchday tabs" });
   const highlights = page.getByRole("region", { name: "Matchday highlights" });
   const highlightsDialog = page.getByRole("dialog", { name: "GG Matchday highlights" });
+  await expect(highlightsDialog).toHaveCount(0);
+  await page.getByRole("button", { name: /^Matchday Recap/ }).click();
   await expect(highlightsDialog).toBeVisible();
   await expect.poll(() => highlightsDialog.evaluate(node => [node.offsetWidth, node.offsetHeight])).toEqual([320, 700]);
   await expect(highlights.getByText("Latest News", { exact: true })).toHaveCount(0);
@@ -62,8 +67,8 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   await expect(page.getByRole("region", { name: "Matchday overview" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Welcome to GG Matchday" })).toBeVisible();
-  await expect(page.getByText("MATCHDAY MOMENT")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "GG Matchday", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Latest result" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Latest News" })).toBeVisible();
   await page.evaluate(() => window.scrollTo({ top: 440, behavior: "instant" }));
   await expect(dock).toHaveAttribute("data-scroll-hidden", "");
@@ -71,7 +76,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(dock).toHaveAttribute("data-scroll-hidden", "");
   await page.evaluate(() => window.scrollTo({ top: 290, behavior: "instant" }));
   await expect(dock).not.toHaveAttribute("data-scroll-hidden", "");
-  await page.getByRole("button", { name: "GG Highlights" }).click();
+  await page.getByRole("button", { name: /^Matchday Recap/ }).click();
   await highlights.getByRole("heading", { name: "GG Matchday", exact: true }).waitFor();
   await highlights.locator(".ballers-highlight-page").first().locator(".ballers-tile-open").first().click();
   const match = page.getByRole("dialog");
@@ -109,7 +114,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
     { phase: "blank", tab: "home", opacity: "1" },
     expect.objectContaining({ phase: "in", tab: "calendar" }),
   ]);
-  await expect(page.getByRole("group", { name: "Match hub views" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Matches views" })).toBeVisible();
   const fixtureDay = new Date(Date.now() + 864e5);
   if (fixtureDay.getUTCMonth() !== new Date().getUTCMonth()) await page.getByRole("button", { name: "Next month" }).click();
   await page.locator('.calendar-day[data-upcoming]').click();
@@ -126,12 +131,14 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(dock).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   await dock.getByRole("button", { name: "Squad", exact: true }).click();
+  await page.getByRole("button", { name: "Starting XI", exact: true }).click();
   await expect(page.getByRole("region", { name: "Starting XI" })).toBeVisible();
   const pitch = page.getByRole("group", { name: "4-3-3 football formation" });
   await expect(pitch.getByRole("button").first().locator(".ballers-player-avatar")).toHaveText(/\S/);
   await expect(pitch.locator(".gg-lineup-empty .gg-lineup-position").first()).toHaveCSS("border-radius", "50%");
   await expect(page.getByText("How it works", { exact: false })).toBeVisible();
   await expect(page.getByText("Add Player", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Roster", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search players" }).fill("E2E Player One");
   await page.locator(".player-profile-row").filter({ hasText: "E2E Player One" }).click();
   await expect(page.getByRole("heading", { name: "How good is E2E Player One?" })).toBeVisible();
@@ -141,21 +148,23 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.getByText("Preferred Foot", { exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.getByRole("button", { name: /Back to Squad/ }).click();
-  await page.getByRole("group", { name: "Squad views" }).getByRole("button", { name: "Leaders", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Leaders", exact: true })).toBeVisible();
-  const rankingProfile = page.getByRole("button", { name: "Profile", exact: true });
-  const profilePosition = await rankingProfile.boundingBox();
-  await page.locator(".ballers-ranking-scroll").evaluate(list => { list.scrollTop = 190; });
-  await expect.poll(async () => (await rankingProfile.boundingBox()).y).toBe(profilePosition.y);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThan(16);
-  const rankingOptions = page.locator(".ballers-ranking-options > summary");
-  await rankingOptions.click();
-  await page.getByRole("button", { name: "Best Offensive", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Best Offensive", exact: true })).toBeVisible();
-  await rankingOptions.click();
-  await page.getByRole("button", { name: "Leaders", exact: true }).click();
-  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  const squad = page.getByRole("group", { name: "Squad views" });
+  await squad.getByRole("button", { name: "Rankings", exact: true }).click();
+  const categories = page.getByRole("group", { name: "Ranking categories" });
+  for (const [label, heading] of [["Attack", "Best Offensive"], ["Defense", "Best Defensive"], ["Overall", "Rankings"]]) {
+    await categories.getByRole("button", { name: label, exact: true }).click();
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  }
+  await squad.getByRole("button", { name: "Awards", exact: true }).click();
+  const honours = page.locator("#squad-awards");
+  await expect(honours.getByText(/^Current leader/)).toHaveCount(2);
+  await expect(honours.getByRole("heading", { name: "Player of the Month", exact: true }).first()).toBeVisible();
+  await expect(honours.getByRole("heading", { name: "Player of the Year", exact: true }).first()).toBeVisible();
+  await expect(honours.getByRole("heading", { name: "Past winners" })).toBeVisible();
+  await honours.getByRole("button", { name: "View all-time records" }).click();
+  await expect(honours.getByRole("heading", { name: "Historic seasons" })).toBeVisible();
+  await squad.getByRole("button", { name: "Rankings", exact: true }).click();
+  await page.getByRole("button", { name: "Account profile settings", exact: true }).click();
   const profile = page.getByRole("dialog", { name: "Account profile settings" });
   await expect.poll(() => profile.evaluate(node => [node.offsetWidth, node.offsetHeight])).toEqual([320, 700]);
   await profile.getByRole("button", { name: "Appearance", exact: true }).click();
@@ -168,7 +177,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.getByRole("table", { name: "Player ranking statistics" })).toHaveCount(0);
   await rankings.getByRole("button", { name: /E2E Player One/ }).click();
   await expect(page.getByRole("heading", { name: "How good is E2E Player One?" })).toBeVisible();
-  await page.getByRole("button", { name: /Back to Leaders/ }).click();
+  await page.getByRole("button", { name: /Back to Rankings/ }).click();
   await expect(rankings).toBeVisible();
   await dock.getByRole("button", { name: "Matches", exact: true }).click();
   await page.getByRole("button", { name: "+ Record", exact: true }).click();
@@ -190,7 +199,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect(page.locator(".gg-companion-stage")).not.toHaveCSS("clip-path", "none");
   await dock.getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: "GG Highlights" }).click();
+  await page.getByRole("button", { name: /^Matchday Recap/ }).click();
   const tiles = highlights.locator(".ballers-highlight-page").first().locator(".ballers-match-tile");
   await expect(tiles.nth(0)).toHaveCSS("background-color", "rgb(17, 20, 22)");
   await expect(tiles.nth(1)).toHaveCSS("background-color", "rgb(17, 20, 22)");
@@ -208,6 +217,7 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(page.getByRole("heading", { name: "Club Hub", exact: true })).toBeVisible();
   await expect(page.locator(".clubs-app")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const clubDock = page.getByRole("navigation", { name: "Clubs navigation" });
+  await expect(page.getByRole("navigation", { name: "Ballers tabs" }).getByRole("button")).toHaveText(["Home", "Matches", "Squad", "Clubs"]);
   await expect(clubDock.getByRole("button", { name: "Market", exact: true })).toBeVisible();
   await clubDock.getByRole("button", { name: "More" }).click();
   await expect(clubDock.getByRole("button", { name: "Betting", exact: true })).toBeVisible();

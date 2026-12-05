@@ -156,3 +156,93 @@
   html[data-ballers][data-theme="dark"] .ballers-highlights-dialog .ballers-highlight-goals span { background: #76daff; }
   html[data-ballers][data-theme="dark"] .ballers-highlights-dialog .ballers-highlight-goals span + span { background: #ff8fd6; }
 }
+
+@media (max-width: 767px) {
+  html[data-ballers] .ballers-flow-switch {
+    display: flex; flex-wrap: nowrap; gap: .24rem; padding: .25rem; margin: 0 0 .75rem;
+    border: 1px solid var(--border); border-radius: .85rem; background: var(--panel);
+  }
+  html[data-ballers] .ballers-flow-switch button {
+    flex: 1 1 0; min-width: 0; min-height: 44px; padding: .3rem .1rem; border: 0;
+    border-radius: .6rem; font-size: clamp(.68rem, 2.8vw, .83rem); font-weight: 650;
+    color: var(--muted); background: transparent; box-shadow: none;
+  }
+  html[data-ballers] .ballers-flow-switch button[aria-pressed="true"] {
+    color: var(--accent-dark); background: var(--accent);
+  }
+  html[data-ballers] :is(.ballers-flow-switch,.ballers-home-journal,.ballers-account-menu,.ballers-global-dock) :focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  html[data-ballers] .ballers-flow-links { display: flex; gap: .4rem; margin: -.2rem 0 .75rem; }
+  .ballers-flow-links button { min-height: 44px; }
+  html[data-ballers] #squad-rankings .ballers-leaders {
+    min-height: 0; height: auto; padding: .65rem .45rem; background: var(--panel);
+  }
+  html[data-ballers] #squad-rankings .ballers-rank-title { background: var(--panel); justify-content: space-between; }
+  .ballers-rank-title h3 { font-size: 1rem; margin: 0; }
+  html[data-ballers] .ballers-ranking-options > summary {
+    width: auto; min-height: 44px; height: auto; border: 1px solid var(--border);
+    border-radius: .7rem; padding-inline: .75rem; font-size: .8rem; color: var(--text);
+  }
+  html[data-ballers] #squad-rankings .ballers-ranking-scroll { overflow: visible; padding-bottom: .5rem; }
+  .ballers-squad-awards { display: grid; gap: .72rem; }
+  .ballers-squad-awards h3, .ballers-squad-awards h4, .ballers-home-journal h3 { margin: 0; }
+  .ballers-award-card, .ballers-home-card, .ballers-home-attention {
+    display: grid; gap: .42rem; padding: .9rem; border-radius: .88rem; border: 1px solid var(--border);
+    background: var(--panel); box-shadow: none; color: var(--text); text-align: start;
+  }
+  .ballers-award-card .eyebrow { margin: 0; color: var(--accent); }
+  .ballers-award-heading, .ballers-award-winner { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+  .ballers-award-heading > label { display: flex; align-items: center; gap: .5rem; }
+  .ballers-award-heading select, .ballers-award-winner button, .ballers-squad-awards > button { min-height: 44px; }
+  .ballers-award-history { display: grid; gap: .45rem; }
+  .ballers-home-journal { display: grid; gap: .75rem; margin-bottom: 1rem; }
+  .ballers-home-journal section > h3 { margin-bottom: .38rem; }
+  .ballers-home-card { width: 100%; min-height: 64px; }
+  .ballers-home-card span { color: var(--muted); font-size: .78rem; }
+  .ballers-home-journal .ballers-home-reminder { gap: .45rem; }
+  .ballers-home-journal .ballers-home-reminder button { flex: none; min-height: 44px; }
+  html[data-ballers] .ballers-match-tile:not([data-compact]) .ballers-matte-tile-scoreboard {
+    background: radial-gradient(circle,#ffffff22 .52px,transparent .76px) 0 0 / 7px 7px,#0a0b0c;
+    border-radius: .55rem; padding: .7rem .45rem;
+  }
+  html[data-ballers] .ballers-match-tile[data-compact] .ballers-tile-open { gap: .4rem; }
+  .ballers-match-tile[data-compact] .ballers-matte-tile-scoreboard { background: none; padding: .12rem 0; }
+  html[data-ballers] .ballers-match-tile[data-compact] .ballers-tile-score { font-size: clamp(1.15rem, 5vw, 1.55rem); }
+  .ballers-match-tile[data-compact] .ballers-matte-tile-footer { display: none; }
+  .ballers-modal-actions { display: flex; align-items: center; gap: .35rem; }
+  .ballers-account-menu { position: relative; z-index: 12; }
+  .ballers-account-menu > summary {
+    list-style: none; display: grid; place-items: center; width: 44px; height: 44px;
+    border: 1px solid var(--border); border-radius: 100%; cursor: pointer;
+  }
+  .ballers-account-menu > summary::-webkit-details-marker { display:none; }
+  .ballers-account-menu img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+  .ballers-account-menu > div {
+    position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + .25rem);
+    width: max-content; display: grid; padding: .32rem; border-radius: .75rem; background: var(--panel);
+    border: 1px solid var(--border);
+  }
+  .ballers-account-menu button { text-align: start; min-height: 44px; }
+  html[data-ballers][data-theme][data-product-mode="clubs"] #root .clubs-workspace .ballers-inline-club-nav {
+    position: relative; inset: auto; margin-block: 0 .75rem; z-index: 6; min-height: 0; transform: none;
+    background: var(--panel); box-shadow: none;
+  }
+  .clubs-workspace .ballers-inline-club-nav .clubs-nav-secondary { top: calc(100% + .25rem); bottom: auto; }
+  html[data-ballers] #root .ballers-global-dock {
+    display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); position: fixed; z-index: 203;
+    inset: auto max(.45rem, env(safe-area-inset-right)) max(.6rem, env(safe-area-inset-bottom)) max(.45rem, env(safe-area-inset-left));
+    border-radius: .95rem; padding: .22rem; border: 1px solid var(--border); background: var(--panel);
+  }
+  .ballers-global-dock > button { display: grid; place-items: center; min-height: 46px; gap: .12rem; padding: .22rem; border: 0; background: transparent; }
+  .ballers-global-dock > button[aria-current="page"] { color: var(--signature-selection-ink); background: var(--signature-selection); }
+  body:has(.gg-modal) .ballers-global-dock { z-index: 10; }
+  html[data-ballers] .ballers-squad-sections [aria-controls] { min-height: 44px; }
+}
+@media (max-width: 767px) {
+  html[data-ballers] body:not(:has(.gg-modal)):has(.ballers-global-dock) .gg-companion-stage:not([data-shutters]) {
+    clip-path: inset(0 0 calc(4.1rem + max(.6rem, env(safe-area-inset-bottom))) 0);
+  }
+  html[data-ballers] .ballers-global-dock > button { color: var(--text); }
+  html[data-ballers] .ballers-global-dock > button[aria-current="page"] { color: var(--signature-selection-ink); }
+}

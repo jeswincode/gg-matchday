@@ -36,7 +36,10 @@ export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, 
     })) : [];
   const options = result.length ? result : fallback;
   return <Modal title="Fixture preview" onClose={onClose} className="ballers-fixture-preview">
-    <FixtureCard fixture={fixture} teams={teams} onOpen={onFixtures} />
+    {onFixtures ? <FixtureCard fixture={fixture} teams={teams} onOpen={onFixtures} /> : <div className="ballers-schedule-card">
+      <span className="ballers-fixture-status">Upcoming fixture</span><FixtureTeams teams={teams} />
+      <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
+    </div>}
     <section className="ballers-prediction-panel">
       <h3>Match prediction</h3>
       {options.length ? <>
@@ -51,7 +54,7 @@ export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, 
         </div>
       </> : <p className="muted">{market.loading ? "Loading Club odds…" : "A prediction is unavailable for this fixture."}</p>}
     </section>
-    <button className="secondary-button" type="button" onClick={onFixtures}>Clubs fixtures</button>
+    {onFixtures && <button className="secondary-button" type="button" onClick={onFixtures}>Clubs fixtures</button>}
     {result.length > 0 && onPredictions && <button className="primary-button" type="button"
       onClick={() => onPredictions(String(fixture._id))}>Open fixed odds</button>}
   </Modal>;

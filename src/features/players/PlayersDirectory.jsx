@@ -1,6 +1,9 @@
 import Squad from "../../components/Squad";
 import { rating } from "../../lib/format";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import Leaderboard from "../../components/Leaderboard";
+
+const SquadAwards = lazy(() => import("../../components/Awards").then(module => ({default: module.SquadAwards})));
 
 export default function PlayersDirectory({
   players,
@@ -14,21 +17,14 @@ export default function PlayersDirectory({
   onPlayer,
   onOpenPlayer,
   onProfile,
-  onLeaders,
+  section,
+  onSection,
+  refreshKey,
   ownPlayer,
   mobile,
 }) {
-  const [readingDirectory, setReadingDirectory] = useState(false);
   const [search, setSearch] = useState("");
-  const directory = useRef(null);
-  const lineup = useRef(null);
-  useEffect(() => {
-    if (!mobile || !directory.current) return;
-    const observer = new IntersectionObserver(([entry]) => setReadingDirectory(entry.isIntersecting),
-      { rootMargin: "0px 0px -25% 0px" });
-    observer.observe(directory.current);
-    return () => observer.disconnect();
-  }, [mobile]);
+  const [awardsVisited, setAwardsVisited] = useState(false);
   const query = search.trim().toLowerCase();
   const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(mobile ? leaderboard.map(row => [String(row.playerId), row.ggRating]) : []);
@@ -39,10 +35,10 @@ export default function PlayersDirectory({
         <h2>{mobile ? "Squad" : "Players"}</h2>
         {!mobile && <p>Profiles, player details and career statistics.</p>}
       </div>
-      {mobile && <div className="ballers-segments ballers-squad-sections" role="group" aria-label="Squad views">
-        <button type="button" onClick={() => lineup.current?.scrollIntoView({ block: "start" })}>Starting XI</button>
-        <button type="button" onClick={() => directory.current?.scrollIntoView({ block: "start" })}>Roster</button>
-        <button type="button" onClick={onLeaders}>Leaders</button>
+      {mobile && <div className="ballers-flow-switch ballers-squad-sections" role="group" aria-label="Squad views">
+        {[[ "roster", "Roster" ], [ "lineup", "Starting XI" ], [ "rankings", "Rankings" ], [ "awards", "Awards" ]].map(([key,label]) =>
+          <button key={key} type="button" aria-pressed={section === key} aria-controls={`squad-${key}`}
+            onClick={() => { if (key === "awards") setAwardsVisited(true); onSection(key); }}>{label}</button>)}
       </div>}
       {isEditor && (
         <section className="card" data-companion-surface="add-player">
@@ -68,11 +64,11 @@ export default function PlayersDirectory({
         </section>
       )}
 
-      <div ref={lineup} className={mobile ? "ballers-lineup-screen" : undefined}>
+      <div id="squad-lineup" hidden={mobile && section !== "lineup"} className={mobile ? "ballers-lineup-screen" : undefined}>
         <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
       </div>
 
-      <section className="section-block ballers-roster-directory" ref={directory}>
+      <section id="squad-roster" hidden={mobile && section !== "roster"} className="section-block ballers-roster-directory">
         <div className="section-heading">
           <div>
             <p className="eyebrow">ROSTER</p>
@@ -131,7 +127,17 @@ export default function PlayersDirectory({
           </div>
         )}
       </section>
-      {mobile && onProfile && readingDirectory && <button type="button" className="ballers-profile-fab" onClick={onProfile}>Profile</button>}
+      {mobile && onProfile && section === "roster" && <button type="button" className="ballers-profile-fab" onClick={onProfile}>Profile</button>}
+      {mobile && <>
+        <div id="squad-rankings" hidden={section !== "rankings"}>
+          <Leaderboard mobile enabled={section === "rankings"} onPlayer={onPlayer} ownPlayer={ownPlayer} refreshKey={refreshKey} />
+        </div>
+        <div id="squad-awards" hidden={section !== "awards"}>
+          {(awardsVisited || section === "awards") && <Suspense fallback={<p role="status">Loading awards…</p>}>
+            <SquadAwards active={section === "awards"} onPlayer={onPlayer} refreshKey={refreshKey} />
+          </Suspense>}
+        </div>
+      </>}
     </>
   );
 }

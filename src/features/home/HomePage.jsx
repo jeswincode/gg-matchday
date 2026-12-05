@@ -6,24 +6,48 @@ import {useWorkspaceBrand} from '../communities/WorkspaceBrand.jsx';
 import {useState} from 'react';
 import useResource from "../../components/useResource";
 import { useLiveRevision } from "../../lib/liveData";
+import MobileMatchTile from "../ballers/MobileMatchTile";
 import { clubDateKey, fixtureDateLabel } from "../clubs/clubPresentation";
 
-function MatchdayReminders({ refreshKey, onMatch, onFixtures }) {
-  const votes = useResource("/matches/pending-votes", refreshKey).data;
+function MobileMatchdayHome({linked, refreshKey, onMatch, latestMatch, onFixture, onFixtures, onClubAction, onHighlights}) {
+  const brand = useWorkspaceBrand();
+  const votes = useResource(linked ? "/matches/pending-votes" : null, refreshKey).data;
   const clubRevision = useLiveRevision("clubs", "club-account");
-  const clubs = useResource("/clubs/home", clubRevision).data;
+  const clubs = useResource(linked ? "/clubs/home" : null, clubRevision).data;
+  const publicFixtures = useResource(!linked ? "/clubs/matches" : null, clubRevision).data;
   const vote = Array.isArray(votes) ? votes[0] : null;
   const today = clubDateKey();
-  const fixture = [...(clubs?.todayMatches || []), ...(clubs?.upcomingMatches || [])]
-    .find(match => match.status === "accepted" && match.source !== "unbooked" && match.fixtureDate >= today);
-  return <>
-    {vote && <div className="ballers-home-reminder"><span>Player of the Match vote open · {vote.name}</span>
-      <button type="button" className="text-button" onClick={() => onMatch(vote._id)}>Open vote</button></div>}
-    {fixture && <div className="ballers-home-reminder"><span>Your next Club fixture · {fixtureDateLabel(fixture)}</span>
-      <button type="button" className="text-button" onClick={onFixtures}>View fixtures</button></div>}
-  </>;
+  const upcoming = linked ? [...(clubs?.todayMatches || []), ...(clubs?.upcomingMatches || [])]
+    : Array.isArray(publicFixtures) ? publicFixtures : [];
+  const fixture = upcoming.filter(match => match.status === "accepted" && match.source !== "unbooked" && match.fixtureDate >= today)
+    .sort((a,b) => a.fixtureDate.localeCompare(b.fixtureDate))[0];
+  const action = clubs?.nextAction;
+  const needsAction = action && !["match-today", "match-upcoming", "formation-admin-review"].includes(action.type);
+  return <div className="ballers-home-journal">
+    <header className="ballers-screen-heading"><h2>{brand.name}</h2></header>
+    {(vote || needsAction) && <section aria-label="Needs your attention" className="ballers-home-attention">
+      <h3>Needs your attention</h3>
+      {vote && <div className="ballers-home-reminder"><span>Player of the Match vote open · {vote.name}</span>
+        <button type="button" className="text-button" onClick={() => onMatch(vote._id)}>Open vote</button></div>}
+      {needsAction && <div className="ballers-home-reminder"><span>{action.title}</span>
+        <button type="button" className="text-button" onClick={() => onClubAction(action)}>Review Club action</button></div>}
+    </section>}
+    {latestMatch && <section aria-label="Latest result">
+      <h3>Latest result</h3>
+      <MobileMatchTile match={latestMatch} onOpen={() => onMatch(latestMatch._id)} />
+    </section>}
+    {fixture && <section aria-label="Next fixture"><h3>Next fixture</h3>
+      <button type="button" className="ballers-home-card" onClick={() => onFixture(fixture)}>
+        <strong>{fixture.clubAName || "Club"} vs {fixture.clubBName || "Club"}</strong>
+        <span>{fixtureDateLabel(fixture)} · View fixture</span>
+      </button>
+    </section>}
+    {!fixture && <button type="button" className="secondary-button" onClick={onFixtures}>Browse Club fixtures</button>}
+    <button type="button" className="ballers-home-card" onClick={onHighlights}>
+      <strong>Matchday Recap</strong><span>Recent matches and the featured result →</span>
+    </button>
+  </div>;
 }
-
 export default function HomePage({
   latestMatch,
   latestTopScorer,
@@ -49,6 +73,8 @@ export default function HomePage({
   onMatch,
   onHighlights,
   onFixtures,
+  onFixture,
+  onClubAction,
   linked,
   refreshKey,
 }) {
@@ -108,6 +134,7 @@ export default function HomePage({
   );
   return (
     <section className="tab-content home-page">
+      {mobile ? <MobileMatchdayHome {...{linked,refreshKey,onMatch,latestMatch,onFixture,onFixtures,onClubAction,onHighlights}} /> : <>
       <section className="home-hero">
         <p className="eyebrow">YOUR FOOTBALL JOURNAL</p>
         <h2 className="home-hero-title">Welcome to<br />{brand.name}</h2>
@@ -161,8 +188,8 @@ export default function HomePage({
             </div>
           </Score>
         )}
-        {mobile && linked && <MatchdayReminders refreshKey={refreshKey} onMatch={onMatch} onFixtures={onFixtures} />}
       </section>
+      </>}
       {analytics}
       {newsFeed}
 
@@ -203,9 +230,6 @@ export default function HomePage({
           </button> : <p className="muted">A leader will appear once a player earns an eligible rating.</p>}
         </section>
       )}
-      {onHighlights && <button className="ballers-home-highlights secondary-button" type="button" onClick={onHighlights}>
-        {brand.founding ? "GG" : brand.name} Highlights <span aria-hidden="true">↗</span>
-      </button>}
     </section>
   );
 }

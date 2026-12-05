@@ -1,10 +1,13 @@
 import { test, expect } from "@playwright/test";
+import localTestConfig from "../../playwright.config.js";
+
+const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 
 const apiUrl = "http://127.0.0.1:5000/api";
 const playerOne = "65a000000000000000000001";
 const playerTwo = "65a000000000000000000002";
 const identity = (role, player) => ({
-  "X-E2E-Test-Token": "gg-matchday-e2e-only-secret",
+  "X-E2E-Test-Token": localTestToken,
   "X-E2E-Test-Role": role,
   "X-E2E-Test-Player-Id": player,
 });
@@ -29,15 +32,21 @@ async function setupPlayer(page, expectedName, id) {
   await expect(setup).toHaveCount(0);
 }
 
-async function closeHighlights(page) {
-  await page.getByRole("button", { name: "Close highlights" }).click();
+async function mobileHome(page) {
+  await expect(page.getByRole("button", { name: /^Matchday Recap/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close highlights" })).toHaveCount(0);
+}
+
+async function switchCommunity(page, mobile) {
+  if (mobile) await page.getByLabel("Account shortcuts").click();
+  await page.getByRole("button", { name: mobile ? "Switch community" : "Communities", exact: true }).click();
 }
 
 
 test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }, info) => {
   const mobile = info.project.name === "chromium-mobile";
-  const rankings = mobile ? "Leaders" : "Leaderboard";
-  const homeHeading = "Welcome to GG Matchday";
+  const rankings = mobile ? "Rankings" : "Leaderboard";
+  const homeHeading = mobile ? "GG Matchday" : "Welcome to GG Matchday";
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
@@ -46,7 +55,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
   await expect(page.locator(".ballers-entry-backdrop")).toBeVisible();
   await page.getByRole("button", { name: "Explore GG Matchday as a guest" }).click();
-  if (mobile) await closeHighlights(page);
+  if (mobile) await mobileHome(page);
   await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
   const workspaceTitle = page.getByRole("heading", { name: "Ballers", level: 1, exact: true });
   await expect(workspaceTitle).toBeVisible();
@@ -84,7 +93,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await signIn(page, linked);
   const before = await (await request.get(apiUrl + "/communities/me", { headers: linked })).json();
   await setupPlayer(page, "E2E Player Two", "player_two");
-  if (mobile) await closeHighlights(page);
+  if (mobile) await mobileHome(page);
   else await page.getByRole("button", { name: "Open GG Matchday" }).click();
   await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
   await expect(page).toHaveTitle("Ballers · Football communities");
@@ -141,8 +150,8 @@ test("private communities use shared football workflows and isolate access and d
   await expect(setup.getByText("That Player ID is already taken. Choose another one.")).toBeVisible();
   await setupPlayer(page, "E2E Player One", "rivals_owner");
   if (mobile) {
-    await closeHighlights(page);
-    await page.getByRole("button", { name: "Communities", exact: true }).click();
+    await mobileHome(page);
+    await switchCommunity(page, true);
   }
   const communityName = page.getByLabel("Community name", { exact: true });
   await communityName.click();
@@ -152,7 +161,7 @@ test("private communities use shared football workflows and isolate access and d
   const creation = page.waitForResponse(response => response.url() === apiUrl + "/communities/" && response.request().method() === "POST");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   expect((await creation).status()).toBe(201);
-  if (mobile) await closeHighlights(page);
+  if (mobile) await mobileHome(page);
   if (mobile) await expect(page.locator(".topbar")).toContainText("RIVALS UNITED");
   else {
     await expect(page.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();
@@ -177,7 +186,7 @@ test("private communities use shared football workflows and isolate access and d
   await signIn(member, unlinked, {}, "#invite=" + code);
   await expect(member.getByLabel("Invitation code")).toHaveValue(code);
   await member.getByRole("button", { name: "Join with code" }).click();
-  if (mobile) await closeHighlights(member);
+  if (mobile) await mobileHome(member);
   if (mobile) await expect(member.locator(".topbar")).toContainText("RIVALS UNITED");
   else await expect(member.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();
   expect((await request.post(path + "/redeem", { headers: linked, data: { token }, maxRetries: 1 })).status()).toBe(404);
@@ -362,12 +371,12 @@ test("community pages use desktop Companion rails and keep them hidden on phones
 
   await signIn(page, editor);
   const directory = page.getByRole("button", { name: "Open GG Matchday", exact: true });
-  if (await directory.or(page.getByRole("button", { name: "Close highlights" })).first().waitFor().then(() => directory.isVisible())) await directory.click();
-  if (!desktop) await closeHighlights(page);
+  if (await directory.or(page.getByRole("button", { name: /^Matchday Recap/ })).first().waitFor().then(() => directory.isVisible())) await directory.click();
+  if (!desktop) await mobileHome(page);
   await checkRails("GG Companion", "left");
-  await page.getByRole("button", { name: "Communities", exact: true }).click();
+  await switchCommunity(page, !desktop);
   await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
-  if (!desktop) await closeHighlights(page);
+  if (!desktop) await mobileHome(page);
   await checkRails("Companion", "right");
 });
