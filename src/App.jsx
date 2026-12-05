@@ -2193,6 +2193,18 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // RENDER
   // =========================================================
 
+  const mobileAccountShortcuts = ballersMobile && authUser ? (
+        <details className="ballers-account-menu">
+          <summary aria-label="Account shortcuts">{authUser.photoURL ? <img src={authUser.photoURL} alt="" /> : <BallersIcon name="players" />}</summary>
+          <div>
+            {linkedPlayerId && <button type="button" onClick={event => { event.currentTarget.closest("details").open = false; void openOwnProfile(); }}>My profile</button>}
+            <button type="button" onClick={event => { event.currentTarget.closest("details").open = false; setModal("account"); }}>Account settings</button>
+            {onCommunities && <button type="button" onClick={onCommunities}>Switch community</button>}
+            {onCommunitySettings && <button type="button" onClick={onCommunitySettings}>Community settings</button>}
+          </div>
+        </details>
+  ) : null;
+
   let workspaceContent;
   if (activeExperience === "startup") {
     workspaceContent = <StartupScreen authLoading={authLoading} onComplete={finishStartup} />;
@@ -2255,15 +2267,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           <span />
           LIVE
         </div>
-        <div className="gg-header-actions">{ballersMobile && authUser && <details className="ballers-account-menu">
-          <summary aria-label="Account shortcuts">{authUser.photoURL ? <img src={authUser.photoURL} alt="" /> : <BallersIcon name="players" />}</summary>
-          <div>
-            {linkedPlayerId && <button type="button" onClick={event => { event.currentTarget.closest("details").open = false; void openOwnProfile(); }}>My profile</button>}
-            <button type="button" onClick={event => { event.currentTarget.closest("details").open = false; setModal("account"); }}>Account settings</button>
-            {onCommunities && <button type="button" onClick={onCommunities}>Switch community</button>}
-            {onCommunitySettings && <button type="button" onClick={onCommunitySettings}>Community settings</button>}
-          </div>
-        </details>}{onCommunities && (!ballersMobile || !authUser) && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}{!ballersMobile && <button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button>}<div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden',ballersMobile ? 'Light' : 'Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
+        <div className="gg-header-actions">{[TABS.HOME,TABS.ADMIN].includes(activeTab) && mobileAccountShortcuts}{onCommunities && (!ballersMobile || !authUser) && <button type="button" className="secondary-button" onClick={onCommunities}>Communities</button>}{!ballersMobile && <button className="secondary-button" type="button" onClick={() => switchProductMode("clubs")}>Clubs</button>}<div className="gg-theme" aria-label="Theme">{[['dark','Dark'],['golden',ballersMobile ? 'Light' : 'Gold']].map(([value,label])=><button key={value} aria-pressed={theme===value} onClick={()=>setTheme(value)}>{label}</button>)}</div>{isSignedIn&&<button className="secondary-button" onClick={()=>setModal('chat')}>Chat</button>}</div>
       </header>
 
       {/* ACCOUNT */}
@@ -2553,6 +2557,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       {pane === TABS.CALENDAR && (
         <Calendar
+          headingActions={activeTab === TABS.CALENDAR ? mobileAccountShortcuts : null}
           mobile={ballersMobile}
           onRecord={isEditor ? () => {
             setRecordSection("record");
@@ -2588,6 +2593,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
           <div className="ballers-player-directory" hidden={Boolean(selectedPlayer)}>
             <PlayersDirectory
+              headingActions={activeTab === TABS.PLAYERS && !selectedPlayer ? mobileAccountShortcuts : null}
               mobile={ballersMobile}
               players={players}
               leaderboard={leaderboard}

@@ -18,6 +18,7 @@ export default function PlayersDirectory({
   onOpenPlayer,
   onProfile,
   section,
+  headingActions,
   onSection,
   refreshKey,
   ownPlayer,
@@ -33,6 +34,7 @@ export default function PlayersDirectory({
       <div className={mobile ? "ballers-screen-heading" : "page-title"}>
         {!mobile && <p className="eyebrow">SQUAD</p>}
         <h2>{mobile ? "Squad" : "Players"}</h2>
+        {mobile && headingActions}
         {!mobile && <p>Profiles, player details and career statistics.</p>}
       </div>
       {mobile && <div className="ballers-flow-switch ballers-squad-sections" role="group" aria-label="Squad views">

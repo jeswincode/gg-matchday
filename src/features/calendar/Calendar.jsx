@@ -21,7 +21,7 @@ function monthName(month){
   return new Date(2026,month-1,1).toLocaleString(undefined,{month:"long"});
 }
 
-export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onPredictions,onRecord,onArchive,active,fixtureEntry,onFixtureEntryUsed}){
+export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onPredictions,onRecord,onArchive,headingActions,active,fixtureEntry,onFixtureEntryUsed}){
   const today=new Date();
   const todayKey = clubDateKey();
   const [todayYear, todayMonth, todayDay] = mobile ? todayKey.split("-").map(Number)
@@ -116,7 +116,10 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
       <div className={mobile ? "ballers-screen-heading" : "page-title"}>
         {!mobile && <p className="eyebrow">MATCH JOURNAL</p>}
         <h2>{mobile ? "Matches" : "Calendar"}</h2>
-        {mobile && onRecord && <button type="button" className="ballers-matte-record" onClick={onRecord}>+ Record</button>}
+        {mobile && <div className="ballers-screen-actions">
+          {onRecord && <button type="button" className="ballers-matte-record" onClick={onRecord}>+ Record</button>}
+          {headingActions}
+        </div>}
         {!mobile && <p>Browse Matchday history day by day.</p>}
       </div>
 

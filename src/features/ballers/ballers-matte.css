@@ -246,3 +246,8 @@
   html[data-ballers] .ballers-global-dock > button { color: var(--text); }
   html[data-ballers] .ballers-global-dock > button[aria-current="page"] { color: var(--signature-selection-ink); }
 }
+
+@media (max-width: 767px) {
+  .ballers-player-directory > .ballers-screen-heading { justify-content: space-between; }
+  .ballers-screen-actions { display: flex; align-items: center; gap: .45rem; }
+}
