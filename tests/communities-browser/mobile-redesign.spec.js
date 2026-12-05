@@ -170,7 +170,9 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await honours.getByRole("button", { name: "View all-time records" }).click();
   await expect(honours.getByRole("heading", { name: "Historic seasons" })).toBeVisible();
   await squad.getByRole("button", { name: "Rankings", exact: true }).click();
-  await page.getByLabel("Account shortcuts").click();
+  const accountShortcut = page.locator(".ballers-player-directory").getByRole("button", {name:"Account shortcuts"});
+  await expect(accountShortcut).toBeVisible();
+  await accountShortcut.click();
   await page.getByRole("button", { name: "Account settings", exact: true }).click();
   const profile = page.getByRole("dialog", { name: "Account profile settings" });
   await expect.poll(() => profile.evaluate(node => [node.offsetWidth, node.offsetHeight])).toEqual([320, 700]);

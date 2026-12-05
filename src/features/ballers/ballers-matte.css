@@ -212,11 +212,11 @@
   .ballers-match-tile[data-compact] .ballers-matte-tile-footer { display: none; }
   .ballers-modal-actions { display: flex; align-items: center; gap: .35rem; }
   .ballers-account-menu { position: relative; z-index: 12; }
-  .ballers-account-menu > summary {
+  .ballers-account-menu > .ballers-account-trigger {
     list-style: none; display: grid; place-items: center; width: 44px; height: 44px;
-    border: 1px solid var(--border); border-radius: 100%; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 100%; padding: 0; background: var(--panel); color: var(--text); cursor: pointer;
   }
-  .ballers-account-menu > summary::-webkit-details-marker { display:none; }
+
   .ballers-account-menu img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
   .ballers-account-menu > div {
     position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + .25rem);

@@ -2194,15 +2194,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // =========================================================
 
   const mobileAccountShortcuts = ballersMobile && authUser ? (
-        <details className="ballers-account-menu">
-          <summary aria-label="Account shortcuts">{authUser.photoURL ? <img src={authUser.photoURL} alt="" /> : <BallersIcon name="players" />}</summary>
-          <div>
-            {linkedPlayerId && <button type="button" onClick={event => { event.currentTarget.closest("details").open = false; void openOwnProfile(); }}>My profile</button>}
-            <button type="button" onClick={event => { event.currentTarget.closest("details").open = false; setModal("account"); }}>Account settings</button>
-            {onCommunities && <button type="button" onClick={onCommunities}>Switch community</button>}
-            {onCommunitySettings && <button type="button" onClick={onCommunitySettings}>Community settings</button>}
-          </div>
-        </details>
+    <MobileAccountShortcuts photo={authUser.photoURL}
+      onProfile={linkedPlayerId ? () => void openOwnProfile() : undefined}
+      onAccount={() => setModal("account")}
+      onCommunities={onCommunities} onCommunitySettings={onCommunitySettings} />
   ) : null;
 
   let workspaceContent;
@@ -2812,6 +2807,37 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 // =========================================================
 // COMPONENTS
 // =========================================================
+
+function MobileAccountShortcuts({photo,onProfile,onAccount,onCommunities,onCommunitySettings}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+  const root = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    function outside(event) { if (!root.current?.contains(event.target)) setOpen(false); }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  function action(handler) {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+    handler();
+  };
+  return <div className="ballers-account-menu" ref={root} onKeyDown={event => {
+    if (event.key === "Escape" && open) { setOpen(false); trigger.current?.focus(); }
+  }}>
+    <button type="button" ref={trigger} className="ballers-account-trigger" aria-label="Account shortcuts"
+      aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      {photo ? <img src={photo} alt="" /> : <BallersIcon name="players" />}
+    </button>
+    {open && <div>
+      {onProfile && <button type="button" onClick={() => action(onProfile)}>My profile</button>}
+      <button type="button" onClick={() => action(onAccount)}>Account settings</button>
+      {onCommunities && <button type="button" onClick={() => action(onCommunities)}>Switch community</button>}
+      {onCommunitySettings && <button type="button" onClick={() => action(onCommunitySettings)}>Community settings</button>}
+    </div>}
+  </div>;
+}
 
 function NavButton({
   active,
