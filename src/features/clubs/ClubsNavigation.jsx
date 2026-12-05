@@ -85,7 +85,7 @@ export function ClubsAdminNavigation({ items, active, onNavigate }) {
 export default function ClubsNavigation({ items, active, onNavigate, mobile }) {
   const dockDrag = useDockDrag();
   const [moreOpen, setMoreOpen] = useState(false);
-  const navigation = useBallersDock(mobile, active);
+  const navigation = useBallersDock(false, active);
   const moreButton = useRef(null);
 
   useEffect(() => {
@@ -118,7 +118,7 @@ export default function ClubsNavigation({ items, active, onNavigate, mobile }) {
 
   const secondary = items.filter(item => item.secondary);
   return (
-    <nav ref={navigation} className="clubs-nav clubs-destination-nav" aria-label="Clubs navigation"
+    <nav ref={navigation} className={`clubs-nav clubs-destination-nav${mobile ? " ballers-inline-club-nav" : ""}`} aria-label="Clubs navigation"
       onKeyDown={event => {
         if (event.key !== "Escape" || !moreOpen) return;
         setMoreOpen(false);

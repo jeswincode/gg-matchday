@@ -21,7 +21,7 @@ function monthName(month){
   return new Date(2026,month-1,1).toLocaleString(undefined,{month:"long"});
 }
 
-export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onPredictions,onRecord,onArchive}){
+export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onPredictions,onRecord,onArchive,headingActions,active,fixtureEntry,onFixtureEntryUsed}){
   const today=new Date();
   const todayKey = clubDateKey();
   const [todayYear, todayMonth, todayDay] = mobile ? todayKey.split("-").map(Number)
@@ -32,6 +32,20 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
   const [hoveredDay,setHoveredDay]=useState(null);
   const [selectedDay,setSelectedDay]=useState(() => mobile ? null : todayDay);
   const [showMonth, setShowMonth] = useState(false);
+  const [section, setSection] = useState("results");
+  useEffect(() => {
+    if (!mobile || !active || !fixtureEntry) return;
+    const [year, month, day] = fixtureEntry.date.split("-").map(Number);
+    const frame = requestAnimationFrame(() => {
+      setCalendarYear(year);
+      setCalendarMonth(month);
+      setSelectedDay(day);
+      setSection("upcoming");
+      setFixtureId(fixtureEntry.id);
+      onFixtureEntryUsed();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [mobile, active, fixtureEntry, onFixtureEntryUsed]);
   const quickDates = useRef(null);
   const {data,loading: calendarLoading,error} = useResource(
     `/stats/calendar?year=${calendarYear}&month=${calendarMonth}`,
@@ -91,21 +105,34 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
 
   const visibleMatches = future && mobile ? [] : mobile && !selectedDay ? calendarMatches : matchesForDay(selectedDay);
 
+  function selectDate(day) {
+    setSelectedDay(day);
+    const key = day ? dateKey(day) : "";
+    if (key && (key > todayKey || (scheduledDays.has(key) && !matchesForDay(day).length))) setSection("upcoming");
+    else if (day && matchesForDay(day).length) setSection("results");
+  }
   return (
     <section className="tab-content ballers-matches">
       <div className={mobile ? "ballers-screen-heading" : "page-title"}>
         {!mobile && <p className="eyebrow">MATCH JOURNAL</p>}
         <h2>{mobile ? "Matches" : "Calendar"}</h2>
-        {mobile && onRecord && <button type="button" className="ballers-matte-record" onClick={onRecord}>+ Record</button>}
+        {mobile && <div className="ballers-screen-actions">
+          {onRecord && <button type="button" className="ballers-matte-record" onClick={onRecord}>+ Record</button>}
+          {headingActions}
+        </div>}
         {!mobile && <p>Browse Matchday history day by day.</p>}
       </div>
 
+      {mobile && <div className="ballers-flow-switch" role="group" aria-label="Matches views">
+        <button type="button" aria-pressed={section === "results"} onClick={() => { setSection("results"); setSelectedDay(null); }}>Results</button>
+        <button type="button" aria-pressed={section === "upcoming"} onClick={() => { setSection("upcoming"); setSelectedDay(null); }}>Upcoming</button>
+      </div>}
       {mobile && <div className="ballers-calendar-quick ballers-matte-date-rail" data-no-tab-swipe>
         <div className="ballers-quick-month">
           <button type="button" aria-label="Previous month" onClick={previousMonth}>‹</button>
           <button className="ballers-matte-month" type="button" aria-expanded={showMonth}
             onClick={() => setShowMonth(open => !open)}>
-            {monthName(calendarMonth)} {calendarYear} <span aria-hidden="true">⌄</span>
+            Calendar <span aria-hidden="true">·</span> {monthName(calendarMonth)} {calendarYear} <span aria-hidden="true">⌄</span>
           </button>
           <button type="button" aria-label="Next month" onClick={nextMonth}>›</button>
         </div>
@@ -115,12 +142,16 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           {getCalendarDays(calendarYear, calendarMonth).filter(Boolean).map(day => <button key={day} type="button"
             aria-pressed={selectedDay === day} aria-current={dateKey(day) === todayKey ? "date" : undefined}
             data-has-match={matchesByDay.has(day) || scheduledDays.has(dateKey(day)) || undefined}
-            aria-label={monthName(calendarMonth) + " " + day} onClick={() => setSelectedDay(day)}>
+            aria-label={monthName(calendarMonth) + " " + day} onClick={() => selectDate(day)}>
             <small>{new Date(dateKey(day) + "T12:00:00Z").toLocaleDateString(undefined,{ weekday:"short",timeZone:"UTC" })}</small>
             <strong>{day}</strong>
           </button>)}
           </div>
         </div>
+      </div>}
+      {mobile && onArchive && <div className="ballers-flow-links" aria-label="Match collections">
+        <button type="button" className="secondary-button" onClick={() => onArchive("archive")}>Archive</button>
+        <button type="button" className="secondary-button" onClick={() => onArchive("clasico")}>El Clásico</button>
       </div>}
       <section hidden={mobile && !showMonth} className="card calendar-card" data-companion-surface="calendar-panel">
         <div className="calendar-header">
@@ -156,7 +187,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
                     className={`calendar-day ${dayMatches.length || hasFixture ?"has-match":""} ${selectedDay===day?"selected-day":""}`}
                     onMouseEnter={()=>setHoveredDay(day)}
                     onMouseLeave={()=>setHoveredDay(null)}
-                    onClick={()=>setSelectedDay(day)}
+                    onClick={()=>selectDate(day)}
                   >
                     {day&&(
                       <>
@@ -182,9 +213,9 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           </>
         )}
       </section>
-      {mobile && error && !showMonth && <p role="alert">{error}</p>}
-      {mobile && calendarLoading && !showMonth && <p role="status">Loading results…</p>}
-      {mobile && (future || scheduled.length > 0) && <section className="ballers-fixtures">
+      {mobile && section === "results" && error && !showMonth && <p role="alert">{error}</p>}
+      {mobile && section === "results" && calendarLoading && !showMonth && <p role="status">Loading results…</p>}
+      {mobile && section === "upcoming" && <section className="ballers-fixtures">
         <SectionHeading title="Upcoming matches" action="Clubs fixtures" onAction={onFixtures} />
         {fixtureResource.loading ? <p role="status">Loading fixtures…</p> :
           fixtureResource.error ? <p role="alert">{fixtureResource.error}</p> :
@@ -192,10 +223,10 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
             {scheduled.map(fixture => <FixtureCard key={fixture._id} fixture={fixture} teams={teamsFor(fixture)}
               onOpen={() => setFixtureId(String(fixture._id))} />)}
           </div> : <p role="status">No Club fixtures on this date.</p>}
-        {selectedFixture && <FixturePreview fixture={selectedFixture} teams={teamsFor(selectedFixture)} revision={clubRevision}
+        {active && selectedFixture && <FixturePreview fixture={selectedFixture} teams={teamsFor(selectedFixture)} revision={clubRevision}
           onClose={() => setFixtureId(null)} onFixtures={onFixtures} onPredictions={onPredictions} />}
       </section>}
-      <section hidden={mobile && (future || (scheduled.length > 0 && !visibleMatches.length))} className="section-block">
+      <section hidden={mobile && section !== "results"} className="section-block">
         <SectionHeading
           eyebrow={mobile ? undefined : "DAY DETAILS"}
           title={selectedDay ? `${monthName(calendarMonth)} ${selectedDay}` : mobile ? "Results" : "Select a date"}
@@ -203,8 +234,8 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
 
         {visibleMatches.length>0?(
           <div className={mobile ? "ballers-tile-stack" : "match-list"}>
-            {visibleMatches.map(match=> mobile ? (
-              <MobileMatchTile key={match._id} match={match} clubs={clubsForMatch(match._id)}
+            {visibleMatches.map((match,index)=> mobile ? (
+              <MobileMatchTile compact={index > 0 || visibleMatches.length === 1} key={match._id} match={match} clubs={clubsForMatch(match._id)}
                 onOpen={() => onOpen(match._id)}
                 onEdit={canEdit ? () => onEdit(match) : undefined}
                 onDelete={canEdit ? () => onDelete(match._id) : undefined} />
@@ -227,7 +258,6 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           </div>
         )}
       </section>
-      {mobile && onArchive && <button type="button" className="secondary-button ballers-matte-archive" onClick={onArchive}>Match archive &amp; El Clásico</button>}
     </section>
   );
 }

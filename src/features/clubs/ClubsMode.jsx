@@ -192,6 +192,7 @@ export default function ClubsMode({
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
+  const [localPredictionFixture, setLocalPredictionFixture] = useState("");
   const [adminWorkspace, setAdminWorkspace] = useState(Boolean(adminEntry));
   const adminOnlyView = Boolean(isAdmin && (adminWorkspace || !authUser?.playerProfile));
   const [clubs, setClubs] = useState([]);
@@ -916,7 +917,7 @@ export default function ClubsMode({
     ] : [
       { key: "overview", label: "Club Hub" },
       ...(currentPlayerId ? [{ key: "myClub", label: "My Club" }] : []),
-      { key: "matches", label: "Matches", badge: incomingMatchCount },
+      { key: "matches", label: mobile ? "Fixtures" : "Matches", badge: incomingMatchCount },
       ...(currentPlayerId ? [
         { key: "betting", label: "Betting", secondary: mobile }, { key: "playerDesk", label: "My Player", secondary: mobile },
         { key: "market", label: "Market", secondary: !mobile },
@@ -1662,9 +1663,11 @@ export default function ClubsMode({
           captainClubs={myCaptainClubs} playerId={currentPlayerId} players={players} requests={captainRequests}
           notice={fixtureNotice} busyId={busyId} loading={loading} submitting={matchSubmitting}
           onRequest={requestClubMatch} onRespond={respondToClubMatch} onCancel={cancelClubMatch}
-          onBetting={currentPlayerId ? () => navigatePrimaryTab("betting") : undefined} />
+          mobile={mobile}
+          onPrediction={currentPlayerId ? id => { setLocalPredictionFixture(id); navigatePrimaryTab("betting"); } : undefined}
+          onBetting={currentPlayerId ? () => { setLocalPredictionFixture(""); navigatePrimaryTab("betting"); } : undefined} />
       ) : pane === "betting" && currentPlayerId ? (
-        <ClubBetting key={currentPlayerId} clubs={clubMap} fixtures={clubMatches} initialFixtureId={initialPredictionFixture}
+        <ClubBetting key={currentPlayerId} clubs={clubMap} fixtures={clubMatches} initialFixtureId={localPredictionFixture || initialPredictionFixture}
           limits={meta?.betting} revision={clubsRevision} onWallet={() => navigatePrimaryTab("playerDesk")} />
       ) : pane === "playerDesk" && currentPlayerId ? (
         <ClubsPlayerDesk key={currentPlayerId} player={players.find(player => String(player._id) === currentPlayerId)}

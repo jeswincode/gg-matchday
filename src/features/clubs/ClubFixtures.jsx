@@ -1,3 +1,4 @@
+import { FixturePreview } from "../ballers/FixtureSchedule";
 import { useState } from "react";
 import { api } from "../../lib/api";
 import { refreshLiveTopics, useLiveRevision } from "../../lib/liveData";
@@ -112,9 +113,10 @@ function FixtureLineupForm({ fixture, club, players }) {
 
 export default function ClubFixtures({
   clubs, fixtures, currentClub, captainClubs, playerId, players, requests, notice, busyId, loading, submitting,
-  onRequest, onRespond, onCancel, onBetting, onRecordFixture,
+  onRequest, onRespond, onCancel, onBetting, onRecordFixture, mobile, onPrediction,
 }) {
   const [view, setView] = useState(currentClub ? "mine" : "upcoming");
+  const [previewId, setPreviewId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [lineupId, setLineupId] = useState("");
   const captainIds = new Set(captainClubs.map(club => String(club._id)));
@@ -132,6 +134,7 @@ export default function ClubFixtures({
     return activeView !== "mine" || [match.clubAId, match.clubBId].some(id => String(id) === currentClubId);
   }).sort((a, b) => (activeView === "results" ? -1 : 1) * (new Date(a.scheduledAt) - new Date(b.scheduledAt)));
 
+  const preview = fixtures.find(fixture => String(fixture._id) === previewId && fixture.status === "accepted");
   return (
     <section id="clubs-match-center" className="clubs-section clubs-fixtures-view">
       <div className="clubs-workspace-heading">
@@ -195,6 +198,8 @@ export default function ClubFixtures({
           <article className="clubs-workspace-card clubs-fixture-card" key={match._id}>
             <p className="clubs-fixture-meta"><span>{match.status === "completed" ? "Final" : "Confirmed"}</span><time>{fixtureDateLabel(match)}</time></p>
             <FixtureTeams fixture={match} clubs={clubs} />
+            {mobile && match.status === "accepted" && <button className="clubs-secondary-button" type="button"
+              onClick={() => setPreviewId(String(match._id))}>View fixture</button>}
             {canSetLineup && <button type="button" className="clubs-secondary-button"
               aria-expanded={lineupId === match._id}
               onClick={() => setLineupId(lineupId === match._id ? "" : match._id)}>Set fixture lineup</button>}
@@ -211,6 +216,8 @@ export default function ClubFixtures({
           <strong>{loading ? "Loading fixtures…" : activeView === "results" ? "No results yet" : "No confirmed fixtures yet"}</strong>
         </div>}
       </div>
+      {preview && <FixturePreview fixture={preview} teams={[clubs.get(String(preview.clubAId)), clubs.get(String(preview.clubBId))]}
+        revision={clubRevision} onClose={() => setPreviewId(null)} onPredictions={onPrediction} />}
       {onBetting && activeView !== "results" && filtered.length > 0 && (
         <button className="clubs-secondary-button clubs-fixture-betting-link" type="button" onClick={onBetting}>Open Betting</button>
       )}

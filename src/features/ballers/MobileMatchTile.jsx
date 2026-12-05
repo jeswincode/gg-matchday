@@ -3,10 +3,10 @@ import { date as formatMatchDate } from "../../lib/format";
 
 import { TeamBadge } from "./FixtureSchedule";
 
-export default function MobileMatchTile({ match, clubs, onOpen, onEdit, onDelete }) {
+export default function MobileMatchTile({ match, clubs, onOpen, onEdit, onDelete, compact = false }) {
   const { teamA, teamB } = match;
   const dateKey = matchDateKey(match.date);
-  return <article className="ballers-match-tile">
+  return <article className="ballers-match-tile" data-compact={compact || undefined}>
     <button type="button" className="ballers-tile-open" onClick={onOpen}>
       <span className="ballers-matte-tile-meta">
         <span>{match.name}</span>

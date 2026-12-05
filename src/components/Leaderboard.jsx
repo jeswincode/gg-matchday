@@ -1,18 +1,17 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import useResource from "./useResource";
 import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { rating } from "../lib/format";
-import BallersIcon from "../features/ballers/BallersIcon";
 import BallersAvatar from "../features/ballers/BallersAvatar";
 
 const positions = ["Attackers", "Midfielders", "Defenders", "Goalkeepers"];
 const columns = ["Rank", "Player", "Position", "MP", "W", "D", "L", "G", "A", "CS"];
 const statKeys = ["matches", "wins", "draws", "losses", "goals", "assists", "cleanSheets"];
 const mobileRankings = [
-  { key: "overall", title: "Leaders", score: "ggRating" },
-  { key: "offensive", title: "Best Offensive", score: "offensiveRating" },
-  { key: "defensive", title: "Best Defensive", score: "defensiveRating" },
+  { key: "overall", title: "Rankings", label: "Overall", score: "ggRating" },
+  { key: "offensive", title: "Best Offensive", label: "Attack", score: "offensiveRating" },
+  { key: "defensive", title: "Best Defensive", label: "Defense", score: "defensiveRating" },
 ];
 
 function ratingStatus(player) {
@@ -47,14 +46,13 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
   </section>;
 }
 
-export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, onHome, onProfile, ownPlayer, refreshKey }) {
+export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, refreshKey, enabled = true }) {
   const brand = useWorkspaceBrand();
   const [period, setPeriod] = useState("all");
   const [position, setPosition] = useState("");
   const [clasico, setClasico] = useState(false);
   const [category, setCategory] = useState(mobileRankings[0]);
   const [showUnrated, setShowUnrated] = useState(false);
-  const options = useRef(null);
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
@@ -65,10 +63,10 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
   if (clasico) query.set("clasico", "true");
 
   const path = query.size ? `/stats/leaderboard?${query}` : "/stats/leaderboard";
-  const { data, error, loading } = useResource(path, refreshKey, { keepPreviousData: true });
+  const { data, error, loading } = useResource(enabled ? path : null, refreshKey, { keepPreviousData: true });
   const monthly = useResource(mobile ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
   const yearly = useResource(mobile ? null : `/stats/awards?year=${year}`, refreshKey);
-  const history = useResource("/stats/award-history", refreshKey);
+  const history = useResource(enabled ? "/stats/award-history" : null, refreshKey);
   const rows = data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
@@ -112,28 +110,25 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
     const topPlayer = ranked.find(row => ownPlayer && String(row.playerId) === String(ownPlayer))
       || (combined ? rows.find(row => ownPlayer && String(row.playerId) === String(ownPlayer)) : null) || ranked[0];
     return <section className="tab-content ballers-leaders">
-      <header className="ballers-screen-heading ballers-rank-title">
-        <button type="button" className="ballers-back" onClick={onHome} aria-label="Back to Squad">←</button>
-        <h2 key={category.key}>{category.title}</h2>
-        <details ref={options} className="ballers-ranking-options">
-          <summary aria-label="Ranking options">☷</summary>
-          <div className="ballers-ranking-menu">
-            <div role="group" aria-label="Ranking categories">
-              {mobileRankings.map(item => <button type="button" key={item.key} aria-pressed={category.key === item.key}
-                onClick={() => { setCategory(item); options.current.open = false; }}>{item.title}</button>)}
+      <div className="ballers-rank-controls">
+        <div className="ballers-segments ballers-flow-switch" role="group" aria-label="Ranking categories">
+          {mobileRankings.map(item => <button type="button" key={item.key} aria-pressed={category.key === item.key}
+            onClick={() => setCategory(item)}>{item.label}</button>)}
+        </div>
+        <header className="ballers-screen-heading ballers-rank-title">
+          <h3>{category.title}</h3>
+          <details className="ballers-ranking-options">
+            <summary>Filters</summary>
+            <div className="ballers-ranking-menu">
+              {filters}
+              {combined && eligible.length > 0 && eligible.length !== rows.length && <label>
+                <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
+              </label>}
+              <details><summary>How {brand.rating} works</summary>{ratingExplanation}</details>
             </div>
-            {filters}
-            {combined && eligible.length > 0 && eligible.length !== rows.length && <label>
-              <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
-            </label>}
-            <div className="ballers-ranking-links">
-              <button type="button" className="text-button" onClick={() => { options.current.open = false; onAwards(); }}>View Awards</button>
-              <button type="button" className="text-button" onClick={() => { options.current.open = false; onHallOfFame(); }}>Hall of Fame</button>
-            </div>
-            <details><summary>How {brand.rating} works</summary>{ratingExplanation}</details>
-          </div>
-        </details>
-      </header>
+          </details>
+        </header>
+      </div>
       {topPlayer && <div className="ballers-ranking-summary">
         <button type="button" className="ballers-ranking-person" onClick={() => onPlayer(topPlayer.playerId)}>
           <BallersAvatar player={topPlayer} />
@@ -146,9 +141,6 @@ export default function Leaderboard({ onPlayer, onAwards, onHallOfFame, mobile, 
           ratingName={combined ? "Player rankings" : category.title} scoreKey={category.score} />
           : <Status loading={loading} error={error} empty="No eligible players yet." />}
       </div>
-      {onProfile && <div className="ballers-ranking-footer"><button type="button" className="ballers-ranking-profile" onClick={onProfile}>
-        <BallersIcon name="players" />Profile
-      </button></div>}
     </section>;
   }
 

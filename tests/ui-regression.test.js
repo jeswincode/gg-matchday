@@ -151,7 +151,7 @@ test('mobile calendar hides hover match popovers while preserving day details',(
   const css=read('src/index.css');
   const calendar=read('src/features/calendar/Calendar.jsx');
   assert.match(css,/@media \(max-width: 760px\) \{[\s\S]*?\.calendar-popover\s*\{[\s\S]*?display: none !important/s);
-  assert.match(calendar,/onClick=\{\(\)=>setSelectedDay\(day\)\}/);
+  assert.match(calendar,/onClick=\{\(\)=>selectDate\(day\)\}/);
   assert.match(calendar,/DAY DETAILS/);
 });
 
