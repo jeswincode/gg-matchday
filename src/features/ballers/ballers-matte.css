@@ -251,3 +251,9 @@
   .ballers-player-directory > .ballers-screen-heading { justify-content: space-between; }
   .ballers-screen-actions { display: flex; align-items: center; gap: .45rem; }
 }
+
+@media (max-width: 767px) {
+  html[data-ballers] .clubs-app .clubs-compact-header { flex-wrap: wrap; }
+  html[data-ballers] .clubs-app .clubs-header-actions { flex-wrap: wrap; max-width: 100%; justify-content: flex-start; }
+  html[data-ballers] .clubs-app .clubs-header-actions button { min-height: 44px; }
+}

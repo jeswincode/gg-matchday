@@ -171,7 +171,16 @@ test("Ballers mobile connects the feed, match views, player tools, recorder and 
   await expect(honours.getByRole("heading", { name: "Historic seasons" })).toBeVisible();
   await squad.getByRole("button", { name: "Rankings", exact: true }).click();
   const accountShortcut = page.locator(".ballers-player-directory").getByRole("button", {name:"Account shortcuts"});
-  await expect(accountShortcut).toBeVisible();
+  const accountState = await page.evaluate(() => {
+    const directory = document.querySelector(".ballers-player-directory");
+    return {
+      tab: document.querySelector("[data-ballers-tab]")?.dataset.ballersTab,
+      directoryVisible: Boolean(directory?.getClientRects().length),
+      shortcutsInDirectory: directory?.querySelectorAll(".ballers-account-trigger").length,
+      signedInControlPresent: Boolean(document.querySelector(".gg-account-avatar")),
+    };
+  });
+  await expect(accountShortcut, JSON.stringify(accountState)).toBeVisible();
   await accountShortcut.click();
   await page.getByRole("button", { name: "Account settings", exact: true }).click();
   const profile = page.getByRole("dialog", { name: "Account profile settings" });
