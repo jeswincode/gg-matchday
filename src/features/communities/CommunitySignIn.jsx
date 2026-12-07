@@ -41,7 +41,7 @@ export function PlatformEntry({ children, title, onClose, closeLabel, signIn = f
   </WorkspaceBrand.Provider>;
 }
 
-export default function CommunitySignIn({ busy, loading, error, onGoogle, onGuest, onClose, invited }) {
+export default function CommunitySignIn({ busy, loading, error, onGoogle, onGuest, onClose, invited, compact }) {
   const [confirmation, setConfirmation] = useState(isBallersEmailLink);
   const [mode, setMode] = useState("signIn");
   const [method, setMethod] = useState("providers");
@@ -94,7 +94,8 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
   }
 
   const title = confirmation ? "Confirm your email" : creating ? "Create your account" : "Sign in to Ballers";
-  return <PlatformEntry title={title} onClose={onClose} signIn>
+  const Container = compact ? Modal : PlatformEntry;
+  return <Container title={title} onClose={onClose} signIn showBrand={false} className="mc-account-sheet">
     <div className="ballers-auth-visual" aria-hidden="true">
       <span className="ballers-auth-brand">Ballers</span>
       <p>Your football.<br />Your record.</p>
@@ -142,5 +143,5 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
         <small>Browse public matches and stats with read-only access.</small>
       </div>
     </div>
-  </PlatformEntry>;
+  </Container>;
 }

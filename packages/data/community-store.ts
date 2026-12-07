@@ -3,6 +3,7 @@ import type { ClientSession, Db, MongoClient } from 'mongodb';
 import type { ProfilePatch } from '../contracts/identity.ts';
 import type { CommunityBrand } from '../branding/identity.ts';
 import { foundingBrand } from '../branding/identity.ts';
+import { foundingCommunityId } from '../../shared/foundingCommunity.js';
 
 export type Account = { _id: string; firebaseUid: string; globalPlayerId: string };
 type Profile = { _id: string; customizedName?: true; seededPlayerId?: string } & ProfilePatch;
@@ -19,7 +20,7 @@ type Member = {
 type Player = { _id: string; communityId: string; globalPlayerId?: string; localName?: string };
 type Invitation = { _id: string; communityId: string; expiresAt: Date; guestId?: string; recipient?: string; usedBy?: string; revokedAt?: Date };
 type JoinRequest = { _id: string; communityId: string; accountId: string; status: 'pending' | 'approved' | 'declined'; requestedAt: Date; decidedAt?: Date };
-export const foundingCommunityId = createHash('sha256').update('ballers/founding-community/gg-matchday').digest('hex');
+export { foundingCommunityId };
 const managers: Member['role'][] = ['owner', 'admin'];
 
 export class AccessError extends Error {}

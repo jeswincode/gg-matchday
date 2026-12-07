@@ -30,6 +30,34 @@ Profile administration lists unlinked player accounts. The API excludes administ
 
 Take the next user-selected feature through local implementation, focused tests, desktop and mobile validation, V4 preview deployment, and a preview smoke check before moving on. Follow the [repository instructions](../AGENTS.md) for exact validation commands. Record any deployment lag between Vercel and Render. For performance work, measure the affected interaction and API requests before and after the change.
 
+## Match centre and GG Companion migration
+
+GG Companion ships in the Matchday Vite bundle. `App.jsx` mounts `CompanionWorld` for a verified account, and the account locker saves appearance through `/api/world/appearance`. Companion guidance reads `/matches/pending-votes`, `/clubs/home`, `/clubs/matches`, `/stats/companion-trends`, and `/stats/clasico` through the shared API client. Private community reads use the same client with the server-authorized workspace prefix. The Companion has no independent domain, deployment, or OAuth callback. Gaffer is an optional illustration in the public layout.
+
+| Existing destination | Match centre route |
+| --- | --- |
+| `/` or `?tab=home` | `?tab=home` |
+| `?tab=record` | `?tab=matches` (Results) |
+| `?tab=calendar` | `?tab=matches&section=calendar` |
+| `?tab=calendar&match=<id>` | `?tab=matches&match=<id>` |
+| `?view=clubs&tab=matches` | `?tab=matches&section=fixtures` |
+| Companion confirmed fixture | `?tab=matches&section=fixtures&fixture=<id>` |
+| Record match | `?tab=matches&action=record` |
+| `?tab=players` / player profile | `?tab=players` / `?tab=players&player=<id>` |
+| `?tab=leaderboard` | `?tab=rankings` |
+| `?view=clubs&tab=<section>` | `?tab=clubs&section=<section>` for the corresponding club section |
+| Account and settings | `panel=account` / `panel=settings` on the current destination |
+
+Use [the route helper](../src/lib/matchdayRoutes.js) for links and shares. Shared URLs use the active frontend origin and keep private community IDs. The known founding community ID is recognized on legacy links. Firebase Google popup and redirect sign-in use the current app, and email-link `continueUrl` retains the route query. The API still checks editor/admin and community membership on protected requests.
+
+For an isolated preview, use the Preview target of `jeswincode/gg-matchday-v42-preview` with `VITE_V42_COMMUNITIES=true` and `VITE_API_URL=https://gg-matchday-v42-preview-api.onrender.com/api`. The Render service is `gg-matchday-v42-preview-api` (`srv-dc2642dg1s2s73935v0g`). Verify its core and Clubs connections and confirm their configured database names before any hosted write test. The preview Firebase project must authorize `gg-matchday-v42-demo.vercel.app`, and Render `CORS_ORIGINS` must allow the same origin. A different preview hostname needs both entries before hosted sign-in can be exercised. Google OAuth uses the associated Firebase auth domain and its `/__/auth/handler` callback. Enable Firebase email-link sign-in before setting `VITE_BALLERS_EMAIL_LINK=true` in Preview. Do not copy credentials or database settings between environments.
+
+Serve the site route compatibility and updated Companion in the same build. Open a legacy share URL cold before testing the new Companion vote and fixture links. Then check Google sign-in return and both organizer roles in the isolated preview. The [local browser suite](../tests/e2e/match-centre.spec.js) uses isolated fixtures and stubbed test identity headers for the role transition. It does not exercise Firebase OAuth.
+
+On 7 December 2026 the [isolated preview](https://gg-matchday-v42-demo.vercel.app/) served the redesigned frontend. Its Render API reported both databases connected. The hosted guest smoke test opened Home, followed a match share, confirmed a legacy cold-open link, visited a scorer profile and returned to the match. It used the protected frontend through authenticated Vercel CLI access and observed only the isolated Render API. Live Firebase sign-in return and authorized or denied hosted recording require dedicated preview test accounts.
+
+The local `main` integration builds on `170ac8e`. Calendar keeps the mobile date strip and full month grid, and fixture cards open the exact fixture and its fixed odds. Rankings includes the current awards, past seasons and Hall of Fame introduced on `main`. A push to `origin/main` uses the production release path described in the README.
+
 ## Community preview
 
 - At widths up to 767 px, the phone dock shows Home, Matches, Squad, and Clubs. Editors record from Matches; the archive and El Clásico remain reachable there. Squad contains Starting XI, Roster, and Leaders. Both mobile workspaces hide the dock while scrolling down and restore it after a sustained upward gesture. Swipes start each destination at the top. Full-screen Highlights opens on entry to Home and links to recorded matches. Home keeps news below the four overview stats. Matches starts with a sticky horizontal date strip. The month label reveals the full calendar, and booked fixtures remain visible on their date. Match details fill the phone viewport and keep Overview, Stats, and Lineups. Players scrolls from the pitch to the roster. Mobile Dark and Light share the logo texture across Matchday and Clubs. Desktop uses the previous Dark and Gold themes, stadium background, five-item dock, and Clubs header button.

@@ -10,7 +10,10 @@ import FootballIdentity from "./FootballIdentity";
 import AccountProfileSettings from "../players/AccountProfileSettings";
 import PreviousSubmissions from "./PreviousSubmissions";
 import Modal from "../../components/Modal";
-import BallersLaunch from "../ballers/BallersLaunch";
+import { clearMatchdayRoute } from "../../lib/matchdayRoutes";
+import { foundingCommunityId } from "../../../shared/foundingCommunity.js";
+import { AppearanceSettings } from "../matchday/MatchdayShell";
+import { useAppearance } from "../matchday/appearance";
 import useBallersMobile from "../ballers/useBallersMobile";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
 import { communityPages, communityRequest, invitationFromUrl, validCommunityCode } from "./communityApi";
@@ -20,11 +23,6 @@ const testIdentity = import.meta.env.VITE_E2E_TEST_AUTH_SECRET &&
   new URLSearchParams(window.location.search).get("e2eRole") !== "guest";
 const redirectErrors = new Set(["auth/popup-blocked", "auth/popup-timeout",
   "auth/operation-not-supported-in-this-environment", "auth/cancelled-popup-request"]);
-
-function initialTheme() {
-  try { return localStorage.getItem("gg-theme") === "golden" ? "golden" : "dark"; }
-  catch { return "dark"; }
-}
 
 function visibleRequest() {
   const id = new URLSearchParams(window.location.search).get("joinCommunity") || "";
@@ -38,33 +36,34 @@ function visibleInvite() {
 function requestedWorkspace() {
   const params = new URLSearchParams(window.location.search);
   const id = params.get("community");
-  return validCommunityCode(id) ? id : (params.has("tab") || params.has("view") ? "founding" : null);
+  if (id === foundingCommunityId) return "founding";
+  return validCommunityCode(id) ? id : (params.has("communities") || visibleRequest() || visibleInvite() ? null : "founding");
 }
 
-function ActiveWorkspace({ brand, community, children }) {
+function ActiveWorkspace({ brand, community, publicOnly, children }) {
+  const workspaceId = community?.id;
   useLayoutEffect(() => {
-    setMatchdayWorkspace(brand.founding ? null : community.id);
+    setMatchdayWorkspace(brand.founding ? null : workspaceId, publicOnly);
     return () => { setMatchdayWorkspace(null); };
-  }, [brand.founding, community.id]);
+  }, [brand.founding, publicOnly, workspaceId]);
   return <WorkspaceBrand.Provider value={brand}>
     <div className="community-app-brand" style={{ "--workspace-monogram": JSON.stringify(brand.monogram) }}>{children}</div>
   </WorkspaceBrand.Provider>;
 }
 
-function CommunityHeader({ title, theme, setTheme, actions, mobile }) {
+function CommunityHeader({ title, actions }) {
   return <header className="topbar community-topbar">
     <div><span className="ballers-wordmark">Ballers</span><h1>{title}</h1></div>
-    <div className="community-actions">
-      <div className="gg-theme" role="group" aria-label="Theme">
-        <button type="button" aria-pressed={theme === "dark"} onClick={() => setTheme("dark")}>Dark</button>
-        <button type="button" aria-pressed={theme === "golden"} onClick={() => setTheme("golden")}>{mobile ? "Light" : "Gold"}</button>
-      </div>
-      {actions}
-    </div>
+    <div className="community-actions">{actions}</div>
   </header>;
 }
 
-function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady, mobile }) {
+function CommunityAccountSettings(props) {
+  const [preferences, change] = useAppearance();
+  return <AccountProfileSettings {...props} appearance={<AppearanceSettings preferences={preferences} change={change} />} />;
+}
+
+function CommunityHub({ logout, Matchday, account, onReady, mobile }) {
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -144,10 +143,9 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady, mob
     choseInitialWorkspace.current = true;
     selectionVersion.current += 1;
     invalidateResources();
-    const url = new URL(window.location.href);
-    url.searchParams.delete("tab");
-    url.searchParams.delete("view");
-    url.searchParams.delete("match");
+    const url = clearMatchdayRoute(new URL(window.location.href));
+    if (community) url.searchParams.delete("communities");
+    else url.searchParams.set("communities", "1");
     url.searchParams.delete("joinCommunity");
     if (url.hash.startsWith("#invite=")) url.hash = "";
     if (community) url.searchParams.set("community", community.id);
@@ -157,7 +155,6 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady, mob
     setInitialId(null);
     setPanel(null);
     setSelected(community);
-    setTheme(initialTheme());
   }
 
   useEffect(() => {
@@ -169,7 +166,12 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady, mob
     setIdentity(current => ({ ...current, profile }));
     if (mobile && !choseInitialWorkspace.current) refresh();
   };
-  if (identity && (!identity.profile.username || !identity.profile.displayName)) return <PlatformEntry title="Set up your player profile" onClose={logout} closeLabel="Sign out">
+  if (identity && initialId === "founding" && !selected) return <ActiveWorkspace brand={foundingBrand} publicOnly>
+    <Matchday publicOnly onCommunities={() => select(null)} onSignOut={logout} identity={identity}
+      onProfileSaved={saveProfile} />
+  </ActiveWorkspace>;
+  const enteringFounding = initialId === "founding" && selected?.id === identity?.foundingCommunityId;
+  if (identity && !enteringFounding && (!identity.profile.username || !identity.profile.displayName)) return <PlatformEntry title="Set up your player profile" onClose={logout} closeLabel="Sign out">
     <FootballIdentity identity={identity} onSaved={saveProfile} setup />
   </PlatformEntry>;
 
@@ -194,7 +196,7 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady, mob
     <button className="secondary-button" type="button" onClick={logout}>Sign out</button>
   </>;
   return <WorkspaceBrand.Provider value={platformBrand}><main className="app community-shell">
-    <CommunityHeader title="Communities" theme={theme} setTheme={setTheme} actions={actions} mobile={mobile} />
+    <CommunityHeader title="Communities" actions={actions} />
     {error && <p className="card community-panel" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
     {identity && <>
       <section className="home-hero community-hero ballers-community-hero">
@@ -216,29 +218,20 @@ function CommunityHub({ theme, setTheme, logout, Matchday, account, onReady, mob
         </section>
         <CommunityMembership identity={identity} requestId={requestId} invitation={invitation} refresh={refresh} enter={select} />
       </div>
-      {panel === "profile" && <AccountProfileSettings account={account} identity={identity} onProfileSaved={saveProfile}
-        theme={theme} onTheme={setTheme} onClose={() => setPanel(null)} />}
+      {panel === "profile" && <CommunityAccountSettings account={account} identity={identity} onProfileSaved={saveProfile}
+        onClose={() => setPanel(null)} />}
     </>}
   </main></WorkspaceBrand.Provider>;
 }
 
 export default function CommunityPortal({ Matchday }) {
   const mobile = useBallersMobile();
-  const [theme, setTheme] = useState(initialTheme);
-  const [stage, setStage] = useState("access");
-  const [launched, setLaunched] = useState(() => Boolean(auth && isSignInWithEmailLink(auth, window.location.href)));
-  const [sessionWaitElapsed, setSessionWaitElapsed] = useState(false);
   const [readyAccount, setReadyAccount] = useState(null);
-  const finishLaunch = useCallback(() => setLaunched(true), []);
+  const [signInOpen, setSignInOpen] = useState(() => Boolean(auth && isSignInWithEmailLink(auth, window.location.href)));
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(auth));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSessionWaitElapsed(true), 1800);
-    return () => window.clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     if (!auth || testIdentity) return;
@@ -246,35 +239,21 @@ export default function CommunityPortal({ Matchday }) {
     const unsubscribe = onAuthStateChanged(auth, value => {
       invalidateResources();
       setUser(value);
+      if (value) { setSignInOpen(false); }
       setLoading(false);
     }, () => {
       setError("Sign-in could not load. Refresh and try again.");
       setLoading(false);
     });
     void getRedirectResult(auth).then(result => {
-      if (active && result?.user) setStage("access");
+      if (active && result?.user) setSignInOpen(false);
     }).catch(() => {
       if (active) {
         setError("Sign-in was interrupted. Try again.");
-        setStage("access");
       }
     });
     return () => { active = false; unsubscribe(); };
   }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem("gg-theme", theme); } catch { /* Session-only preference. */ }
-  }, [theme]);
-
-  useEffect(() => {
-    if (!mobile || !document.fullscreenEnabled) return;
-    function fullscreen() {
-      if (!document.fullscreenElement) void document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
-    }
-    window.addEventListener("click", fullscreen, { once: true });
-    return () => window.removeEventListener("click", fullscreen);
-  }, [mobile]);
 
   async function login() {
     setBusy(true);
@@ -299,27 +278,36 @@ export default function CommunityPortal({ Matchday }) {
       } else {
         await signOut(auth);
         setReadyAccount(null);
-        setStage("access");
       }
     } catch { setError("Sign-out was interrupted. Try again."); }
   }
 
   const accountKey = user?.uid || (testIdentity ? "test-account" : null);
-  const showHub = stage === "access" && Boolean(accountKey);
+  const showHub = Boolean(accountKey);
   const onHubReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
-  const ready = showHub ? readyAccount === accountKey : !loading || sessionWaitElapsed || stage === "guest";
-  const showLaunch = !launched || (showHub && !ready);
+  const requested = requestedWorkspace();
+  const publicEntry = requested === "founding" && !visibleRequest() && !visibleInvite();
+  const showGuest = !showHub && publicEntry;
+  const showSignIn = !showHub && (signInOpen || !publicEntry);
+  function browsePublic() {
+    setSignInOpen(false);
+    if (publicEntry) return;
+    const url = clearMatchdayRoute(new URL(window.location.href));
+    for (const key of ["community", "joinCommunity", "communities"]) url.searchParams.delete(key);
+    if (url.hash.startsWith("#invite=")) url.hash = "";
+    window.location.assign(url);
+  }
   return <>
-    <div inert={showLaunch || undefined}>
-      {stage === "guest" ? <WorkspaceBrand.Provider value={foundingBrand}>
-        <Matchday onGuestSignIn={() => setStage("access")} />
-      </WorkspaceBrand.Provider> : showHub ? <>
-        <CommunityHub key={accountKey} theme={theme} setTheme={setTheme} logout={logout} mobile={mobile}
-          Matchday={Matchday} account={user} onReady={onHubReady} />
-        {error && <p role="alert">{error}</p>}
-      </> : <CommunitySignIn busy={busy} loading={loading} error={error} invited={Boolean(visibleRequest() || visibleInvite())}
-        onGoogle={login} onGuest={() => setStage("guest")} onClose={() => setStage("guest")} />}
-    </div>
-    {showLaunch && <BallersLaunch ready={ready} onComplete={finishLaunch} />}
+    {showGuest && <div inert={showSignIn || undefined}><WorkspaceBrand.Provider value={foundingBrand}>
+      <Matchday onGuestSignIn={() => setSignInOpen(true)} signingInOverlay={signInOpen} />
+    </WorkspaceBrand.Provider></div>}
+    {showHub && <>
+      <CommunityHub key={accountKey} logout={logout} mobile={mobile}
+        Matchday={Matchday} account={user} onReady={onHubReady} />
+      {readyAccount !== accountKey && <p className="mc-portal-status" role="status">Opening your community…</p>}
+      {error && <p role="alert">{error}</p>}
+    </>}
+    {showSignIn && <CommunitySignIn busy={busy} loading={loading} error={error} invited={Boolean(visibleRequest() || visibleInvite())}
+      onGoogle={login} onGuest={browsePublic} onClose={browsePublic} compact={showGuest} />}
   </>;
 }

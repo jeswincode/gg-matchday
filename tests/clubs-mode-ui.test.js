@@ -31,14 +31,15 @@ test("Clubs mode keeps formation controls, discovery and admin surfaces while us
 
 test("Clubs mode is available from the main navigation to every viewer", () => {
   const app = fs.readFileSync("src/App.jsx", "utf8");
-  assert.match(app, /onClick=\{\(\) => switchProductMode\("clubs"\)\}>Clubs<\/button>/);
+  const shell = fs.readFileSync("src/features/matchday/MatchdayShell.jsx", "utf8");
+  assert.match(shell, /\["clubs", "Clubs", "clubs"\]/);
+  assert.match(app, /<MatchdayNavigation active=\{route\.tab\} navigate=\{navigateMatchdayTab\}/);
   // Loading the Clubs code only after the click showed a full-screen fallback.
   assert.match(app, /import ClubsMode from '\.\/features\/clubs\/ClubsMode'/);
   assert.doesNotMatch(app, /Opening Clubs…|lazy\(preloadClubsMode\)|preloadClubsMode/);
   assert.doesNotMatch(app, /Clubs is temporarily locked/);
   assert.doesNotMatch(app, /localStorage\.getItem\("gg-product-mode"\)/);
   assert.doesNotMatch(app, /localStorage\.setItem\("gg-product-mode"/);
-  assert.match(app, /url\.searchParams\.delete\("mode"\)/);
 });
 
 test("Clubs API uses per-endpoint permissions instead of a global admin lock", () => {

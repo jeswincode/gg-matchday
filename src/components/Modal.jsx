@@ -10,10 +10,17 @@ export default function Modal({ title, onClose, children, className = "", closeL
   const dialogRef = useRef(null);
   const heading = useId();
   const [closing, setClosing] = useState(false);
-  const finishClose = useEffectEvent(() => onClose());
+  const didClose = useRef(false);
+
+  function completeClose() {
+    if (didClose.current) return;
+    didClose.current = true;
+    onClose();
+  }
+  const finishClose = useEffectEvent(completeClose);
 
   function dismiss() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) onClose();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) completeClose();
     else setClosing(true);
   }
 
@@ -62,7 +69,7 @@ export default function Modal({ title, onClose, children, className = "", closeL
       onMouseDown={event => event.target === event.currentTarget && dismiss()}>
       <section ref={dialogRef} className={`gg-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={heading}
         onAnimationEnd={event => {
-          if (closing && event.target === event.currentTarget && event.animationName === "signature-dialog-out") onClose();
+          if (closing && event.target === event.currentTarget && event.animationName === "signature-dialog-out") completeClose();
         }}>
         <header className="gg-modal-head">
           <div>{showBrand && <p className="eyebrow">{name.toUpperCase()}</p>}<h2 id={heading}>{title}</h2></div>

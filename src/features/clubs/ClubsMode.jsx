@@ -189,12 +189,13 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
+  sharedShell, activeClubId, onClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
   const [localPredictionFixture, setLocalPredictionFixture] = useState("");
   const [adminWorkspace, setAdminWorkspace] = useState(Boolean(adminEntry));
-  const adminOnlyView = Boolean(isAdmin && (adminWorkspace || !authUser?.playerProfile));
+  const adminOnlyView = Boolean(isAdmin && (adminWorkspace || (!sharedShell && !authUser?.playerProfile)));
   const [clubs, setClubs] = useState([]);
   const [players, setPlayers] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -961,7 +962,10 @@ export default function ClubsMode({
     } else {
       setActiveSection(key);
     }
-    if (activePrimaryTabKey !== key && !fromHistory) pushTab("clubs", key);
+    if (activePrimaryTabKey !== key && !fromHistory) {
+      if (onNavigateSection) onNavigateSection(key);
+      else pushTab("clubs", key);
+    }
     announce("Opened " + label + ".");
   }
   useTabHistory((workspace, tab) => {
@@ -1253,7 +1257,7 @@ export default function ClubsMode({
   return (
     <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
       inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
-      <header className="clubs-topbar clubs-compact-header">
+      {sharedShell ? <header className="mc-club-heading"><h1>{adminOnlyView ? "Clubs admin" : "Clubs"}</h1></header> : <header className="clubs-topbar clubs-compact-header">
         <div className="clubs-header-identity">
           <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>
           <div><span>{brand.name.toUpperCase()}</span><h1>{adminOnlyView ? "Clubs Admin" : "Club Hub"}</h1></div>
@@ -1265,10 +1269,15 @@ export default function ClubsMode({
             onClick={onOpenOwnProfile}>{openingOwnProfile ? "Opening…" : "Player Profile"}</button>}
           <button type="button" className="clubs-return-button" onClick={onReturnToMatchday}>← Matchday</button>
         </div>
-      </header>
+      </header>}
       <div className="clubs-workspace-layout">
         {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
-          : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
+          : sharedShell ? <div className="mc-clubs-nav" role="group" aria-label="Club sections">
+            {navigationItems.map(item => <button type="button" className="secondary-button" key={item.key} data-primary-tab={item.key}
+              aria-current={activePrimaryTabKey === item.key ? "page" : undefined} onClick={() => navigatePrimaryTab(item.key)}>
+              {item.key === "matches" ? "Bookings" : item.label}{item.badge ? ` (${item.badge})` : ""}
+            </button>)}
+          </div> : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
         <div className="clubs-workspace-content" ref={adminContent} tabIndex={adminOnlyView ? 0 : undefined}
           role={adminOnlyView ? "region" : undefined} aria-label={adminOnlyView ? "Clubs admin workspace" : undefined}>
           {adminOnlyView && <p className="clubs-admin-location">
@@ -1613,9 +1622,18 @@ export default function ClubsMode({
             return <article className="club-card clubs-hub-club-card" key={club._id}>
               <ClubCrest club={club} name={club.name} />
               <div className="clubs-hub-club-card-main"><p className="clubs-eyebrow">OFFICIAL CLUB</p><h3>{club.name}</h3><p>{club.description || `A ${brand.name} club with a permanent squad, match history and shared budget.`}</p><span>{club.memberIds?.length || 0}/6 players · {full ? "Squad full" : "Open roster"}</span></div>
-              <div className="clubs-hub-club-card-action">{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
+              <div className="clubs-hub-club-card-action">{onClub && <button type="button" className="clubs-secondary-button"
+                onClick={() => onClub(String(club._id) === activeClubId ? null : club._id)} aria-expanded={String(club._id) === activeClubId}>Club details</button>}{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
                 !full && currentPlayerId && !currentClub && (requested ? <span className="clubs-hub-membership-state">Request pending</span> :
                   <button type="button" className="clubs-primary-button" disabled={busyId === club._id} onClick={() => sendJoinRequest(club._id)}>{busyId === club._id ? "Sending…" : "Request to Join"}</button>)}</div>
+              {String(club._id) === activeClubId && <section className="mc-club-detail">
+                <h4>Squad</h4>
+                <ul>{(club.memberIds || []).map(id => <li key={id}><button className="text-button" type="button" onClick={() => onPublicPlayer(id)}>
+                  {players.find(player => String(player._id) === String(id))?.name || "Player profile"}
+                </button>{club.captainIds?.some(captain => String(captain) === String(id)) && <span> · Captain</span>}</li>)}</ul>
+                <button type="button" className="secondary-button" onClick={() => onPublicFixtures(club._id)}>Club fixtures</button>
+                <button type="button" className="secondary-button" onClick={() => onPublicResults(club._id)}>Club results</button>
+              </section>}
             </article>;
           })}</div>
         )}

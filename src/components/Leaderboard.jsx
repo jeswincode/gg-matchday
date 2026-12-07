@@ -48,7 +48,7 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
 
 export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, refreshKey, enabled = true }) {
   const brand = useWorkspaceBrand();
-  const [period, setPeriod] = useState("all");
+  const [selectedPeriod, setPeriod] = useState(null);
   const [position, setPosition] = useState("");
   const [clasico, setClasico] = useState(false);
   const [category, setCategory] = useState(mobileRankings[0]);
@@ -56,6 +56,8 @@ export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, ref
   const now = new Date();
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
+  const history = useResource(enabled ? "/stats/award-history" : null, refreshKey);
+  const period = selectedPeriod ?? (history.data && !history.data.years?.includes(year) ? "all" : String(year));
   const query = new URLSearchParams();
   if (period !== "all") query.set("year", period === "month" ? year : period);
   if (period === "month") query.set("month", month);
@@ -64,9 +66,8 @@ export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, ref
 
   const path = query.size ? `/stats/leaderboard?${query}` : "/stats/leaderboard";
   const { data, error, loading } = useResource(enabled ? path : null, refreshKey, { keepPreviousData: true });
-  const monthly = useResource(mobile ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
-  const yearly = useResource(mobile ? null : `/stats/awards?year=${year}`, refreshKey);
-  const history = useResource(enabled ? "/stats/award-history" : null, refreshKey);
+  const monthly = useResource(mobile || !enabled ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
+  const yearly = useResource(mobile || !enabled ? null : `/stats/awards?year=${year}`, refreshKey);
   const rows = data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
@@ -124,7 +125,6 @@ export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, ref
               {combined && eligible.length > 0 && eligible.length !== rows.length && <label>
                 <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
               </label>}
-              <details><summary>How {brand.rating} works</summary>{ratingExplanation}</details>
             </div>
           </details>
         </header>
@@ -137,6 +137,7 @@ export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, ref
         <div><strong>{rating(topPlayer[category.score])}</strong><small>{combined ? brand.rating : category.title}</small></div>
       </div>}
       <div className="ballers-ranking-scroll" key={category.key} aria-busy={updating}>
+        <details className="mc-ratings-note"><summary>How {brand.rating} works</summary>{ratingExplanation}</details>
         {ranked.length ? <MobileRankings rows={ranked} onPlayer={onPlayer}
           ratingName={combined ? "Player rankings" : category.title} scoreKey={category.score} />
           : <Status loading={loading} error={error} empty="No eligible players yet." />}

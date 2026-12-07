@@ -33,83 +33,60 @@ async function setupPlayer(page, expectedName, id) {
 }
 
 async function mobileHome(page) {
-  await expect(page.getByRole("button", { name: /^Matchday Recap/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Match centre", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close highlights" })).toHaveCount(0);
 }
 
-async function switchCommunity(page, mobile) {
-  if (mobile) await page.getByRole("button", { name: "Account shortcuts", exact: true }).click();
-  await page.getByRole("button", { name: mobile ? "Switch community" : "Communities", exact: true }).click();
+async function openAccountMenu(page) {
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
 }
 
+async function switchCommunity(page) {
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Communities", exact: true }).click();
+}
 
 test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }, info) => {
   const mobile = info.project.name === "chromium-mobile";
-  const rankings = mobile ? "Rankings" : "Leaderboard";
-  const homeHeading = mobile ? "GG Matchday" : "Welcome to GG Matchday";
+  const dock = page.getByRole("navigation", { name: "Main navigation" });
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
-  await expect(page).toHaveTitle("Ballers · Football communities");
+  await expect(page).toHaveTitle("GG Matchday · Match centre");
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers-mark.png");
-  await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
-  await expect(page.locator(".ballers-entry-backdrop")).toBeVisible();
-  await page.getByRole("button", { name: "Explore GG Matchday as a guest" }).click();
-  if (mobile) await mobileHome(page);
-  await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
-  const workspaceTitle = page.getByRole("heading", { name: "Ballers", level: 1, exact: true });
-  await expect(workspaceTitle).toBeVisible();
-  await expect.poll(() => workspaceTitle.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-  await expect(page.getByText("Public read-only access")).toBeVisible();
-  if (mobile) {
-    const dock = page.getByRole("navigation", { name: "Matchday tabs" });
-    await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Squad", "Clubs"]);
-    await dock.getByRole("button", { name: "Matches", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "+ Record", exact: true })).toHaveCount(0);
-    await dock.getByRole("button", { name: "Home", exact: true }).click();
-  }
-  if (!mobile) {
-    const header = page.locator(".topbar");
-    const dock = page.getByRole("navigation", { name: "Matchday tabs" });
-    await expect(header.getByRole("button", { name: "Clubs", exact: true })).toBeVisible();
-    await expect(dock.locator("button small")).toHaveText(["Home", "Record", "Leaderboard", "Calendar", "Players"]);
-    await expect(page.locator(".ballers-atmosphere, .ballers-highlights-dialog")).toHaveCount(0);
-    expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
-    await header.getByRole("button", { name: "Gold", exact: true }).click();
-    await expect(page.locator("html")).toHaveCSS("--signature-base", "#0e0b09");
-    await header.getByRole("button", { name: "Dark", exact: true }).click();
-    await expect(page.locator("html")).toHaveCSS("--signature-base", "#0b111b");
-  }
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Match centre", exact: true })).toBeVisible();
+  await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Players", "Rankings", "Clubs"]);
+  await dock.getByRole("button", { name: "Matches", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
 
-  await signIn(page, unlinked);
+  await signIn(page, unlinked, { communities: "1" });
   await setupPlayer(page, "Playwright viewer", "friendly_viewer");
   await expect(page.getByRole("heading", { name: "Start with your community" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open GG Matchday" })).toHaveCount(0);
   expect((await request.get(apiUrl + "/matches", { headers: unlinked })).status()).toBe(403);
 
-  await signIn(page, linked);
+  await signIn(page, linked, { communities: "1" });
   const before = await (await request.get(apiUrl + "/communities/me", { headers: linked })).json();
   await setupPlayer(page, "E2E Player Two", "player_two");
   if (mobile) await mobileHome(page);
   else await page.getByRole("button", { name: "Open GG Matchday" }).click();
-  await expect(page.getByRole("heading", { name: homeHeading, exact: true })).toBeVisible();
-  await expect(page).toHaveTitle("Ballers · Football communities");
-  const rankingsDock = page.getByRole("navigation", { name: "Matchday tabs" });
-  await rankingsDock.locator(mobile ? 'button[data-primary-tab="players"]' : 'button[data-primary-tab="leaderboard"]').click();
-  if (mobile) await page.getByRole("group", { name: "Squad views" }).getByRole("button", { name: rankings, exact: true }).click();
-  await expect(page).toHaveTitle(`Ballers · ${rankings} | Football communities`);
-  if (mobile) await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page).toHaveTitle("GG Matchday · Match centre");
+  await dock.getByRole("button", { name: "Rankings", exact: true }).click();
+  await expect(page).toHaveTitle("GG Matchday · Rankings");
+  await openAccountMenu(page);
+  await page.getByRole("button", { name: "Messages", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
-  await expect(page).toHaveTitle("Ballers · Messages | Football communities");
+  await expect(page).toHaveTitle("GG Matchday · Messages");
   await page.keyboard.press("Escape");
-  await expect(page).toHaveTitle(mobile ? "Ballers · Football communities" : `Ballers · ${rankings} | Football communities`);
-  await page.getByRole("button", { name: "Account profile settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "My account", exact: true }).click();
   const profile = page.getByRole("dialog", { name: "Account profile settings" });
-  await expect(page).toHaveTitle("Ballers · Account settings | Football communities");
   await expect(profile.getByText("@player_two").first()).toBeVisible();
   await profile.getByRole("button", { name: "Show email" }).click();
   await expect(profile.getByRole("button", { name: "Hide email" })).toBeVisible();
@@ -120,8 +97,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await profile.getByLabel("Player name").fill("Updated Player Two");
   await profile.getByLabel("Player ID").fill("updated_player_two");
   await profile.getByRole("button", { name: "Appearance", exact: true }).click();
-  await expect(profile.getByRole("group", { name: "Account appearance" })).toBeVisible();
-  await expect(profile.getByRole("button", { name: mobile ? "Light" : "Gold", exact: true })).toBeVisible();
+  await expect(profile.getByRole("combobox", { name: "Theme", exact: true })).toBeVisible();
   await profile.getByRole("button", { name: "Football profile", exact: true }).click();
   await expect(profile.getByLabel("Player ID")).toHaveValue("updated_player_two");
   await profile.getByRole("button", { name: "Save profile" }).click();
@@ -143,7 +119,7 @@ test("private communities use shared football workflows and isolate access and d
   for (const [headers, username] of [[linked, "reserved_player_id"], [unlinked, "friendly_viewer"]]) {
     expect((await request.patch(apiUrl + "/communities/me", { headers, data: { username } })).status()).toBe(200);
   }
-  await signIn(page, editor);
+  await signIn(page, editor, { communities: "1" });
   const setup = page.getByRole("dialog", { name: "Set up your player profile" });
   await setup.getByLabel("Player ID").fill("reserved_player_id");
   await setup.getByRole("button", { name: "Continue to communities" }).click();
@@ -151,7 +127,7 @@ test("private communities use shared football workflows and isolate access and d
   await setupPlayer(page, "E2E Player One", "rivals_owner");
   if (mobile) {
     await mobileHome(page);
-    await switchCommunity(page, true);
+    await switchCommunity(page);
   }
   const communityName = page.getByLabel("Community name", { exact: true });
   await communityName.click();
@@ -161,15 +137,11 @@ test("private communities use shared football workflows and isolate access and d
   const creation = page.waitForResponse(response => response.url() === apiUrl + "/communities/" && response.request().method() === "POST");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   expect((await creation).status()).toBe(201);
-  if (mobile) await mobileHome(page);
-  if (mobile) await expect(page.locator(".topbar")).toContainText("RIVALS UNITED");
-  else {
-    await expect(page.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();
-    expect(await page.locator(".home-hero").evaluate(node => getComputedStyle(node, "::after").content)).toContain("RU");
-  }
-  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
+  await expect(page.getByRole("button", { name: "Rivals United Ballers", exact: true })).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Main navigation" });
   await expect(tabs).toBeVisible();
   await expect(page.getByRole("button", { name: "Companion", exact: true })).toBeVisible();
+  await openAccountMenu(page);
   await page.getByRole("button", { name: "Community settings" }).click();
   await page.getByRole("button", { name: "Generate invitation code" }).click();
   const codeField = page.getByLabel("Invitation code", { exact: true });
@@ -187,8 +159,7 @@ test("private communities use shared football workflows and isolate access and d
   await expect(member.getByLabel("Invitation code")).toHaveValue(code);
   await member.getByRole("button", { name: "Join with code" }).click();
   if (mobile) await mobileHome(member);
-  if (mobile) await expect(member.locator(".topbar")).toContainText("RIVALS UNITED");
-  else await expect(member.getByRole("heading", { name: "Welcome to Rivals United" })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Rivals United Ballers", exact: true })).toBeVisible();
   expect((await request.post(path + "/redeem", { headers: linked, data: { token }, maxRetries: 1 })).status()).toBe(404);
   expect((await request.get(path + "/join-requests", { headers: unlinked })).status()).toBe(404);
 
@@ -238,22 +209,21 @@ test("private communities use shared football workflows and isolate access and d
 
   const linkParams = { community: communityId, tab: "calendar", match: matches[0]._id };
   await signIn(applicant, linked, linkParams);
-  const matchDetail = applicant.getByRole("dialog", { name: "Rivals friendly" });
+  const matchDetail = applicant.getByRole("article", { name: "Rivals friendly" });
   await expect(matchDetail).toBeVisible();
   await matchDetail.getByText("Share match", { exact: true }).click();
   await expect(matchDetail.getByLabel("Match link")).toHaveValue(new RegExp("community=" + communityId + ".*match=" + matches[0]._id));
-  await matchDetail.getByRole("button", { name: "Close dialog" }).click();
+  await matchDetail.getByRole("button", { name: "← Back", exact: true }).click();
   await expect(matchDetail).toHaveCount(0);
   await expect(applicant).not.toHaveURL(/match=/);
 
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  const matchesTab = test.info().project.name === "chromium-mobile" ? "Matches" : "Calendar";
-  await tabs.getByRole("button", { name: matchesTab }).click();
-  await expect(page.getByRole("heading", { name: matchesTab, exact: true })).toBeVisible();
+  await tabs.getByRole("button", { name: "Matches", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Club Hub" })).toBeVisible();
-  await expect(page.getByText("RIVALS UNITED", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clubs", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rivals United Ballers", exact: true })).toBeVisible();
   expect(await (await request.get(workspace + "/clubs", { headers: linked })).json()).toEqual([]);
   await member.close();
   await applicant.close();
@@ -288,7 +258,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
   expect(profile.ok()).toBeTruthy();
   const desktop = info.project.name === "chromium-desktop";
   const rails = page.locator(".gg-companion-rail");
-  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
+  const tabs = page.getByRole("navigation", { name: "Main navigation" });
 
   async function checkRails(companionName, gapSide) {
     const companion = page.getByRole("button", { name: companionName, exact: true });
@@ -302,11 +272,12 @@ test("community pages use desktop Companion rails and keep them hidden on phones
 
     await companion.click();
     await expect(companion).toHaveAttribute("data-pose", "stand");
-    await tabs.getByRole("button", { name: "Calendar" }).click();
-    await expect(companion).toHaveAttribute("data-travel", "walk");
+    await tabs.getByRole("button", { name: "Matches", exact: true }).click();
+    await page.getByRole("group", { name: "Matches views" }).getByRole("button", { name: "Calendar", exact: true }).click();
     await expect(companion).not.toHaveAttribute("data-travel", "walk");
     const dock = await tabs.boundingBox();
     const actor = await companion.boundingBox();
+    const footing = dock.y + dock.height + actor.height + 2;
     const wall = await rails.first().boundingBox();
     const panel = await page.locator('[data-companion-surface="calendar-panel"]').boundingBox();
     await companion.evaluate(token => {
@@ -328,15 +299,15 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     await expect(companion).toHaveAttribute("data-pose", "stand");
     await expect.poll(async () => {
       const landed = await companion.boundingBox();
-      return landed.x > dock.x && Math.abs(landed.y + landed.height - dock.y) < 3;
+      return landed.x > dock.x && Math.abs(landed.y + landed.height - footing) < 3;
     }).toBe(true);
 
     const afterRail = await companion.boundingBox();
-    const middle = await tabs.getByRole("button", { name: "Leaderboard" }).boundingBox();
+    const middle = await tabs.getByRole("button", { name: "Rankings", exact: true }).boundingBox();
     const viewport = page.viewportSize();
     await page.mouse.move(afterRail.x + afterRail.width / 2, afterRail.y + afterRail.height / 2);
     await page.mouse.down();
-    await page.mouse.move(middle.x + middle.width / 2, Math.min(viewport.height - 3, dock.y + dock.height + 4), { steps: 12 });
+    await page.mouse.move(middle.x + middle.width / 2, Math.min(viewport.height - 3, footing + 20), { steps: 12 });
     await page.waitForTimeout(125);
     await page.mouse.up();
     await expect(companion).toHaveAttribute("data-skill", "volley");
@@ -345,7 +316,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     await expect.poll(async () => {
       const landed = await companion.boundingBox();
       const center = landed.x + landed.width / 2;
-      return center >= middle.x && center <= middle.x + middle.width && Math.abs(landed.y + landed.height - dock.y) < 3;
+      return center >= middle.x && center <= middle.x + middle.width && Math.abs(landed.y + landed.height - footing) < 3;
     }).toBe(true);
 
     const rail = await page.locator(".gg-companion-rail--" + gapSide).boundingBox();
@@ -354,7 +325,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     const settled = await companion.boundingBox();
     await page.mouse.move(settled.x + settled.width / 2, settled.y + settled.height / 2);
     await page.mouse.down();
-    await page.mouse.move(gapX, dock.y - 92, { steps: 12 });
+    await page.mouse.move(gapX, footing + 28, { steps: 12 });
     // Hold the final point long enough that this gesture is a drop rather than a throw.
     await page.waitForTimeout(125);
     await page.mouse.up();
@@ -365,16 +336,14 @@ test("community pages use desktop Companion rails and keep them hidden on phones
       const landed = await companion.boundingBox();
       const center = landed.x + landed.width / 2;
       const distance = Math.abs(center - dockEdge);
-      return distance < dock.width / 4 && Math.abs(landed.y + landed.height - dock.y) < 3;
+      return distance < dock.width / 4 && Math.abs(landed.y + landed.height - footing) < 3;
     }).toBe(true);
   }
 
   await signIn(page, editor);
-  const directory = page.getByRole("button", { name: "Open GG Matchday", exact: true });
-  if (await directory.or(page.getByRole("button", { name: /^Matchday Recap/ })).first().waitFor().then(() => directory.isVisible())) await directory.click();
-  if (!desktop) await mobileHome(page);
+  await mobileHome(page);
   await checkRails("GG Companion", "left");
-  await switchCommunity(page, !desktop);
+  await switchCommunity(page);
   await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   if (!desktop) await mobileHome(page);

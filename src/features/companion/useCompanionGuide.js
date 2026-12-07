@@ -13,8 +13,8 @@ export function useCompanionGuide(account, guide, onVote, onFixture) {
   const clubRevision = useLiveRevision("clubs", "club-account");
   const linked = Boolean(account?.playerProfile);
   const atClubs = Boolean(account && guide?.workspace === "clubs");
-  const atRankings = Boolean(account && !atClubs && guide?.tab === "leaderboard");
-  const atClasico = Boolean(account && !atClubs && guide?.tab === "record" && guide?.recordSection === "clasico");
+  const atRankings = Boolean(account && !atClubs && guide?.tab === "rankings");
+  const atClasico = Boolean(account && !atClubs && guide?.tab === "matches" && guide?.matchView === "clasico");
   const votes = useResource(linked ? "/matches/pending-votes" : null, matchRevision).data;
   const clubHome = useResource(linked ? "/clubs/home" : null, clubRevision).data;
   const rivalry = useResource(atClasico ? "/stats/clasico" : null, matchRevision).data;
@@ -43,7 +43,7 @@ export function useCompanionGuide(account, guide, onVote, onFixture) {
     reminders.push({
       key: "fixture:" + fixture._id + ":" + fixture.fixtureDate,
       text: "Your club plays " + opponent + " on " + fixtureDateLabel(fixture) + ".",
-      action: onFixture && { label: "View fixtures", run: onFixture },
+      action: onFixture && { label: "View fixture", run: () => onFixture(fixture._id) },
     });
   }
   const pending = clubHome?.nextAction;
