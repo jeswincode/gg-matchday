@@ -89,7 +89,7 @@ test("clubs form, book and settle an official Matchday result inside their commu
   const date = day(-1);
   await call("POST", origin + "/__fixtures/communities/" + id + "/played-fixture", owner, { fixtureId: fixture._id, date }, 204);
   if (mobile) {
-    await page.goto("/?" + new URLSearchParams({ community: id, view: "clubs", tab: "matches",
+    await page.goto("/?" + new URLSearchParams({ community: id, tab: "clubs", section: "bookings",
       e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
     await page.getByText("Record a booked fixture", { exact: true }).click();
     await page.getByRole("button", { name: `${home.club.name} v ${away.club.name} · ${date}`, exact: true }).click();

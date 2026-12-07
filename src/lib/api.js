@@ -5,10 +5,12 @@ export const API_URL = VITE_ENV.VITE_API_URL || 'http://localhost:5000/api';
 export const communitiesPreview = VITE_ENV.VITE_V42_COMMUNITIES === 'true';
 export const communitiesProduction = VITE_ENV.VITE_BALLERS_PUBLIC === 'true';
 let activeWorkspace = null;
+let publicWorkspace = false;
 
-export function setMatchdayWorkspace(id) {
-  if (activeWorkspace !== id) invalidateResources();
+export function setMatchdayWorkspace(id, readOnly = false) {
+  if (activeWorkspace !== id || publicWorkspace !== readOnly) invalidateResources();
   activeWorkspace = id;
+  publicWorkspace = readOnly;
 }
 
 export function matchdayApiBase() {
@@ -125,8 +127,11 @@ export async function authenticatedFetch(url, options = {}) {
 export async function api(path, { method = 'GET', body, signal, publicRead = false, headers, ...options } = {}) {
   const normalizedMethod = String(method || 'GET').toUpperCase();
   const platform = communitiesPreview || communitiesProduction;
-  const anonymous = !activeWorkspace && publicRead && normalizedMethod === 'GET' &&
-    (!platform || (!auth?.currentUser && Object.keys(e2eAuthHeaders()).length === 0));
+  const publicPath = /^\/(?:players|matches|stats|news|weather|clubs|rating-explanations)(?:\/|\?|$)/.test(path);
+  const anonymous = !activeWorkspace && normalizedMethod === 'GET' && (
+    (publicWorkspace && publicPath) ||
+    (publicRead && (!platform || (!auth?.currentUser && Object.keys(e2eAuthHeaders()).length === 0)))
+  );
   const destination = apiUrl(path);
   const key = `${anonymous ? 'anonymous' : auth?.currentUser?.uid || 'public'}:${destination}`;
   const hit = cache.get(key);

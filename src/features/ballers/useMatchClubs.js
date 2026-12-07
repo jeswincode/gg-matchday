@@ -21,5 +21,5 @@ export function useMatchClubs(enabled = true) {
     return fixture && teamsFor(fixture);
   }
 
-  return { revision, fixtures, teamsFor, clubsForMatch };
+  return { revision, fixtures, clubs, teamsFor, clubsForMatch };
 }

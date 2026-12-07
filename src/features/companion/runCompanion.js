@@ -8,7 +8,8 @@ import { pitchHeading, readPitch, walkOnPitch } from "./companionPitch";
 import { gripOffset, gripPose } from "./companionGrip";
 
 function activeTab(workspace) {
-  return workspace.querySelector('[data-pane="current"][data-tab]')?.dataset.tab || "admin";
+  return workspace.dataset.companionView || workspace.querySelector('[data-pane="current"][data-tab]:not([hidden] *)')?.dataset.tab
+    || workspace.querySelector('.mc-nav [aria-current="page"]')?.dataset.primaryTab || "admin";
 }
 const contactPoses = new Set(["stand", "sit", "hang", "peek", "celebrate"]);
 const footballSkills = ["ball-juggle", "rainbow", "stepovers"];
@@ -1158,9 +1159,10 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         (event.detail && (actor.pose === "air" || actor.rail))) return;
       if (idle) wake();
       else if (actor.pose === "peek") {
-        const destination = currentTab(measure());
+        const room = measure();
+        const destination = currentTab(room);
         if (destination) travelTo(destination, "stand", () => {
-          speech.say(guideFor(tab, options.account()), { priority: 1 });
+          speech.say(guideFor(activeTab(room.workspace), options.account()), { priority: 1 });
         });
       }
       else {
@@ -1176,14 +1178,14 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     schedule();
   }
 
-  const tabsSelector = ".bottom-nav, .clubs-destination-nav, .admin-sidebar-nav, .clubs-admin-rail, " + clubsPeekSelector;
+  const tabsSelector = ".mc-nav, .bottom-nav, .clubs-destination-nav, .admin-sidebar-nav, .clubs-admin-rail, " + clubsPeekSelector;
   const surfaceSelector = '[data-companion-world], [data-companion-surface], [data-companion-pitch], [data-companion-player], .clubs-admin-navigation, .gg-workspace-transition, [aria-modal="true"], ' + tabsSelector;
   const layout = new MutationObserver(records => {
     const relevant = records.some(record => {
       const target = record.target;
       if (!(target instanceof Element) || stage.contains(target)) return false;
       if (record.type === "attributes") {
-        return record.attributeName === "data-pane" || record.attributeName === "aria-modal" ||
+        return record.attributeName === "data-pane" || record.attributeName === "data-companion-view" || record.attributeName === "aria-modal" ||
           (["hidden", "inert", "aria-hidden"].includes(record.attributeName) && tour && target.contains(tour.element)) ||
           Boolean(target.closest(tabsSelector)) || Boolean(target.matches(surfaceSelector));
       }
@@ -1194,7 +1196,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     if (relevant) invalidate();
   });
   layout.observe(shell, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ["class", "disabled", "hidden", "inert", "aria-hidden", "aria-current", "aria-modal", "data-pane", "data-open", "data-phase", "data-companion-surface", "data-companion-pitch", "data-companion-player", "data-companion-note"] });
+    attributeFilter: ["class", "disabled", "hidden", "inert", "aria-hidden", "aria-current", "aria-modal", "data-pane", "data-open", "data-phase", "data-companion-view", "data-companion-surface", "data-companion-pitch", "data-companion-player", "data-companion-note"] });
   // Dialogs are portalled next to the root.
   layout.observe(document.body, { childList: true });
   function cancelTouchMenu() {

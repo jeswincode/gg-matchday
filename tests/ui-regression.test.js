@@ -21,14 +21,11 @@ test('Player Comparisons keeps its player dependency stable and supports the com
   assert.match(source,/Recorded match ratings from oldest to newest/);
 });
 
-test('Latest News retains desktop scrolling and supports stacked Ballers cards',()=>{
-  const css=read('src/news-scroll.css');
+test('GG Desk shows one story by default and keeps the other stories available',()=>{
   const home=read('src/features/home/HomePage.jsx');
-  assert.match(css,/\.news-list\{[^}]*max-height:476px[^}]*overflow-y:auto/);
-  assert.match(css,/\.news-card\{min-height:145px\}/);
-  assert.match(css,/@media\(max-width:600px\)\{\.news-list\{max-height:440px/);
-  assert.match(home,/<div className=\{"news-list" \+ \(mobile && !allNews \? " ballers-feed-stack"/);
-  assert.match(home,/news\.slice\(0, mobile && !allNews \? 3 : 6\)\.map/);
+  assert.match(home,/stories\.slice\(0, allNews \? undefined : 1\)/);
+  assert.match(home,/article\.match\?\._id \|\| article\.match/);
+  assert.match(home,/onMatch\(article\.match\._id\)/);
 });
 test('Calendar hover popover preserves all matches from the main baseline',()=>{
   const calendar=read('src/features/calendar/Calendar.jsx');
@@ -48,7 +45,9 @@ test('post-merge cleanup keeps Gemini debug route unique and match save invalida
   const news=read('server/routes/news.js');
   const app=read('src/App.jsx');
   assert.equal((news.match(/router\.get\(\s*["']\/debug\/gemini["']/g)||[]).length,1);
-  assert.match(app,/refreshLiveTopics\(\["matchday", "news"\]\);\s*resetMatchForm\(\);\s*setMessage\(/);
+  const save = app.slice(app.indexOf("async function saveMatch("), app.indexOf("async function deleteMatch("));
+  assert.equal((save.match(/refreshLiveTopics\(\["matchday", "news"\]\)/g) || []).length, 1);
+  assert.match(save,/resetMatchForm\(\)/);
 });
 
 
@@ -69,18 +68,12 @@ test('mobile Record rows collapse non-participants and expose rating points on d
   assert.match(component,/className="gg-mobile-rating-details"/);
 });
 
-test('Refined startup flow replaces the account-bar login with startup, entry, and welcome gates',()=>{
+test('Public Matchday opens without an entry gate and preserves a sign-in prompt for member actions',()=>{
   const app=read('src/App.jsx');
-  const startup=read('src/components/StartupExperience.jsx');
-  assert.match(app,/experience\s*,\s*setExperience\s*\]\s*=useState\('startup'\)/);
-  assert.match(app,/activeExperience === "entry"/);
-  assert.match(app,/activeExperience === "welcome"/);
-  assert.match(app,/setExperience\("entry"\)/);
-  assert.match(startup,/Continue with Google/);
-  assert.match(startup,/Explore as Guest/);
-  assert.match(startup,/PRESS TO CONTINUE/);
-  assert.doesNotMatch(startup,/gg-welcome-button-visual|>ENTER MATCHDAY/);
-  assert.match(app,/Read-only access/);
+  const portal=read('src/features/communities/CommunityPortal.jsx');
+  assert.doesNotMatch(app,/<StartupScreen|<WelcomeScreen|<MobileFullscreenScreen/);
+  assert.match(portal,/const showGuest = !showHub && publicEntry/);
+  assert.match(portal,/onGuestSignIn=\{\(\) => setSignInOpen\(true\)\}/);
 });
 
 test('Player profile supports cinematic video, image, and global background fallback',()=>{
@@ -135,16 +128,18 @@ test('gold theme keeps the premium dark hierarchy with gold used as the accent',
 });
 
 
-test('guest mode keeps an explicit sign-in path after entering the app',()=>{const source=read('src/App.jsx');assert.match(source,/setExperience\("entry"\)/);assert.match(source,/className="secondary-button"[\s\S]*?Sign In/);});
+test('the guest account menu offers sign-in without changing the destination',()=>{
+  const app=read('src/App.jsx');
+  assert.match(app,/aria-label="Account menu"/);
+  assert.match(app,/onClick=\{signInForAction\} disabled=\{signingIn\}>Sign in<\/button>/);
+});
 test('admin player video inputs fall back to loaded player video URLs',()=>{const source=read('src/features/admin/AdminPage.jsx');assert.match(source,/videoDrafts\[id\] \?\? player\.backgroundVideoUrl \?\? ""/);});
 
 
-test('mobile navigation supports ordered horizontal tab swipes without wrapping',()=>{
+test('Matchday swipes follow the main content destinations',()=>{
   const app=read('src/App.jsx');
-  assert.match(app,/const TAB_ORDER = \[\s*TABS\.HOME,\s*TABS\.RECORD,\s*TABS\.LEADERBOARD,\s*TABS\.CALENDAR,\s*TABS\.PLAYERS,\s*\]/);
-  assert.match(app,/const BALLERS_DOCK_TABS = \[TABS\.HOME, TABS\.CALENDAR, TABS\.PLAYERS\]/);
-  assert.match(app,/const BALLERS_TAB_ORDER = \[\.\.\.BALLERS_DOCK_TABS, TABS\.LEADERBOARD, TABS\.RECORD\]/);
-  assert.match(app,/<SwipePager id="matchday-pager" tabs=\{ballersMobile \? BALLERS_TAB_ORDER : TAB_ORDER\}/);
+  assert.match(app,/const TAB_ORDER = \[TABS\.HOME, TABS\.RECORD, TABS\.PLAYERS, TABS\.LEADERBOARD\]/);
+  assert.match(app,/<SwipePager id="matchday-pager" tabs=\{TAB_ORDER\}/);
 });
 
 test('mobile calendar hides hover match popovers while preserving day details',()=>{

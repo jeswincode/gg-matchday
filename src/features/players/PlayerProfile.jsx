@@ -9,6 +9,7 @@ import ProfileInsights from "./ProfileInsights";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
 import useBallersMobile from "../ballers/useBallersMobile";
+import { matchdayUrl } from "../../lib/matchdayRoutes";
 
 function AttributeRadar({ values, overall }) {
   const keys = ["pace", "shooting", "passing", "dribbling", "defending", "physical"];
@@ -83,6 +84,9 @@ export default function PlayerProfile({
   const profileSection = useRef(null);
   const profileHeading = useRef(null);
   const stats = useResource("/stats/player/" + player._id, refreshKey);
+  const season = stats.data?.seasons?.[0];
+  const recent = stats.data?.stats?.recent || [];
+  const profileLink = matchdayUrl({ tab: "players", player: player._id }, { share: true });
   useLayoutEffect(() => {
     if (!profileFocusRequest) return;
     const frame = requestAnimationFrame(() => {
@@ -195,6 +199,19 @@ export default function PlayerProfile({
     
       </section>
     
+      <section className="mc-panel mc-player-season" aria-label="Season numbers and recent form">
+        {season && <><h3>{season.year} season</h3><dl>
+          <div><dt>Matches</dt><dd>{season.matches}</dd></div><div><dt>Goals</dt><dd>{season.goals}</dd></div>
+          <div><dt>Assists</dt><dd>{season.assists}</dd></div>
+        </dl></>}
+        {recent.length > 0 && <div><h3>Recent form</h3><div className="mc-form-results">
+          {recent.map(match => <button type="button" className="secondary-button" key={match.matchId}
+            aria-label={`Open ${formatDate(match.date)} result (${match.result})`} onClick={() => onMatch(match.matchId)}>{match.result}</button>)}
+        </div></div>}
+        <details><summary>Profile link</summary><label className="sr-only" htmlFor="mc-profile-link">Public player profile link</label>
+          <input id="mc-profile-link" value={profileLink.href} readOnly onFocus={event => event.currentTarget.select()} />
+        </details>
+      </section>
       {mobile && <div className="ballers-segments ballers-profile-switch" role="group" aria-label="Player profile views">
         {["Overview", "Career", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}

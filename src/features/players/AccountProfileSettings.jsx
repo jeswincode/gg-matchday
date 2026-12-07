@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import CompanionSettings from "../companion/CompanionSettings";
 import Modal from "../../components/Modal";
 import FootballIdentity from "../communities/FootballIdentity";
-import useBallersMobile from "../ballers/useBallersMobile";
 import "./account-settings.css";
 
 const signInMethods = { "google.com": "Google", "apple.com": "Apple", password: "Email" };
@@ -46,10 +45,9 @@ function AccountOverview({ name, photo, email, role, playerId, providers, onEdit
 }
 
 export default function AccountProfileSettings({
-  account, role, linked, theme, onTheme, onOpenPlayer, onEditPlayer, identity, onProfileSaved,
-  canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave,
+  account, role, linked, onOpenPlayer, onEditPlayer, identity, onProfileSaved,
+  canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave, appearance,
 }) {
-  const mobile = useBallersMobile();
   const id = useId();
   const [section, setSection] = useState("account");
   const name = identity?.profile.displayName || account?.displayName || "Player";
@@ -72,13 +70,7 @@ export default function AccountProfileSettings({
         </div> : <p className="muted">This account isn’t linked to a player in this community.</p>}
         {error && <p className="global-message" role="alert">{error}</p>}
       </> },
-    { id: "appearance", label: "Appearance", content: <>
-      <p className="muted">Choose how ballers looks on this device.</p>
-      <div className="gg-theme" role="group" aria-label="Account appearance">
-        <button type="button" aria-pressed={theme === "dark"} onClick={() => onTheme("dark")}>Dark</button>
-        <button type="button" aria-pressed={theme === "golden"} onClick={() => onTheme("golden")}>{mobile ? "Light" : "Gold"}</button>
-      </div>
-    </> },
+    appearance && { id: "appearance", label: "Appearance", content: appearance },
     onCompanionSave && { id: "companion", label: "Companion", content:
       <CompanionSettings name={name} look={companion} role={role}
         clasicoSide={clasicoSide} onSave={onCompanionSave} /> },

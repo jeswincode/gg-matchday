@@ -47,11 +47,11 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
     railMode,
   };
   const workspace = document.querySelector(workspaceSelector);
-  const clubs = workspace?.classList.contains("clubs-app") ?? false;
+  const clubs = workspace?.dataset.companionWorkspace === "clubs" || (workspace?.classList.contains("clubs-app") ?? false);
   const blocked = Boolean(document.querySelector('[aria-modal="true"]'));
   if (!workspace) return { ...viewport, workspace, tabs: [], surfaces: [], perch: null, blocked };
 
-  const matchdayDock = workspace.querySelector(".bottom-nav");
+  const matchdayDock = workspace.querySelector(".mc-nav, .bottom-nav");
   const clubsDock = workspace.querySelector(".clubs-destination-nav");
   const dock = matchdayDock || clubsDock || workspace.querySelector(".admin-sidebar-nav, .clubs-admin-rail nav");
   const isVerticalDock = Boolean(dock && !matchdayDock && (!clubsDock || getComputedStyle(clubsDock).display !== "flex"));
@@ -60,7 +60,8 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       : "button:not(:disabled)";
   const clips = new Map();
   const dockBounds = isVerticalDock ? null : dock?.getBoundingClientRect();
-  const footing = dockBounds?.top ?? null;
+  const headerDock = Boolean(matchdayDock?.matches(".mc-nav") && getComputedStyle(matchdayDock).position !== "fixed");
+  const footing = headerDock ? dockBounds.bottom + bodyHeight + 2 : dockBounds?.top ?? null;
   const tabs = dock ? [...dock.querySelectorAll(selector)]
     .map(element => visibleTab(element, viewport, clips))
     .filter(tab => tab && (isVerticalDock || footing >= viewport.top + bodyHeight))
@@ -77,9 +78,9 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
   const seatBounds = seat && visibleTab(seat, viewport, clips);
   const perch = seatBounds && seatBounds.top >= viewport.top + bodyHeight ? seatBounds : null;
   const currentPane = workspace.querySelector('[data-pane="current"]') || workspace;
-  const header = workspace.querySelector('[data-companion-surface="companion-seat"]')?.closest(".account-bar");
+  const header = workspace.querySelector('[data-companion-surface="companion-seat"]')?.closest(".mc-header, .account-bar");
   const playTop = Math.max(viewport.top, header?.getBoundingClientRect().bottom ?? viewport.top);
-  const playBottom = Math.min(viewport.bottom, !vertical && footing != null ? footing : viewport.bottom);
+  const playBottom = Math.min(viewport.bottom, !headerDock && !vertical && footing != null && footing > playTop ? footing : viewport.bottom);
   const platforms = [...currentPane.querySelectorAll(platformSelector)]
     .map(element => visibleTab(element, viewport, clips))
     .filter(surface => surface && surface.top >= playTop + bodyHeight && surface.top < playBottom - 8);

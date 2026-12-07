@@ -13,7 +13,6 @@ export function clubDateKey(value = Date.now()) {
   const parts = Object.fromEntries(dateParts.formatToParts(date).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
-
 export function fixtureDateLabel(fixture) {
   const date = fixture?.fixtureDate
     ? new Date(fixture.fixtureDate + "T12:00:00+05:30")
@@ -27,4 +26,11 @@ export function credits(value) {
 
 export function clubInitials(name) {
   return String(name || "Club").trim().split(/\s+/).slice(0, 3).map(word => word[0]).join("").toUpperCase();
+}
+
+export function upcomingFixtures(data) {
+  const today = clubDateKey();
+  return (Array.isArray(data) ? data : [])
+    .filter(fixture => fixture.status === "accepted" && fixture.source !== "unbooked" && fixture.fixtureDate >= today)
+    .sort((a, b) => a.fixtureDate.localeCompare(b.fixtureDate) || String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
 }

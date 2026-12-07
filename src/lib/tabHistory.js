@@ -1,18 +1,17 @@
 import { useEffect, useEffectEvent, useLayoutEffect } from "react";
+import { matchdayUrl, readMatchdayRoute } from "./matchdayRoutes";
 
 export function readWorkspace() {
-  return new URLSearchParams(window.location.search).get("view") === "clubs" ? "clubs" : "matchday";
+  return readMatchdayRoute().tab === "clubs" ? "clubs" : "matchday";
 }
 
 export function readTab() {
-  return new URLSearchParams(window.location.search).get("tab");
+  const route = readMatchdayRoute();
+  return route.tab === "clubs" ? route.section === "bookings" ? "matches" : route.section : route.tab;
 }
 
 export function pushTab(workspace, tab) {
-  const url = new URL(window.location.href);
-  if (workspace === "clubs") url.searchParams.set("view", workspace);
-  else url.searchParams.delete("view");
-  url.searchParams.set("tab", tab);
+  const url = matchdayUrl(workspace === "clubs" ? { tab: "clubs", section: tab === "matches" ? "bookings" : tab } : { tab });
   if (url.href !== window.location.href) window.history.pushState(null, "", url);
 }
 

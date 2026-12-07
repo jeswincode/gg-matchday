@@ -26,7 +26,7 @@ export function FixtureCard({ fixture, teams, onOpen }) {
   </button>;
 }
 
-export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, onPredictions }) {
+export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, onPredictions, fixturesLabel = "Clubs fixtures" }) {
   const market = useResource(onPredictions ? "/clubs/fixed-odds/" + fixture._id : null, revision);
   const result = market.data?.selections?.filter(selection => selection.market === "result") || [];
   const { clubAPercent, clubBPercent } = fixture.prediction || {};
@@ -54,7 +54,7 @@ export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, 
         </div>
       </> : <p className="muted">{market.loading ? "Loading Club odds…" : "A prediction is unavailable for this fixture."}</p>}
     </section>
-    {onFixtures && <button className="secondary-button" type="button" onClick={onFixtures}>Clubs fixtures</button>}
+    {onFixtures && <button className="secondary-button" type="button" onClick={onFixtures}>{fixturesLabel}</button>}
     {result.length > 0 && onPredictions && <button className="primary-button" type="button"
       onClick={() => onPredictions(String(fixture._id))}>Open fixed odds</button>}
   </Modal>;

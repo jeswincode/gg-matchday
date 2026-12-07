@@ -21,7 +21,7 @@ function monthName(month){
   return new Date(2026,month-1,1).toLocaleString(undefined,{month:"long"});
 }
 
-export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onPredictions,onRecord,onArchive,headingActions,active,fixtureEntry,onFixtureEntryUsed}){
+export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onFixture,onPredictions,onRecord,onArchive,headingActions,active,fixtureEntry,onFixtureEntryUsed}){
   const today=new Date();
   const todayKey = clubDateKey();
   const [todayYear, todayMonth, todayDay] = mobile ? todayKey.split("-").map(Number)
@@ -115,7 +115,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
     <section className="tab-content ballers-matches">
       <div className={mobile ? "ballers-screen-heading" : "page-title"}>
         {!mobile && <p className="eyebrow">MATCH JOURNAL</p>}
-        <h2>{mobile ? "Matches" : "Calendar"}</h2>
+        <h2>Calendar</h2>
         {mobile && <div className="ballers-screen-actions">
           {onRecord && <button type="button" className="ballers-matte-record" onClick={onRecord}>+ Record</button>}
           {headingActions}
@@ -123,7 +123,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
         {!mobile && <p>Browse Matchday history day by day.</p>}
       </div>
 
-      {mobile && <div className="ballers-flow-switch" role="group" aria-label="Matches views">
+      {mobile && <div className="ballers-flow-switch" role="group" aria-label="Calendar entries">
         <button type="button" aria-pressed={section === "results"} onClick={() => { setSection("results"); setSelectedDay(null); }}>Results</button>
         <button type="button" aria-pressed={section === "upcoming"} onClick={() => { setSection("upcoming"); setSelectedDay(null); }}>Upcoming</button>
       </div>}
@@ -221,7 +221,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           fixtureResource.error ? <p role="alert">{fixtureResource.error}</p> :
           scheduled.length ? <div className="ballers-schedule-stack">
             {scheduled.map(fixture => <FixtureCard key={fixture._id} fixture={fixture} teams={teamsFor(fixture)}
-              onOpen={() => setFixtureId(String(fixture._id))} />)}
+              onOpen={() => onFixture ? onFixture(fixture._id) : setFixtureId(String(fixture._id))} />)}
           </div> : <p role="status">No Club fixtures on this date.</p>}
         {active && selectedFixture && <FixturePreview fixture={selectedFixture} teams={teamsFor(selectedFixture)} revision={clubRevision}
           onClose={() => setFixtureId(null)} onFixtures={onFixtures} onPredictions={onPredictions} />}
