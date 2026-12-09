@@ -26,7 +26,7 @@ export function FixtureCard({ fixture, teams, onOpen }) {
   </button>;
 }
 
-export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, onPredictions, fixturesLabel = "Clubs fixtures" }) {
+export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, onPredictions, fixturesLabel = "Clubs fixtures", staticCard = false }) {
   const market = useResource(onPredictions ? "/clubs/fixed-odds/" + fixture._id : null, revision);
   const result = market.data?.selections?.filter(selection => selection.market === "result") || [];
   const { clubAPercent, clubBPercent } = fixture.prediction || {};
@@ -36,7 +36,7 @@ export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, 
     })) : [];
   const options = result.length ? result : fallback;
   return <Modal title="Fixture preview" onClose={onClose} className="ballers-fixture-preview">
-    {onFixtures ? <FixtureCard fixture={fixture} teams={teams} onOpen={onFixtures} /> : <div className="ballers-schedule-card">
+    {onFixtures && !staticCard ? <FixtureCard fixture={fixture} teams={teams} onOpen={onFixtures} /> : <div className="ballers-schedule-card">
       <span className="ballers-fixture-status">Upcoming fixture</span><FixtureTeams teams={teams} />
       <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
     </div>}

@@ -8,7 +8,6 @@ import PlayerStyles from "../../components/PlayerStyles";
 import ProfileInsights from "./ProfileInsights";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
-import useBallersMobile from "../ballers/useBallersMobile";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 
 function AttributeRadar({ values, overall }) {
@@ -79,6 +78,7 @@ export default function PlayerProfile({
   onClearReview,
   onRequestEdit,
   profileFocusRequest,
+  mobile,
   visible = true,
 }){
   const profileSection = useRef(null);
@@ -88,13 +88,13 @@ export default function PlayerProfile({
   const recent = stats.data?.stats?.recent || [];
   const profileLink = matchdayUrl({ tab: "players", player: player._id }, { share: true });
   useLayoutEffect(() => {
-    if (!profileFocusRequest) return;
+    if (!profileFocusRequest && (!mobile || !visible)) return;
     const frame = requestAnimationFrame(() => {
       if (!document.activeElement?.closest('[role="dialog"]')) profileHeading.current?.focus({ preventScroll: true });
-      profileSection.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      if (profileFocusRequest) profileSection.current?.scrollIntoView({ block: "start", behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [profileFocusRequest]);
+  }, [mobile, profileFocusRequest, visible]);
   const [profileView, setProfileView] = useState("Overview");
   const [attributesRevision,setAttributesRevision]=useState(0);
   const attributesPath = "/players/" + player._id + "/attributes";
@@ -112,7 +112,6 @@ export default function PlayerProfile({
     else if(navigator.clipboard) await navigator.clipboard.writeText(text);
   };
   const editProfile = isEditor ? onOpenEditor : onRequestEdit;
-  const mobile = useBallersMobile();
   const portrait = player.profileImage
     ? <img src={player.profileImage} alt={player.name} className="profile-large-photo" />
     : <span className="profile-photo-fallback" aria-hidden="true">{player.name?.charAt(0).toUpperCase()}</span>;
@@ -204,7 +203,7 @@ export default function PlayerProfile({
           <div><dt>Matches</dt><dd>{season.matches}</dd></div><div><dt>Goals</dt><dd>{season.goals}</dd></div>
           <div><dt>Assists</dt><dd>{season.assists}</dd></div>
         </dl></>}
-        {recent.length > 0 && <div><h3>Recent form</h3><div className="mc-form-results">
+        {recent.length > 0 && <div><h3>{mobile ? "Recent appearances" : "Recent form"}</h3><div className="mc-form-results">
           {recent.map(match => <button type="button" className="secondary-button" key={match.matchId}
             aria-label={`Open ${formatDate(match.date)} result (${match.result})`} onClick={() => onMatch(match.matchId)}>{match.result}</button>)}
         </div></div>}
@@ -213,11 +212,11 @@ export default function PlayerProfile({
         </details>
       </section>
       {mobile && <div className="ballers-segments ballers-profile-switch" role="group" aria-label="Player profile views">
-        {["Overview", "Career", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
+        {["Overview", "Stats & history", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}
       </div>}
       {mobile && profileView === "Overview" && ratingsPanel}
-      {mobile && profileView === "Career" && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} mobile />}
+      {mobile && profileView === "Stats & history" && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} mobile />}
 
       {visible && editingProfile && isEditor && (
         <Modal title="Edit player profile" onClose={onCloseEditor} className="gg-player-edit-modal">

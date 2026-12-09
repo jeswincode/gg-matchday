@@ -1,6 +1,9 @@
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+
 const identifiers = /^[a-f0-9]{24}$/i;
 const matchViews = new Set(["results", "fixtures", "calendar", "clasico"]);
-const destinationKeys = ["section", "match", "player", "fixture", "action", "season", "club", "panel"];
+const matchDetailViews = new Set(["stats", "lineups", "recap"]);
+const destinationKeys = ["section", "match", "detail", "player", "fixture", "action", "season", "club", "panel", "ballot"];
 const routeKeys = ["view", "mode", "tab", ...destinationKeys];
 
 export function readMatchdayRoute(input = window.location.href) {
@@ -19,7 +22,8 @@ export function readMatchdayRoute(input = window.location.href) {
   const section = params.get("section");
   const season = params.get("season");
   return {
-    tab, match, player, fixture, club: id("club"),
+    tab, match, player, fixture, club: id("club"), ballot: id("ballot"),
+    detail: match && matchDetailViews.has(params.get("detail")) ? params.get("detail") : null,
     season: /^\d{4}$/.test(season || "") ? season : "",
     section: tab === "clubs" ? (legacyClubs ? requested : section) || "overview"
       : matchViews.has(section) ? section : legacyFixtureList || fixture ? "fixtures"
@@ -47,4 +51,3 @@ export function clearMatchdayRoute(url) {
   for (const key of routeKeys) url.searchParams.delete(key);
   return url;
 }
-import { foundingCommunityId } from "../../shared/foundingCommunity.js";

@@ -1,0 +1,78 @@
+import { useState } from "react";
+import Modal from "../../components/Modal";
+import { Status } from "../../components/common";
+import useResource from "../../components/useResource";
+import { api } from "../../lib/api";
+import { date } from "../../lib/format";
+import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
+
+export default function MatchBallot({ matchId, voting, isSignedIn, isAdmin, onSignIn, onUpdated }) {
+  const brand = useWorkspaceBrand();
+  const [chosen, setChosen] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [savedVote, setSavedVote] = useState("");
+  const [error, setError] = useState("");
+  const myVote = voting.myVote || savedVote;
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!isSignedIn || !chosen || myVote || voting.closed || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api(`/matches/${matchId}/votes`, { method: "POST", body: { playerId: chosen } });
+      setSavedVote(chosen);
+      onUpdated({ message: result.message, voted: true });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function finalize() {
+    if (busy || !window.confirm("Close voting permanently and award Player of the Match?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/matches/${matchId}/finalize-vote`, { method: "POST" });
+      onUpdated({ voted: false });
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form className="mc-ballot" onSubmit={submit}>
+    <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
+    {!isSignedIn && !voting.closed && <button type="button" className="secondary-button" onClick={onSignIn}>Sign in to vote</button>}
+    <fieldset className="gg-vote-options">
+      <legend className="sr-only">Choose a player</legend>
+      {voting.counts.map(player => <label className={(myVote || chosen) === player.playerId ? "selected" : ""} key={player.playerId}>
+        <input type="radio" name="motm" value={player.playerId} checked={(myVote || chosen) === player.playerId}
+          disabled={!isSignedIn || Boolean(myVote) || voting.closed || busy} onChange={() => setChosen(player.playerId)} />
+        <span>{player.name}</span><strong>{player.count} {player.count === 1 ? "vote" : "votes"}</strong>
+      </label>)}
+    </fieldset>
+    {voting.closed
+      ? <p className="gg-success">Official winner: {voting.counts.find(player => player.playerId === String(voting.winner?._id || voting.winner))?.name}</p>
+      : myVote ? <p className="gg-success" role="status">Your vote is recorded and cannot be changed.</p>
+        : isSignedIn && <button className="mc-action" type="submit" disabled={!chosen || busy}>{busy ? "Saving…" : "Confirm final vote"}</button>}
+    {isAdmin && !voting.closed && <button className="secondary-button" type="button" disabled={busy || !voting.total}
+      onClick={finalize}>Close voting & finalize winner</button>}
+    {error && <p className="mc-ballot-error" role="alert">{error}</p>}
+  </form>;
+}
+
+export function MatchBallotDialog({ matchId, refreshKey, onClose, onUpdated, ...permissions }) {
+  const [retry, setRetry] = useState(0);
+  const resource = useResource(`/matches/${matchId}`, `${refreshKey}:${retry}:${permissions.isSignedIn}`);
+  return <Modal title="Player of the Match" onClose={onClose} className="mc-ballot-dialog" showBrand={false}>
+    {resource.data?.voting ? <>
+      <p className="mc-ballot-match"><strong>{resource.data.match.name}</strong> · {date(resource.data.match.date)}</p>
+      <MatchBallot matchId={matchId} voting={resource.data.voting} onUpdated={onUpdated} {...permissions} />
+    </> : <Status loading={resource.loading} error={resource.error} empty="This ballot is unavailable." />}
+    {resource.error && <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry loading ballot</button>}
+  </Modal>;
+}

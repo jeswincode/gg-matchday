@@ -33,7 +33,7 @@ async function setupPlayer(page, expectedName, id) {
 }
 
 async function mobileHome(page) {
-  await expect(page.getByRole("heading", { name: "Match centre", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: test.info().project.name.includes("mobile") ? "Matchday" : "Match centre", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close highlights" })).toHaveCount(0);
 }
 
@@ -55,7 +55,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page).toHaveTitle("GG Matchday · Match centre");
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers-mark.png");
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Match centre", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: test.info().project.name.includes("mobile") ? "Matchday" : "Match centre", exact: true })).toBeVisible();
   await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Players", "Rankings", "Clubs"]);
   await dock.getByRole("button", { name: "Matches", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();

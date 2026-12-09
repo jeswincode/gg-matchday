@@ -324,3 +324,19 @@ html[data-theme] body:has(.mc-shell) .gg-modal .gg-modal-head {
   font-weight: 400 700;
   font-display: swap;
 }
+
+@media (max-width: 767px) {
+  .mc-ballot .gg-vote-options { border: 0; margin: 12px 0; padding: 0; min-width: 0; }
+  .mc-ballot .gg-vote-options label { min-height: 44px; overflow-wrap: anywhere; }
+  .mc-ballot .gg-vote-options label:focus-within { outline: 2px solid var(--mc-action); outline-offset: 2px; }
+  .mc-ballot button { min-height: 44px; margin: 0 8px 8px 0; }
+  .mc-ballot-match { color: var(--mc-muted); }
+  .mc-ballot-error { color: var(--mc-danger); }
+  .mc-match-detail [tabindex="-1"] { scroll-margin-top: 86px; }
+  .mc-match-story { padding: 8px 0; }
+  .mc-match-story h4 { margin: 0; font-size: 1rem; }
+  .mc-match-story p { margin: 5px 0 0; color: var(--mc-muted); }
+  .mc-current-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+  .mc-current-awards h4 { margin: 0 0 5px; font-size: 1rem; }
+  .mc-add-player summary { padding: 10px 0; cursor: pointer; }
+}

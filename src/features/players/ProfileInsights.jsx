@@ -77,8 +77,18 @@ export default function ProfileInsights({ resource, playerId, onMatch, mobile })
     new Date(b.date) - new Date(a.date) || new Date(b.createdAt || 0) - new Date(a.createdAt || 0) ||
     String(b._id).localeCompare(String(a._id)));
   const clasico = data.clasico;
+  const matchHistory = (
+    <section className="card">
+      <h3>{mobile ? "Match history" : "Recent matches"}</h3>
+      {matches.map(match => <button type="button" className="gg-history-link" key={match._id} onClick={() => onMatch(match._id)}>
+        <span>{match.name}<small>{date(match.date)}</small></span><strong>{match.teamA.score}–{match.teamB.score} →</strong>
+      </button>)}
+      {!matches.length && <p className="muted">No matches recorded yet.</p>}
+    </section>
+  );
   return <>
     <PlayerStats playerId={playerId} stats={data.stats} matches={matches} onMatch={onMatch} mobile={mobile} />
+    {mobile && matchHistory}
     <section className="card">
       <h3>Career milestones</h3>
       <div className="gg-two-column">{data.milestones.map(milestone => <div key={milestone.key}>
@@ -113,12 +123,6 @@ export default function ProfileInsights({ resource, playerId, onMatch, mobile })
       <h3>El Clásico</h3>
       <StatGrid stats={{ Matches: clasico.matches, Goals: clasico.goals, Assists: clasico.assists, "Clean sheets": clasico.cleanSheets, Rating: rating(clasico.ggRating) }} />
     </section>}
-    <section className="card">
-      <h3>Recent matches</h3>
-      {matches.map(match => <button type="button" className="gg-history-link" key={match._id} onClick={() => onMatch(match._id)}>
-        <span>{match.name}<small>{date(match.date)}</small></span><strong>{match.teamA.score}–{match.teamB.score} →</strong>
-      </button>)}
-      {!matches.length && <p className="muted">No matches recorded yet.</p>}
-    </section>
+    {!mobile && matchHistory}
   </>;
 }

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { completeMobileEntry, enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, openCalendar, openAccount, clubNavigation } from "./entry-helpers.js";
 
 const actionLabels = { games: "Games", world: "Community World", emote: "Emote", celebration: "Iconic Celebration" };
 
@@ -58,8 +58,8 @@ test("Companion links a participant to their pending Player of the Match vote", 
   await expect(shortCut).toBeVisible({ timeout: 19_000 });
   await expect(shortCut.locator("..")).toContainText(pending.name);
   await shortCut.click();
-  const match = page.getByRole("dialog", { name: pending.name });
-  await expect(match.getByRole("heading", { name: "Player of the Match" })).toBeVisible();
+  const ballot = page.getByRole("dialog", { name: "Player of the Match" });
+  await expect(ballot.getByText(pending.name, { exact: true })).toBeVisible();
 });
 
 test("Companion lands on panels and tours Starting XI when idle or dropped onto the pitch", async ({ page }, info) => {
@@ -69,8 +69,10 @@ test("Companion lands on panels and tours Starting XI when idle or dropped onto 
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
   await companion.click();
-  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
-  await tabs.getByRole("button", { name: "Calendar" }).click();
+  const tabs = page.getByRole("navigation", { name: "Main navigation" });
+  await openCalendar(page);
+  const monthToggle = page.locator(".ballers-matte-month");
+  if (await monthToggle.isVisible()) await monthToggle.click();
   const calendar = page.locator('[data-companion-surface="calendar-panel"]');
   await expect(calendar).toBeVisible();
   await expect.poll(async () => {
@@ -87,6 +89,7 @@ test("Companion lands on panels and tours Starting XI when idle or dropped onto 
   expect(Math.abs(dropped.y + dropped.height - panel.y)).toBeLessThan(3);
   expect(Math.abs(dropped.x + dropped.width / 2 - x)).toBeLessThan(12);
   await tabs.getByRole("button", { name: "Players" }).click();
+  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
   const pitch = page.locator("[data-companion-pitch]:visible");
   await pitch.scrollIntoViewIfNeeded();
   const speech = page.locator(".gg-companion-speech > span:nth-child(2)");
@@ -112,9 +115,10 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
   await fixturePitch(page);
   await page.goto("/?tab=players&e2eRole=editor");
   await enterSignedInMatchday(page);
+  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
   const companion = page.locator(".gg-companion-token");
   const stage = companion.locator("..");
-  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
+  const tabs = page.getByRole("navigation", { name: "Main navigation" });
   const pitch = page.locator("[data-companion-pitch]:visible");
   const closeProfile = page.getByRole("button", { name: "Back to Players" });
 
@@ -153,14 +157,14 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
   await closeProfile.click();
 
   await watchFall();
-  await tabs.getByRole("button", { name: "Record" }).click();
+  await tabs.getByRole("button", { name: "Matches" }).click();
   await expectLanding();
   await tabs.getByRole("button", { name: "Players" }).click();
 
-  const avatar = page.getByRole("button", { name: "Account profile settings" });
+  const avatar = page.getByRole("button", { name: "Account menu" });
   await watchFall();
   await avatar.click();
-  const dialog = page.getByRole("dialog", { name: "Account profile settings" });
+  const dialog = page.getByRole("dialog", { name: "Account", exact: true });
   await expect(dialog).toBeVisible();
   await expect(companion).toBeHidden();
   await dialog.getByRole("button", { name: "Close dialog" }).click();
@@ -222,7 +226,7 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const character = page.getByRole("button", { name: "GG Companion", exact: true });
-  const avatar = page.getByRole("button", { name: "Account profile settings" });
+  const avatar = page.getByRole("button", { name: "Account menu" });
   const footballer = character.locator(".gg-footballer");
   const speech = page.locator(".gg-companion-speech > span:nth-child(2)");
 
@@ -256,19 +260,19 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
     await character.click();
   }
   await expect(speech).toHaveText("10 on 10 landing");
-  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
+  const tabs = page.getByRole("navigation", { name: "Main navigation" });
   const dock = await tabs.boundingBox();
   const landing = await character.boundingBox();
   expect(Math.abs(landing.y + landing.height - dock.y)).toBeLessThan(2);
   expect(Number(await stage.getAttribute("data-jump-apex"))).toBeLessThan(seat.y - 12);
-  await tabs.getByRole("button", { name: "Calendar" }).click();
+  await openCalendar(page);
   await expect(character).toHaveAttribute("data-travel", "walk");
   await expect(footballer).toHaveCSS("--travel-direction", "1");
   await expect(footballer).toHaveAttribute("data-facing", "right");
   await expect(footballer.locator(".gg-player-leg--right > .gg-player-shin")).toHaveCSS("animation-name", "gg-walk-shin");
   await expect(footballer.locator(".gg-player-leg > .gg-player-short-leg")).toHaveCount(2);
   await expect(speech).toContainText("Choose a date to see its matches.");
-  await tabs.getByRole("button", { name: "Leaderboard" }).click();
+  await tabs.getByRole("button", { name: "Rankings" }).click();
   await expect(character).toHaveAttribute("data-travel", "walk");
   await expect(footballer).toHaveCSS("--travel-direction", "-1");
   await expect(footballer).toHaveAttribute("data-facing", "left");
@@ -336,7 +340,7 @@ test("desktop Clubs Companion hangs from the active navigation tab and climbs to
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  const tabs = page.getByRole("navigation", { name: "Clubs navigation" });
+  const tabs = clubNavigation(page);
   const hub = tabs.getByRole("button", { name: "Club Hub", exact: true });
   const matches = tabs.getByRole("button", { name: /^Matches/ });
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
@@ -380,10 +384,10 @@ test("desktop Companion volleys back onto the dock and does skills after inactiv
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
-  const tabs = page.getByRole("navigation", { name: "Matchday tabs" });
+  const tabs = page.getByRole("navigation", { name: "Main navigation" });
   await companion.click();
   await expect(companion).toHaveAttribute("data-pose", "stand");
-  await tabs.getByRole("button", { name: "Calendar" }).click();
+  await openCalendar(page);
   await expect(companion).toHaveAttribute("data-travel", "walk");
   await expect(companion).not.toHaveAttribute("data-travel", "walk");
   const panel = await page.locator('[data-companion-surface="calendar-panel"]').boundingBox();
@@ -411,7 +415,7 @@ test("desktop Companion volleys back onto the dock and does skills after inactiv
   const recovered = await companion.boundingBox();
   expect(Math.abs(recovered.y + recovered.height - dock.y)).toBeLessThan(3);
 
-  const leaderboard = tabs.getByRole("button", { name: "Leaderboard" });
+  const leaderboard = tabs.getByRole("button", { name: "Rankings" });
   await leaderboard.click();
   await expect(companion).toHaveAttribute("data-travel", "walk");
   await expect(companion).not.toHaveAttribute("data-travel", "walk");
@@ -499,7 +503,7 @@ test("mobile Companion cancels a bare hold and fans inward at either edge", asyn
   await expect(companion).toHaveAttribute("data-pose", "stand");
   expect(await openActions(companion, info.project.name)).toBe("left");
   await expect(companion.locator("..").locator(".gg-companion-speech")).toBeHidden();
-  const nav = page.getByRole("navigation", { name: "Matchday tabs" });
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("button", { name: "Players" }).click();
   await expect(companion).toHaveAttribute("data-travel", "walk");
   await expect(companion).not.toHaveAttribute("data-travel", "walk");
@@ -516,8 +520,7 @@ test("the Companion falls from a scrolled perch and keeps its position through t
   await expect(companion).toHaveAttribute("data-pose", "sit");
   await page.evaluate(() => scrollTo({ top: 650, behavior: "instant" }));
   await expect(companion).toHaveAttribute("data-pose", "stand");
-  const nav = page.getByRole("navigation", { name: "Matchday tabs" });
-  await nav.getByRole("button", { name: "Calendar" }).click();
+  await openCalendar(page);
   await expect(companion).toHaveAttribute("data-travel", "walk");
   await expect(companion).not.toHaveAttribute("data-travel", "walk");
   await expect(companion).not.toHaveAttribute("data-pose", "sit");
@@ -547,7 +550,7 @@ test("the Companion falls from a scrolled perch and keeps its position through t
 
 test("Clubs Admin has a peek instead of a header perch, and Emote plays a football skill", async ({ page }, info) => {
   await page.goto("/?view=clubs&tab=overview&e2eRole=admin&e2ePlayerId=unlinked");
-  await completeMobileEntry(page);
+  await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
   await expect(page.getByRole("heading", { name: "Clubs Admin", exact: true })).toBeVisible();
   await expect(companion).toHaveAttribute("data-pose", "peek");
@@ -563,9 +566,9 @@ test("mobile Clubs peeks behind fixture tabs and throws rebound onto the dock", 
   test.slow();
   await page.clock.install();
   await page.goto("/?view=clubs&tab=matches&e2eRole=editor");
-  await completeMobileEntry(page);
+  await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
-  const dock = page.getByRole("navigation", { name: "Clubs navigation" });
+  const dock = clubNavigation(page);
   const filters = await page.locator('[data-pane="current"] .clubs-view-filters').boundingBox();
   await expect(companion).toHaveAttribute("data-peek", "tab");
   const firstPeek = await companion.boundingBox();
@@ -603,7 +606,7 @@ test("mobile Clubs peeks behind fixture tabs and throws rebound onto the dock", 
 test("admins can switch celebrations and choose the Winger", async ({ page }) => {
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: "Account profile settings" }).click();
+  await openAccount(page);
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByLabel("Character").selectOption("winger");
   await page.getByRole("radio", { name: /Messi/ }).check();
@@ -611,7 +614,7 @@ test("admins can switch celebrations and choose the Winger", async ({ page }) =>
   await expect(page.getByText("Companion saved.")).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(page.locator(".gg-companion-token .gg-footballer")).toHaveAttribute("data-character", "winger");
-  await page.getByRole("button", { name: "Account profile settings" }).click();
+  await openAccount(page);
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   await expect(page.getByRole("radio", { name: /Messi/ })).toBeChecked();
 });

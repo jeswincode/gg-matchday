@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, openAdmin } from "./entry-helpers.js";
 
 async function enterMatchday(page) {
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
@@ -8,7 +8,7 @@ async function enterMatchday(page) {
 
 test("admin health view shows live database pings, bounded API observations and honest backup limitations", async ({ page }) => {
   await enterMatchday(page);
-  await page.getByRole("button", { name: /Admin/ }).first().click();
+  await openAdmin(page);
   if (test.info().project.name === "chromium-mobile") {
     await page.getByRole("button", { name: "Open admin sections" }).click();
   }

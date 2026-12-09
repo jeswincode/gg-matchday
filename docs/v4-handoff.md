@@ -32,7 +32,15 @@ Take the next user-selected feature through local implementation, focused tests,
 
 ## Match centre and GG Companion migration
 
-GG Companion ships in the Matchday Vite bundle. `App.jsx` mounts `CompanionWorld` for a verified account, and the account locker saves appearance through `/api/world/appearance`. Companion guidance reads `/matches/pending-votes`, `/clubs/home`, `/clubs/matches`, `/stats/companion-trends`, and `/stats/clasico` through the shared API client. Private community reads use the same client with the server-authorized workspace prefix. The Companion has no independent domain, deployment, or OAuth callback. Gaffer is an optional illustration in the public layout.
+### Touchline Home and navigation on phones
+
+- Below 768 CSS pixels, the founding community Home uses the supplied night-pitch artwork, with the result, one member action, next kickoff and a recap above the news. Fixture dates come from the existing date-only booking records. The Home illustration uses the saved appearance setting and can be turned off.
+- Home and GG Companion open the shared Player of the Match ballot with `ballot=<matchId>` on the current destination. The same ballot is available in Match Overview. The existing vote API enforces the rules. Home removes a reminder after a successful response and reloads the pending-vote list.
+- Home, Matches and Clubs use `?tab=matches&section=fixtures&fixture=<id>` for confirmed fixtures. Match tabs store the selected detail view in the route. Player search and calendar state remain in their original views when opening a result or profile.
+- Club Hub is the public directory and fixture entry. My Club contains formation invitations, join requests, contracts and renewals. Rankings exposes Overall, Attack, Defense and Awards in one row.
+- Playwright runs desktop and mobile as independent GitHub Actions matrix jobs. Each job starts its own MongoDB fixture, uses development-only test identity headers, and runs the existing workflow suite. Desktop retains the existing screens and entry points from main. Browser verification uses isolated local fixtures.
+
+GG Companion ships in the Matchday Vite bundle. `App.jsx` mounts `CompanionWorld` for a verified account, and the account locker saves appearance through `/api/world/appearance`. Companion guidance reads `/matches/pending-votes`, `/clubs/home`, `/clubs/matches`, `/stats/companion-trends`, and `/stats/clasico` through the shared API client. Private community reads use the same client with the server-authorized workspace prefix. The Companion has no independent domain, deployment, or OAuth callback. The static Pip illustration has its own appearance toggle.
 
 | Existing destination | Match centre route |
 | --- | --- |

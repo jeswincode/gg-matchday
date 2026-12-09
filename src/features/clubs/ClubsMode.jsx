@@ -190,6 +190,7 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
   sharedShell, activeClubId, onClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
+  touchline, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -548,11 +549,14 @@ export default function ClubsMode({
     if (!action) return;
     if (action.section === "myClub" && action.subsection === "auctions") {
       navigatePrimaryTab("market");
-    } else if (action.section === "myClub") {
+    } else if (action.section === "myClub" && !touchline) {
       navigatePrimaryTab("myClub");
       setMyClubSubsection("squad");
     } else if (action.subsection === "matches") {
       navigatePrimaryTab("matches");
+    } else if (touchline) {
+      navigatePrimaryTab("myClub");
+      setMyClubSubsection("squad");
     } else {
       navigatePrimaryTab("overview");
     }
@@ -568,7 +572,7 @@ export default function ClubsMode({
                 ? "clubs-join-requests"
                 : "clubs-formation-pipeline",
       );
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      target?.scrollIntoView({ behavior: touchline ? "auto" : "smooth", block: "start" });
     }, 80);
   };
 
@@ -877,7 +881,7 @@ export default function ClubsMode({
   const upcomingFixtures = clubMatches.filter(match =>
     match.status === "accepted" && (match.fixtureDate || clubDateKey(match.scheduledAt)) >= today,
   );
-  const featuredFixture = currentClub ? nextClubMatch : upcomingFixtures[0];
+  const featuredFixture = !touchline && currentClub ? nextClubMatch : upcomingFixtures[0];
   const completedClubMatches = currentClubMatches.filter(match => match.status === "completed");
   const clubTotalBudget = Math.max(0, Number(clubWallet?.club?.balance ?? currentClub?.balance ?? 0));
   const clubCommittedBudget = Math.max(0, Number(clubWallet?.club?.committedBalance ?? currentClub?.committedBalance ?? 0));
@@ -1254,81 +1258,7 @@ export default function ClubsMode({
     ? Math.round(clubOvrValues.reduce((sum, value) => sum + value, 0) / clubOvrValues.length)
     : null;
 
-  return (
-    <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
-      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
-      {sharedShell ? <header className="mc-club-heading"><h1>{adminOnlyView ? "Clubs admin" : "Clubs"}</h1></header> : <header className="clubs-topbar clubs-compact-header">
-        <div className="clubs-header-identity">
-          <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>
-          <div><span>{brand.name.toUpperCase()}</span><h1>{adminOnlyView ? "Clubs Admin" : "Club Hub"}</h1></div>
-        </div>
-        <div className="clubs-header-actions">
-          {onCommunities && <button type="button" className="clubs-secondary-button" onClick={onCommunities}>Communities</button>}
-          {onCommunitySettings && <button type="button" className="clubs-secondary-button" onClick={onCommunitySettings}>Community settings</button>}
-          {onOpenOwnProfile && <button className="clubs-secondary-button" type="button" disabled={openingOwnProfile}
-            onClick={onOpenOwnProfile}>{openingOwnProfile ? "Opening…" : "Player Profile"}</button>}
-          <button type="button" className="clubs-return-button" onClick={onReturnToMatchday}>← Matchday</button>
-        </div>
-      </header>}
-      <div className="clubs-workspace-layout">
-        {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
-          : sharedShell ? <div className="mc-clubs-nav" role="group" aria-label="Club sections">
-            {navigationItems.map(item => <button type="button" className="secondary-button" key={item.key} data-primary-tab={item.key}
-              aria-current={activePrimaryTabKey === item.key ? "page" : undefined} onClick={() => navigatePrimaryTab(item.key)}>
-              {item.key === "matches" ? "Bookings" : item.label}{item.badge ? ` (${item.badge})` : ""}
-            </button>)}
-          </div> : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
-        <div className="clubs-workspace-content" ref={adminContent} tabIndex={adminOnlyView ? 0 : undefined}
-          role={adminOnlyView ? "region" : undefined} aria-label={adminOnlyView ? "Clubs admin workspace" : undefined}>
-          {adminOnlyView && <p className="clubs-admin-location">
-            <span>Clubs Admin</span><span aria-hidden="true">›</span><strong>{navigationItems.find(item => item.key === activeSection)?.label}</strong>
-          </p>}
-
-      {ownProfileError && <p className="clubs-error" role="alert">{ownProfileError}</p>}
-      {(error || (activeSection === "myClub" && myClubError)) && (
-        <div className="clubs-error" role="alert">
-          <span>{error || myClubError}</span>
-          {activeSection === "myClub" && myClubError && (
-            <button
-              type="button"
-              className="clubs-error-retry"
-              onClick={() => {
-                setError("");
-                setMyClubError("");
-                setMyClubLoadKey(key => key + 1);
-              }}
-            >
-              Retry Club data
-            </button>
-          )}
-        </div>
-      )}
-      <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
-
-      <SwipePager id={adminOnlyView ? undefined : "clubs-pager"}
-        immersive={mobile && !adminOnlyView}
-        tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
-        active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={pane => <>
-      {pane === "overview" ? (
-        <>
-      <section className="clubs-hub-spotlight" aria-label="Club and fixtures">
-        <div className="clubs-hub-spotlight-copy">
-          <p className="clubs-eyebrow">{currentClub ? "Your Club" : "Ultimate Clubs"}</p>
-          <h2>{currentClub?.name || "Club football"}</h2>
-          <p>{currentClub ? `${currentClub.memberIds.length} players · ${myCaptainClubs.length ? "Captain" : "Squad member"}` :
-            "Explore squads and follow the next round of fixtures."}</p>
-          <button className="clubs-primary-button" type="button" onClick={() => currentClub ? navigatePrimaryTab("myClub") :
-            document.getElementById("clubs-official-directory")?.scrollIntoView({ block: "start" })}>
-            {currentClub ? "Open My Club" : "Browse Clubs"}
-          </button>
-        </div>
-        <article className="clubs-hub-fixture-preview">
-          <p className="clubs-fixture-meta"><span>Next fixture</span>{featuredFixture && <time>{fixtureDateLabel(featuredFixture)}</time>}</p>
-          {featuredFixture ? <FixtureTeams fixture={featuredFixture} clubs={clubMap} /> :
-            <strong>{loading ? "Loading fixtures…" : "No upcoming fixtures"}</strong>}
-          <button className="clubs-secondary-button" type="button" onClick={() => navigatePrimaryTab("matches")}>View fixtures</button>
-        </article>
-      </section>
+  const clubNextAction = <>
       {commandCenter?.nextAction && !["all-clear", "match-upcoming", "match-today"].includes(commandCenter.nextAction.type) && (
         <section className="clubs-hub-next-action" aria-live="polite" data-next-action={commandCenter.nextAction.type}>
           <div className="clubs-hub-next-action-copy">
@@ -1340,6 +1270,9 @@ export default function ClubsMode({
           </button>
         </section>
       )}
+  </>;
+
+  const clubFormation = <>
       {currentPlayerId && (!currentClub || openApplications.length > 0) && (
         <section id="clubs-formation-pipeline" className="clubs-section clubs-hub-pipeline">
           <div className="clubs-section-heading">
@@ -1540,32 +1473,9 @@ export default function ClubsMode({
           )}
         </section>
       )}
-      <section className="clubs-hub-stat-grid" aria-label="Club overview">
-        <article className="clubs-hub-stat"><span>OFFICIAL CLUBS</span><strong>{loading ? "—" : clubs.length}</strong><small>Browse available Clubs</small></article>
-        <article className="clubs-hub-stat"><span>UPCOMING MATCHES</span><strong>{upcomingFixtures.length}</strong><small>Confirmed fixtures</small></article>
-      </section>
+  </>;
 
-      <section className="clubs-hub-discovery-grid" aria-label="Club discovery and help">
-        <article className="clubs-hub-discovery-card">
-          <div className="clubs-hub-discovery-icon" aria-hidden="true">⌕</div>
-          <div className="clubs-hub-discovery-copy"><p className="clubs-eyebrow">DISCOVER</p><h3>Find your Club</h3><p>Browse official Clubs, learn about their squads and explore available opportunities.</p></div>
-          <button type="button" className="clubs-secondary-button" onClick={() => window.setTimeout(() => document.getElementById("clubs-official-directory")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40)}>Browse directory →</button>
-        </article>
-        {!currentClub && <article className="clubs-hub-discovery-card">
-          <div className="clubs-hub-discovery-icon" aria-hidden="true">?</div>
-          <div className="clubs-hub-discovery-copy"><p className="clubs-eyebrow">NEW TO ULTIMATE CLUBS?</p><h3>Know how it works</h3><p>Formation, member acceptance, captain elections, shared credits and contracts—all in one quick guide.</p></div>
-          <button type="button" className="clubs-secondary-button" aria-expanded={showClubGuide} onClick={() => setShowClubGuide(open => !open)}>{showClubGuide ? "Hide guide ↑" : "How it works →"}</button>
-        </article>}
-      </section>
-      {!currentClub && showClubGuide && (
-        <section className="clubs-hub-guide" aria-label="How Ultimate Clubs works">
-          <div><span>01</span><strong>Build your squad</strong><small>Choose 4–6 linked player profiles.</small></div>
-          <div><span>02</span><strong>Agree as a team</strong><small>Every member accepts, then the squad elects captain(s).</small></div>
-          <div><span>03</span><strong>Confirm and approve</strong><small>Captain(s) approve Club details before an administrator creates the official Club.</small></div>
-          <p>A newly approved Club starts with <strong>3,000 shared Club credits</strong>. Those funds belong to the Club and are separate from your personal Player Wallet.</p>
-        </section>
-      )}
-
+  const clubFormationForm = <>
       {currentPlayerId && !currentClub && !activeFormationApplication && showFormationForm && <section id="clubs-formation-form" className="clubs-section clubs-hub-form-section">
         <div className="clubs-section-heading clubs-hub-form-heading">
           <div><p className="clubs-eyebrow">CREATE A SQUAD</p><h2>Form a 4–6 player Club</h2><p>Choose the players you want to invite. Their acceptance and later approval steps are tracked above.</p></div>
@@ -1609,38 +1519,11 @@ export default function ClubsMode({
             </div>
           </form>
       </section>}
+  </>;
 
-      <section id="clubs-official-directory" className="clubs-section clubs-hub-directory">
-        <div className="clubs-section-heading"><div><p className="clubs-eyebrow">OFFICIAL CLUB DIRECTORY</p><h2>Find your next squad</h2><p>Browse approved Clubs and request to join an open squad.</p></div><span>{loading ? "Loading…" : clubs.length + " Clubs"}</span></div>
-        {loading ? <div className="clubs-empty">Loading the official Club directory…</div> : clubs.length === 0 ? (
-          <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here. You can form one while the directory grows.</span>{authUser && <button type="button" className="clubs-secondary-button" onClick={() => { setShowFormationForm(true); window.setTimeout(() => document.getElementById("clubs-formation-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }}>Form the first Club →</button>}</div>
-        ) : (
-          <div className="clubs-grid clubs-hub-club-grid">{clubs.map(club => {
-            const isMember = club.memberIds?.some(id => String(id) === currentPlayerId);
-            const full = (club.memberIds?.length || 0) >= 6;
-            const requested = joinRequests.some(request => String(request.clubId) === String(club._id) && String(request.playerId) === currentPlayerId && request.status === "pending");
-            return <article className="club-card clubs-hub-club-card" key={club._id}>
-              <ClubCrest club={club} name={club.name} />
-              <div className="clubs-hub-club-card-main"><p className="clubs-eyebrow">OFFICIAL CLUB</p><h3>{club.name}</h3><p>{club.description || `A ${brand.name} club with a permanent squad, match history and shared budget.`}</p><span>{club.memberIds?.length || 0}/6 players · {full ? "Squad full" : "Open roster"}</span></div>
-              <div className="clubs-hub-club-card-action">{onClub && <button type="button" className="clubs-secondary-button"
-                onClick={() => onClub(String(club._id) === activeClubId ? null : club._id)} aria-expanded={String(club._id) === activeClubId}>Club details</button>}{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
-                !full && currentPlayerId && !currentClub && (requested ? <span className="clubs-hub-membership-state">Request pending</span> :
-                  <button type="button" className="clubs-primary-button" disabled={busyId === club._id} onClick={() => sendJoinRequest(club._id)}>{busyId === club._id ? "Sending…" : "Request to Join"}</button>)}</div>
-              {String(club._id) === activeClubId && <section className="mc-club-detail">
-                <h4>Squad</h4>
-                <ul>{(club.memberIds || []).map(id => <li key={id}><button className="text-button" type="button" onClick={() => onPublicPlayer(id)}>
-                  {players.find(player => String(player._id) === String(id))?.name || "Player profile"}
-                </button>{club.captainIds?.some(captain => String(captain) === String(id)) && <span> · Captain</span>}</li>)}</ul>
-                <button type="button" className="secondary-button" onClick={() => onPublicFixtures(club._id)}>Club fixtures</button>
-                <button type="button" className="secondary-button" onClick={() => onPublicResults(club._id)}>Club results</button>
-              </section>}
-            </article>;
-          })}</div>
-        )}
-      </section>
-
+  const clubJoinRequests = <>
       {authUser && joinRequests.some(request => request.clubId) && (
-        <section className="clubs-section">
+        <section id="clubs-join-requests" className="clubs-section">
           <div className="clubs-section-heading">
             <div><p className="clubs-eyebrow">CLUB REQUESTS</p><h2>Join requests</h2></div>
             <span>{joinRequests.length}</span>
@@ -1675,13 +1558,155 @@ export default function ClubsMode({
           </div>
         </section>
       )}
+  </>;
+
+
+  return (
+    <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
+      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
+      {sharedShell ? <header className="mc-club-heading"><h1>{adminOnlyView ? "Clubs admin" : touchline && activeSection === "myClub" ? "My Club" : "Clubs"}</h1></header> : <header className="clubs-topbar clubs-compact-header">
+        <div className="clubs-header-identity">
+          <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>
+          <div><span>{brand.name.toUpperCase()}</span><h1>{adminOnlyView ? "Clubs Admin" : "Club Hub"}</h1></div>
+        </div>
+        <div className="clubs-header-actions">
+          {onCommunities && <button type="button" className="clubs-secondary-button" onClick={onCommunities}>Communities</button>}
+          {onCommunitySettings && <button type="button" className="clubs-secondary-button" onClick={onCommunitySettings}>Community settings</button>}
+          {onOpenOwnProfile && <button className="clubs-secondary-button" type="button" disabled={openingOwnProfile}
+            onClick={onOpenOwnProfile}>{openingOwnProfile ? "Opening…" : "Player Profile"}</button>}
+          <button type="button" className="clubs-return-button" onClick={onReturnToMatchday}>← Matchday</button>
+        </div>
+      </header>}
+      <div className="clubs-workspace-layout">
+        {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
+          : sharedShell ? <div className="mc-clubs-nav" role="group" aria-label="Club sections">
+            {navigationItems.map(item => <button type="button" className="secondary-button" key={item.key} data-primary-tab={item.key}
+              aria-current={activePrimaryTabKey === item.key ? "page" : undefined}
+              onClick={() => touchline && item.key === "matches" && !currentPlayerId ? onPublicFixtures() : navigatePrimaryTab(item.key)}>
+              {item.key === "matches" ? touchline && !currentPlayerId ? "Fixtures" : "Bookings" : item.label}{item.badge ? ` (${item.badge})` : ""}
+            </button>)}
+          </div> : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
+        <div className="clubs-workspace-content" ref={adminContent} tabIndex={adminOnlyView ? 0 : undefined}
+          role={adminOnlyView ? "region" : undefined} aria-label={adminOnlyView ? "Clubs admin workspace" : undefined}>
+          {adminOnlyView && <p className="clubs-admin-location">
+            <span>Clubs Admin</span><span aria-hidden="true">›</span><strong>{navigationItems.find(item => item.key === activeSection)?.label}</strong>
+          </p>}
+
+      {ownProfileError && <p className="clubs-error" role="alert">{ownProfileError}</p>}
+      {(error || (activeSection === "myClub" && myClubError)) && (
+        <div className="clubs-error" role="alert">
+          <span>{error || myClubError}</span>
+          {activeSection === "myClub" && myClubError && (
+            <button
+              type="button"
+              className="clubs-error-retry"
+              onClick={() => {
+                setError("");
+                setMyClubError("");
+                setMyClubLoadKey(key => key + 1);
+              }}
+            >
+              Retry Club data
+            </button>
+          )}
+        </div>
+      )}
+      <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
+
+      <SwipePager id={adminOnlyView ? undefined : "clubs-pager"}
+        immersive={mobile && !adminOnlyView}
+        tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
+        active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={pane => <>
+      {pane === "overview" ? (
+        <>
+      <section className="clubs-hub-spotlight" aria-label="Club and fixtures">
+        <div className="clubs-hub-spotlight-copy">
+          <p className="clubs-eyebrow">{!touchline && currentClub ? "Your Club" : "Ultimate Clubs"}</p>
+          <h2>{(!touchline && currentClub?.name) || "Club football"}</h2>
+          <p>{!touchline && currentClub ? `${currentClub.memberIds.length} players · ${myCaptainClubs.length ? "Captain" : "Squad member"}` :
+            "Explore squads and follow the next round of fixtures."}</p>
+          <button className="clubs-primary-button" type="button" onClick={() => !touchline && currentClub ? navigatePrimaryTab("myClub") :
+            document.getElementById("clubs-official-directory")?.scrollIntoView({ block: "start" })}>
+            {!touchline && currentClub ? "Open My Club" : "Browse Clubs"}
+          </button>
+        </div>
+        <article className="clubs-hub-fixture-preview">
+          <p className="clubs-fixture-meta"><span>Next fixture</span>{featuredFixture && <time>{fixtureDateLabel(featuredFixture)}</time>}</p>
+          {featuredFixture ? <FixtureTeams fixture={featuredFixture} clubs={clubMap} /> :
+            <strong>{loading ? "Loading fixtures…" : "No upcoming fixtures"}</strong>}
+          <button className="clubs-secondary-button" type="button"
+            onClick={() => !touchline ? navigatePrimaryTab("matches") : featuredFixture ? onOpenFixture(featuredFixture._id) : onPublicFixtures()}>
+            {!touchline ? "View fixtures" : featuredFixture ? "View fixture" : "Browse fixtures"}
+          </button>
+        </article>
+      </section>
+      {!touchline && <>{clubNextAction}{clubFormation}</>}
+      <section className="clubs-hub-stat-grid" aria-label="Club overview">
+        <article className="clubs-hub-stat"><span>OFFICIAL CLUBS</span><strong>{loading ? "—" : clubs.length}</strong><small>Browse available Clubs</small></article>
+        <article className="clubs-hub-stat"><span>UPCOMING MATCHES</span><strong>{upcomingFixtures.length}</strong><small>Confirmed fixtures</small></article>
+      </section>
+
+      <section className="clubs-hub-discovery-grid" aria-label="Club discovery and help">
+        <article className="clubs-hub-discovery-card">
+          <div className="clubs-hub-discovery-icon" aria-hidden="true">⌕</div>
+          <div className="clubs-hub-discovery-copy"><p className="clubs-eyebrow">DISCOVER</p><h3>Find your Club</h3><p>Browse official Clubs, learn about their squads and explore available opportunities.</p></div>
+          <button type="button" className="clubs-secondary-button" onClick={() => window.setTimeout(() => document.getElementById("clubs-official-directory")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40)}>Browse directory →</button>
+        </article>
+        {!currentClub && <article className="clubs-hub-discovery-card">
+          <div className="clubs-hub-discovery-icon" aria-hidden="true">?</div>
+          <div className="clubs-hub-discovery-copy"><p className="clubs-eyebrow">NEW TO ULTIMATE CLUBS?</p><h3>Know how it works</h3><p>Formation, member acceptance, captain elections, shared credits and contracts—all in one quick guide.</p></div>
+          <button type="button" className="clubs-secondary-button" aria-expanded={showClubGuide} onClick={() => setShowClubGuide(open => !open)}>{showClubGuide ? "Hide guide ↑" : "How it works →"}</button>
+        </article>}
+      </section>
+      {!currentClub && showClubGuide && (
+        <section className="clubs-hub-guide" aria-label="How Ultimate Clubs works">
+          <div><span>01</span><strong>Build your squad</strong><small>Choose 4–6 linked player profiles.</small></div>
+          <div><span>02</span><strong>Agree as a team</strong><small>Every member accepts, then the squad elects captain(s).</small></div>
+          <div><span>03</span><strong>Confirm and approve</strong><small>Captain(s) approve Club details before an administrator creates the official Club.</small></div>
+          <p>A newly approved Club starts with <strong>3,000 shared Club credits</strong>. Those funds belong to the Club and are separate from your personal Player Wallet.</p>
+        </section>
+      )}
+
+      {!touchline && clubFormationForm}
+      <section id="clubs-official-directory" className="clubs-section clubs-hub-directory">
+        <div className="clubs-section-heading"><div><p className="clubs-eyebrow">OFFICIAL CLUB DIRECTORY</p><h2>Find your next squad</h2><p>Browse approved Clubs and request to join an open squad.</p></div><span>{loading ? "Loading…" : clubs.length + " Clubs"}</span></div>
+        {loading ? <div className="clubs-empty">Loading the official Club directory…</div> : clubs.length === 0 ? (
+          touchline ? <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here.</span>{currentPlayerId && <button type="button" className="clubs-secondary-button" onClick={() => navigatePrimaryTab("myClub")}>Open My Club</button>}</div> :
+          <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here. You can form one while the directory grows.</span>{authUser && <button type="button" className="clubs-secondary-button" onClick={() => { setShowFormationForm(true); window.setTimeout(() => document.getElementById("clubs-formation-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }}>Form the first Club →</button>}</div>
+        ) : (
+          <div className="clubs-grid clubs-hub-club-grid">{clubs.map(club => {
+            const isMember = club.memberIds?.some(id => String(id) === currentPlayerId);
+            const full = (club.memberIds?.length || 0) >= 6;
+            const requested = joinRequests.some(request => String(request.clubId) === String(club._id) && String(request.playerId) === currentPlayerId && request.status === "pending");
+            return <article className="club-card clubs-hub-club-card" key={club._id}>
+              <ClubCrest club={club} name={club.name} />
+              <div className="clubs-hub-club-card-main"><p className="clubs-eyebrow">OFFICIAL CLUB</p><h3>{club.name}</h3><p>{club.description || `A ${brand.name} club with a permanent squad, match history and shared budget.`}</p><span>{club.memberIds?.length || 0}/6 players · {full ? "Squad full" : "Open roster"}</span></div>
+              <div className="clubs-hub-club-card-action">{onClub && <button type="button" className="clubs-secondary-button"
+                onClick={() => onClub(String(club._id) === activeClubId ? null : club._id)} aria-expanded={String(club._id) === activeClubId}>Club details</button>}{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
+                !full && currentPlayerId && !currentClub && (requested ? <span className="clubs-hub-membership-state">Request pending</span> :
+                  <button type="button" className="clubs-primary-button" disabled={busyId === club._id} onClick={() => sendJoinRequest(club._id)}>{busyId === club._id ? "Sending…" : "Request to Join"}</button>)}</div>
+              {String(club._id) === activeClubId && <section className="mc-club-detail">
+                <h4>Squad</h4>
+                <ul>{(club.memberIds || []).map(id => <li key={id}><button className="text-button" type="button" onClick={() => onPublicPlayer(id)}>
+                  {players.find(player => String(player._id) === String(id))?.name || "Player profile"}
+                </button>{club.captainIds?.some(captain => String(captain) === String(id)) && <span> · Captain</span>}</li>)}</ul>
+                <button type="button" className="secondary-button" onClick={() => onPublicFixtures(club._id)}>Club fixtures</button>
+                <button type="button" className="secondary-button" onClick={() => onPublicResults(club._id)}>Club results</button>
+              </section>}
+            </article>;
+          })}</div>
+        )}
+      </section>
+
+      {!touchline && clubJoinRequests}
         </>
       ) : pane === "matches" ? (
         <ClubFixtures clubs={clubMap} fixtures={clubMatches} currentClub={currentClub} onRecordFixture={onRecordFixture}
           captainClubs={myCaptainClubs} playerId={currentPlayerId} players={players} requests={captainRequests}
           notice={fixtureNotice} busyId={busyId} loading={loading} submitting={matchSubmitting}
           onRequest={requestClubMatch} onRespond={respondToClubMatch} onCancel={cancelClubMatch}
-          mobile={mobile}
+          mobile={mobile} view={bookingView} onViewChange={touchline ? onBookingViewChange : undefined}
+          onOpenFixture={touchline ? onOpenFixture : undefined} onOpenMatch={touchline ? onOpenMatch : undefined}
           onPrediction={currentPlayerId ? id => { setLocalPredictionFixture(id); navigatePrimaryTab("betting"); } : undefined}
           onBetting={currentPlayerId ? () => { setLocalPredictionFixture(""); navigatePrimaryTab("betting"); } : undefined} />
       ) : pane === "betting" && currentPlayerId ? (
@@ -2322,6 +2347,7 @@ export default function ClubsMode({
         </section>
       ) : pane === "myClub" && currentPlayerId && myClubSubsection === "squad" ? (
         <>
+        {touchline && <>{clubNextAction}{clubFormation}{clubFormationForm}{clubJoinRequests}</>}
       <section className="clubs-section clubs-my-club-panel">
           {!currentClub ? (
             <div className="clubs-empty clubs-empty--hero clubs-myclub-empty">
@@ -2330,11 +2356,12 @@ export default function ClubsMode({
                 <>
                   <p className="clubs-eyebrow">FORMATION IN PROGRESS</p>
                   <strong>{activeFormationApplication.proposedName || "Your Club formation"} is not an official Club yet.</strong>
-                  <span>Status: {statusLabel(activeFormationApplication.status)}. Your proposed squad and next action remain available in the Club Hub; Club spending and contracts activate only after admin approval.</span>
-                  <button type="button" className="clubs-primary-button" onClick={() => {
-                    navigatePrimaryTab("overview");
-                    window.setTimeout(() => document.getElementById("clubs-formation-pipeline")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
-                  }}>View formation progress</button>
+                  <span>Status: {statusLabel(activeFormationApplication.status)}. {touchline ? "Club spending and contracts activate after admin approval." : "Your proposed squad and next action remain available in the Club Hub; Club spending and contracts activate only after admin approval."}</span>
+                  <button type="button" className="clubs-primary-button"
+                    onClick={() => {
+                      if (!touchline) navigatePrimaryTab("overview");
+                      window.setTimeout(() => document.getElementById("clubs-formation-pipeline")?.scrollIntoView({ behavior: touchline ? "auto" : "smooth", block: "start" }), 100);
+                    }}>View formation progress</button>
                 </>
               ) : (
                 <>

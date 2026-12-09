@@ -46,12 +46,12 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
   </section>;
 }
 
-export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, refreshKey, enabled = true }) {
+export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlayer, refreshKey, enabled = true }) {
   const brand = useWorkspaceBrand();
   const [selectedPeriod, setPeriod] = useState(null);
   const [position, setPosition] = useState("");
   const [clasico, setClasico] = useState(false);
-  const [category, setCategory] = useState(mobileRankings[0]);
+  const category = mobileRankings.find(item => item.key === view) || mobileRankings[0];
   const [showUnrated, setShowUnrated] = useState(false);
   const now = new Date();
   const year = now.getUTCFullYear();
@@ -92,7 +92,7 @@ export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, ref
         </option>)}
       </select></label>
       <label>Position<select value={position} onChange={event => setPosition(event.target.value)}>
-        <option value="">Overall</option>
+        <option value="">{mobile ? "Any position" : "Overall"}</option>
         {positions.map(label => <option key={label} value={label.toLowerCase()}>{label}</option>)}
       </select></label>
       <label className="gg-check"><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
@@ -112,12 +112,8 @@ export default function Leaderboard({ onPlayer, onAwards, mobile, ownPlayer, ref
       || (combined ? rows.find(row => ownPlayer && String(row.playerId) === String(ownPlayer)) : null) || ranked[0];
     return <section className="tab-content ballers-leaders">
       <div className="ballers-rank-controls">
-        <div className="ballers-segments ballers-flow-switch" role="group" aria-label="Ranking categories">
-          {mobileRankings.map(item => <button type="button" key={item.key} aria-pressed={category.key === item.key}
-            onClick={() => setCategory(item)}>{item.label}</button>)}
-        </div>
         <header className="ballers-screen-heading ballers-rank-title">
-          <h3>{category.title}</h3>
+          <h2>{combined ? "Player rankings" : category.key === "offensive" ? "Attack rankings" : "Defense rankings"}</h2>
           <details className="ballers-ranking-options">
             <summary>Filters</summary>
             <div className="ballers-ranking-menu">

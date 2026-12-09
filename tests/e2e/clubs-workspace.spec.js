@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { completeMobileEntry, enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, clubNavigation, openAccount, openCalendar } from "./entry-helpers.js";
 
 const api = "http://127.0.0.1:5000/api";
 const captainId = "65a000000000000000000001";
@@ -16,7 +16,7 @@ async function openClubs(page, playerId) {
   await page.goto("/?e2eRole=" + roleFor(playerId) + "&e2ePlayerId=" + playerId);
   await enterSignedInMatchday(page);
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Clubs navigation" })).toBeVisible();
+  await expect(clubNavigation(page)).toBeVisible();
 }
 
 function fixtureDay() {
@@ -34,9 +34,8 @@ test("Clubs opens the signed-in player's full profile and keeps editing optional
     await route.fulfill({ response, json: Array.isArray(data) ? data.map(addVideo) : addVideo(data) });
   });
   await openClubs(page, memberId);
-  const header = page.locator(".clubs-compact-header");
-  await expect(header.getByRole("button", { name: "Profile Admin" })).toHaveCount(0);
-  await header.getByRole("button", { name: "Player Profile", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "My player profile", exact: true }).click();
   const profileHeading = page.locator(".player-profile").getByRole("heading", { name: "E2E Player Two", level: 2, exact: true });
   await expect(profileHeading).toBeInViewport();
   await expect(profileHeading).toBeFocused();
@@ -44,16 +43,17 @@ test("Clubs opens the signed-in player's full profile and keeps editing optional
   const profile = page.locator(".player-profile");
   const banner = profile.locator(".profile-hero");
   await expect(banner.locator(".player-styles")).toBeVisible();
-  await expect(banner.locator("video")).toBeVisible();
+  if (test.info().project.name === "chromium-desktop") await expect(banner.locator("video")).toBeVisible();
+  else await profile.getByRole("button", { name: "About", exact: true }).click();
   await expect(profile.getByRole("tablist")).toHaveCount(0);
   await expect(profile.locator(".profile-info-item > span")).toHaveText([
     "Height", "Weight", "Position", "Preferred Foot", "Jersey", "Date of Birth",
   ]);
   await expect(profile.locator(".profile-action-row button")).toHaveText("📊 Performance");
   await expect(profile.locator(".gg-profile-rating .eyebrow")).toHaveText("GG RATING · CAREER");
+  if (test.info().project.name === "chromium-mobile") await profile.getByRole("button", { name: "Stats & history" }).click();
   await expect(profile.locator("section.card > h3").filter({ hasNotText: "Current form" })).toHaveText([
-    "Career statistics", "Career milestones", "Achievements", "Awards",
-    "Season history", "Recent matches",
+    "Career statistics", "Match history", "Career milestones", "Achievements", "Awards", "Season history",
   ]);
   await profile.getByRole("button", { name: "📊 Performance" }).click();
   const performance = page.getByRole("dialog", { name: /performance/i });
@@ -70,16 +70,14 @@ test("Clubs opens the signed-in player's full profile and keeps editing optional
 test("the account avatar and profile edit button open the appropriate profile settings", async ({ page }) => {
   await page.goto(`/?e2eRole=editor&e2ePlayerId=${captainId}`);
   await enterSignedInMatchday(page);
-  const navigation = page.getByRole("navigation", { name: "Matchday tabs" });
-  await navigation.getByRole("button", { name: /Calendar/ }).click();
-  const avatar = page.getByRole("button", { name: "Account profile settings" });
-  await avatar.click();
+  await openCalendar(page);
+  await openAccount(page);
   const account = page.getByRole("dialog", { name: "Account profile settings" });
   await account.getByRole("button", { name: "Linked player profile", exact: true }).click();
   await expect(account.getByRole("heading", { name: "Linked player profile" })).toBeVisible();
   await expect(account).toHaveCSS("animation-name", "signature-dialog-in");
   await account.getByRole("button", { name: "Appearance", exact: true }).click();
-  await account.getByRole("button", { name: "Gold", exact: true }).click();
+  await account.getByLabel("Theme", { exact: true }).selectOption("light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await account.getByRole("button", { name: "Linked player profile", exact: true }).click();
@@ -192,7 +190,7 @@ test("captain fixture requests are private and a squad member can track an own-C
     await page.route("**/api/clubs/wallet/me", route =>
       route.fulfill({ status: 503, json: { message: "Player wallet temporarily unavailable." } }));
     await page.reload();
-    await completeMobileEntry(page);
+    await enterSignedInMatchday(page);
     const retry = betting.getByRole("button", { name: "Retry betting data" });
     await expect(retry).toBeVisible();
     await betting.getByRole("button", { name: "Settled", exact: true }).click();

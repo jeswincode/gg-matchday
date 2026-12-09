@@ -1,28 +1,22 @@
 import { test, expect } from "@playwright/test";
-import { completeMobileEntry, enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, mainNavigation } from "./entry-helpers.js";
 
 async function openGuest(page) {
   await page.goto("/?e2eRole=guest");
-  await completeMobileEntry(page);
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
-  return page.getByRole("navigation", { name: "Matchday tabs" });
+  await enterSignedInMatchday(page);
+  return mainNavigation(page);
 }
 
-test("startup loads the stadium video and home loads goal leaders on demand", async ({ page }) => {
+test("Home skips the stadium video and loads goal leaders on demand", async ({ page }) => {
   const paths = [];
   page.on("request", request => paths.push(new URL(request.url()).pathname));
   await page.route("**/api/stats/goals", route => route.fulfill({
     json: { records: [{ playerId: "goal-leader", name: "On-demand scorer", goals: 8 }] },
   }));
-  const stadiumRequest = page.waitForRequest(request => new URL(request.url()).pathname === "/ggmatchdaybg.mp4");
-  await page.goto("/?e2eRole=guest", { waitUntil: "domcontentloaded" });
-  await expect(page.locator(".gg-startup")).toBeVisible();
-  await stadiumRequest;
-  await expect(page.locator("#gg-background-video")).toHaveJSProperty("autoplay", true);
-  await completeMobileEntry(page);
-  const guestEntry = page.getByRole("button", { name: "Explore as Guest" });
-  await expect(guestEntry).toBeVisible();
-  await guestEntry.click();
+  await openGuest(page);
+  await expect(page.getByRole("heading", { name: "Matchday" })).toBeVisible();
+  expect(paths).not.toContain("/ggmatchdaybg.mp4");
+  await page.getByText("Matchday totals", { exact: true }).click();
 
   const overview = page.getByRole("region", { name: "Matchday overview" });
   await expect(overview.getByRole("button", { name: /SEASONS/ })).toBeVisible();
@@ -53,7 +47,7 @@ test("loading more archived matches keeps earlier pages and skips duplicate read
     return route.fulfill({ json: { players: 0, matches: 150, goals: 0 } });
   });
   const nav = await openGuest(page);
-  await nav.getByRole("button", { name: /Record$/ }).click();
+  await nav.getByRole("button", { name: "Matches", exact: true }).click();
   const more = page.getByRole("button", { name: "Load more matches" });
   await expect(more).toBeEnabled();
 
@@ -84,7 +78,7 @@ test("retrying a failed archive read keeps the current list and retries the same
   });
   await page.route("**/api/stats/overview", route => route.fulfill({ json: { matches: 2 } }));
   const nav = await openGuest(page);
-  await nav.getByRole("button", { name: /Record$/ }).click();
+  await nav.getByRole("button", { name: "Matches", exact: true }).click();
   await page.getByRole("button", { name: "Load more matches" }).click();
   await expect(page.getByRole("alert")).toContainText("Archive temporarily unavailable.");
   await expect(page.getByRole("heading", { name: "Archive match 1" })).toBeVisible();
@@ -101,7 +95,8 @@ test("the profile editor saves approved positions without a roster refetch on op
   });
   await page.goto("/?e2eRole=editor&e2ePlayerId=65a000000000000000000001");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: "Player Profile", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "My player profile", exact: true }).click();
   await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
   const positions = page.getByRole("group", { name: "Approved positions" });
   await expect(positions).toBeVisible();

@@ -14,13 +14,13 @@ export function MatchdayNavigation({ active, navigate }) {
   </nav>;
 }
 
-export function AppearanceSettings({ preferences, change }) {
+export function AppearanceSettings({ preferences, change, mobile }) {
   return <div className="mc-settings">
     <label>Theme <select value={preferences.mode} onChange={event => change("mode", event.target.value)}>
       <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
     </select></label>
     <label><input type="checkbox" checked={Boolean(preferences.gold)} onChange={event => change("gold", event.target.checked)} /> Club Gold accent</label>
-    <label><input type="checkbox" checked={preferences.gaffer !== false} onChange={event => change("gaffer", event.target.checked)} /> Show Gaffer</label>
+    <label><input type="checkbox" checked={preferences.gaffer !== false} onChange={event => change("gaffer", event.target.checked)} /> {mobile ? "Show Home illustration" : "Show Gaffer"}</label>
     <label><input type="checkbox" checked={preferences.companion !== false} onChange={event => change("companion", event.target.checked)} /> Show GG Companion when signed in</label>
   </div>;
 }
