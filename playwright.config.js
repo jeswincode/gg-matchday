@@ -24,7 +24,7 @@ export default defineConfig({
     {
       command: "node tests/e2e/test-server.js",
       url: "http://127.0.0.1:5000/api/health",
-      reuseExistingServer: !ci,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         NODE_ENV: "test",
@@ -32,9 +32,9 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
+      command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort --force",
       url: "http://127.0.0.1:4173",
-      reuseExistingServer: !ci,
+      reuseExistingServer: false,
       timeout: 60_000,
       env: {
         VITE_API_URL: "http://127.0.0.1:5000/api",

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { completeMobileEntry, enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, mainNavigation, openCalendar } from "./entry-helpers.js";
 
 const api = "http://127.0.0.1:5000/api";
 const playerOne = "65a000000000000000000001";
@@ -12,13 +12,7 @@ const auth = (role, player = "unlinked") => ({
 
 async function enter(page, role = "guest", player = "unlinked") {
   await page.goto(`/?e2eRole=${role}&e2ePlayerId=${player}`);
-  if (role === "guest") {
-    await completeMobileEntry(page);
-    await page.getByRole("button", { name: "Explore as Guest" }).click();
-  } else {
-    await enterSignedInMatchday(page);
-  }
-  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await enterSignedInMatchday(page);
 }
 
 test("open calendar and leaderboard follow a saved match and recover after reconnecting", async ({ page, browser, request }, testInfo) => {
@@ -27,11 +21,13 @@ test("open calendar and leaderboard follow a saved match and recover after recon
   try {
     await Promise.all([enter(page), enter(calendar)]);
     await Promise.all([
-      page.locator(".bottom-nav").getByRole("button", { name: /Leaderboard/ }).click(),
-      calendar.locator(".bottom-nav").getByRole("button", { name: /Calendar/ }).click(),
+      mainNavigation(page).getByRole("button", { name: "Rankings" }).click(),
+      openCalendar(calendar),
     ]);
-    await expect(calendar.locator(".calendar-day.selected-day")).toBeVisible();
-    const row = page.getByRole("table", { name: "Player ranking statistics" }).getByRole("row").filter({ hasText: "E2E Player One" });
+    if (isMobile) await calendar.locator(".ballers-matte-month").click();
+    await calendar.locator(".calendar-grid [aria-current=date]").click();
+    const row = isMobile ? page.getByRole("region", { name: "Player rankings" }).getByRole("button", { name: /E2E Player One/ })
+      : page.getByRole("table", { name: "Player ranking statistics" }).getByRole("row").filter({ hasText: "E2E Player One" });
     const played = row.getByText(/\d+\/5 matches/);
     await expect(played).toBeVisible();
     const before = Number((await played.textContent()).split("/")[0]);
@@ -94,10 +90,10 @@ test("the Calendar and match editor preserve the recorded day across time zones"
   try {
     await page.clock.setFixedTime(new Date("2025-12-31T12:30:00Z"));
     await enter(page, "editor", playerOne);
-    const dock = page.getByRole("navigation", { name: "Matchday tabs" });
-    await dock.locator('button[data-primary-tab="calendar"]').click();
-    await expect(page.getByRole("heading", { name: "January 2026" })).toBeVisible();
-    await page.getByRole("button", { name: "Previous month" }).click();
+    await openCalendar(page);
+    if (isMobile) await page.locator(".ballers-matte-month").click();
+    if (await page.getByRole("heading", { name: "January 2026" }).isVisible()) await page.getByRole("button", { name: "Previous month" }).click();
+    await expect(page.getByRole("heading", { name: "December 2025" })).toBeVisible();
     await page.locator(".calendar-day").filter({ hasText: /^31$/ }).click();
     const card = page.locator(".match-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card.locator(".match-date")).toHaveText(await page.evaluate(() =>
@@ -123,7 +119,8 @@ test("chat and announcements update open community views across accounts", async
   const unauthorized = await request.get(api + "/live/account");
   expect(unauthorized.status()).toBe(401);
   await enter(page, "viewer", playerTwo);
-  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "Messages", exact: true }).click();
   const composer = page.getByRole("textbox", { name: "Message" });
   await expect(composer).toBeEnabled();
   const message = `Live chat fixture ${Date.now()}`;

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { completeMobileEntry } from "./entry-helpers.js";
+import { enterSignedInMatchday } from "./entry-helpers.js";
 
 const PLAYER = "65a000000000000000000041";
 const API = "http://127.0.0.1:5000/api";
@@ -11,8 +11,7 @@ const authHeaders = (role, id = "unlinked") => ({
 
 async function openProfile(page) {
   await page.goto("/?e2eRole=guest");
-  await completeMobileEntry(page);
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
+  await enterSignedInMatchday(page);
   await page.getByRole("button", { name: /Players$/ }).click();
   await page.locator(".player-profile-row").filter({ hasText: "E2E Live Profile" }).click();
   await expect(page.getByRole("heading", { name: "E2E Live Profile", level: 2, exact: true })).toBeFocused();
@@ -54,8 +53,8 @@ test("approved player information appears live in two open viewer sessions witho
       expect(second.locator(".profile-bio")).toContainText("Approved biography published in real time", { timeout: 12_000 }),
     ]);
     expect(reloads).toBe(navigationsBeforeApproval);
-    await expect(first.locator(".bottom-nav")).toBeVisible();
-    await expect(second.locator(".bottom-nav")).toBeVisible();
+    await expect(first.locator(".mc-nav")).toBeVisible();
+    await expect(second.locator(".mc-nav")).toBeVisible();
   } finally {
     await context1.close();
     await context2.close();

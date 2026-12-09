@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, completeMobileEntry } from "./entry-helpers.js";
+import { enterSignedInMatchday, mainNavigation, openCalendar, openAdmin, clubNavigation } from "./entry-helpers.js";
 
 async function stubPublicApi(page, leaderboard = []) {
   await page.route("**/api/**", async route => {
@@ -24,18 +24,20 @@ async function stubPublicApi(page, leaderboard = []) {
 
 async function enterGuestMatchday(page) {
   await page.goto("/?e2eRole=guest");
-  await completeMobileEntry(page);
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
-  await expect(page.locator(".bottom-nav").getByRole("button", { name: "Leaderboard" })).toBeVisible();
+  await enterSignedInMatchday(page);
+  await expect(page.locator(".mc-nav").getByRole("button", { name: "Rankings" })).toBeVisible();
 }
 
 test("Calendar marks today separately from the selected date and the footer clears the dock", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-  const dock = page.getByRole("navigation", { name: "Matchday tabs" });
-  await dock.getByRole("button", { name: "Calendar" }).click();
+  const dock = page.getByRole("navigation", { name: "Main navigation" });
+  await openCalendar(page);
+  const monthToggle = page.locator(".ballers-matte-month");
+  if (await monthToggle.isVisible()) await monthToggle.click();
   const dates = page.locator(".calendar-grid");
   const today = dates.locator('[aria-current="date"]');
+  await today.click();
   await expect(today).toHaveAttribute("aria-pressed", "true");
   await dates.locator("button:enabled:not([aria-current])").first().click();
   await expect(today).toHaveAttribute("aria-pressed", "false");
@@ -48,15 +50,17 @@ test("Calendar marks today separately from the selected date and the footer clea
   const credit = page.locator(".pr-footer strong");
   await expect(credit).toBeInViewport();
   const creditBox = await credit.boundingBox();
-  expect(creditBox.y + creditBox.height).toBeLessThan((await dock.boundingBox()).y);
+  if (await dock.evaluate(node => getComputedStyle(node).position === "fixed")) {
+    expect(creditBox.y + creditBox.height).toBeLessThan((await dock.boundingBox()).y);
+  }
 });
 
 test("guest can open Matchday and reach the live leaderboard", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-  await page.getByRole("button", { name: "Leaderboard" }).click();
-  await expect(page.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
-  await expect(page.getByText("Performance. Contribution. Results.")).toBeVisible();
+  await page.getByRole("button", { name: "Rankings" }).click();
+  await expect(page.getByRole("heading", { name: "Player rankings" })).toBeVisible();
+  await expect(page.getByText("How GG Rating works")).toBeVisible();
 });
 
 test("leaderboard filters stay visible and keep the old rankings while applying a new filter", async ({ page }) => {
@@ -72,31 +76,33 @@ test("leaderboard filters stay visible and keep the old rankings while applying 
     await route.fulfill({ json: { leaderboard, offensive: [], defensive: [] } });
   });
   await enterGuestMatchday(page);
-  await page.locator(".bottom-nav").getByRole("button", { name: "Leaderboard" }).click();
-  const table = page.getByRole("table", { name: "Player ranking statistics" });
+  await page.locator(".mc-nav").getByRole("button", { name: "Rankings" }).click();
+  const table = test.info().project.name === "chromium-mobile" ? page.getByRole("region", { name: "Player rankings" })
+    : page.getByRole("table", { name: "Player ranking statistics" });
+  await page.getByText("Filters", { exact: true }).click();
   const filters = page.getByRole("group", { name: "Leaderboard filters" });
   try {
-    await table.getByRole("button", { name: "Ranked player 25", exact: true }).evaluate(row => row.scrollIntoView({ block: "center" }));
-    await expect.poll(async () => (await filters.boundingBox()).y).toBeLessThan(24);
-    await expect(filters).toBeInViewport();
+    await expect(table.getByRole("button", { name: /Ranked player 25/ })).toBeVisible();
+    await expect(filters).toBeVisible();
     await filters.getByLabel("Position").selectOption("defenders");
-    await expect(filters.getByRole("status")).toHaveText("Updating rankings…");
-    await expect(table.getByRole("button", { name: "Ranked player 25", exact: true })).toBeInViewport();
+    await expect(page.getByRole("status").filter({ hasText: "Updating rankings…" })).toBeVisible();
+    await expect(table.getByRole("button", { name: /Ranked player 25/ })).toBeVisible();
   } finally { finishFilter(); }
-  await expect(table.getByRole("button", { name: "Defender 25", exact: true })).toBeInViewport();
-  await expect(filters.getByRole("status")).toHaveCount(0);
+  await expect(table.getByRole("button", { name: /Defender 25/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Updating rankings…" })).toHaveCount(0);
 });
 
 test("Starting XI shares players and formations between a compact pitch and the lineup list", async ({ page }) => {
   const players = ["LW", "ST", "RW", "CM", "CM", "CDM", "LB", "CB", "CB", "RB", "GK"].map((position, index) => ({
-    _id: String(index + 1), name: `Squad player ${index + 1}`, position, preferredPositions: [position],
+    _id: (index + 1).toString(16).padStart(24, "0"), name: `Squad player ${index + 1}`, position, preferredPositions: [position],
   }));
   await stubPublicApi(page, players.map((player, index) => ({
     playerId: player._id, name: player.name, position: player.position, ggRating: 6 + index / 10,
   })));
   await page.route("**/api/players", route => route.fulfill({ json: players }));
   await enterGuestMatchday(page);
-  await page.locator(".bottom-nav").getByRole("button", { name: "Players" }).click();
+  await mainNavigation(page).getByRole("button", { name: "Players" }).click();
+  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
   const squad = page.getByRole("region", { name: "Starting XI" });
   const pitch = squad.getByRole("group", { name: "4-3-3 football formation" });
   await expect(pitch.getByRole("button")).toHaveCount(11);
@@ -120,16 +126,17 @@ test("Starting XI shares players and formations between a compact pitch and the 
 
 test("substitutes use pitch cards on a vertical bench or a scrollable mobile row", async ({ page }, info) => {
   const starters = ["LW", "ST", "RW", "CM", "CM", "CDM", "LB", "CB", "CB", "RB", "GK"].map((position, i) => ({
-    _id: "starter-" + i, name: "Starter " + (i + 1), position, preferredPositions: [position],
+    _id: (i + 1).toString(16).padStart(24, "0"), name: "Starter " + (i + 1), position, preferredPositions: [position],
   }));
   const reserves = Array.from({ length: 6 }, (_, i) => ({
-    _id: "reserve-" + i, name: "Reserve " + (i + 1), position: "CM", preferredPositions: [],
+    _id: (i + 100).toString(16).padStart(24, "0"), name: "Reserve " + (i + 1), position: "CM", preferredPositions: [],
   }));
   const players = [...starters, ...reserves];
   await stubPublicApi(page, players.map(player => ({ playerId: player._id, name: player.name, position: player.position, ggRating: 5.5 })));
   await page.route("**/api/players", route => route.fulfill({ json: players }));
   await enterGuestMatchday(page);
-  await page.getByRole("navigation", { name: "Matchday tabs" }).getByRole("button", { name: "Players" }).click();
+  await mainNavigation(page).getByRole("button", { name: "Players" }).click();
+  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
 
   const pitch = page.getByRole("group", { name: "4-3-3 football formation" });
   const bench = page.getByRole("list", { name: "Substitute seats" });
@@ -169,8 +176,8 @@ test("substitutes use pitch cards on a vertical bench or a scrollable mobile row
 test("shared dialog motion restores focus and respects reduced motion", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-  const opener = page.getByRole("button", { name: /Hall of Fame/ });
-  const dialog = page.getByRole("dialog", { name: "Hall of Fame" });
+  const opener = page.getByRole("button", { name: "Account menu" });
+  const dialog = page.getByRole("dialog", { name: "Account", exact: true });
   await opener.click();
   await expect(dialog).toHaveCSS("animation-name", "signature-dialog-in");
   const close = dialog.getByRole("button", { name: "Close dialog" });
@@ -186,27 +193,18 @@ test("shared dialog motion restores focus and respects reduced motion", async ({
   await expect(dialog).toHaveCount(0);
 });
 
-test("mobile asks for fullscreen after loading and keeps the Matchday pages in fullscreen", async ({ page }) => {
+test("mobile opens the five destinations without a fullscreen prompt", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const fullscreen = page.getByRole("button", { name: "Enter Fullscreen", exact: true });
-  await expect(fullscreen).toBeVisible();
-  await expect(page.locator(".gg-startup")).toHaveCount(0);
-  await expect(page.locator(".gg-matchday-intro picture, .gg-matchday-intro video")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Matchday tabs" })).toHaveCount(0);
-  const { width } = page.viewportSize();
-  const box = await fullscreen.boundingBox();
-  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
-
-  await fullscreen.click();
-  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
-  const nav = page.getByRole("navigation", { name: "Matchday tabs" });
-  await nav.getByRole("button", { name: "Leaderboard" }).click();
-  await expect(page.getByRole("heading", { name: "Leaderboard", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  const nav = mainNavigation(page);
+  await expect(nav.getByRole("button")).toHaveText(["Home", "Matches", "Players", "Rankings", "Clubs"]);
+  await expect(page.locator(".gg-startup, .gg-matchday-intro")).toHaveCount(0);
+  await nav.getByRole("button", { name: "Rankings" }).click();
+  await expect(page.getByRole("heading", { name: "Player rankings", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 });
 
-test("mobile opens Matchday after fullscreen while the account request is still pending", async ({ page }) => {
+test("mobile can reach Rankings while the account request is still pending", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let finishAccount;
   const account = new Promise(resolve => { finishAccount = resolve; });
@@ -216,23 +214,16 @@ test("mobile opens Matchday after fullscreen while the account request is still 
     await route.fulfill({ json: { user: { id: "slow-account", name: "Returning player", role: "viewer" } } });
   });
   try {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
-    const fullscreen = page.getByRole("button", { name: "Enter Fullscreen" });
-    await expect(fullscreen).toBeVisible({ timeout: 4000 });
-    await fullscreen.click();
-    const nav = page.getByRole("navigation", { name: "Matchday tabs" });
-    await expect(nav).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Checking account..." })).toBeVisible();
-    await expect(page.locator(".gg-entry-screen")).toHaveCount(0);
-    await nav.getByRole("button", { name: "Leaderboard" }).click();
-    await expect(page.getByRole("heading", { name: "Leaderboard", exact: true })).toBeVisible();
+    await page.goto("/?tab=matches&action=record", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("status").filter({ hasText: "Checking organizer access…" })).toBeVisible();
+    await mainNavigation(page).getByRole("button", { name: "Rankings" }).click();
+    await expect(page.getByRole("heading", { name: "Player rankings", exact: true })).toBeVisible();
   } finally { finishAccount(); }
-  await expect(page.getByText("Returning player", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/tab=leaderboard/);
+  await expect(page).toHaveURL(/tab=rankings/);
 });
 
-test("desktop opens Matchday while permissions are still being verified", async ({ page }, info) => {
-  test.skip(info.project.name !== "chromium-desktop", "Desktop entrance only");
+test("desktop organizer controls appear only after account verification", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-desktop", "Desktop verification.");
   let finishAccount;
   const account = new Promise(resolve => { finishAccount = resolve; });
   await stubPublicApi(page);
@@ -241,12 +232,11 @@ test("desktop opens Matchday while permissions are still being verified", async 
     await route.fulfill({ json: { user: { id: "slow-desktop-account", name: "Returning admin", role: "admin" } } });
   });
   try {
-    await page.goto("/");
+    await page.goto("/?tab=matches");
     await enterSignedInMatchday(page);
-    await expect(page.getByRole("status").filter({ hasText: "Checking account..." })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Request Editor Access" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);
   } finally { finishAccount(); }
-  await expect(page.getByRole("button", { name: "⚙ Admin" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record match", exact: true })).toBeVisible();
 });
 
 test("mobile recovers account and archive data in place while the API wakes", async ({ page }) => {
@@ -269,17 +259,17 @@ test("mobile recovers account and archive data in place while the API wakes", as
   });
   try {
     await page.goto("/");
-    await completeMobileEntry(page);
-    await expect(page.getByRole("status").filter({ hasText: "Checking account..." })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Request Editor Access" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Retry Matchday data" })).toBeVisible();
+    await enterSignedInMatchday(page);
+    await expect(page.getByRole("button", { name: "Request editor access" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry loading matches" })).toBeVisible();
   } finally {
     ready = true;
     wake();
   }
-  await expect(page.getByText("Returning admin", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "⚙ Admin" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recovered fixture adds another chapter to the GG story." })).toBeVisible();
+  await page.getByRole("button", { name: "Retry loading matches" }).click();
+  await expect(page.getByRole("button", { name: "Match details", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("button", { name: "Admin", exact: true })).toBeVisible();
   await expect(page.locator(".gg-entry-screen")).toHaveCount(0);
   expect(attempts).toBeGreaterThan(2);
 });
@@ -297,75 +287,70 @@ test("mobile lets a signed-in account retry a failed verification without leavin
   });
   try {
     await page.goto("/");
-    await completeMobileEntry(page);
-    await expect(page.getByRole("navigation", { name: "Matchday tabs" })).toBeVisible();
+    await enterSignedInMatchday(page);
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
   } finally { finishAccount(); }
-  await expect(page.getByText("Account not synced", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("couldn't verify your Matchday account");
   await expect(page.locator(".gg-entry-screen")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Request Editor Access" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Request editor access" })).toHaveCount(0);
   denied = false;
   await page.getByRole("button", { name: "Retry account sync" }).click();
-  await expect(page.getByText("Returning editor", { exact: true })).toBeVisible();
+  await mainNavigation(page).getByRole("button", { name: "Matches", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Record match", exact: true })).toBeVisible();
 });
 
-test("Dark and Gold use their own favicons and keep the choice on reload", async ({ page }) => {
+test("theme and Gold accent use their own favicons and persist across reload", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Theme", { exact: true }).selectOption("dark");
   const icon = page.locator("link#gg-favicon");
   await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
-  await page.getByRole("button", { name: "Gold", exact: true }).click();
+  const gold = page.getByLabel("Club Gold accent");
+  await gold.check();
   await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
   await page.reload();
   await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
-  await completeMobileEntry(page);
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await expect(gold).toBeChecked();
+  await gold.uncheck();
   await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
 });
 
-test("mobile can continue as a guest when the browser denies fullscreen", async ({ page }) => {
+test("mobile guest browsing works when fullscreen is unavailable", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen blocked"));
   });
-  await page.goto("/?e2eRole=guest");
-  await expect(page.getByRole("button", { name: "Explore as Guest" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Enter Fullscreen", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Fullscreen is unavailable");
-  await page.getByRole("button", { name: "Continue in browser", exact: true }).click();
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
-  await expect(page.getByRole("navigation", { name: "Matchday tabs" })).toBeVisible();
+  await enterGuestMatchday(page);
+  await expect(page.getByRole("heading", { name: "Matchday", exact: true })).toBeVisible();
+  await mainNavigation(page).getByRole("button", { name: "Matches", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
 });
 
-test("desktop welcome is blank apart from its bottom-left prompt and accepts Enter or a click anywhere", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === "chromium-mobile", "Desktop entry runs with a desktop pointer.");
+test("desktop Home is reachable on load and supports keyboard navigation", async ({ page }, info) => {
+  test.skip(info.project.name === "chromium-mobile", "Desktop keyboard navigation.");
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("/");
-  const prompt = page.getByRole("button", { name: "PRESS TO CONTINUE", exact: true });
-  await expect(prompt).toBeVisible();
-  await expect(page.locator(".gg-matchday-intro")).toHaveCSS("background-color", "rgb(3, 3, 3)");
-  await expect(page.locator(".gg-matchday-intro picture, .gg-matchday-intro video")).toHaveCount(0);
-  const label = await prompt.locator("span").boundingBox();
-  expect(label.x).toBeLessThan(65);
-  expect(768 - label.y - label.height).toBeLessThan(56);
+  await enterGuestMatchday(page);
+  const nav = mainNavigation(page);
+  await expect(nav).toBeVisible();
+  await expect(page.locator(".gg-matchday-intro")).toHaveCount(0);
+  const matches = nav.getByRole("button", { name: "Matches", exact: true });
+  await matches.focus();
   await page.keyboard.press("Enter");
-  const nav = page.getByRole("navigation", { name: "Matchday tabs" });
-  await expect(nav).toBeVisible();
-
+  await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
   await page.reload();
-  await expect(prompt).toBeVisible();
-  await page.mouse.click(1050, 230);
-  await expect(nav).toBeVisible();
+  await expect(matches).toHaveAttribute("aria-current", "page");
 });
 
 test("first visits to all five Matchday tabs keep the shell visible and never show a full-screen loader", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
 
-  const navigation = page.locator(".bottom-nav");
-  const shell = page.locator("main.app");
-  const topbar = page.locator(".topbar");
-  for (const label of ["Record", "Leaderboard", "Calendar", "Players", "Home"]) {
+  const navigation = page.locator(".mc-nav");
+  const shell = page.locator("main");
+  const topbar = page.locator(".mc-header");
+  for (const label of ["Matches", "Rankings", "Clubs", "Players", "Home"]) {
     await navigation.getByRole("button", { name: new RegExp(label + "$") }).click();
     await expect(shell).toBeVisible();
     await expect(topbar).toBeVisible();
@@ -378,24 +363,21 @@ test("first visits to all five Matchday tabs keep the shell visible and never sh
 test("mobile viewport keeps primary navigation usable across key tabs", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await stubPublicApi(page, ["Striker", "Midfielder", "Goalkeeper"].map((name, index) => ({
-    playerId: String(index + 1), name, position: "ST", ggRating: 7.25 - index / 10,
+    playerId: String(index + 1), rank: index + 1, name, position: "ST", ggRating: 7.25 - index / 10,
   })));
   await enterGuestMatchday(page);
-  const navigation = page.locator(".bottom-nav");
+  const navigation = page.locator(".mc-nav");
   await expect(navigation).toBeVisible();
-  const stats = page.locator(".home-page > .home-stat-grid > .home-stat-card");
-  await expect(stats).toHaveCount(4);
-  const tops = await stats.evaluateAll(cards => cards.map(card => card.getBoundingClientRect().top));
-  expect(new Set(tops).size).toBe(1);
-  await navigation.getByRole("button", { name: "Leaderboard" }).click();
-  await expect(page.locator(".gg-podium .gg-place")).toHaveCount(3);
-  await expect.poll(() => page.locator(".gg-podium").evaluate(podium =>
-    [...podium.children].every(card => card.getBoundingClientRect().right <= podium.getBoundingClientRect().right + 1)
-  )).toBeTruthy();
+  await expect(navigation.getByRole("button")).toHaveCount(5);
+  await page.getByText("Matchday totals", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Matchday overview" }).getByRole("button")).toHaveCount(4);
+  await navigation.getByRole("button", { name: "Rankings" }).click();
+  await expect(page.getByRole("region", { name: "Player rankings" }).getByRole("listitem")).toHaveCount(3);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await navigation.getByRole("button", { name: /Players/ }).click();
   await expect(navigation.getByRole("button", { name: /Players/ })).toBeVisible();
-  await navigation.getByRole("button", { name: /Calendar/ }).click();
-  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await openCalendar(page);
+  await expect(page.locator(".mc-nav")).toBeVisible();
 });
 
 
@@ -403,9 +385,11 @@ test("editor can authenticate and record a match through the real browser and AP
   await page.goto("/?e2eRole=editor&e2ePlayerId=65a000000000000000000001");
   await enterSignedInMatchday(page);
 
-  await page.getByRole("button", { name: /Record/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Record a Match" })).toBeVisible();
+  await mainNavigation(page).getByRole("button", { name: "Matches", exact: true }).click();
+  await page.getByRole("button", { name: "Record match", exact: true }).click();
   await page.getByLabel("Match name").fill("E2E Browser Regression Match");
+  const mobile = test.info().project.name === "chromium-mobile";
+  if (mobile) await page.getByRole("button", { name: "Continue to players" }).click();
   await page.getByRole("button", { name: "E2E Player One Side 1" }).click();
   const rosterSearch = page.getByRole("searchbox", { name: "Find a player in the match roster" });
   await rosterSearch.fill("player two");
@@ -415,6 +399,7 @@ test("editor can authenticate and record a match through the real browser and AP
   await page.getByRole("button", { name: "E2E Player Two Side 2" }).click();
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(page.getByRole("button", { name: "E2E Player One Side 1" })).toHaveAttribute("aria-pressed", "true");
+  if (mobile) await page.getByRole("button", { name: "Review match" }).click();
   await page.getByRole("button", { name: "Save Match" }).click();
 
   await expect(page.getByText("Match recorded.")).toBeVisible();
@@ -442,7 +427,7 @@ test("My Club keeps stats and history available when wallet loading fails, then 
   await enterSignedInMatchday(page);
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
   await expect(page.locator(".clubs-app")).toBeVisible();
-  const nav = page.getByRole("navigation", { name: "Clubs navigation" });
+  const nav = clubNavigation(page);
   await nav.getByRole("button", { name: "My Club" }).click();
 
   await expect(page.getByRole("button", { name: "My Player & Wallet" })).toBeVisible();
@@ -489,7 +474,7 @@ test("Clubs opens on first click without replacing the page with a loading scree
 
   await page.getByRole("button", { name: /Matchday/i }).first().click();
   await expect(page.locator("main.app")).toBeVisible();
-  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await expect(page.locator(".mc-nav")).toBeVisible();
   await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
   const transition = await page.evaluate(() => {
     window.__clubsEntryObserver.disconnect();
@@ -510,7 +495,7 @@ test("Clubs opens on first click without replacing the page with a loading scree
 test("admin control center keeps distinct workspaces and returns to Matchday", async ({ page }) => {
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: /Admin/ }).first().click();
+  await openAdmin(page);
 
   const admin = page.getByRole("region", { name: "GG Matchday admin control center" });
   await expect(admin).toBeVisible();
@@ -536,7 +521,7 @@ test("admin control center keeps distinct workspaces and returns to Matchday", a
   await expect(topBack).toBeVisible();
   await topBack.click();
   await expect(page.locator(".account-bar").getByRole("button", { name: /Admin/ })).toBeVisible();
-  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await expect(page.locator(".mc-nav")).toBeVisible();
   await expect(page.locator(".topbar")).toBeVisible();
 });
 
@@ -544,7 +529,7 @@ test("desktop Admin layout aligns with Matchday and the sidebar stays put while 
   test.skip(test.info().project.name === "chromium-mobile", "Desktop two-pane layout is replaced with a mobile drawer.");
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: /Admin/ }).first().click();
+  await openAdmin(page);
   const sidebar = page.locator(".admin-sidebar");
   const content = page.locator(".admin-main-content");
   await expect(sidebar).toBeVisible();
@@ -577,7 +562,7 @@ test("mobile admin navigation opens as a drawer and can return to Matchday", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: /Admin/ }).first().click();
+  await openAdmin(page);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   const open = page.getByRole("button", { name: "Open admin sections" });
   await open.click();
@@ -587,7 +572,7 @@ test("mobile admin navigation opens as a drawer and can return to Matchday", asy
   await expect(page.getByRole("heading", { name: "Active editors", exact: true }).first()).toBeVisible();
   await expect(open).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Matchday", exact: true }).first().click();
-  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await expect(page.locator(".mc-nav")).toBeVisible();
 });
 
 test("Clubs keeps guest destinations reachable in the mobile dock and supports swipe navigation", async ({ page }) => {
@@ -601,7 +586,7 @@ test("Clubs keeps guest destinations reachable in the mobile dock and supports s
   await expect(page.getByRole("heading", { name: "Club Hub" })).toBeVisible();
 
   // Verify natural vertical scrolling while the longer Hub overview is active.
-  const nav = page.getByRole("navigation", { name: "Clubs navigation" });
+  const nav = clubNavigation(page);
   await expect(page.locator("#gg-background-video")).toHaveJSProperty("autoplay", false);
   const footer = clubsApp.locator(".clubs-footer");
   const distanceToDock = () => footer.evaluate((element) =>
@@ -662,8 +647,8 @@ test("Clubs keeps guest destinations reachable in the mobile dock and supports s
   await expect(playersSection.getByRole("searchbox", { name: "Find a player" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Player History" })).toHaveCount(0);
   await page.reload();
-  await completeMobileEntry(page);
-  await expect(page.getByRole("navigation", { name: "Clubs navigation" })
+  await enterSignedInMatchday(page);
+  await expect(clubNavigation(page)
     .getByRole("button", { name: "Players", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
@@ -683,7 +668,6 @@ test("desktop companion uses Matchday tabs, Clubs edges and themed rails", async
   test.skip(info.project.name !== "chromium-desktop");
   await stubPublicApi(page);
   await page.goto("/?e2eRole=guest&companion=preview");
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
   const companion = page.getByRole("button", { name: "GG Companion preview" });
   const rail = page.locator(".gg-companion-rail--left");
   await expect(rail).toBeVisible();
@@ -691,7 +675,7 @@ test("desktop companion uses Matchday tabs, Clubs edges and themed rails", async
   const darkColor = await rail.evaluate(element => getComputedStyle(element).backgroundImage);
   await page.getByRole("button", { name: "Gold", exact: true }).click();
   await expect(rail).not.toHaveCSS("background-image", darkColor);
-  const nav = page.getByRole("navigation", { name: "Matchday tabs" });
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
   for (const tab of ["Home", "Record", "Leaderboard", "Calendar", "Players"]) {
     const button = nav.getByRole("button", { name: tab });
     await button.click();
@@ -723,8 +707,7 @@ test("mobile companion rebounds at the screen edge without visible rails", async
   await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page);
   await page.goto("/?e2eRole=guest&companion=preview");
-  await completeMobileEntry(page);
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
+  await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion preview" });
   await expect(page.locator(".gg-companion-rail--left")).toBeHidden();
   await expect(page.locator(".gg-companion-rail--right")).toBeHidden();
@@ -782,7 +765,7 @@ test("mobile dock highlights follow the finger and navigate only on release", as
     expect(await dock.evaluate(element => element.dragReleaseTransitions)).toEqual([]);
   }
 
-  await dragBetween(page.locator(".bottom-nav"), /Home$/, /Players$/);
+  await dragBetween(page.locator(".mc-nav"), /Home$/, /Players$/);
   await expect(page).toHaveURL(/tab=players/);
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
   await expect(page.locator(".clubs-app")).toBeVisible();
@@ -800,7 +783,7 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   ]);
   const pager = page.locator("#matchday-pager");
   const nextPane = pager.locator('[data-pane="next"]');
-  const navigation = page.getByRole("navigation", { name: "Matchday tabs" });
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
   const background = page.locator("#gg-background-video");
   await expect(nextPane).toBeHidden();
   await expect(nextPane).toHaveCSS("display", "flow-root");
@@ -813,22 +796,22 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await touch("touchMove", 250, 476);
   await touch("touchMove", 135, 482);
   await expect(pager).toHaveAttribute("data-swiping", "next");
-  await expect(nextPane.getByRole("heading", { name: "Recent Matches", includeHidden: true })).toBeVisible();
+  await expect(nextPane.getByRole("heading", { name: "Results", includeHidden: true })).toBeVisible();
   await expect(navigation).toBeInViewport();
   await expect(navigation).toHaveCSS("bottom", "0px");
   await expect(background).toHaveJSProperty("paused", true);
   await expect(background).toHaveJSProperty("autoplay", false);
   await touch("touchEnd");
-  await expect(pager.locator('[data-pane="current"]').getByRole("heading", { name: "Recent Matches" })).toBeVisible();
-  await expect(navigation.getByRole("button", { name: /Record$/ })).toHaveAttribute("aria-current", "page");
+  await expect(pager.locator('[data-pane="current"]').getByRole("heading", { name: "Results" })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(background).toHaveJSProperty("autoplay", true);
   await expect.poll(() => pager.evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(-2);
-  await expect(page).toHaveURL(/tab=record/);
+  await expect(page).toHaveURL(/tab=matches/);
   await page.goBack();
   await expect(navigation.getByRole("button", { name: /Home$/ })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(homeScroll);
   await page.goForward();
-  await expect(navigation.getByRole("button", { name: /Record$/ })).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
   await touch("touchStart", 60, 465);
   await touch("touchMove", 130, 465);
   await touch("touchMove", 250, 466);
@@ -840,18 +823,16 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await expect(homePane).not.toHaveAttribute("data-signature-page-enter", "");
   expect(Math.abs((await homePane.boundingBox()).y - previewTop)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => window.scrollY)).toBe(homeScroll);
-  await navigation.getByRole("button", { name: /Record$/ }).click();
+  await navigation.getByRole("button", { name: "Matches", exact: true }).click();
   await page.reload();
-  await completeMobileEntry(page);
-  await page.getByRole("button", { name: "Explore as Guest" }).click();
-  await expect(navigation.getByRole("button", { name: /Record$/ })).toHaveAttribute("aria-current", "page");
+  await enterSignedInMatchday(page);
+  await expect(navigation.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 test("a short swipe can start on a leaderboard player or a calendar button without activating it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page, [{ playerId: "first", name: "Swipe Test Player", position: "ST", ggRating: 7.29 }]);
   await enterGuestMatchday(page);
-  const nav = page.locator(".bottom-nav");
   const touch = await nativeTouch(page);
   const header = await page.locator(".topbar h1").boundingBox();
   const headerY = Math.round(header.y + header.height / 2);
@@ -887,7 +868,7 @@ test("a short swipe can start on a leaderboard player or a calendar button witho
   await touch("touchMove", dayX - 72, dayY + 13);
   await touch("touchEnd");
   await expect(page.locator("#matchday-pager > [data-pane=current]")).toHaveAttribute("data-tab", "players");
-  await nav.getByRole("button", { name: "Calendar" }).click();
+  await openCalendar(page);
   await expect(day).not.toHaveClass(/selected-day/);
   await day.click();
   await expect(day).toHaveClass(/selected-day/);
@@ -940,7 +921,7 @@ test("mobile Dark and Gold palettes stay aligned across Matchday and Clubs trans
     clubsApp.evaluate(element => getComputedStyle(element).getPropertyValue("--clubs-bg").trim())
   ).toBe("#0b111b");
 
-  const darkClubHub = page.getByRole("navigation", { name: "Clubs navigation" })
+  const darkClubHub = clubNavigation(page)
     .getByRole("button", { name: "Club Hub", exact: true });
   await expect(darkClubHub).toHaveCSS("background-image", "none");
   await expect(darkClubHub).toHaveCSS("background-color", "rgb(60, 51, 76)");
@@ -966,7 +947,7 @@ test("mobile Dark and Gold palettes stay aligned across Matchday and Clubs trans
     clubsApp.evaluate(element => getComputedStyle(element).getPropertyValue("--clubs-bg").trim())
   ).toBe("#0e0b09");
 
-  const goldClubHub = page.getByRole("navigation", { name: "Clubs navigation" })
+  const goldClubHub = clubNavigation(page)
     .getByRole("button", { name: "Club Hub", exact: true });
   await expect(goldClubHub).toHaveCSS("background-image", "none");
   await expect(goldClubHub).toHaveCSS("background-color", "rgb(181, 138, 77)");

@@ -1,0 +1,132 @@
+@media (max-width: 767px) {
+  .mc-shell .mc-home {
+    --home-score-bg: #0e151a;
+    --home-score-dot: #405261;
+    --home-score-ink: #f1fbff;
+    --home-cyan: #9ce7f7;
+    --home-pink: #f2a2bc;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .mc-home-heading p {
+    margin: 0 0 4px;
+    color: var(--mc-muted);
+    font-size: .69rem;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+
+  .mc-home-heading h1 {
+    margin: 0;
+    letter-spacing: -.05em;
+    font-size: clamp(2rem, 5vw, 3.3rem);
+  }
+
+  .mc-brand .mc-home-crest {
+    place-items: center;
+    flex: none;
+    width: 33px;
+    height: 33px;
+    color: var(--mc-action);
+    border: 2px solid currentColor;
+    border-radius: 6px 6px 11px 11px;
+    font: 800 .76rem/1 var(--mc-mono);
+  }
+  .mc-brand:has(.mc-home-crest) strong { font-size: 1.18rem; }
+
+  .mc-home-hero { display: grid; }
+  .mc-home-pitch { display: block; width: 100%; height: auto; }
+
+  .mc-home-result,
+  .mc-home-row {
+    min-width: 0;
+    border: 1px solid var(--mc-line);
+    border-radius: 13px;
+    background: var(--mc-surface);
+    color: var(--mc-ink);
+  }
+
+  .mc-home-result {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    padding: 12px;
+    gap: 7px;
+    text-align: center;
+  }
+
+  .mc-home-score-meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px 9px; }
+  .mc-home-score-meta time { color: var(--mc-muted); font-size: .74rem; font-weight: 600; }
+  .mc-home-status {
+    background: var(--mc-raised);
+    border-radius: 5px;
+    padding: 2px 7px;
+    font: 800 .69rem/1.45 Inter, system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+  }
+
+  .mc-home .mc-score--pixel {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    gap: clamp(4px, 2vw, 10px);
+    margin: 0;
+    padding: 6px;
+    background: radial-gradient(circle, var(--home-score-dot) .75px, transparent 1.1px) center / 4px 4px, var(--home-score-bg);
+    border-radius: 6px;
+    color: var(--home-score-ink);
+  }
+
+  .mc-home .mc-score--pixel > div > strong {
+    color: var(--home-cyan);
+    text-transform: uppercase;
+    font-size: clamp(.72rem, 3.5vw, 1.03rem);
+    font-weight: 800;
+  }
+  .mc-home .mc-score--pixel > div:last-child > strong { color: var(--home-pink); }
+  .mc-home .mc-score--pixel > b { max-width: clamp(88px, 35vw, 150px); background: none; padding: 0; border: 0; }
+  .mc-pixel-score svg { display: block; max-width: 100%; height: clamp(32px, 9vw, 52px); overflow: visible; }
+  .mc-home-no-result p { margin: 4px 0; }
+  .mc-home .mc-home-match-link { font-size: .875rem; border-color: var(--mc-muted); background: transparent; }
+
+  .mc-home-next { display: grid; gap: 10px; }
+  .mc-home-kickoff { display: grid; gap: 5px; }
+  .mc-shell .mc-home-kickoff h2 { color: var(--mc-muted); font: 800 .74rem/1.3 Inter, system-ui, sans-serif; letter-spacing: .1em; }
+  .mc-home-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+    padding: 9px 11px;
+    text-align: left;
+  }
+  .mc-home-row > svg { color: var(--mc-muted); }
+  .mc-home-row strong, .mc-home-row small { display: block; overflow-wrap: anywhere; }
+  .mc-home-row strong { font-size: .91rem; line-height: 1.3; }
+  .mc-home-row small { margin-top: 2px; color: var(--mc-muted); font-size: .79rem; line-height: 1.35; }
+  .mc-home-row .mc-action { font-size: .87rem; }
+  .mc-home-link:hover { background: var(--mc-raised); border-color: var(--mc-muted); }
+  .mc-home-chevron { color: var(--mc-muted); font-size: 1.3rem; line-height: 1; }
+  .mc-home-vote-status { margin: 0; color: var(--mc-status-ink); font-size: .85rem; }
+
+  html[data-theme="dark"]:has(.mc-home[data-home-current]) {
+    --mc-bg: #11171c;
+    --mc-surface: #192128;
+    --mc-raised: #29343e;
+    --mc-line: #36434f;
+    --mc-muted: #afbdc9;
+    --mc-action: #89edc7;
+    --mc-action-ink: #10251e;
+    --mc-status-ink: #89edc7;
+    background: var(--mc-bg);
+  }
+
+  html[data-theme] .mc-shell .app.app--matchday:has(.mc-home[data-home-current]) { padding-top: 13px; }
+  .mc-shell .mc-home { row-gap: 10px; }
+  .mc-shell #matchday-pager:has(.mc-home[data-home-current]):not([data-swiping]) { overflow-clip-margin: var(--mc-gutter); }
+  .mc-home-hero:has(.mc-home-pitch) { grid-template-columns: minmax(0, 1fr); }
+  .mc-home-pitch { width: calc(100% + var(--mc-gutter) * 2); max-width: none; margin-inline: calc(-1 * var(--mc-gutter)); }
+}

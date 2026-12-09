@@ -44,8 +44,8 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await page.goto("/?e2eRole=editor&tab=home");
   const dock = page.getByRole("navigation", { name: "Main navigation" });
   await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Players", "Rankings", "Clubs"]);
-  await expect(page.getByRole("button", { name: "View match", exact: true })).toBeInViewport();
-  await page.getByRole("button", { name: "View match", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Match details", exact: true })).toBeInViewport();
+  await page.getByRole("button", { name: "Match details", exact: true }).click();
   await expect(page.getByRole("region", { name: "Final score" })).toBeVisible();
   await page.getByRole("button", { name: "Stats", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Player performances" })).toBeVisible();
@@ -67,6 +67,9 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   const preview = page.getByRole("dialog", { name: "Fixture preview" });
   await expect(preview.getByText("Draw", { exact: true })).toBeVisible();
   await expect(preview.locator('img[src="/ballers-mark.png"]')).toBeVisible();
+  await preview.getByRole("button", { name: "Close dialog" }).click();
+  await expect(quickDates.getByRole("button", { name: new RegExp(" " + fixtureDay.getUTCDate() + "$") })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Upcoming fixture Test Home Test Away/ }).click();
   await preview.getByRole("button", { name: "Open fixed odds" }).click();
   await expect(page.getByLabel("Booked fixture")).toHaveValue(fixtureId);
   await expect(dock.getByRole("button", { name: "Clubs", exact: true })).toHaveAttribute("aria-current", "page");
@@ -75,18 +78,20 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   const playerViews = page.getByRole("group", { name: "Players views" });
   await playerViews.getByRole("button", { name: "Starting XI" }).click();
   await expect(page.getByRole("region", { name: "Starting XI" })).toBeVisible();
-  await playerViews.getByRole("button", { name: "Directory" }).click();
+  await playerViews.getByRole("button", { name: "Roster" }).click();
   await page.getByRole("searchbox", { name: "Search players" }).fill("E2E Player One");
   await page.locator(".player-profile-row").filter({ hasText: "E2E Player One" }).click();
   await expect(page.getByRole("heading", { name: "E2E Player One", level: 2, exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Career", exact: true }).click();
+  await page.getByRole("button", { name: "Stats & history", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recent match activity" })).toBeVisible();
+  await page.getByRole("button", { name: /Back to Players/ }).click();
+  await expect(page.getByRole("searchbox", { name: "Search players" })).toHaveValue("E2E Player One");
 
   await dock.getByRole("button", { name: "Rankings", exact: true }).click();
-  const categories = page.getByRole("group", { name: "Ranking categories" });
-  for (const [label, heading] of [["Attack", "Best Offensive"], ["Defense", "Best Defensive"], ["Overall", "Rankings"]]) {
+  const categories = page.getByRole("group", { name: "Rankings views" });
+  for (const [label, heading] of [["Attack", "Attack rankings"], ["Defense", "Defense rankings"], ["Overall", "Player rankings"]]) {
     await categories.getByRole("button", { name: label, exact: true }).click();
-    await expect(page.getByRole("heading", { name: heading, level: 3, exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: heading, level: 2, exact: true })).toBeVisible();
   }
   await page.getByRole("group", { name: "Rankings views" }).getByRole("button", { name: "Awards" }).click();
   const honours = page.locator(".ballers-squad-awards");

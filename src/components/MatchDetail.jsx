@@ -8,6 +8,7 @@ import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
 import ShareMatch from "../features/matches/ShareMatch";
 import { Scoreboard } from "../features/matches/Scoreboard";
+import MatchBallot from "../features/matches/MatchBallot";
 
 function MatchLineups({ match, onPlayer }) {
   return <section className="ballers-match-lineups" aria-label="Recorded lineups">
@@ -28,7 +29,7 @@ function MatchLineups({ match, onPlayer }) {
   </section>;
 }
 
-function MatchRecap({ match }) {
+function MatchRecap({ match, heading, story }) {
   const sideByPlayer = new Map(match.participants.map(item => [String(item.player?._id || item.player), item.team]));
   const assists = { A: 0, B: 0 };
   for (const event of match.events) {
@@ -36,7 +37,8 @@ function MatchRecap({ match }) {
     if (event.type === "assist" && side) assists[side] += 1;
   }
   return <section className="card ballers-match-recap" aria-label="Match recap">
-    <h3>Match recap</h3>
+    <h3 tabIndex={-1} ref={heading}>Match recap</h3>
+    {story && <div className="mc-match-story"><h4>{story.headline}</h4><p>{story.summary}</p></div>}
     {[["Goals", match.teamA.score, match.teamB.score], ["Assists", assists.A, assists.B]].map(([label, home, away]) => {
       const scale = Math.max(8, home, away);
       return <div className="ballers-recap-row" key={label}>
@@ -62,14 +64,18 @@ export default function MatchDetail({
   shareEnabled,
   onSignIn,
   mobile,
+  detail,
+  onDetailChange,
+  story,
 }) {
   const brand = useWorkspaceBrand();
+  const [chosen, setChosen] = useState("");
   const heading = useRef(null);
+  const recapHeading = useRef(null);
   useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
-  const [section, setSection] = useState("Overview");
+  const section = detail === "stats" ? "Stats" : detail === "lineups" ? "Lineups" : "Overview";
   const [revision, setRevision] = useState(0);
   const matchRevision = useLiveRevision("matchday");
-  const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [moment, setMoment] = useState(null);
@@ -77,6 +83,14 @@ export default function MatchDetail({
   const { data, error, loading } = useResource(`/matches/${matchId}`, `${revision}:${matchRevision}:${isSignedIn}`);
   const match = data?.match;
   const voting = data?.voting;
+  useLayoutEffect(() => {
+    if (!mobile || detail !== "recap" || !match?._id) return;
+    const frame = requestAnimationFrame(() => {
+      recapHeading.current?.focus({ preventScroll: true });
+      recapHeading.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [detail, match?._id, mobile]);
 
   const pid = player => String(player?._id || player);
   const total = (player, type) => match.events.filter(event => pid(event.player) === pid(player) && event.type === type).length;
@@ -97,7 +111,7 @@ export default function MatchDetail({
       const result = await api(path, { method: "POST", body });
       setMessage(result.message || "Voting finalized.");
       setRevision(value => value + 1);
-      onUpdated?.();
+      onUpdated?.(matchId, { message: result.message, voted: path.endsWith("/votes") });
     } catch (requestError) {
       setMessage(requestError.message);
     } finally {
@@ -140,12 +154,17 @@ export default function MatchDetail({
 
           {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
             {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
-              onClick={() => setSection(view)}>{view}</button>)}
+              onClick={() => onDetailChange(view === "Overview" ? null : view.toLowerCase())}>{view}</button>)}
           </div>}
-          {mobile && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
-          {mobile && section === "Overview" && <MatchRecap match={match} />}
+          {(mobile && section === "Overview") && <MatchRecap match={match} heading={recapHeading} story={story} />}
+          {(mobile && section === "Lineups") && <MatchLineups match={match} onPlayer={onPlayer} />}
 
-          <section className="card" hidden={mobile && section !== "Overview"}>
+          {voting && (mobile ? <section className="card" hidden={section !== "Overview"}>
+            <h3>Player of the Match</h3>
+            <MatchBallot matchId={matchId} voting={voting} isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={onSignIn}
+              onUpdated={result => onUpdated?.(matchId, result)} />
+          </section> :
+          <section className="card">
             <p className="eyebrow">MATCH RECOGNITION</p>
             <h3>Player of the Match</h3>
             <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
@@ -171,7 +190,7 @@ export default function MatchDetail({
                 ? <p className="gg-success">Your vote is recorded and cannot be changed.</p>
                 : isSignedIn && <button className="save-button" disabled={!chosen || busy} onClick={() => action(`/matches/${matchId}/votes`, { playerId: chosen })}>{busy ? "Saving…" : "Confirm final vote"}</button>}
             {isAdmin && !voting.closed && <button className="secondary-button" disabled={busy || !voting.total} onClick={() => window.confirm("Close voting permanently and award Player of the Match?") && action(`/matches/${matchId}/finalize-vote`)}>Close voting & finalize winner</button>}
-          </section>
+          </section>)}
 
           <section className="card" hidden={mobile && section !== "Stats"}>
             <div className="section-heading">

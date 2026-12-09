@@ -113,7 +113,7 @@ function FixtureLineupForm({ fixture, club, players }) {
 
 export default function ClubFixtures({
   clubs, fixtures, currentClub, captainClubs, playerId, players, requests, notice, busyId, loading, submitting,
-  onRequest, onRespond, onCancel, onBetting, onRecordFixture, mobile, onPrediction,
+  onRequest, onRespond, onCancel, onBetting, onRecordFixture, mobile, onPrediction, view: bookingView, onViewChange, onOpenFixture, onOpenMatch,
 }) {
   const [view, setView] = useState(currentClub ? "mine" : "upcoming");
   const [previewId, setPreviewId] = useState(null);
@@ -124,7 +124,8 @@ export default function ClubFixtures({
     captainIds.has(String(request.clubBId)) || captainIds.has(String(request.requestedByClubId)),
   );
   const currentClubId = String(currentClub?._id || "");
-  const activeView = view === "mine" && !currentClub ? "upcoming" : view;
+  const selectedView = onViewChange ? bookingView || (currentClub ? "mine" : "upcoming") : view;
+  const activeView = selectedView === "mine" && !currentClub ? "upcoming" : selectedView;
   const clubRevision = useLiveRevision("clubs");
   const recordable = useResource(onRecordFixture ? "/clubs/matches/recordable" : null, clubRevision).data;
   const today = clubDateKey();
@@ -187,7 +188,7 @@ export default function ClubFixtures({
       <div className="clubs-view-filters" aria-label="Filter fixtures">
         {[[currentClub ? "My fixtures" : null, "mine"], ["All fixtures", "upcoming"], ["Results", "results"]]
           .filter(([label]) => label).map(([label, key]) => (
-            <button key={key} type="button" aria-pressed={activeView === key} onClick={() => setView(key)}>{label}</button>
+            <button key={key} type="button" aria-pressed={activeView === key} onClick={() => (onViewChange || setView)(key)}>{label}</button>
           ))}
       </div>
       <div className="clubs-fixture-grid">
@@ -198,8 +199,10 @@ export default function ClubFixtures({
           <article className="clubs-workspace-card clubs-fixture-card" key={match._id}>
             <p className="clubs-fixture-meta"><span>{match.status === "completed" ? "Final" : "Confirmed"}</span><time>{fixtureDateLabel(match)}</time></p>
             <FixtureTeams fixture={match} clubs={clubs} />
-            {mobile && match.status === "accepted" && <button className="clubs-secondary-button" type="button"
-              onClick={() => setPreviewId(String(match._id))}>View fixture</button>}
+            {(mobile || onOpenFixture) && match.status === "accepted" && <button className="clubs-secondary-button" type="button"
+              onClick={() => onOpenFixture ? onOpenFixture(match._id) : setPreviewId(String(match._id))}>View fixture</button>}
+            {onOpenMatch && match.status === "completed" && match.mainMatchId && <button className="clubs-secondary-button" type="button"
+              onClick={() => onOpenMatch(match.mainMatchId)}>Match details</button>}
             {canSetLineup && <button type="button" className="clubs-secondary-button"
               aria-expanded={lineupId === match._id}
               onClick={() => setLineupId(lineupId === match._id ? "" : match._id)}>Set fixture lineup</button>}

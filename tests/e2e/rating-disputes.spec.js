@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, openAdmin } from "./entry-helpers.js";
 
 async function enterMatchday(page, role, playerId) {
   const query = playerId ? `?e2eRole=${role}&e2ePlayerId=${playerId}` : `?e2eRole=${role}&e2ePlayerId=unlinked`;
@@ -9,11 +9,12 @@ async function enterMatchday(page, role, playerId) {
 
 test("player can inspect canonical rating breakdown and submit a non-mutating dispute", async ({ page }) => {
   await enterMatchday(page, "editor", "65a000000000000000000001");
-  await page.getByRole("button", { name: "Calendar" }).first().click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Matches" }).click();
 
   const matchCard = page.locator('[data-pane="current"] .gg-match-open').filter({ hasText: "E2E Rating Explanation Match" });
   await expect(matchCard).toBeVisible();
   await matchCard.click();
+  if (test.info().project.name === "chromium-mobile") await page.getByRole("button", { name: "Stats", exact: true }).click();
 
   // Mobile presents player cards; the desktop performance table is intentionally hidden.
   const playerRow = test.info().project.name === "chromium-mobile"
@@ -39,7 +40,7 @@ test("player can inspect canonical rating breakdown and submit a non-mutating di
 
 test("admin can record a reasoned dispute decision without touching the match record", async ({ page }) => {
   await enterMatchday(page, "admin");
-  await page.getByRole("button", { name: /Admin/ }).first().click();
+  await openAdmin(page);
 
   const adminNav = page.getByRole("navigation", { name: "Administration sections" });
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();

@@ -146,7 +146,7 @@ test("Clubs command center explains both captain-details and admin-review waitin
   assert.match(routes, /The other elected captain must approve the same details/);
 });
 
-test("Club Hub keeps formation and fixtures visible and reserves the player wallet for My Player", () => {
+test("Mobile My Club owns formation and the desktop Hub retains its workflow", () => {
   const component = fs.readFileSync("src/features/clubs/ClubsMode.jsx", "utf8");
   const styles = fs.readFileSync("src/features/clubs/clubs-mode.css", "utf8");
   const desk = fs.readFileSync("src/features/clubs/ClubsPlayerDesk.jsx", "utf8");
@@ -174,9 +174,10 @@ test("Club Hub keeps formation and fixtures visible and reserves the player wall
   assert.doesNotMatch(component, /clubs-hub-starter-budget/);
 
   const hubStart = component.indexOf('{pane === "overview" ? (');
-  const formation = component.indexOf('id="clubs-formation-pipeline"', hubStart);
-  const stats = component.indexOf('className="clubs-hub-stat-grid"', hubStart);
-  assert.ok(hubStart >= 0 && formation > hubStart && stats > formation, "Formation progress should appear before overview cards");
+  const hubEnd = component.indexOf(') : pane === "matches"', hubStart);
+  assert.match(component.slice(hubStart, hubEnd), /clubs-hub-stat-grid/);
+  assert.match(component.slice(hubStart, hubEnd), /!touchline && <>{clubNextAction}{clubFormation}/);
+  assert.match(component, /pane === "myClub"[\s\S]*?touchline && <>{clubNextAction}{clubFormation}/);
 
   assert.match(styles, /\.clubs-hub-stat-grid\s*\{/);
   assert.match(styles, /\.clubs-hub-next-step\s*\{/);
@@ -297,7 +298,7 @@ test("squad OVR cards open the combined analytics view and Club history stays fi
   assert.match(analyticsStyles, /@media\(max-width: 620px\)/);
 });
 
-test("Club Hub shows actionable guidance and formation stages explain their next step", () => {
+test("My Club shows actionable guidance and formation stages explain their next step", () => {
   const component = fs.readFileSync("src/features/clubs/ClubsMode.jsx", "utf8");
   const styles = fs.readFileSync("src/features/clubs/clubs-mode.css", "utf8");
 
@@ -308,11 +309,11 @@ test("Club Hub shows actionable guidance and formation stages explain their next
   ]) {
     assert.match(component, new RegExp('status === "' + status + '"'));
   }
-  const liveStatus = component.indexOf('className="clubs-screen-reader-status"');
+  const management = component.indexOf("const clubNextAction");
   const nextAction = component.indexOf('data-next-action={commandCenter.nextAction.type}');
-  const overview = component.indexOf('{pane === "overview" ? (');
-  const matches = component.indexOf(') : pane === "matches" ? (');
-  assert.ok(liveStatus >= 0 && overview > liveStatus && nextAction > overview && matches > nextAction);
+  const formation = component.indexOf('id="clubs-formation-pipeline"');
+  assert.ok(management >= 0 && nextAction > management && formation > nextAction);
+  assert.match(component, /id="clubs-join-requests"/);
   assert.match(component, /!\["all-clear", "match-upcoming", "match-today"\]\.includes/);
   assert.match(component, /WHAT HAPPENS NEXT/);
   assert.match(component, /administrator review/i);

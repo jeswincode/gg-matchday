@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday } from "./entry-helpers.js";
+import { enterSignedInMatchday, clubNavigation } from "./entry-helpers.js";
 
 const FORMATION_PLAYERS = [
   { id: "65a000000000000000000011", name: "E2E Formation Founder" },
@@ -55,9 +55,10 @@ async function loadClubs(page, actor) {
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
   await expect(page.locator(".clubs-app")).toBeVisible();
   const linkedPlayerId = actor.playerId || actor.id;
-  await expect(page.getByRole("navigation", {
-    name: actor.role === "admin" && !linkedPlayerId ? "Clubs admin navigation" : "Clubs navigation",
-  })).toBeVisible();
+  if (actor.role === "admin" && !linkedPlayerId) {
+    await clubNavigation(page).getByRole("button", { name: "Admin", exact: true }).click();
+    await expect(page.getByRole("navigation", { name: "Clubs admin navigation" })).toBeVisible();
+  } else await expect(clubNavigation(page)).toBeVisible();
 }
 
 async function newClubsActor(browser, actor) {
@@ -79,7 +80,7 @@ async function clickAndExpectApi(page, locator, path, expectedStatus = 200) {
 }
 
 async function goToPrimaryTab(page, name) {
-  const navigation = page.getByRole("navigation", { name: "Clubs navigation" });
+  const navigation = clubNavigation(page);
   await navigation.getByRole("button", { name, exact: true }).click();
 }
 
@@ -203,7 +204,8 @@ test("Club formation works across member, captain, and admin browser sessions", 
       201,
     );
     await expect(application).toHaveCount(0);
-    await admin.getByRole("button", { name: "Clubs", exact: true }).click();
+    await admin.getByRole("navigation", { name: "Clubs admin navigation" })
+      .getByRole("button", { name: "Clubs", exact: true }).click();
     await expect(admin.locator(".clubs-admin-directory-card").filter({ hasText: formationClubName })).toBeVisible();
 
     // Verify approval from an already-open member session.
