@@ -21,7 +21,9 @@ import PlayersDirectory from './features/players/PlayersDirectory';
 import PlayerProfile from './features/players/PlayerProfile';
 import AccountProfileSettings from './features/players/AccountProfileSettings';
 import Modal from "./components/Modal";
-import { AppearanceSettings, Gaffer, MatchdayNavigation } from "./features/matchday/MatchdayShell";
+import { AppearanceSettings, MatchdayNavigation } from "./features/matchday/MatchdayShell";
+import { DesktopHeader, DesktopNavigation, DesktopRecord, DesktopTheme } from "./features/matchday/DesktopMatchday";
+import { pauseBackgroundForSwipe, setBackgroundActive } from "./video-background";
 import { useAppearance } from "./features/matchday/appearance";
 import { FixtureCard, FixturePreview } from "./features/ballers/FixtureSchedule";
 import { upcomingFixtures } from "./features/clubs/clubPresentation";
@@ -41,6 +43,8 @@ const loadMatchDetail = () => import('./components/MatchDetail');
 const MatchDetail = lazy(loadMatchDetail);
 const TouchlineHome = lazy(() => import("./features/home/TouchlineHome"));
 const MatchBallotDialog = lazy(() => import('./features/matches/MatchBallot').then(module => ({ default: module.MatchBallotDialog })));
+const Awards = lazy(() => import('./components/Awards'));
+const HallOfFame = lazy(() => import('./components/HallOfFame'));
 const Chat = lazy(()=>import('./components/Chat'));
 import {
   useEffect,
@@ -62,6 +66,7 @@ import {
 
 const TABS = { HOME: "home", RECORD: "matches", LEADERBOARD: "rankings", PLAYERS: "players", ADMIN: "admin" };
 const TAB_ORDER = [TABS.HOME, TABS.RECORD, TABS.PLAYERS, TABS.LEADERBOARD];
+const DESKTOP_TABS = [TABS.HOME, TABS.RECORD, TABS.LEADERBOARD, "calendar", TABS.PLAYERS];
 const phone = "(max-width: 767px)";
 function subscribePhone(change) {
   const media = window.matchMedia(phone);
@@ -100,12 +105,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const brand = useWorkspaceBrand();
   const [route, setRoute] = useState(readMatchdayRoute);
   const [rankingsView, setRankingsView] = useState("overall");
-  const showRankings = rankingsView !== "awards";
   const [navigationId] = useState(() => window.crypto.randomUUID?.() || String(performance.timeOrigin));
   const [adminOpen, setAdminOpen] = useState(false);
   const activeTab = adminOpen ? TABS.ADMIN : route.tab === "clubs" ? TABS.HOME : route.tab;
   const productMode = route.tab === "clubs" ? "clubs" : "matchday";
-  const [preferences, changeAppearance] = useAppearance(ballersMobile);
+  const [preferences, changeAppearance, desktopTheme, setDesktopTheme] = useAppearance(ballersMobile);
   const [highlightsOpen, setHighlightsOpen] = useState(false);
   const [highlightView, setHighlightView] = useState(0);
   const [clubsAdminEntry, setClubsAdminEntry] = useState(false);
@@ -123,7 +127,6 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [voteConfirmation, setVoteConfirmation] = useState(null);
   const [eventMinutes, setEventMinutes] = useState({});
   const [modal, setModal] = useState(null);
-  const [recorded, setRecorded] = useState(false);
   const refreshKey = useLiveRevision("matchday");
   const newsRevision = useLiveRevision("news");
   const [overview,setOverview]=useState(null);
@@ -192,7 +195,17 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       ({ home: "Match centre", matches: "Matches", players: "Players", rankings: "Rankings", clubs: "Clubs" })[route.tab]);
   }, [brand.name, modal, productMode, route]);
 
+  useEffect(() => {
+    setBackgroundActive(!ballersMobile && productMode === "matchday", ballersMobile);
+    return () => setBackgroundActive(false);
+  }, [ballersMobile, productMode]);
+
   function navigateMatchdayTab(tab) { go({ tab }); }
+
+  function navigateDesktopTab(tab) {
+    if (tab === "calendar") browseMatches("calendar");
+    else navigateMatchdayTab({ record: TABS.RECORD, leaderboard: TABS.LEADERBOARD }[tab] || tab);
+  }
 
   function switchProductMode(nextMode, destination, adminEntry = false) {
     go(nextMode === "clubs" ? { tab: "clubs", section: destination } : { tab: destination || "home" });
@@ -1670,7 +1683,6 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       }
       refreshLiveTopics(["matchday", "news"]);
       resetMatchForm();
-      setRecorded(!editingMatchId);
       go({ ...route, action: null }, { replace: true });
       setMessage(savedMessage + clubMessage);
       return true;
@@ -2092,12 +2104,71 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // =========================================================
 
   const Home = ballersMobile ? TouchlineHome : HomePage;
+  const desktopPane = activeTab === TABS.RECORD && route.section === "calendar" && !route.action ? "calendar" : activeTab;
+  const desktopTab = { matches: "record", rankings: "leaderboard" }[desktopPane] || desktopPane;
+  const appearance = ballersMobile
+    ? <AppearanceSettings preferences={preferences} change={changeAppearance} mobile />
+    : <DesktopTheme theme={desktopTheme} onTheme={setDesktopTheme} />;
+
+  function loadMoreMatches() {
+    setLoadingMatches(true);
+    if (archiveError) setArchiveRetry(attempt => attempt + 1);
+    else setArchivePage(page => page + 1);
+  }
+
+  const recordForm = (
+    <MatchRecordForm
+      key={editingMatchId || "new-match"}
+      mobile={ballersMobile}
+      onSubmit={saveMatch}
+      bookedFixture={bookedFixture}
+      onChooseFixture={chooseBookedFixture}
+      fixtureRevision={refreshKey}
+      date={date}
+      setDate={setDate}
+      matchName={matchName}
+      setMatchName={setMatchName}
+      teamALabel={teamALabel}
+      setTeamALabel={setTeamALabel}
+      teamBLabel={teamBLabel}
+      setTeamBLabel={setTeamBLabel}
+      teamAScore={teamAScore}
+      teamBScore={teamBScore}
+      players={players}
+      teams={teams}
+      setPlayerTeam={setPlayerTeam}
+      goals={goals}
+      setGoals={setGoals}
+      assists={assists}
+      setAssists={setAssists}
+      ownGoals={ownGoals}
+      setOwnGoals={setOwnGoals}
+      performanceCodes={performanceCodes}
+      setPerformanceCodes={setPerformanceCodes}
+      assignedPlayers={assignedPlayers}
+      totalGoals={totalGoals}
+      totalAssists={totalAssists}
+      savingMatch={savingMatch}
+      editingMatchId={editingMatchId}
+      resetMatchForm={resetMatchForm}
+      changeCount={changeCount}
+    />
+  );
+  const recordAccess = authLoading ? <p role="status">Checking organizer access…</p> : !authUser ? <>
+    <p>Sign in so Matchday can check whether you have organizer access.</p>
+    <button type="button" className={ballersMobile ? "mc-action" : "secondary-button"}
+      onClick={signInForAction} disabled={signingIn}>Sign in</button>
+  </> : !isEditor ? <p role="status">Recording a match requires organizer access.</p> : recordForm;
+  const closeRecord = () => leaveDetail({ ...route, action: null });
+  const clasico = <Suspense fallback={<p role="status">Preparing El Clásico…</p>}>
+    <Clasico onPlayer={showPlayer} onMatch={openMatchDetail} refreshKey={refreshKey} isSignedIn={isSignedIn} />
+  </Suspense>;
   let workspaceContent;
   if (productMode === "clubs" && authLoading && route.section !== "overview") {
     workspaceContent = <section className="mc-panel"><p role="status">Checking account…</p></section>;
   } else if (productMode === "clubs") {
     workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")}
-      sharedShell activeClubId={route.club} onClub={club => go({ tab: "clubs", club })}
+      sharedShell={ballersMobile} onCommunities={ballersMobile ? undefined : onCommunities} activeClubId={route.club} onClub={club => go({ tab: "clubs", club })}
       onNavigateSection={section => go({ tab: "clubs", section: section === "matches" ? "bookings" : section })}
       onPublicFixtures={club => browseMatches("fixtures", { club })} onPublicResults={club => browseMatches("results", { club })}
       onPublicPlayer={showPlayer} onOpenFixture={openFixture} onOpenMatch={openMatchDetail}
@@ -2113,12 +2184,22 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       openingOwnProfile={openingOwnProfile} ownProfileError={linkedPlayerId ? ownProfileError : ""} />;
   } else workspaceContent = (
     <main className={"app " + (activeTab === TABS.ADMIN ? "app--admin" : "app--matchday")} id="matchday-content"
-      data-ballers-tab={ballersMobile ? activeTab : undefined}>
+      data-ballers-tab={ballersMobile ? activeTab : undefined}
+      data-page-swipes={!ballersMobile && activeTab !== TABS.ADMIN ? "" : undefined}>
+      {!ballersMobile && <NotificationIndicator accountId={accountId} />}
       <div className="mobile-tab-stage">
+      {!ballersMobile && <DesktopHeader brand={brand} platform={Boolean(onCommunities || onGuestSignIn)}
+        theme={desktopTheme} onTheme={setDesktopTheme} authUser={authUser} backendUser={backendUser} identity={identity}
+        authLoading={authLoading} accountSyncError={accountSyncError} isEditor={isEditor} isAdmin={isAdmin}
+        adminOpen={adminOpen} hasPendingRequest={hasPendingRequest} linkedPlayerId={linkedPlayerId} openingOwnProfile={openingOwnProfile}
+        onRetryAccount={() => retryAccountSync.current?.()} onRequestEditor={requestEditorAccess}
+        onAdmin={() => { go({ tab: "home" }); setAdminOpen(!adminOpen); window.scrollTo(0, 0); }}
+        onProfile={() => openOwnProfile()} onAccount={() => { setOwnProfileError(""); setModal("account"); }}
+        onSignIn={signInForAction} onSignOut={logout} onCommunities={onCommunities} onCommunitySettings={onCommunitySettings}
+        onClubs={() => switchProductMode("clubs")} onChat={isSignedIn ? () => setModal("chat") : undefined} />}
       {/* MESSAGE */}
 
       {accountSyncError && <p className="global-message" role="alert">{accountSyncError} <button type="button" onClick={() => retryAccountSync.current?.()}>Retry account sync</button></p>}
-      {!ballersMobile && recorded && preferences.gaffer !== false && <Gaffer><strong>Match recorded.</strong><p>The final score is in the results.</p></Gaffer>}
       {linkedPlayerId && ownProfileError && <p className="global-message" role="alert">{ownProfileError}</p>}
       {message && (
         <div className="global-message" role={ballersMobile ? "status" : undefined}>
@@ -2129,9 +2210,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
           <button
             type="button"
-            onClick={() =>
-              { setMessage(""); setRecorded(false); }
-            }
+            onClick={() => setMessage("")}
           >
             ×
           </button>
@@ -2143,14 +2222,19 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           HOME
       ===================================================== */}
 
-      <div hidden={Boolean(route.match) || activeTab === TABS.ADMIN}>
-      <SwipePager id="matchday-pager" tabs={TAB_ORDER} active={activeTab} onNavigate={navigateMatchdayTab}
+      <div hidden={(ballersMobile && Boolean(route.match)) || activeTab === TABS.ADMIN}>
+      <SwipePager id="matchday-pager" tabs={ballersMobile ? TAB_ORDER : DESKTOP_TABS}
+        active={ballersMobile ? activeTab : desktopPane} onNavigate={ballersMobile ? navigateMatchdayTab : navigateDesktopTab}
+        onMotionChange={ballersMobile ? undefined : pauseBackgroundForSwipe}
         renderPane={pane => <>
       {pane === TABS.HOME && (
         <Suspense fallback={<p role="status">Opening Home…</p>}><Home
           key={ballersMobile ? accountId || "guest" : undefined}
           latestMatch={latestMatch}
           latestTopScorer={latestTopScorer}
+          leaderboard={leaderboard}
+          onHallOfFame={() => setModal("hall")}
+          onOpenPlayer={player => showPlayer(player._id)}
           active={activeTab === TABS.HOME && !route.match}
           onMatch={openMatchDetail}
           onRecap={id => openMatchDetail(id, "recap")}
@@ -2189,7 +2273,21 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           RECORD
       ===================================================== */}
 
-      {pane === TABS.RECORD && <section className="tab-content mc-matches">
+      {pane === "calendar" && !ballersMobile && <Calendar mobile={false} active={desktopPane === "calendar" && !route.match}
+        canEdit={isEditor} onOpen={openMatchDetail} onFixture={openFixture} onEdit={startEditingMatch} onDelete={deleteMatch}
+        onFixtures={() => switchProductMode("clubs", "bookings")} onPredictions={linkedPlayerId ? openPredictions : undefined}
+        refreshKey={refreshKey} />}
+      {pane === TABS.RECORD && !ballersMobile && (route.section !== "fixtures" || route.action) &&
+          <DesktopRecord brand={brand} isEditor={isEditor} editingMatchId={editingMatchId}
+            recordForm={!route.action && recordForm} recordAction={route.action && recordAccess} onCloseRecord={closeRecord}
+            clasico={route.section === "clasico" && !route.action}
+            onRecord={() => browseMatches("results")} onClasico={() => browseMatches("clasico")}
+            archive={visibleMatches} total={overview?.matches ?? matches.length} hasMore={matches.length < (overview?.matches || 0)}
+            loading={loadingMatches} error={archiveError} onOpenMatch={openMatchDetail} onEditMatch={startEditingMatch}
+            onDeleteMatch={deleteMatch} onMore={loadMoreMatches}>
+            {clasico}
+          </DesktopRecord>}
+      {pane === TABS.RECORD && (ballersMobile || (route.section === "fixtures" && !route.action)) && <section className="tab-content mc-matches">
         <div className="mc-page-heading"><h1>Matches</h1>
           {isEditor && !route.action && <button type="button" className="mc-action" onClick={startRecord}>Record match</button>}
         </div>
@@ -2200,49 +2298,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         </div>
         {route.action && <section className="mc-panel">
           <div className="mc-card-top"><h2>{editingMatchId ? "Edit match" : "Record match"}</h2>
-            <button type="button" className="secondary-button" onClick={() => leaveDetail({ ...route, action: null })}>Back to matches</button>
+            <button type="button" className="secondary-button" onClick={closeRecord}>Back to matches</button>
           </div>
-          {authLoading ? <p role="status">Checking organizer access…</p> : !authUser ? <>
-            <p>Sign in so Matchday can check whether you have organizer access.</p>
-            <button type="button" className="mc-action" onClick={signInForAction} disabled={signingIn}>Sign in</button>
-          </> : !isEditor ? <p role="status">Recording a match requires organizer access.</p> : (
-          <MatchRecordForm
-            key={editingMatchId || "new-match"}
-            mobile={ballersMobile}
-            onSubmit={saveMatch}
-            bookedFixture={bookedFixture}
-            onChooseFixture={chooseBookedFixture}
-            fixtureRevision={refreshKey}
-            date={date}
-            setDate={setDate}
-            matchName={matchName}
-            setMatchName={setMatchName}
-            teamALabel={teamALabel}
-            setTeamALabel={setTeamALabel}
-            teamBLabel={teamBLabel}
-            setTeamBLabel={setTeamBLabel}
-            teamAScore={teamAScore}
-            teamBScore={teamBScore}
-            players={players}
-            teams={teams}
-            setPlayerTeam={setPlayerTeam}
-            goals={goals}
-            setGoals={setGoals}
-            assists={assists}
-            setAssists={setAssists}
-            ownGoals={ownGoals}
-            setOwnGoals={setOwnGoals}
-            performanceCodes={performanceCodes}
-            setPerformanceCodes={setPerformanceCodes}
-            assignedPlayers={assignedPlayers}
-            totalGoals={totalGoals}
-            totalAssists={totalAssists}
-            savingMatch={savingMatch}
-            editingMatchId={editingMatchId}
-            resetMatchForm={resetMatchForm}
-            changeCount={changeCount}
-          />
-        )}
+          {recordAccess}
         </section>}
         <div hidden={Boolean(route.action) || route.section !== "results"}>
           <section className="section-block">
@@ -2265,11 +2323,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             </div>
             {!visibleMatches.length && !archiveError && <p className="muted" role="status">{loadingMatches ? "Loading matches…" : "No results for these filters."}</p>}
             {(archiveError || matches.length < (overview?.matches || 0)) && <button type="button" className="secondary-button"
-              disabled={loadingMatches} onClick={() => {
-                setLoadingMatches(true);
-                if (archiveError) setArchiveRetry(attempt => attempt + 1);
-                else setArchivePage(page => page + 1);
-              }}>
+              disabled={loadingMatches} onClick={loadMoreMatches}>
               {loadingMatches ? "Loading matches…" : archiveError ? "Retry loading matches" : "Load more matches"}
             </button>}
           </section>
@@ -2286,8 +2340,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             onClick={() => refreshLiveTopics(["clubs"])}>Retry fixtures</button></p>}
           {visibleFixtures.map(item => <FixtureCard key={item._id} fixture={item} teams={fixtureData.teamsFor(item)} onOpen={() => openFixture(item._id)} />)}
           {!visibleFixtures.length && !fixtureData.fixtures.loading && !fixtureData.fixtures.error && <div className="mc-panel">
-            {ballersMobile ? <p>Nothing on the fixture board yet.</p> : preferences.gaffer !== false
-              ? <Gaffer><p>Nothing on the fixture board yet.</p></Gaffer> : <p>No confirmed fixtures yet.</p>}
+            <p>{ballersMobile ? "Nothing on the fixture board yet." : "No confirmed fixtures yet."}</p>
             <button type="button" className="text-button" onClick={() => browseMatches("results", { club: route.club })}>See recent results</button>
           </div>}
         </section>}
@@ -2296,21 +2349,21 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             canEdit={isEditor} onOpen={openMatchDetail} onFixture={openFixture} onEdit={startEditingMatch} onDelete={deleteMatch}
             onFixtures={() => browseMatches("fixtures")} onPredictions={linkedPlayerId ? openPredictions : undefined} refreshKey={refreshKey} />
         </div>
-        {!route.action && route.section === "clasico" && <Suspense fallback={<p role="status">Preparing El Clásico…</p>}>
-          <Clasico onPlayer={showPlayer} onMatch={openMatchDetail} refreshKey={refreshKey} isSignedIn={isSignedIn} />
-        </Suspense>}
+        {!route.action && route.section === "clasico" && clasico}
       </section>}
 
       {/* =====================================================
           LEADERBOARD
       ===================================================== */}
 
-      {pane === TABS.LEADERBOARD && <section className="mc-rankings">
+      {pane === TABS.LEADERBOARD && !ballersMobile && <LeaderboardView mobile={false} onPlayer={showPlayer}
+        onAwards={() => setModal("awards")} enabled={activeTab === TABS.LEADERBOARD}
+        ownPlayer={linkedPlayerId} refreshKey={refreshKey} />}
+      {pane === TABS.LEADERBOARD && ballersMobile && <section className="mc-rankings">
         <div className="mc-page-heading"><h1>Rankings</h1></div>
         <div className="mc-tabs" role="group" aria-label="Rankings views">
-          {(ballersMobile ? [["overall", "Overall"], ["offensive", "Attack"], ["defensive", "Defense"], ["awards", "Awards"]]
-            : [["overall", "Ratings"], ["awards", "Awards"]]).map(([view, label]) =>
-            <button type="button" key={view} aria-pressed={ballersMobile || view === "awards" ? rankingsView === view : showRankings}
+          {[["overall", "Overall"], ["offensive", "Attack"], ["defensive", "Defense"], ["awards", "Awards"]].map(([view, label]) =>
+            <button type="button" key={view} aria-pressed={rankingsView === view}
               onClick={() => setRankingsView(view)}>{label}</button>)}
         </div>
         <div hidden={rankingsView === "awards"}>
@@ -2416,6 +2469,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       </div>
 
+      {!ballersMobile && activeTab !== TABS.ADMIN && <DesktopNavigation active={desktopTab} onNavigate={navigateDesktopTab} />}
       {route.match && <Suspense fallback={<p role="status">Opening match…</p>}>
         <MatchDetail key={route.match} matchId={route.match} onClose={() => leaveDetail({ ...route, match: null, detail: null })}
           onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={linkedPlayerId}
@@ -2425,10 +2479,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     </main>
   );
 
-  return <div className="mc-shell" data-companion-world data-companion-workspace={productMode}
-    data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section) ? route.section : undefined)}>
+  return <div className={ballersMobile ? "mc-shell" : undefined} data-companion-world data-companion-workspace={productMode}
+    data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
+      ? route.section : undefined)}>
     <div inert={showHighlights || (Boolean(route.ballot) && !signingInOverlay) || undefined}>
-      <header className="mc-header" data-companion-surface="matchday-header">
+      {ballersMobile && <header className="mc-header" data-companion-surface="matchday-header">
         <div className="mc-header-inner">
           <button type="button" className="mc-brand" onClick={() => navigateMatchdayTab("home")}>
             {ballersMobile && activeTab === TABS.HOME && route.tab === "home" && brand.founding
@@ -2443,8 +2498,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               authUser ? (authUser.displayName || authUser.email || "U").slice(0, 1).toUpperCase() : <BallersIcon name="players" />}
           </button>
         </div>
-      </header>
-      <NotificationIndicator accountId={accountId} />
+      </header>}
+      {(ballersMobile || productMode === "clubs") && <NotificationIndicator accountId={accountId} />}
       {workspaceContent}
     </div>
     <Suspense fallback={<p role="status">Opening…</p>}>
@@ -2485,7 +2540,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         {ownProfileError && <p role="alert">{ownProfileError}</p>}
       </Modal>}
       {!modal && route.panel === "settings" && <Modal title="Settings" className="mc-account-sheet" onClose={closeAccount} showBrand={false}>
-        <h3>Appearance</h3><AppearanceSettings preferences={preferences} change={changeAppearance} mobile={ballersMobile} />
+        <h3>Appearance</h3>{appearance}
         <h3>Account &amp; privacy</h3>
         {authUser ? <button type="button" className="secondary-button" onClick={() => setModal("account")}>My account</button>
           : <p>Sign in to manage your account and linked player profile.</p>}
@@ -2497,7 +2552,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onProfileSaved?.(profile);
           invalidate("/players");
         }}
-        appearance={<AppearanceSettings preferences={preferences} change={changeAppearance} mobile={ballersMobile} />}
+        appearance={appearance}
         key={accountId || authUser.uid} companion={backendUser?.companion}
         onCompanionSave={accountId ? companion => setBackendUser(current =>
           current?.id === accountId ? { ...current, companion } : current) : null}
@@ -2507,6 +2562,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           if (isEditor) void openOwnProfile({ edit: true });
           else { closeModal(); setProfileRequestMode("edit"); }
         }} />}
+      {modal === "awards" && <Awards onClose={closeModal} onPlayer={id => { closeModal(); showPlayer(id); }} refreshKey={refreshKey} />}
+      {modal === "hall" && <HallOfFame onClose={closeModal} onPlayer={id => { closeModal(); showPlayer(id); }} refreshKey={refreshKey} />}
       {modal==='chat'&&isSignedIn&&<Chat onClose={closeModal}/>}
       {((profileRequestMode === "admin" && isAdmin) || (profileRequestMode === "edit" && linkedPlayerId)) &&
         <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode}

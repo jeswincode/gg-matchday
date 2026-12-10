@@ -3,6 +3,10 @@ import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 
 const seededName = "E2E Rating Explanation Match";
 const recordUrl = "/?tab=matches&action=record";
+const isPhone = info => info.project.name.includes("mobile");
+const homeHeading = info => isPhone(info) ? "Matchday" : /^Welcome to/;
+const matchDetail = (page, info) => page.getByRole(isPhone(info) ? "article" : "dialog", { name: seededName });
+const closeMatch = (detail, info) => detail.getByRole("button", { name: isPhone(info) ? "← Back" : "Close dialog", exact: true });
 
 test("guest opens the first result, sees the recorded lineups and returns to Home", async ({ page }, info) => {
   test.skip(!info.project.name.includes("mobile"), "The new match tabs and recap are phone views.");
@@ -89,7 +93,7 @@ test("the same fixture opens from Home, Matches and the public Club Hub", async 
   await expect(clubFixture).toBeVisible();
 });
 
-test("Back restores a filtered and scrolled results list", async ({ page, request }) => {
+test("Back restores a filtered and scrolled results list", async ({ page, request }, info) => {
   const response = await request.get("http://127.0.0.1:5000/api/matches");
   const match = (await response.json()).find(item => item.name === seededName);
   const season = match.date.slice(0, 4);
@@ -104,9 +108,11 @@ test("Back restores a filtered and scrolled results list", async ({ page, reques
   const scroll = await page.evaluate(() => window.scrollY);
   expect(scroll).toBeGreaterThan(150);
   await result.click();
-  await expect(page.getByRole("region", { name: "Final score" })).toBeVisible();
-  await page.getByRole("button", { name: "← Back", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Season" })).toHaveValue(season);
+  const detail = matchDetail(page, info);
+  await expect(detail.getByRole(isPhone(info) ? "region" : "group", { name: "Final score" })).toBeVisible();
+  await closeMatch(detail, info).click();
+  await expect(page).toHaveURL(new RegExp("season=" + season));
+  if (isPhone(info)) await expect(page.getByRole("combobox", { name: "Season" })).toHaveValue(season);
   await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), scroll)).toBeLessThanOrEqual(3);
   await expect(result).toBeFocused();
 });
@@ -157,10 +163,10 @@ test("the real Companion opens voting and returns to Home", async ({ page }, inf
     await ballot.getByRole("button", { name: "Close dialog" }).click();
     await expect(page.getByRole("heading", { name: "Matchday", exact: true })).toBeVisible();
   } else {
-    const match = page.getByRole("article", { name: seededName });
+    const match = matchDetail(page, info);
     await expect(match.getByRole("heading", { name: "Player of the Match" })).toBeVisible();
-    await match.getByRole("button", { name: "← Back" }).click();
-    await expect(page.getByRole("heading", { name: "Match centre", exact: true })).toBeVisible();
+    await closeMatch(match, info).click();
+    await expect(page.getByRole("heading", { name: homeHeading(info), exact: true })).toBeVisible();
   }
 });
 
@@ -179,14 +185,18 @@ test("the Companion opens the exact confirmed fixture from its reminder", async 
   const preview = page.getByRole("dialog", { name: "Fixture preview" });
   await expect(preview).toContainText("Away Club");
   await preview.getByRole("button", { name: "Close dialog" }).click();
-  await expect(page.getByRole("heading", { name: info.project.name.includes("mobile") ? "Matchday" : "Match centre", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: homeHeading(info), exact: true })).toBeVisible();
 });
 
-test("the account menu retains the existing Companion locker and saves its appearance", async ({ page }) => {
+test("the account menu retains the existing Companion locker and saves its appearance", async ({ page }, info) => {
   await page.goto("/?tab=home&e2eRole=viewer");
   const openLocker = async () => {
-    await page.getByRole("button", { name: "Account menu" }).click();
-    await page.getByRole("button", { name: "My account", exact: true }).click();
+    if (isPhone(info)) {
+      await page.getByRole("button", { name: "Account menu" }).click();
+      await page.getByRole("button", { name: "My account", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Account profile settings" }).click();
+    }
     await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   };
   await openLocker();
@@ -198,7 +208,7 @@ test("the account menu retains the existing Companion locker and saves its appea
   await expect(page.getByRole("combobox", { name: "Character", exact: true })).toHaveValue("captain");
 });
 
-test("an old public share opens cold, retries a failed read, and shares a clean URL", async ({ page, request, context }) => {
+test("an old public share opens cold, retries a failed read, and shares a clean URL", async ({ page, request, context }, info) => {
   const response = await request.get("http://127.0.0.1:5000/api/matches");
   const match = (await response.json()).find(item => item.name === seededName);
   await page.route(`**/api/matches/${match._id}`, route => route.fulfill({ status: 503, json: { message: "Temporarily unavailable" } }));
@@ -207,8 +217,8 @@ test("an old public share opens cold, retries a failed read, and shares a clean 
   await expect(retry).toBeVisible();
   await page.unroute(`**/api/matches/${match._id}`);
   await retry.click();
-  const detail = page.getByRole("article", { name: seededName });
-  await expect(detail.getByRole("button", { name: "E2E Player One (1)" })).toBeVisible();
+  const detail = matchDetail(page, info);
+  await expect(detail.getByText("E2E Player One (1)", { exact: true })).toBeVisible();
   await detail.getByText("Share match", { exact: true }).click();
   const shared = new URL(await detail.getByRole("textbox", { name: "Match link" }).inputValue());
   expect(shared.searchParams.toString()).toBe(`tab=matches&match=${match._id}`);
@@ -217,7 +227,7 @@ test("an old public share opens cold, retries a failed read, and shares a clean 
   await expect(detail.getByText("Match link copied.")).toBeVisible();
 });
 
-test("recording is a separate route with guest, viewer and organizer permissions", async ({ page }) => {
+test("recording is a separate route with guest, viewer and organizer permissions", async ({ page }, info) => {
   await page.goto(recordUrl + "&e2eRole=guest");
   await expect(page.getByText("Sign in so Matchday can check whether you have organizer access.")).toBeVisible();
   // The fixture identity stands in for the provider return, retaining the routing query.
@@ -226,12 +236,13 @@ test("recording is a separate route with guest, viewer and organizer permissions
   await page.goto(recordUrl + "&e2eRole=editor");
   await expect(page.getByLabel("Match Name", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Back to matches" }).click();
-  await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: isPhone(info) ? "Results" : "Recent Matches", exact: true })).toBeVisible();
 });
 
 test("legacy browse destinations, empty fixtures and saved appearance work at 320, 390 and desktop", async ({ page }, info) => {
   test.slow();
   test.skip(info.project.name.includes("mobile"), "This test sets each viewport explicitly.");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/clubs/matches", route => route.fulfill({ json: [] }));
   await page.goto("/?tab=record&e2eRole=guest");
   await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
@@ -242,15 +253,15 @@ test("legacy browse destinations, empty fixtures and saved appearance work at 32
   await page.getByRole("button", { name: "See recent results" }).click();
   await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
 
-  for (const width of [320, 390, 1280]) {
-    await page.setViewportSize({ width, height: width === 1280 ? 900 : 844 });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
     for (const theme of ["dark", "light"]) {
       await page.goto("/?tab=home&e2eRole=guest");
       await page.getByRole("button", { name: "Account menu" }).click();
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption(theme);
       await page.getByLabel("Club Gold accent").check();
-      const illustration = page.getByLabel(width < 768 ? "Show Home illustration" : "Show Gaffer", { exact: true });
+      const illustration = page.getByLabel("Show Home illustration", { exact: true });
       await illustration.uncheck();
       await page.reload();
       await expect(page.getByRole("combobox", { name: "Theme", exact: true })).toHaveValue(theme);
@@ -261,7 +272,7 @@ test("legacy browse destinations, empty fixtures and saved appearance work at 32
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
       await expect(page).toHaveURL(/tab=home(?:&e2eRole=guest)?$/);
-      const viewMatch = page.getByRole("button", { name: width < 768 ? "Match details" : "View match", exact: true });
+      const viewMatch = page.getByRole("button", { name: "Match details", exact: true });
       await expect(viewMatch).toBeInViewport();
       const navigation = page.getByRole("navigation", { name: "Main navigation" });
       await expect(navigation.getByRole("button")).toHaveCount(5);
@@ -273,6 +284,24 @@ test("legacy browse destinations, empty fixtures and saved appearance work at 32
       if (width === 390) await page.screenshot({ path: info.outputPath(`match-${theme}.png`) });
     }
   }
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?tab=home&e2eRole=guest");
+  await expect(page.getByRole("heading", { name: /^Welcome to/ })).toBeVisible();
+  const desktop = page.getByRole("navigation", { name: "Matchday tabs" });
+  await expect(desktop.locator("button small")).toHaveText(["Home", "Record", "Leaderboard", "Calendar", "Players"]);
+  await page.getByRole("button", { name: "Gold", exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Gold", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  await desktop.getByRole("button", { name: "Calendar", exact: true }).click();
+  await expect(desktop.getByRole("button", { name: "Calendar", exact: true })).toHaveAttribute("aria-current", "page");
+  await desktop.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Recent Matches" })).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(seededName) }).click();
+  await expect(matchDetail(page, info).getByText("E2E Player One (1)", { exact: true })).toBeVisible();
 });
 
 test("organizers can save a result and Results confirms the successful write", async ({ page }, info) => {
@@ -287,7 +316,7 @@ test("organizers can save a result and Results confirms the successful write", a
     new URL(response.url()).pathname === "/api/matches");
   await page.getByRole("button", { name: "Save Match", exact: true }).click();
   expect((await saving).ok()).toBe(true);
-  const confirmation = mobile ? page.getByRole("status") : page.locator(".mc-gaffer");
+  const confirmation = mobile ? page.getByRole("status") : page.locator(".global-message");
   await expect(confirmation.filter({ hasText: "Match recorded." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "E2E Match Centre Organizer Result", exact: true })).toBeVisible();
 });
