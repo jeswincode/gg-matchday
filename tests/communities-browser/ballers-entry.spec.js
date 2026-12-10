@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("the launch waits for both databases and the public showcase leads to login and signup", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
   let connect;
   const waiting = new Promise(resolve => { connect = resolve; });
   let checks = 0;
@@ -35,6 +35,8 @@ test("the launch waits for both databases and the public showcase leads to login
   await top.click();
   const login = page.getByRole("dialog", { name: "Sign in to Ballers" });
   await expect(login).toBeVisible();
+  await expect(login.locator(".gg-modal-head")).toHaveCSS("background-color", "rgb(16, 24, 18)");
+  await expect(login.getByRole("heading")).toHaveCSS("color", "rgb(241, 244, 233)");
   await page.screenshot({ path: test.info().outputPath("login.png") });
   await login.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("dialog", { name: "Create your account" })).toBeVisible();
