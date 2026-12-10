@@ -69,12 +69,13 @@ test('mobile Record rows collapse non-participants and expose rating points on d
   assert.match(component,/className="gg-mobile-rating-details"/);
 });
 
-test('Public Matchday opens without an entry gate and preserves a sign-in prompt for member actions',()=>{
+test('The Ballers landing owns sign-in and only mounts Matchday for an account',()=>{
   const app=read('src/App.jsx');
   const portal=read('src/features/communities/CommunityPortal.jsx');
   assert.doesNotMatch(app,/<StartupScreen|<WelcomeScreen|<MobileFullscreenScreen/);
-  assert.match(portal,/const showGuest = !showHub && publicEntry/);
-  assert.match(portal,/onGuestSignIn=\{\(\) => setSignInOpen\(true\)\}/);
+  assert.match(portal,/const showHub = Boolean\(backend\?\.ready && sessionReady && accountKey\)/);
+  assert.match(portal,/<BallersLanding preview=\{preview\} onOpen=\{openSignIn\}/);
+  assert.doesNotMatch(portal,/showGuest|onGuestSignIn|browsePublic/);
 });
 
 test('Player profile supports cinematic video, image, and global background fallback',()=>{

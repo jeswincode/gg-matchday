@@ -31,17 +31,16 @@ function entryUrl() {
   return url;
 }
 
-export function PlatformEntry({ children, title, onClose, closeLabel, signIn = false }) {
+export function PlatformEntry({ children, title, onClose, closeLabel }) {
   return <WorkspaceBrand.Provider value={platformBrand}>
     <div className="ballers-entry-backdrop"><WelcomeScreen brand={platformBrand} background /></div>
-    <Modal title={title} onClose={onClose} closeLabel={closeLabel} showBrand={!signIn}
-      className={signIn ? "ballers-entry-panel ballers-auth-panel" : "ballers-entry-panel"}>
+    <Modal title={title} onClose={onClose} closeLabel={closeLabel} className="ballers-entry-panel">
       {children}
     </Modal>
   </WorkspaceBrand.Provider>;
 }
 
-export default function CommunitySignIn({ busy, loading, error, onGoogle, onGuest, onClose, invited, compact }) {
+export default function CommunitySignIn({ busy, error, onGoogle, onClose, invited }) {
   const [confirmation, setConfirmation] = useState(isBallersEmailLink);
   const [mode, setMode] = useState("signIn");
   const [method, setMethod] = useState("providers");
@@ -49,7 +48,7 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailMessage, setEmailMessage] = useState("");
   const [emailError, setEmailError] = useState("");
-  const disabled = busy || loading || emailBusy;
+  const disabled = busy || emailBusy;
   const creating = mode === "create";
   const usingEmail = confirmation || method === "email";
 
@@ -94,13 +93,17 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
   }
 
   const title = confirmation ? "Confirm your email" : creating ? "Create your account" : "Sign in to Ballers";
-  const Container = compact ? Modal : PlatformEntry;
-  return <Container title={title} onClose={onClose} signIn showBrand={false} className="mc-account-sheet">
-    <div className="ballers-auth-visual" aria-hidden="true">
-      <span className="ballers-auth-brand">Ballers</span>
-      <p>Your football.<br />Your record.</p>
+  return <Modal title={title} onClose={onClose} closeLabel="Close sign-in" closeIcon="×" showBrand={false} className="bl-auth-dialog">
+    <div className="bl-auth-visual" aria-hidden="true">
+      <span className="bl-auth-mark">BALLERS<span>.</span></span>
+      <p>Your football.<br />On the record.</p>
     </div>
-    <div className="ballers-auth-content">
+    <div className="bl-auth-body">
+      {!confirmation && <div className="bl-auth-choices" role="group" aria-label="Account action">
+        {[["signIn", "Log in"], ["create", "Sign up"]].map(([key, label]) =>
+          <button type="button" key={key} aria-pressed={mode === key} disabled={disabled}
+            onClick={() => { setMode(key); switchMethod("providers"); }}>{label}</button>)}
+      </div>}
       <p className="ballers-entry-intro">{confirmation ? "Enter the email address you used to request this link."
         : invited ? "Continue to your community invitation."
           : creating ? "Set up a player profile to join your group and track your matches."
@@ -112,7 +115,7 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
             <input name="email" type="email" autoComplete="email" required value={email}
               onChange={event => setEmail(event.target.value)} disabled={disabled} />
           </label>
-          <button type="submit" className="ballers-auth-primary" disabled={disabled}>
+          <button type="submit" className="bl-button" disabled={disabled}>
             {emailBusy ? "Please wait…" : confirmation ? "Finish signing in" : "Send sign-in link"}
           </button>
           {emailMessage && <p className="ballers-auth-notice" role="status">{emailMessage}</p>}
@@ -123,25 +126,12 @@ export default function CommunitySignIn({ busy, loading, error, onGoogle, onGues
         </form> : <>
           <button type="button" className="ballers-auth-provider" onClick={onGoogle} disabled={disabled}>
             <span className="gg-google-g" aria-hidden="true">G</span>
-            {busy ? "Opening Google…" : loading ? "Checking your session…" : "Continue with Google"}
+            {busy ? "Opening Google…" : "Continue with Google"}
           </button>
-          {emailEnabled && <button type="button" className="ballers-auth-primary" disabled={disabled}
+          {emailEnabled && <button type="button" className="bl-button" disabled={disabled}
             onClick={() => switchMethod("email")}>Continue with email</button>}
         </>}
       </div> : <p role="status">Sign-in is unavailable in this environment.</p>}
-      {auth && !confirmation && <p className="ballers-auth-switch">
-        {creating ? "Already have an account?" : "New here?"}{" "}
-        <button type="button" className="ballers-auth-text" disabled={disabled}
-          onClick={() => { setMode(creating ? "signIn" : "create"); switchMethod("providers"); }}>
-          {creating ? "Sign in" : "Create an account"}
-        </button>
-      </p>}
-      <div className="ballers-guest-entry">
-        <button type="button" className="ballers-auth-text" onClick={onGuest} disabled={busy || emailBusy}>
-          Explore GG Matchday as a guest
-        </button>
-        <small>Browse public matches and stats with read-only access.</small>
-      </div>
     </div>
-  </Container>;
+  </Modal>;
 }

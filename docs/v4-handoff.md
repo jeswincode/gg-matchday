@@ -32,6 +32,12 @@ Take the next user-selected feature through local implementation, focused tests,
 
 ## Match centre and GG Companion migration
 
+### Production Ballers entry
+
+- The public landing page shows a guided preview of match scores, fixtures and the current season’s rankings. **Open Ballers** offers login and signup through the configured Firebase providers. The Matchday and Clubs workspaces open for signed-in members. Legacy match, player, and invitation URLs keep their destination through sign-in.
+- The loader checks the Render health response for both database connections and waits for Firebase session restoration. Its retry state appears when a required connection stays down. The signed-out reveal waits for the public preview reads to settle. Returning members wait for the community and workspace to be ready.
+- Verify the entry against an isolated platform fixture with `npm run test:e2e -- --config playwright.communities.config.js ballers-entry.spec.js --workers=1`. The fixture simulates the signed-in leg of a shared URL. Hosted provider redirects require the existing authorized Firebase domain.
+
 ### Touchline Home and navigation on phones
 
 - Below 768 CSS pixels, the founding community Home uses the supplied night-pitch artwork, with the result, one member action, next kickoff and a recap above the news. Fixture dates come from the existing date-only booking records. The Home illustration uses the saved appearance setting and can be turned off.

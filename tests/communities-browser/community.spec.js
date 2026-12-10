@@ -58,17 +58,13 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
-  await expect(page).toHaveTitle("GG Matchday · Match centre");
+  await expect(page).toHaveTitle("Ballers · Football communities");
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers-mark.png");
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: isPhone(page) ? "Matchday" : /^Welcome to/, exact: true })).toBeVisible();
-  const tabs = mobile ? dock.getByRole("button") : dock.locator("button small");
-  await expect(tabs).toHaveText(mobile ? ["Home", "Matches", "Rankings", "Players", "Clubs"] : ["Home", "Record", "Leaderboard", "Calendar", "Players"]);
-  await dock.getByRole("button", { name: mobile ? "Matches" : "Record", exact: true }).click();
-  await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Recent Matches", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your football. On the record." })).toBeVisible();
+  await expect(dock).toHaveCount(0);
   expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
-  await openAccountAction(page, mobile ? "Sign in" : "Sign In");
+  await page.getByRole("banner").getByRole("button", { name: "Open Ballers" }).click();
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
 
   await signIn(page, unlinked, { communities: "1" });

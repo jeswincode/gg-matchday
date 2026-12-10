@@ -1,22 +1,46 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
-export default function BallersLaunch({ ready, onComplete }) {
+const reduceMotion = "(prefers-reduced-motion: reduce)";
+
+export function BallersArena() {
+  return <div className="bl-arena" aria-hidden="true">
+    <div className="bl-arena-wall">
+      {Array.from({ length: 11 }, (_, index) =>
+        <i key={index} style={{ "--tile": index - 5 }} />)}
+    </div>
+    <div className="bl-arena-line" />
+  </div>;
+}
+
+export default function BallersLaunch({ ready, warm, status, error, onRetry, onComplete }) {
   const [minimumElapsed, setMinimumElapsed] = useState(false);
-  const revealed = ready && minimumElapsed;
+  const revealed = Boolean(ready && minimumElapsed && !error);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setMinimumElapsed(true), 460);
-    return () => window.clearTimeout(timer);
+  useLayoutEffect(() => {
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = overflow; };
   }, []);
 
   useEffect(() => {
-    if (!revealed) return;
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420;
-    const timer = window.setTimeout(onComplete, duration);
+    const timer = window.setTimeout(() => setMinimumElapsed(true), matchMedia(reduceMotion).matches ? 0 : warm ? 420 : 1450);
     return () => window.clearTimeout(timer);
-  }, [revealed, onComplete]);
+  }, [warm]);
 
-  return <div className="ballers-launch" data-reveal={revealed || undefined} role="status" aria-label="Loading Ballers">
-    <img src="/ballers-mark.png" alt="" width="420" height="400" />
+  useEffect(() => {
+    if (!revealed) return;
+    const timer = window.setTimeout(onComplete, matchMedia(reduceMotion).matches ? 0 : warm ? 430 : 1120);
+    return () => window.clearTimeout(timer);
+  }, [revealed, onComplete, warm]);
+
+  return <div className="bl-launch" data-reveal={revealed || undefined} data-warm={warm || undefined}>
+    {!warm && <BallersArena />}
+    <div className="bl-launch-content">
+      <div className="bl-pixel-word" aria-hidden="true">{"BALLERS".split("").map((letter, index) =>
+        <span key={index} style={{ "--letter": index }}>{letter}</span>)}</div>
+      <p className="bl-launch-status" role={error ? "alert" : "status"}>{error || status}</p>
+      {error ? <button className="bl-button" type="button" onClick={onRetry}>Retry connection</button>
+        : <div className="bl-loading-track" aria-hidden="true"><i /></div>}
+    </div>
   </div>;
 }
