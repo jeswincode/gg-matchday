@@ -1,8 +1,8 @@
 import BallersIcon from "../ballers/BallersIcon";
 
 const destinations = [
-  ["home", "Home", "home"], ["matches", "Matches", "calendar"], ["players", "Players", "players"],
-  ["rankings", "Rankings", "leaderboard"], ["clubs", "Clubs", "clubs"],
+  ["home", "Home", "home"], ["matches", "Matches", "calendar"], ["rankings", "Rankings", "leaderboard"],
+  ["players", "Players", "players"], ["clubs", "Clubs", "clubs"],
 ];
 
 export function MatchdayNavigation({ active, navigate }) {

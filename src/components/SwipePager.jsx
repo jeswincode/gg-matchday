@@ -10,14 +10,14 @@ function isHorizontalScroller(target, root) {
   return false;
 }
 
-export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false, gestureTabs }) {
+export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false, gestureTabs, routeScroll = false }) {
   const surface = useRef(null);
   const swipeArrival = useRef(null);
   const readTabs = useEffectEvent(() => gestureTabs ?? tabs);
   const navigate = useEffectEvent(tab => onNavigate(tab));
   const reportMotion = useEffectEvent(moving => onMotionChange?.(moving));
   const activeIndex = tabs.indexOf(active);
-  useTabScroll(immersive ? undefined : id, active);
+  useTabScroll(immersive || routeScroll ? undefined : id, active);
 
   useLayoutEffect(() => {
     const arrivedBySwipe = swipeArrival.current === active;
@@ -28,6 +28,7 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
     }
     if (arrivedBySwipe) return;
     const pane = surface.current.querySelector(':scope > [data-pane="current"]');
+    if (!pane) return;
     if (!pane) return;
     pane.dataset.signaturePageEnter = "";
     return () => { delete pane.dataset.signaturePageEnter; };

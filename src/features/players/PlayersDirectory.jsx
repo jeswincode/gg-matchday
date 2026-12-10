@@ -49,7 +49,7 @@ export default function PlayersDirectory({
     <>
       {mobile ? <>
         <div className="mc-page-heading"><h1>Players</h1></div>
-        <div className="mc-tabs" role="group" aria-label="Players views">
+        <div className="mc-tabs mc-view-pills" role="group" aria-label="Players views" data-no-tab-swipe>
           {[["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
             onClick={() => setView(key)}>{label}</button>)}
         </div>

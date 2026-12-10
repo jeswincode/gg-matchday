@@ -5,7 +5,29 @@ import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 const tabbable = "button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex='0']";
 const exitDuration = 145;
 
-export default function Modal({ title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true, headerActions }) {
+function SheetBody({ children }) {
+  const bodyRef = useRef(null);
+  const [canExpand, setCanExpand] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const measure = () => setCanExpand(body.scrollHeight > body.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    observer.observe(body.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
+  return <div className="mc-sheet-content" data-expanded={expanded || undefined}>
+    {(canExpand || expanded) && <button type="button" className="text-button mc-sheet-expand" aria-expanded={expanded}
+      onClick={() => setExpanded(value => !value)}>{expanded ? "Show less" : "Expand sheet"}</button>}
+    <div className="mc-sheet-body" ref={bodyRef}><div className="mc-sheet-inner">{children}</div></div>
+  </div>;
+}
+
+export default function Modal({ title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true, headerActions, bottomSheet = false }) {
   const { name } = useWorkspaceBrand();
   const dialogRef = useRef(null);
   const heading = useId();
@@ -37,7 +59,9 @@ export default function Modal({ title, onClose, children, className = "", closeL
     const prior = document.activeElement;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    dialog?.querySelector("button")?.focus();
+    if (bottomSheet) {
+      if (!dialog?.contains(document.activeElement)) dialog?.querySelector("button")?.focus({ preventScroll: true });
+    } else dialog?.querySelector("button")?.focus();
 
     function handleKey(event) {
       if (event.key === "Escape") closeFromKeyboard();
@@ -62,23 +86,23 @@ export default function Modal({ title, onClose, children, className = "", closeL
         prior.focus({ preventScroll: true });
       }
     };
-  }, []);
+  }, [bottomSheet]);
 
   const modal = (
-    <div className="gg-backdrop" data-closing={closing ? "" : undefined} style={{ "--signature-dialog-exit": exitDuration + "ms" }}
+    <div className={bottomSheet ? "gg-backdrop mc-sheet-backdrop" : "gg-backdrop"} data-closing={closing ? "" : undefined} style={{ "--signature-dialog-exit": exitDuration + "ms" }}
       onMouseDown={event => event.target === event.currentTarget && dismiss()}>
-      <section ref={dialogRef} className={`gg-modal ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={heading}
+      <section ref={dialogRef} className={`gg-modal ${bottomSheet ? "mc-bottom-sheet " : ""}${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={heading}
         onAnimationEnd={event => {
           if (closing && event.target === event.currentTarget && event.animationName === "signature-dialog-out") completeClose();
         }}>
         <header className="gg-modal-head">
           <div>{showBrand && <p className="eyebrow">{name.toUpperCase()}</p>}<h2 id={heading}>{title}</h2></div>
           {headerActions ? <div className="ballers-modal-actions">
-            <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? "×"}</button>
+            <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (bottomSheet ? "Close" : "×")}</button>
             {headerActions}
-          </div> : <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (closeLabel === "Close dialog" ? "×" : closeLabel)}</button>}
+          </div> : <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (closeLabel === "Close dialog" ? (bottomSheet ? "Close" : "×") : closeLabel)}</button>}
         </header>
-        {children}
+        {bottomSheet ? <SheetBody>{children}</SheetBody> : children}
       </section>
     </div>
   );

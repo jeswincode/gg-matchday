@@ -25,7 +25,8 @@ test('The mobile GG Desk shows one story by default and keeps the other stories 
   const home=read('src/features/home/TouchlineHome.jsx');
   assert.match(home,/stories\.slice\(0, allNews \? undefined : 1\)/);
   assert.match(home,/article\.match\?\._id \|\| article\.match/);
-  assert.match(home,/onMatch\(article\.match\._id\)/);
+  assert.match(home,/onHighlight\("news", article\._id\)/);
+  assert.match(read("src/features/home/MobileHighlights.jsx"),/onMatch\(articleMatchId\)/);
 });
 test('Calendar hover popover preserves all matches from the main baseline',()=>{
   const calendar=read('src/features/calendar/Calendar.jsx');
@@ -138,7 +139,7 @@ test('admin player video inputs fall back to loaded player video URLs',()=>{cons
 
 test('Matchday swipes follow the main content destinations',()=>{
   const app=read('src/App.jsx');
-  assert.match(app,/const TAB_ORDER = \[TABS\.HOME, TABS\.RECORD, TABS\.PLAYERS, TABS\.LEADERBOARD\]/);
+  assert.match(app,/const TAB_ORDER = \[TABS\.HOME, TABS\.RECORD, TABS\.LEADERBOARD, TABS\.PLAYERS\]/);
   assert.match(app,/const DESKTOP_TABS = \[TABS\.HOME, TABS\.RECORD, TABS\.LEADERBOARD, "calendar", TABS\.PLAYERS\]/);
   assert.match(app,/<SwipePager id="matchday-pager" tabs=\{ballersMobile \? TAB_ORDER : DESKTOP_TABS\}/);
 });

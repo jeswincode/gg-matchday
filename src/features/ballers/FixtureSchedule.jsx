@@ -35,7 +35,7 @@ export function FixturePreview({ fixture, teams, revision, onClose, onFixtures, 
       key: String(index), probability: value / 100, name: teams[index]?.name,
     })) : [];
   const options = result.length ? result : fallback;
-  return <Modal title="Fixture preview" onClose={onClose} className="ballers-fixture-preview">
+  return <Modal title="Fixture preview" onClose={onClose} className="ballers-fixture-preview" bottomSheet={staticCard}>
     {onFixtures && !staticCard ? <FixtureCard fixture={fixture} teams={teams} onOpen={onFixtures} /> : <div className="ballers-schedule-card">
       <span className="ballers-fixture-status">Upcoming fixture</span><FixtureTeams teams={teams} />
       <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>

@@ -50,12 +50,12 @@ function SeasonDetails({ season }) {
   );
 }
 
-function GoalLeaders({ onClose, onPlayer }) {
+function GoalLeaders({ onClose, onPlayer, mobile }) {
   const revision = useLiveRevision("matchday");
   const { data, loading, error } = useResource("/stats/goals", revision);
   const goals = data?.records || [];
   return (
-    <Modal title="Goal Leaders" onClose={onClose}>
+    <Modal title="Goal Leaders" onClose={onClose} bottomSheet={mobile}>
       <p className="muted">All-time goals · highest to lowest</p>
       {loading || error || !goals.length ? (
         <Status loading={loading} error={error} empty="No goals recorded yet." />
@@ -74,11 +74,13 @@ function GoalLeaders({ onClose, onPlayer }) {
   );
 }
 
-export default function HomeAnalyticsHub({ mobile, players, matches, goals, onPlayers, onRecord, onPlayer }) {
+export default function HomeAnalyticsHub({ mobile, players, matches, goals, onPlayers, onRecord, onPlayer, active = true, controlledPanel, onPanelChange }) {
   const brand = useWorkspaceBrand();
-  const [panel, setPanel] = useState(null);
+  const [localPanel, setLocalPanel] = useState(null);
+  const panel = onPanelChange ? controlledPanel : localPanel;
+  const setPanel = onPanelChange || setLocalPanel;
   const revision = useLiveRevision("matchday");
-  const { data, loading, error } = useResource("/stats/seasons", revision);
+  const { data, loading, error } = useResource(active ? "/stats/seasons" : null, revision);
   const seasons = data?.seasons || [];
 
   return (
@@ -87,14 +89,14 @@ export default function HomeAnalyticsHub({ mobile, players, matches, goals, onPl
         <StatCard label="PLAYERS" value={players} onClick={onPlayers} />
         <StatCard label="MATCHES" value={matches} onClick={onRecord} />
         <StatCard label="GOALS" value={goals} onClick={() => setPanel("goals")} />
-        <StatCard label="SEASONS" value={loading ? "…" : seasons.length} onClick={() => setPanel("seasons")} />
+        <StatCard label="SEASONS" value={loading ? "…" : mobile && error ? "—" : seasons.length} onClick={() => setPanel("seasons")} />
       </section>
-      {panel === "goals" && <GoalLeaders onClose={() => setPanel(null)} onPlayer={id => {
-        setPanel(null);
+      {panel === "goals" && <GoalLeaders mobile={mobile} onClose={() => setPanel(null)} onPlayer={id => {
+        if (!onPanelChange) setPanel(null);
         onPlayer(id);
       }} />}
       {panel === "seasons" && (
-        <Modal title={`${(!mobile || brand.founding) ? "GG" : brand.name} Seasons`} onClose={() => setPanel(null)}>
+        <Modal title={`${(!mobile || brand.founding) ? "GG" : brand.name} Seasons`} onClose={() => setPanel(null)} bottomSheet={mobile}>
           {loading || error || !seasons.length ? (
             <Status loading={loading} error={error} empty="No seasons recorded yet." />
           ) : (
@@ -117,7 +119,7 @@ export default function HomeAnalyticsHub({ mobile, players, matches, goals, onPl
         </Modal>
       )}
       {typeof panel === "number" && (
-        <Modal title={panel + " Season"} onClose={() => setPanel("seasons")}>
+        <Modal title={panel + " Season"} onClose={() => setPanel(mobile ? null : "seasons")} bottomSheet={mobile}>
           <SeasonDetails season={seasons.find(season => season.year === panel)} />
         </Modal>
       )}

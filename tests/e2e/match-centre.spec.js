@@ -26,13 +26,25 @@ test("guest opens the first result, sees the recorded lineups and returns to Hom
   await expect(lineup).toBeVisible();
   await page.getByRole("button", { name: "← Back", exact: true }).click();
   await expect(matchButton).toBeFocused();
-  await page.getByRole("button", { name: /Matchday recap/ }).click();
+  await page.getByRole("button", { name: /Best Matchday E2E/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Best Matchday" });
+  await sheet.getByRole("button", { name: "Match details" }).click();
   await expect(page.getByRole("heading", { name: "Match recap", exact: true })).toBeVisible();
 });
 
 test("a failed Home vote keeps the reminder and a recorded vote clears that reminder", async ({ page }, info) => {
   test.skip(!info.project.name.includes("mobile"), "Touchline workflows apply to the phone layout.");
   const role = "e2eRole=editor&e2ePlayerId=65a000000000000000000002";
+  await page.route("**/api/live/**", route => route.abort());
+  const second = { _id: "653000000000000000000002", name: "Other pending vote" };
+  let staleReminders;
+  await page.route("**/api/matches/pending-votes", async route => {
+    if (!staleReminders) {
+      const response = await route.fetch();
+      staleReminders = [...await response.json(), second];
+    }
+    await route.fulfill({ json: staleReminders });
+  });
   await page.goto("/?tab=home&" + role);
   const reminder = page.getByRole("region", { name: "Pending vote" });
   const voteButton = reminder.getByRole("button", { name: "Vote", exact: true });
@@ -44,6 +56,8 @@ test("a failed Home vote keeps the reminder and a recorded vote clears that remi
   const voteRoute = "**/api/matches/" + match + "/votes";
   await page.route(voteRoute, route => route.fulfill({ status: 503, json: { message: "Could not save the vote. Please try again." } }));
   const candidate = ballot.getByRole("radio", { name: /E2E Player One/ });
+  await expect(candidate).toBeFocused();
+  await expect(candidate).toBeInViewport();
   await candidate.check();
   const submit = ballot.getByRole("button", { name: "Confirm final vote" });
   await submit.click();
@@ -60,6 +74,8 @@ test("a failed Home vote keeps the reminder and a recorded vote clears that remi
   await expect(ballot).toBeHidden();
   await expect(page.getByText("Your final vote has been recorded.", { exact: true })).toBeVisible();
   await expect(reminder.getByText(matchName)).toHaveCount(0);
+  await expect(reminder.getByText(second.name)).toBeVisible();
+  await page.unroute("**/api/matches/pending-votes");
   await Promise.all([
     page.waitForResponse(response => response.url().endsWith("/matches/pending-votes") && response.ok()),
     page.reload(),
@@ -275,7 +291,7 @@ test("legacy browse destinations, empty fixtures and saved appearance work at 32
       const viewMatch = page.getByRole("button", { name: "Match details", exact: true });
       await expect(viewMatch).toBeInViewport();
       const navigation = page.getByRole("navigation", { name: "Main navigation" });
-      await expect(navigation.getByRole("button")).toHaveCount(5);
+      await expect(navigation.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Players", "Clubs"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width === 390) await page.screenshot({ path: info.outputPath(`home-${theme}.png`) });
       await viewMatch.click();
@@ -319,4 +335,158 @@ test("organizers can save a result and Results confirms the successful write", a
   const confirmation = mobile ? page.getByRole("status") : page.locator(".global-message");
   await expect(confirmation.filter({ hasText: "Match recorded." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "E2E Match Centre Organizer Result", exact: true })).toBeVisible();
+});
+
+test("mobile dock preserves the chosen ladder, roster, calendar date and result return path", async ({ page, request }, info) => {
+  test.skip(!isPhone(info), "This checks the mobile dock.");
+  const results = await (await request.get("http://127.0.0.1:5000/api/matches")).json();
+  const match = results.find(item => item.name === seededName);
+  const day = Number(match.date.slice(8, 10));
+  await page.goto("/?tab=players&e2eRole=guest");
+  const dock = page.getByRole("navigation", { name: "Main navigation" });
+  const search = page.getByRole("searchbox", { name: "Search players" });
+  await search.fill("Player One");
+  await dock.getByRole("button", { name: "Rankings" }).click();
+  await page.getByRole("button", { name: "Defense", exact: true }).click();
+  await page.getByText("Filters", { exact: true }).click();
+  const filters = page.getByRole("group", { name: "Leaderboard filters" });
+  const period = filters.getByRole("combobox", { name: "Period" });
+  const periods = await period.locator("option").evaluateAll(options => options.map(option => option.value));
+  await period.selectOption(periods[1]);
+  await dock.getByRole("button", { name: "Clubs" }).click();
+  await expect(page.getByRole("heading", { name: "Club football" })).toBeVisible();
+  await dock.getByRole("button", { name: "Rankings" }).click();
+  await expect(page.getByRole("button", { name: "Defense", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(period).toHaveValue(periods[1]);
+  await dock.getByRole("button", { name: "Players" }).click();
+  await expect(search).toHaveValue("Player One");
+  await dock.getByRole("button", { name: "Matches" }).click();
+  const views = page.getByRole("group", { name: "Matches views" });
+  await views.getByRole("button", { name: "Calendar" }).click();
+  const date = page.getByRole("group", { name: "Quick calendar dates" }).getByRole("button", { name: new RegExp(" " + day + "$") });
+  await date.click();
+  const result = page.locator(".ballers-tile-open").filter({ hasText: seededName });
+  await expect(result.locator(".ballers-tile-score")).toBeVisible();
+  await result.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const position = await page.evaluate(() => window.scrollY);
+  await dock.getByRole("button", { name: "Home" }).click();
+  await dock.getByRole("button", { name: "Matches" }).click();
+  await expect(views.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-pressed", "true");
+  await expect(date).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
+  await result.click();
+  await expect(page.getByRole("region", { name: "Final score" })).toBeInViewport();
+  await page.getByRole("button", { name: "Lineups", exact: true }).click();
+  const lineup = page.getByRole("region", { name: "Recorded lineups" });
+  await lineup.getByRole("button", { name: /E2E Player One/ }).click();
+  await expect(page).toHaveURL(/tab=players.*player=/);
+  await page.goBack();
+  await expect(lineup).toBeVisible();
+  await closeMatch(matchDetail(page, info), info).click();
+  await expect(date).toHaveAttribute("aria-pressed", "true");
+  await expect(result).toBeFocused();
+  await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
+});
+
+test("mobile highlights show a published winner and one sheet with Back, Escape, and independent scrolling", async ({ page, request }, info) => {
+  test.skip(!isPhone(info), "Quick reading sheets are phone views.");
+  const results = await (await request.get("http://127.0.0.1:5000/api/matches")).json();
+  const match = results.find(item => item.name === seededName);
+  const player = match.participants[0].player;
+  const published = { ...match, votingClosed: true, motmWinner: player._id };
+  await page.route(url => url.pathname === "/api/matches" && url.searchParams.has("page"),
+    route => route.fulfill({ json: [published] }));
+  await page.route("**/api/matches/" + match._id, async route => {
+    const response = await route.fetch();
+    const { voting } = await response.json();
+    await route.fulfill({ json: { match: published, voting: { ...voting, closed: true, winner: player._id } } });
+  });
+  const longStory = "A detailed account of the match and its player performances. ".repeat(44);
+  await page.route("**/api/news?limit=6", route => route.fulfill({ json: [{
+    _id: "654000000000000000000002", headline: "Matchday report", summary: longStory, match: { _id: match._id },
+  }] }));
+  await page.goto("/?tab=home&e2eRole=guest");
+  const categories = page.getByRole("group", { name: "Highlight categories" });
+  await expect(categories.getByRole("button")).toHaveText(["All", "Recent Match", "POTM", "Best Matchday", "News"]);
+  await categories.getByRole("button", { name: "POTM", exact: true }).click();
+  const spotlight = page.getByRole("button", { name: /Player of the Match E2E Player One/ });
+  await spotlight.click();
+  const winner = page.getByRole("dialog", { name: "Player of the Match", exact: true });
+  await expect(winner.getByText("Finalized winner", { exact: false })).toBeVisible();
+  await expect(winner.getByText("Goals", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(winner).toHaveCount(0);
+  await expect(spotlight).toBeFocused();
+  await categories.getByRole("button", { name: "News", exact: true }).click();
+  const card = page.getByRole("button", { name: /News Matchday report/ });
+  await card.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const position = await page.evaluate(() => window.scrollY);
+  await card.click();
+  const sheet = page.getByRole("dialog", { name: "News", exact: true });
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(sheet.getByRole("heading", { name: "Matchday report" })).toBeVisible();
+  const body = sheet.locator(".mc-sheet-body");
+  expect(await body.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+  const peekHeight = (await sheet.boundingBox()).height;
+  await sheet.getByRole("button", { name: "Expand sheet" }).click();
+  await expect.poll(async () => (await sheet.boundingBox()).height).toBeGreaterThan(peekHeight + 60);
+  await body.evaluate(node => { node.scrollTop = 140; });
+  expect(await body.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(position);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(card).toBeFocused();
+  await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
+});
+
+test("Pip can dock without changing Companion access and yields to open sheets", async ({ page }, info) => {
+  test.skip(!isPhone(info), "The Pip control is in the mobile header.");
+  await page.goto("/?tab=home&e2eRole=viewer");
+  const actor = page.getByRole("button", { name: "GG Companion", exact: true });
+  const dock = page.getByRole("button", { name: "Dock Pip", exact: true });
+  await expect(actor).toBeVisible();
+  await dock.click();
+  await expect(dock).toHaveAttribute("aria-pressed", "true");
+  await expect(actor).toHaveCount(0);
+  await dock.click();
+  await expect(actor).toBeVisible();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await expect(actor).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Appearance", exact: true })).toBeFocused();
+});
+
+
+test("a public club’s results and fixtures open the exact match and retain its club filter on Back", async ({ page, request }, info) => {
+  test.skip(!isPhone(info), "This exercises public club browsing on the phone.");
+  const api = "http://127.0.0.1:5000/api";
+  const [matches, clubs] = await Promise.all(["/matches", "/clubs"].map(async resource =>
+    (await request.get(api + resource)).json()));
+  const result = matches.find(item => item.name === seededName);
+  const club = clubs.find(item => item.name === "E2E My Club Regression FC");
+  const fixture = { _id: "655000000000000000000002", clubAId: club._id, clubAName: club.name,
+    clubBName: "Fixture Visitors", fixtureDate: "2099-07-01", status: "accepted", source: "booked" };
+  await page.route("**/api/clubs/matches", route => route.fulfill({ json: [
+    fixture, { ...fixture, _id: "655000000000000000000003", status: "completed", mainMatchId: result._id },
+  ] }));
+  await page.goto("/?tab=clubs&e2eRole=guest");
+  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: club.name, exact: true }) });
+  await card.getByRole("button", { name: "Club details" }).click();
+  await card.getByRole("button", { name: "Club results" }).click();
+  const filter = page.getByRole("combobox", { name: "Club", exact: true });
+  await expect(filter).toHaveValue(club._id);
+  await page.getByRole("button", { name: new RegExp(seededName) }).click();
+  const detail = matchDetail(page, info);
+  await expect(detail.getByRole("region", { name: "Final score" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp("match=" + result._id));
+  await closeMatch(detail, info).click();
+  await expect(filter).toHaveValue(club._id);
+  await page.goBack();
+  await card.getByRole("button", { name: "Club fixtures" }).click();
+  await expect(filter).toHaveValue(club._id);
+  await page.getByRole("button", { name: /Upcoming fixture.*Fixture Visitors/ }).click();
+  await expect(page).toHaveURL(new RegExp("section=fixtures&fixture=" + fixture._id));
+  await page.getByRole("dialog", { name: "Fixture preview" }).getByRole("button", { name: "Close dialog" }).click();
+  await expect(filter).toHaveValue(club._id);
 });
