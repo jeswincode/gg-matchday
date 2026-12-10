@@ -294,7 +294,7 @@ test("squad OVR cards open the combined analytics view and Club history stays fi
   assert.match(clubsRoutes, /router\.get\("\/player\/:playerId\/analytics"/);
   assert.match(analyticsService, /non-financial Clubs career summary/);
   assert.doesNotMatch(analyticsService, /signingAmount|walletTransactions|playerWallet/);
-  assert.match(modal, /className=\{\x60gg-modal \$\{className\}\x60\.trim\(\)\}/);
+  assert.match(modal, /className=\{\x60gg-modal [^\n]*\$\{className\}\x60\.trim\(\)\}/);
   assert.match(analyticsStyles, /@media\(max-width: 620px\)/);
 });
 

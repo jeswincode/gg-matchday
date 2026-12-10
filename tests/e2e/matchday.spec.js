@@ -197,7 +197,7 @@ test("mobile opens the five destinations without a fullscreen prompt", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const nav = mainNavigation(page);
-  await expect(nav.getByRole("button")).toHaveText(["Home", "Matches", "Players", "Rankings", "Clubs"]);
+  await expect(nav.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Players", "Clubs"]);
   await expect(page.locator(".gg-startup, .gg-matchday-intro")).toHaveCount(0);
   await nav.getByRole("button", { name: "Rankings" }).click();
   await expect(page.getByRole("heading", { name: "Player rankings", exact: true })).toBeVisible();
@@ -369,7 +369,7 @@ test("mobile viewport keeps primary navigation usable across key tabs", async ({
   const navigation = page.locator(".mc-nav");
   await expect(navigation).toBeVisible();
   await expect(navigation.getByRole("button")).toHaveCount(5);
-  await page.getByText("Matchday totals", { exact: true }).click();
+  await page.getByText("Season at a glance", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Matchday overview" }).getByRole("button")).toHaveCount(4);
   await navigation.getByRole("button", { name: "Rankings" }).click();
   await expect(page.getByRole("region", { name: "Player rankings" }).getByRole("listitem")).toHaveCount(3);

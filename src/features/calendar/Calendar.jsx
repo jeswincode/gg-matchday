@@ -167,6 +167,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           <div className="loading-panel">Loading calendar...</div>
         ) : error ? <p role="alert">{error}</p> : (
           <>
+            <div className={mobile ? "mc-calendar-month" : undefined} style={mobile ? undefined : { display: "contents" }}>
             <div className="calendar-weekdays">
               <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
             </div>
@@ -210,6 +211,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
                 );
               })}
             </div>
+            </div>
           </>
         )}
       </section>
@@ -235,7 +237,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
         {visibleMatches.length>0?(
           <div className={mobile ? "ballers-tile-stack" : "match-list"}>
             {visibleMatches.map((match,index)=> mobile ? (
-              <MobileMatchTile compact={index > 0 || visibleMatches.length === 1} key={match._id} match={match} clubs={clubsForMatch(match._id)}
+              <MobileMatchTile compact={index > 0} key={match._id} match={match} clubs={clubsForMatch(match._id)}
                 onOpen={() => onOpen(match._id)}
                 onEdit={canEdit ? () => onEdit(match) : undefined}
                 onDelete={canEdit ? () => onDelete(match._id) : undefined} />

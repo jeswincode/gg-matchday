@@ -3,7 +3,7 @@ import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 const identifiers = /^[a-f0-9]{24}$/i;
 const matchViews = new Set(["results", "fixtures", "calendar", "clasico"]);
 const matchDetailViews = new Set(["stats", "lineups", "recap"]);
-const destinationKeys = ["section", "match", "detail", "player", "fixture", "action", "season", "club", "panel", "ballot"];
+const destinationKeys = ["section", "match", "detail", "player", "fixture", "action", "season", "club", "panel", "ballot", "highlight"];
 const routeKeys = ["view", "mode", "tab", ...destinationKeys];
 
 export function readMatchdayRoute(input = window.location.href) {
@@ -21,15 +21,19 @@ export function readMatchdayRoute(input = window.location.href) {
         : ["rankings", "leaderboard"].includes(requested) ? "rankings" : "home";
   const section = params.get("section");
   const season = params.get("season");
+  const highlight = params.get("highlight")?.toLowerCase();
   return {
-    tab, match, player, fixture, club: id("club"), ballot: id("ballot"),
+    tab, match, player, fixture,
+    highlight: tab === "home" && /^(recent|potm|featured|news):[a-f0-9]{24}$/.test(highlight || "") ? highlight : null,
+    club: id("club"), ballot: id("ballot"),
     detail: match && matchDetailViews.has(params.get("detail")) ? params.get("detail") : null,
     season: /^\d{4}$/.test(season || "") ? season : "",
     section: tab === "clubs" ? (legacyClubs ? requested : section) || "overview"
       : matchViews.has(section) ? section : legacyFixtureList || fixture ? "fixtures"
         : requested === "calendar" && !match ? "calendar" : "results",
     action: tab === "matches" && params.get("action") === "record" ? "record" : null,
-    panel: ["account", "settings"].includes(params.get("panel")) ? params.get("panel") : null,
+    panel: ["account", "settings"].includes(params.get("panel")) || (tab === "home" && /^(goals|seasons|season-\d{4})$/.test(params.get("panel") || ""))
+      ? params.get("panel") : null,
   };
 }
 

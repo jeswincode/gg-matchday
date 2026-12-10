@@ -161,7 +161,7 @@ export default function MatchDetail({
             {shareEnabled && <ShareMatch match={match} />}
           </>}
 
-          {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
+          {mobile && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
             {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
               onClick={() => onDetailChange(view === "Overview" ? null : view.toLowerCase())}>{view}</button>)}
           </div>}

@@ -6,7 +6,7 @@ import runCompanion from "./runCompanion";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
-export default function CompanionStage({ account, look, celebration, legacy, guide, onVote, onFixture }) {
+export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
   const token = useRef(null);
@@ -32,12 +32,12 @@ export default function CompanionStage({ account, look, celebration, legacy, gui
   useEffect(() => {
     return runCompanion(stage.current, token.current, bubble.current,
       document.querySelectorAll(".gg-companion-rail"), {
-        legacy, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
+        legacy, mobile, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
         showMenu: setMenuMode,
         hideMenu: () => setMenuMode(null),
         selectMenu: selectFromGesture,
       });
-  }, [legacy]);
+  }, [legacy, mobile]);
 
   useEffect(() => {
     if (!desktopMenu) return;

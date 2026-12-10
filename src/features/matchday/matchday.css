@@ -329,4 +329,144 @@
   .mc-current-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
   .mc-current-awards h4 { margin: 0 0 5px; font-size: 1rem; }
   .mc-add-player summary { padding: 10px 0; cursor: pointer; }
+
+  /* Measured header and safe-area dock keep the content and focus inside the usable viewport. */
+  .mc-shell { --mc-gutter: 16px; --mc-header-height: 53px; }
+  .mc-header { position: sticky; top: 0; z-index: 205; }
+  .mc-header-inner {
+    width: 100%;
+    min-height: 52px;
+    grid-template-columns: minmax(0, 1fr) repeat(2, 44px);
+    gap: 4px;
+    padding-inline: max(var(--mc-gutter), env(safe-area-inset-left)) max(var(--mc-gutter), env(safe-area-inset-right));
+  }
+  .mc-header-inner:has([aria-label="Dock Pip"]) { grid-template-columns: minmax(0, 1fr) repeat(3, 44px); }
+  .mc-brand { min-width: 0; gap: 6px; overflow-wrap: anywhere; }
+  .mc-brand img { flex: none; width: 33px; height: 33px; }
+  .mc-brand small { font-size: .73rem; }
+  .mc-header-control {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--mc-ink);
+  }
+  .mc-header-control:is(:active, [aria-pressed="true"]) { background: var(--mc-raised); border-color: var(--mc-line); }
+  .mc-avatar { width: 44px; min-width: 44px; }
+  .mc-nav { min-height: calc(64px + env(safe-area-inset-bottom)); }
+  .mc-nav button { min-width: 44px; font-size: clamp(.58rem, 3.65vw, .72rem); }
+  .mc-nav button > span { max-width: 100%; line-height: 1.2; overflow-wrap: anywhere; }
+  .mc-nav button[aria-current="page"] { box-shadow: inset 0 -2px var(--mc-accent); }
+  .mc-shell { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .mc-shell { scroll-margin-top: var(--mc-header-height); }
+  .mc-shell :is(button, input, summary, select):focus-visible { scroll-margin-block: calc(var(--mc-header-height) + 8px) 76px; }
+
+  .mc-tabs button, .mc-shell .mc-view-pills button {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 12px;
+    white-space: nowrap;
+    transition: color 140ms, border-color 140ms, background-color 140ms;
+  }
+  .mc-shell .mc-tabs button[aria-pressed="true"],
+  .mc-shell .mc-view-pills button:is([aria-current="page"], [aria-pressed="true"]) {
+    background: var(--mc-raised);
+    color: var(--mc-ink);
+    border-color: var(--mc-accent);
+    box-shadow: inset 0 -2px var(--mc-accent);
+  }
+  .mc-shell :is(.mc-view-pills, .mc-pill-rail) {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: start;
+    max-width: 100%;
+    min-width: 0;
+    gap: 6px;
+    padding: 4px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .mc-shell :is(.mc-view-pills, .mc-pill-rail) > button { flex: 0 0 auto; }
+  .mc-shell .mc-view-pills {
+    position: sticky;
+    top: var(--mc-header-height);
+    z-index: 5;
+    background: var(--mc-bg);
+  }
+  .mc-shell :is(.ballers-quick-month, .ballers-date-strip, .ballers-matte-date-controls) button { min-width: 44px; min-height: 44px; }
+  .mc-shell .ballers-matte-date-controls { grid-template-columns: auto minmax(0, 1fr); }
+  .mc-shell .ballers-date-strip { min-width: 0; }
+  .mc-shell .mc-calendar-month { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  .mc-shell .mc-calendar-month :is(.calendar-grid, .calendar-weekdays) { min-width: 326px; }
+  .mc-shell .mc-calendar-month .calendar-day { min-width: 44px; min-height: 44px; }
+  .mc-shell .mc-action:not(:disabled):active { filter: brightness(.92); }
+  .mc-shell button:disabled, .mc-bottom-sheet button:disabled { opacity: .6; cursor: not-allowed; }
+
+  html[data-theme="dark"]:has(.mc-shell) {
+    --mc-bg: #11171c;
+    --mc-surface: #192128;
+    --mc-raised: #26323b;
+    --mc-line: #37454e;
+    --mc-muted: #bac7cf;
+    --mc-action: #89edc7;
+    --mc-action-ink: #10251e;
+    --mc-status-ink: #89edc7;
+  }
+  html[data-theme="dark"][data-accent="gold"]:has(.mc-shell) {
+    --mc-bg: #1a1815;
+    --mc-surface: #26221d;
+    --mc-raised: #352e25;
+    --mc-line: #574c3d;
+    --mc-ink: #fff5e5;
+    --mc-muted: #ddcbb4;
+    --mc-gold: #f4ca83;
+  }
+
+  html[data-theme] body .gg-backdrop.mc-sheet-backdrop {
+    align-items: end;
+    justify-content: center;
+    padding: 0;
+    overflow: hidden;
+    z-index: 300;
+  }
+  html[data-theme] body .gg-modal.mc-bottom-sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    max-height: 55dvh;
+    padding: 0;
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+    overflow: hidden;
+    color: var(--mc-ink);
+    background: var(--mc-surface);
+    transition: max-height 160ms ease;
+  }
+  html[data-theme] body .gg-modal.mc-bottom-sheet:has([data-expanded]) { max-height: 88dvh; }
+  .mc-bottom-sheet > .gg-modal-head {
+    flex: 0 0 auto;
+    gap: 10px;
+    padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    margin: 0;
+  }
+  .mc-sheet-content { min-height: 0; display: flex; flex: 0 1 auto; flex-direction: column; }
+  .mc-sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .mc-sheet-inner {
+    padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    overflow-wrap: anywhere;
+  }
+  .mc-bottom-sheet :is(button, select) { min-width: 44px; min-height: 44px; }
+  .mc-bottom-sheet .mc-sheet-expand { align-self: end; margin-inline-end: 16px; color: var(--mc-accent); }
+  .mc-bottom-sheet .mc-ballot-error { color: var(--mc-danger); }
+  body:has(.mc-sheet-backdrop) .gg-companion-stage { visibility: hidden; pointer-events: none; }
+  .mc-shell .gg-companion-token[data-over-content] { pointer-events: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mc-bottom-sheet, .mc-bottom-sheet * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
 }

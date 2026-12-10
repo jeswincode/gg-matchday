@@ -63,7 +63,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: isPhone(page) ? "Matchday" : /^Welcome to/, exact: true })).toBeVisible();
   const tabs = mobile ? dock.getByRole("button") : dock.locator("button small");
-  await expect(tabs).toHaveText(mobile ? ["Home", "Matches", "Players", "Rankings", "Clubs"] : ["Home", "Record", "Leaderboard", "Calendar", "Players"]);
+  await expect(tabs).toHaveText(mobile ? ["Home", "Matches", "Rankings", "Players", "Clubs"] : ["Home", "Record", "Leaderboard", "Calendar", "Players"]);
   await dock.getByRole("button", { name: mobile ? "Matches" : "Record", exact: true }).click();
   await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Recent Matches", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);

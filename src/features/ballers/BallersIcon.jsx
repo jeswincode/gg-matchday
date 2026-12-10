@@ -1,5 +1,7 @@
 const paths = {
   home: "M3 10 12 3l9 7v10H3z M9 20v-6h6v6",
+  appearance: "M12 3a9 9 0 1 0 9 9A8 8 0 0 1 12 3ZM19 3v4m-2-2h4",
+  pip: "M6 10h12v9H6zM8 7h8v3m-5-6h2v3m-4 7h1m4 0h1M4 21h16",
   record: "M12 5v14M5 12h14",
   leaderboard: "M4 20h16M6 16v-4m6 4V5m6 11V9",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v5m8-5v5m-8 6h2m4 0h2",

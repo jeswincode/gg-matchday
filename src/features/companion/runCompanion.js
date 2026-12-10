@@ -11,6 +11,16 @@ function activeTab(workspace) {
   return workspace.dataset.companionView || workspace.querySelector('[data-pane="current"][data-tab]:not([hidden] *)')?.dataset.tab
     || workspace.querySelector('.mc-nav [aria-current="page"]')?.dataset.primaryTab || "admin";
 }
+function coversContent(workspace, { x, y }, radius) {
+  return Array.from(workspace.querySelectorAll(
+    ".mc-header button, main :is(button, a[href], input, select, textarea, summary)"
+  )).some(control => {
+    const box = control.getBoundingClientRect();
+    return box.width && box.height && box.left < x + radius && box.right > x - radius &&
+      box.top < y && box.bottom > y - radius * 2;
+  });
+}
+
 const contactPoses = new Set(["stand", "sit", "hang", "peek", "celebrate"]);
 const footballSkills = ["ball-juggle", "rainbow", "stepovers"];
 const landingLine = "10 on 10 landing";
@@ -895,6 +905,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     actor.x = clamp(actor.x, room.left + halfWidth, room.right - halfWidth);
     const lowerLimit = room.clubs && room.railMode && wasAirborne ? room.bottom + radius * 2 : room.bottom - 8;
     actor.y = clamp(actor.y, room.top + radius * 2, lowerLimit);
+    if (options.mobile) token.toggleAttribute("data-over-content", !drag && coversContent(room.workspace, actor, radius));
     setStyle(stage, "--companion-x", actor.x.toFixed(1) + "px");
     setStyle(stage, "--companion-y", actor.y.toFixed(1) + "px");
     const pose = actor.rail && actor.cling > 0 ? "hang" : actor.pose;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import SwipePager from "../../components/SwipePager";
 import { pushTab, readTab, useTabHistory } from "../../lib/tabHistory";
 import { api, invalidateResources } from "../../lib/api";
@@ -190,7 +190,7 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
   sharedShell, activeClubId, onClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
-  touchline, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange,
+  touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -977,6 +977,14 @@ export default function ClubsMode({
     const destination = navigationItems.some(item => item.key === tab && item.key !== "admin") ? tab : "overview";
     navigatePrimaryTab(destination, true);
   });
+  const syncSection = useEffectEvent(section => {
+    if (adminOnlyView) return;
+    const key = section === "bookings" ? "matches" : section;
+    if (key !== activePrimaryTabKey) navigatePrimaryTab(key, true);
+  });
+  useEffect(() => {
+    if (requestedSection) syncSection(requestedSection);
+  }, [requestedSection]);
   const currentClubMemberKey = (currentClub?.memberIds || []).map(String).join(",");
 
   useEffect(() => {
@@ -1579,7 +1587,7 @@ export default function ClubsMode({
       </header>}
       <div className="clubs-workspace-layout">
         {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
-          : sharedShell ? <div className="mc-clubs-nav" role="group" aria-label="Club sections">
+          : sharedShell ? <div className="mc-clubs-nav mc-view-pills" role="group" aria-label="Club sections" data-no-tab-swipe>
             {navigationItems.map(item => <button type="button" className="secondary-button" key={item.key} data-primary-tab={item.key}
               aria-current={activePrimaryTabKey === item.key ? "page" : undefined}
               onClick={() => touchline && item.key === "matches" && !currentPlayerId ? onPublicFixtures() : navigatePrimaryTab(item.key)}>
@@ -1613,8 +1621,8 @@ export default function ClubsMode({
       )}
       <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
-      <SwipePager id={adminOnlyView ? undefined : "clubs-pager"}
-        immersive={mobile && !adminOnlyView}
+      <SwipePager id={adminOnlyView ? undefined : "clubs-pager"} routeScroll={touchline}
+        immersive={mobile && !adminOnlyView && !touchline}
         tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
         active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={pane => <>
       {pane === "overview" ? (

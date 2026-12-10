@@ -65,7 +65,9 @@ import {
 } from "./firebase";
 
 const TABS = { HOME: "home", RECORD: "matches", LEADERBOARD: "rankings", PLAYERS: "players", ADMIN: "admin" };
-const TAB_ORDER = [TABS.HOME, TABS.RECORD, TABS.PLAYERS, TABS.LEADERBOARD];
+const TAB_ORDER = [TABS.HOME, TABS.RECORD, TABS.LEADERBOARD, TABS.PLAYERS];
+const overlayFields = ["match", "fixture", "player", "action", "panel", "ballot", "highlight"];
+const tabLabel = { home: "Home", matches: "Matches", rankings: "Rankings", players: "Players", clubs: "Clubs", admin: "Admin" };
 const DESKTOP_TABS = [TABS.HOME, TABS.RECORD, TABS.LEADERBOARD, "calendar", TABS.PLAYERS];
 const phone = "(max-width: 767px)";
 function subscribePhone(change) {
@@ -105,13 +107,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const brand = useWorkspaceBrand();
   const [route, setRoute] = useState(readMatchdayRoute);
   const [rankingsView, setRankingsView] = useState("overall");
+  const [awardsVisited, setAwardsVisited] = useState(false);
   const [navigationId] = useState(() => window.crypto.randomUUID?.() || String(performance.timeOrigin));
   const [adminOpen, setAdminOpen] = useState(false);
   const activeTab = adminOpen ? TABS.ADMIN : route.tab === "clubs" ? TABS.HOME : route.tab;
   const productMode = route.tab === "clubs" ? "clubs" : "matchday";
   const [preferences, changeAppearance, desktopTheme, setDesktopTheme] = useAppearance(ballersMobile);
-  const [highlightsOpen, setHighlightsOpen] = useState(false);
-  const [highlightView, setHighlightView] = useState(0);
+  const [clubsVisited, setClubsVisited] = useState(() => route.tab === "clubs");
+  const [newsError, setNewsError] = useState("");
+  const mobileHeader = useRef(null);
+  const dockViews = useRef(new Map());
   const [clubsAdminEntry, setClubsAdminEntry] = useState(false);
   const [clubFixtureView, setClubFixtureView] = useState(null);
   const [profileRequestMode, setProfileRequestMode] = useState(null);
@@ -141,30 +146,33 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const pendingFixtures = upcomingFixtures(clubMatches);
   const fixture = pendingFixtures.find(item => sameId(item._id, route.fixture));
 
-  function applyRoute(next, fromHistory = false) {
+  function applyRoute(next, fromHistory = false, dockPosition) {
     const current = routeHref.current;
     const top = window.scrollY;
     scrollByUrl.current.set(current, top);
+    if (ballersMobile && !adminOpen && !overlayFields.some(key => route[key])) {
+      dockViews.current.set(route.tab, { route, top });
+    }
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
       returnFocus.current.set(current, document.activeElement);
     }
     routeHref.current = window.location.href;
-    const sameContent = matchdayUrl({ ...route, panel: next.panel, ballot: next.ballot, detail: next.detail }).href === routeHref.current;
-    restoreScroll.current = fromHistory ? scrollByUrl.current.get(routeHref.current) || 0 : sameContent ? top : 0;
+    const sameContent = matchdayUrl({ ...route, panel: next.panel, ballot: next.ballot, detail: next.detail, highlight: next.highlight }).href === routeHref.current;
+    restoreScroll.current = dockPosition ?? (fromHistory ? scrollByUrl.current.get(routeHref.current) || 0 : sameContent ? top : 0);
     setRoute(next);
     setAdminOpen(false);
     setModal(null);
-    setHighlightsOpen(false);
+    if (next.tab === "clubs") setClubsVisited(true);
     if (next.tab !== "clubs") setClubsAdminEntry(false);
   }
 
-  function go(destination, { replace = false, returnable = false } = {}) {
+  function go(destination, { replace = false, returnable = false, dockPosition } = {}) {
     const url = matchdayUrl(destination);
     if (url.href === window.location.href && !adminOpen) return;
     const from = route.match ? "Match details" : route.tab === "rankings" ? "Rankings" : undefined;
     const state = replace ? window.history.state : returnable ? { ggBack: navigationId, ggFrom: from } : null;
     window.history[replace ? "replaceState" : "pushState"](state, "", url);
-    applyRoute(readMatchdayRoute(url));
+    applyRoute(readMatchdayRoute(url), false, dockPosition);
   }
 
   function leaveDetail(destination) {
@@ -200,7 +208,22 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     return () => setBackgroundActive(false);
   }, [ballersMobile, productMode]);
 
-  function navigateMatchdayTab(tab) { go({ tab }); }
+  useLayoutEffect(() => {
+    const header = mobileHeader.current;
+    if (!header) return;
+    const shell = header.closest(".mc-shell");
+    const measure = () => shell.style.setProperty("--mc-header-height", header.offsetHeight + "px");
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [ballersMobile]);
+
+  function navigateMatchdayTab(tab) {
+    if (ballersMobile && route.tab === tab && !adminOpen && !overlayFields.some(key => route[key])) return;
+    const view = ballersMobile ? dockViews.current.get(tab) : null;
+    go(view?.route || { tab }, { dockPosition: view?.top });
+  }
 
   function navigateDesktopTab(tab) {
     if (tab === "calendar") browseMatches("calendar");
@@ -214,18 +237,26 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   function browseMatches(section, filters = {}) { go({ tab: "matches", section, ...filters }); }
 
-  function openMatchDetail(matchId, detail = null) {
-    go({ ...(route.tab === "matches" ? route : {}), tab: "matches", match: matchId, detail, action: null, fixture: null, panel: null, ballot: null }, { returnable: true });
+  function openMatchDetail(matchId, detail = null, replace = false) {
+    go({ ...(route.tab === "matches" ? route : {}), tab: "matches", match: matchId, detail, action: null, fixture: null, panel: null, ballot: null, highlight: null }, { returnable: true, replace });
   }
 
   function openFixture(fixtureId) {
     go({ tab: "matches", section: "fixtures", club: ballersMobile ? null : route.club, fixture: fixtureId }, { returnable: true });
   }
 
-  function openBallot(matchId) { go({ ...route, panel: null, ballot: matchId }, { returnable: true }); }
+  function openHighlight(type, id) {
+    go({ tab: "home", highlight: type + ":" + id }, { returnable: true });
+  }
+  function openBallot(matchId) { go({ ...route, panel: null, highlight: null, ballot: matchId }, { returnable: true }); }
   function closeBallot() { leaveDetail({ ...route, ballot: null }); }
 
-  function showPlayer(playerId) { go({ tab: "players", player: playerId }, { returnable: true }); }
+  function setHomeAnalytics(panel) {
+    if (panel === null) leaveDetail({ ...route, panel: null });
+    else go({ tab: "home", panel: typeof panel === "number" ? "season-" + panel : panel },
+      { returnable: true, replace: Boolean(route.panel) });
+  }
+  function showPlayer(playerId) { go({ tab: "players", player: playerId }, { returnable: true, replace: ballersMobile && Boolean(route.highlight || analyticsPanel) }); }
 
   function startRecord() {
     resetMatchForm();
@@ -584,7 +615,13 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const accountId = isSignedIn ? backendUser?.id : null;
   const matchdayActive = productMode === "matchday";
   const primaryTabsActive = matchdayActive && activeTab !== TABS.ADMIN;
-  const showHighlights = highlightsOpen && matchdayActive && activeTab === TABS.HOME && !route.match && !modal;
+  const showBallot = Boolean(route.ballot && !signingInOverlay);
+  const showFixture = Boolean(route.fixture && route.section === "fixtures" && (!ballersMobile || !showBallot));
+  const showPanel = Boolean(route.panel && (!ballersMobile || (!showBallot && !showFixture)));
+  const analyticsPanel = ballersMobile && showPanel && route.tab === "home" && !["account", "settings"].includes(route.panel)
+    ? route.panel.startsWith("season-") ? Number(route.panel.slice(7)) : route.panel : null;
+  const showHighlights = ballersMobile && Boolean(route.highlight) && !showBallot && !showPanel && !modal;
+  const blockMobilePage = ballersMobile && Boolean(showHighlights || showBallot || showFixture || showPanel || modal || signingInOverlay || profileRequestMode);
 
   useEffect(() => {
     if (!authLoading && (productMode === "clubs" || !loadingMatches || accountSyncError)) onWorkspaceReady?.();
@@ -661,8 +698,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     if (!primaryTabsActive) return undefined;
     let active = true;
     api("/news?limit=6", { publicRead: true }).then(data => {
-      if (active) setNews(Array.isArray(data) ? data : []);
-    }).catch(error => { if (active) console.error(error); })
+      if (active) {
+        setNews(Array.isArray(data) ? data : []);
+        setNewsError("");
+      }
+    }).catch(error => { if (active) setNewsError(error.message); })
       .finally(() => { if (active) setNewsLoading(false); });
     return () => { active = false; };
   }, [primaryTabsActive, newsRevision]);
@@ -2163,16 +2203,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const clasico = <Suspense fallback={<p role="status">Preparing El Clásico…</p>}>
     <Clasico onPlayer={showPlayer} onMatch={openMatchDetail} refreshKey={refreshKey} isSignedIn={isSignedIn} />
   </Suspense>;
-  let workspaceContent;
+  let clubsContent;
   if (productMode === "clubs" && authLoading && route.section !== "overview") {
-    workspaceContent = <section className="mc-panel"><p role="status">Checking account…</p></section>;
-  } else if (productMode === "clubs") {
-    workspaceContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")}
+    clubsContent = <section className="mc-panel"><p role="status">Checking account…</p></section>;
+  } else if (productMode === "clubs" || (ballersMobile && clubsVisited)) {
+    clubsContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")}
       sharedShell={ballersMobile} onCommunities={ballersMobile ? undefined : onCommunities} activeClubId={route.club} onClub={club => go({ tab: "clubs", club })}
       onNavigateSection={section => go({ tab: "clubs", section: section === "matches" ? "bookings" : section })}
       onPublicFixtures={club => browseMatches("fixtures", { club })} onPublicResults={club => browseMatches("results", { club })}
       onPublicPlayer={showPlayer} onOpenFixture={openFixture} onOpenMatch={openMatchDetail}
-      touchline={ballersMobile} bookingView={clubFixtureView} onBookingViewChange={setClubFixtureView}
+      touchline={ballersMobile} requestedSection={ballersMobile && productMode === "clubs" ? route.section : undefined} bookingView={clubFixtureView} onBookingViewChange={setClubFixtureView}
       fadePage={action => action()}
       onCommunitySettings={onCommunitySettings} authUser={backendUser} isAdmin={isAdmin}
       onRecordFixture={isEditor ? fixture => {
@@ -2182,8 +2222,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       } : undefined}
       initialPredictionFixture={route.fixture} adminEntry={clubsAdminEntry} onOpenOwnProfile={linkedPlayerId ? openOwnProfile : null}
       openingOwnProfile={openingOwnProfile} ownProfileError={linkedPlayerId ? ownProfileError : ""} />;
-  } else workspaceContent = (
+  }
+  const matchdayContent = (
     <main className={"app " + (activeTab === TABS.ADMIN ? "app--admin" : "app--matchday")} id="matchday-content"
+      hidden={ballersMobile && !matchdayActive || undefined}
       data-ballers-tab={ballersMobile ? activeTab : undefined}
       data-page-swipes={!ballersMobile && activeTab !== TABS.ADMIN ? "" : undefined}>
       {!ballersMobile && <NotificationIndicator accountId={accountId} />}
@@ -2225,7 +2267,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       <div hidden={(ballersMobile && Boolean(route.match)) || activeTab === TABS.ADMIN}>
       <SwipePager id="matchday-pager" tabs={ballersMobile ? TAB_ORDER : DESKTOP_TABS}
         active={ballersMobile ? activeTab : desktopPane} onNavigate={ballersMobile ? navigateMatchdayTab : navigateDesktopTab}
-        onMotionChange={ballersMobile ? undefined : pauseBackgroundForSwipe}
+        routeScroll={ballersMobile} onMotionChange={ballersMobile ? undefined : pauseBackgroundForSwipe}
         renderPane={pane => <>
       {pane === TABS.HOME && (
         <Suspense fallback={<p role="status">Opening Home…</p>}><Home
@@ -2235,10 +2277,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           leaderboard={leaderboard}
           onHallOfFame={() => setModal("hall")}
           onOpenPlayer={player => showPlayer(player._id)}
-          active={activeTab === TABS.HOME && !route.match}
+          active={matchdayActive && activeTab === TABS.HOME && !route.match}
           onMatch={openMatchDetail}
-          onRecap={id => openMatchDetail(id, "recap")}
-          onHighlights={ballersMobile ? () => { setHighlightView(0); setHighlightsOpen(true); } : undefined}
+          onHighlight={openHighlight}
+          analyticsPanel={analyticsPanel} onAnalyticsPanel={setHomeAnalytics}
           onFixtures={() => browseMatches("fixtures")}
           onFixture={openFixture}
           onClubAction={openClubAction}
@@ -2263,6 +2305,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           totalAllTimeGoals={totalAllTimeGoals}
           news={news}
           newsLoading={newsLoading}
+          newsError={newsError}
           onPlayer={showPlayer}
           onPlayers={() => navigateMatchdayTab(TABS.PLAYERS)}
           onRecord={() => navigateMatchdayTab(TABS.RECORD)}
@@ -2291,7 +2334,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <div className="mc-page-heading"><h1>Matches</h1>
           {isEditor && !route.action && <button type="button" className="mc-action" onClick={startRecord}>Record match</button>}
         </div>
-        <div className="mc-tabs" role="group" aria-label="Matches views">
+        <div className="mc-tabs mc-view-pills" role="group" aria-label="Matches views" data-no-tab-swipe>
           {[["results", "Results"], ["fixtures", "Fixtures"], ["calendar", "Calendar"], ["clasico", "El Clásico"]].map(([view, label]) =>
             <button type="button" key={view} aria-pressed={route.section === view && !route.action}
               onClick={() => browseMatches(view, { club: route.club, season: route.season })}>{label}</button>)}
@@ -2361,18 +2404,20 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         ownPlayer={linkedPlayerId} refreshKey={refreshKey} />}
       {pane === TABS.LEADERBOARD && ballersMobile && <section className="mc-rankings">
         <div className="mc-page-heading"><h1>Rankings</h1></div>
-        <div className="mc-tabs" role="group" aria-label="Rankings views">
+        <div className="mc-tabs mc-view-pills" role="group" aria-label="Rankings views" data-no-tab-swipe>
           {[["overall", "Overall"], ["offensive", "Attack"], ["defensive", "Defense"], ["awards", "Awards"]].map(([view, label]) =>
             <button type="button" key={view} aria-pressed={rankingsView === view}
-              onClick={() => setRankingsView(view)}>{label}</button>)}
+              onClick={() => { if (view === "awards") setAwardsVisited(true); setRankingsView(view); }}>{label}</button>)}
         </div>
         <div hidden={rankingsView === "awards"}>
-          <LeaderboardView onPlayer={showPlayer} onAwards={() => setRankingsView("awards")} view={rankingsView} mobile={ballersMobile}
+          <LeaderboardView onPlayer={showPlayer} onAwards={() => { setAwardsVisited(true); setRankingsView("awards"); }} view={rankingsView} mobile={ballersMobile}
             enabled={activeTab === TABS.LEADERBOARD && rankingsView !== "awards"} ownPlayer={linkedPlayerId} refreshKey={refreshKey} />
         </div>
-        {rankingsView === "awards" && <Suspense fallback={<p role="status">Loading awards…</p>}>
-          <RankingsAwards mobile={ballersMobile} active={activeTab === TABS.LEADERBOARD} onPlayer={showPlayer} refreshKey={refreshKey} />
-        </Suspense>}
+        {awardsVisited && <div hidden={rankingsView !== "awards"}>
+          <Suspense fallback={<p role="status">Loading awards…</p>}>
+            <RankingsAwards mobile={ballersMobile} active={activeTab === TABS.LEADERBOARD && rankingsView === "awards"} onPlayer={showPlayer} refreshKey={refreshKey} />
+          </Suspense>
+        </div>}
       </section>}
 
       {/* =====================================================
@@ -2482,16 +2527,21 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   return <div className={ballersMobile ? "mc-shell" : undefined} data-companion-world data-companion-workspace={productMode}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
-    <div inert={showHighlights || (Boolean(route.ballot) && !signingInOverlay) || undefined}>
-      {ballersMobile && <header className="mc-header" data-companion-surface="matchday-header">
+    <div inert={blockMobilePage || showBallot || undefined}>
+      {ballersMobile && <header className="mc-header" ref={mobileHeader} data-companion-surface="matchday-header">
         <div className="mc-header-inner">
-          <button type="button" className="mc-brand" onClick={() => navigateMatchdayTab("home")}>
+          <button type="button" className="mc-brand" aria-label={brand.name + " Ballers"} onClick={() => navigateMatchdayTab("home")}>
             {ballersMobile && activeTab === TABS.HOME && route.tab === "home" && brand.founding
               ? <span className="mc-home-crest" aria-hidden="true">{brand.monogram}</span>
               : <img src="/ballers-mark.png" alt="" />}
-            <span><strong>{brand.name}</strong><small>Ballers</small></span>
+            <span><strong>{brand.name}</strong><small>Ballers · {tabLabel[activeTab === TABS.ADMIN ? activeTab : route.tab]}</small></span>
           </button>
           <MatchdayNavigation active={route.tab} navigate={navigateMatchdayTab} />
+          <button type="button" className="mc-header-control" aria-label="Appearance" aria-haspopup="dialog"
+            onClick={() => go({ ...route, panel: "settings" }, { returnable: true })}><BallersIcon name="appearance" /></button>
+          {accountId && preferences.companion !== false && <button type="button" className="mc-header-control"
+            aria-label="Dock Pip" aria-pressed={Boolean(preferences.pipDocked)}
+            onClick={() => changeAppearance("pipDocked", !preferences.pipDocked)}><BallersIcon name="pip" /></button>}
           <button type="button" className="mc-avatar" data-companion-surface="companion-seat" aria-haspopup="dialog"
             aria-label="Account menu" onClick={openPublicAccount}>
             {authUser?.photoURL ? <img src={authUser.photoURL} alt="" referrerPolicy="no-referrer" /> :
@@ -2500,23 +2550,31 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         </div>
       </header>}
       {(ballersMobile || productMode === "clubs") && <NotificationIndicator accountId={accountId} />}
-      {workspaceContent}
+      {ballersMobile ? <>
+        {matchdayContent}
+        {clubsContent && <div hidden={productMode !== "clubs"}>{clubsContent}</div>}
+      </> : matchdayActive ? matchdayContent : clubsContent}
     </div>
     <Suspense fallback={<p role="status">Opening…</p>}>
-      {route.ballot && !signingInOverlay && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
-        isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={signInForAction} refreshKey={refreshKey}
+      {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
+        isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={signInForAction} refreshKey={refreshKey} mobile={ballersMobile}
         onClose={closeBallot} onUpdated={result => updateBallot(route.ballot, result, true)} />}
-      {route.fixture && route.section === "fixtures" && (fixture ? <FixturePreview fixture={fixture}
+      {showFixture && (fixture ? <FixturePreview fixture={fixture}
         teams={fixtureData.teamsFor(fixture)} revision={fixtureData.revision}
         fixturesLabel="All fixtures"
         onClose={() => leaveDetail({ ...route, fixture: null })}
         staticCard={ballersMobile}
         onFixtures={() => ballersMobile ? go({ tab: "matches", section: "fixtures" }, { replace: true }) : leaveDetail({ ...route, fixture: null })}
         onPredictions={linkedPlayerId ? openPredictions : undefined} />
-        : !fixtureData.fixtures.loading && !fixtureData.fixtures.error && <Modal title="Fixture unavailable" onClose={() => leaveDetail({ ...route, fixture: null })}>
-          <p>This confirmed fixture is no longer on the board.</p>
+        : (ballersMobile || (!fixtureData.fixtures.loading && !fixtureData.fixtures.error)) && <Modal
+          title={fixtureData.fixtures.loading || fixtureData.fixtures.error ? "Fixture preview" : "Fixture unavailable"}
+          bottomSheet={ballersMobile} onClose={() => leaveDetail({ ...route, fixture: null })}>
+          {fixtureData.fixtures.loading ? <p role="status">Loading fixture…</p> : fixtureData.fixtures.error ?
+            <p role="alert">{fixtureData.fixtures.error} <button type="button" className="secondary-button"
+              onClick={() => refreshLiveTopics(["clubs"])}>Retry fixture</button></p> :
+            <p>This confirmed fixture is no longer on the board.</p>}
         </Modal>)}
-      {!signingInOverlay && !modal && route.panel === "account" && <Modal title="Account" className="mc-account-sheet mc-account-menu" onClose={closeAccount} showBrand={false}>
+      {!signingInOverlay && !modal && showPanel && route.panel === "account" && <Modal title="Account" className="mc-account-sheet mc-account-menu" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
         <div className="mc-account-actions">
           {authUser ? <>
             <button type="button" onClick={() => setModal("account")}>My account</button>
@@ -2539,7 +2597,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         {message && <p role="status">{message}</p>}
         {ownProfileError && <p role="alert">{ownProfileError}</p>}
       </Modal>}
-      {!modal && route.panel === "settings" && <Modal title="Settings" className="mc-account-sheet" onClose={closeAccount} showBrand={false}>
+      {!modal && showPanel && route.panel === "settings" && <Modal title="Settings" className="mc-account-sheet" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
         <h3>Appearance</h3>{appearance}
         <h3>Account &amp; privacy</h3>
         {authUser ? <button type="button" className="secondary-button" onClick={() => setModal("account")}>My account</button>
@@ -2569,11 +2627,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode}
           playerId={linkedPlayerId} onClose={() => setProfileRequestMode(null)} />}
       </Suspense>
-    {showHighlights && <MobileHighlights community={brand.name} matches={matches} loading={loadingMatches}
-      error={archiveError} onRetry={() => refreshLiveTopics(["matchday"])} onClose={() => setHighlightsOpen(false)}
-      active={highlightView} onViewChange={setHighlightView} onMatch={openMatchDetail}
-      onMatches={() => browseMatches("results")} />}
-    {preferences.companion !== false && <CompanionWorld enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
+    {showHighlights && <MobileHighlights key={route.highlight} highlight={route.highlight}
+      news={news} newsLoading={newsLoading} newsError={newsError} refreshKey={refreshKey}
+      onClose={() => leaveDetail({ ...route, highlight: null })}
+      onMatch={(id, detail) => openMatchDetail(id, detail, true)} onPlayer={showPlayer} />}
+    {preferences.companion !== false && (!ballersMobile || !preferences.pipDocked) && <CompanionWorld mobile={ballersMobile} enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
       onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />}
     </div>;

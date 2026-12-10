@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Modal from "../../components/Modal";
 import { Status } from "../../components/common";
 import useResource from "../../components/useResource";
@@ -6,13 +6,23 @@ import { api } from "../../lib/api";
 import { date } from "../../lib/format";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
-export default function MatchBallot({ matchId, voting, isSignedIn, isAdmin, onSignIn, onUpdated }) {
+export default function MatchBallot({ matchId, voting, isSignedIn, isAdmin, onSignIn, onUpdated, autoFocus }) {
   const brand = useWorkspaceBrand();
   const [chosen, setChosen] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedVote, setSavedVote] = useState("");
   const [error, setError] = useState("");
   const myVote = voting.myVote || savedVote;
+  const formRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!autoFocus) return;
+    const dialog = formRef.current.closest("[role=dialog]");
+    const focused = document.activeElement;
+    if (dialog.contains(focused) && !focused.closest(".gg-modal-head")) return;
+    const control = formRef.current.querySelector("input:not(:disabled), button:not(:disabled)");
+    (control || formRef.current).focus();
+  }, [autoFocus]);
 
   async function submit(event) {
     event.preventDefault();
@@ -44,7 +54,7 @@ export default function MatchBallot({ matchId, voting, isSignedIn, isAdmin, onSi
     }
   }
 
-  return <form className="mc-ballot" onSubmit={submit}>
+  return <form className="mc-ballot" onSubmit={submit} ref={formRef} tabIndex={autoFocus ? -1 : undefined}>
     <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
     {!isSignedIn && !voting.closed && <button type="button" className="secondary-button" onClick={onSignIn}>Sign in to vote</button>}
     <fieldset className="gg-vote-options">
@@ -65,13 +75,13 @@ export default function MatchBallot({ matchId, voting, isSignedIn, isAdmin, onSi
   </form>;
 }
 
-export function MatchBallotDialog({ matchId, refreshKey, onClose, onUpdated, ...permissions }) {
+export function MatchBallotDialog({ matchId, refreshKey, onClose, onUpdated, mobile, ...permissions }) {
   const [retry, setRetry] = useState(0);
   const resource = useResource(`/matches/${matchId}`, `${refreshKey}:${retry}:${permissions.isSignedIn}`);
-  return <Modal title="Player of the Match" onClose={onClose} className="mc-ballot-dialog" showBrand={false}>
+  return <Modal title="Player of the Match" onClose={onClose} className="mc-ballot-dialog" showBrand={false} bottomSheet={mobile}>
     {resource.data?.voting ? <>
       <p className="mc-ballot-match"><strong>{resource.data.match.name}</strong> · {date(resource.data.match.date)}</p>
-      <MatchBallot matchId={matchId} voting={resource.data.voting} onUpdated={onUpdated} {...permissions} />
+      <MatchBallot matchId={matchId} voting={resource.data.voting} onUpdated={onUpdated} autoFocus={mobile} {...permissions} />
     </> : <Status loading={resource.loading} error={resource.error} empty="This ballot is unavailable." />}
     {resource.error && <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry loading ballot</button>}
   </Modal>;

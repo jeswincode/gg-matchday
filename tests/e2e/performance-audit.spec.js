@@ -16,7 +16,7 @@ test("Home skips the stadium video and loads goal leaders on demand", async ({ p
   await openGuest(page);
   await expect(page.getByRole("heading", { name: "Matchday" })).toBeVisible();
   expect(paths).not.toContain("/ggmatchdaybg.mp4");
-  await page.getByText("Matchday totals", { exact: true }).click();
+  await page.getByText("Season at a glance", { exact: true }).click();
 
   const overview = page.getByRole("region", { name: "Matchday overview" });
   await expect(overview.getByRole("button", { name: /SEASONS/ })).toBeVisible();
