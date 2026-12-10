@@ -283,7 +283,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     await expect(companion).not.toHaveAttribute("data-travel", "walk");
     const dock = await tabs.boundingBox();
     const actor = await companion.boundingBox();
-    const footing = dock.y + dock.height + actor.height + 2;
+    const footing = dock.y;
     const wall = await rails.first().boundingBox();
     const panel = await page.locator('[data-companion-surface="calendar-panel"]').boundingBox();
     await companion.evaluate(token => {
@@ -313,7 +313,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     const viewport = page.viewportSize();
     await page.mouse.move(afterRail.x + afterRail.width / 2, afterRail.y + afterRail.height / 2);
     await page.mouse.down();
-    await page.mouse.move(middle.x + middle.width / 2, Math.min(viewport.height - 3, footing + 20), { steps: 12 });
+    await page.mouse.move(middle.x + middle.width / 2, Math.min(viewport.height - 3, dock.y + dock.height + 4), { steps: 12 });
     await page.waitForTimeout(125);
     await page.mouse.up();
     await expect(companion).toHaveAttribute("data-skill", "volley");
@@ -331,7 +331,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     const settled = await companion.boundingBox();
     await page.mouse.move(settled.x + settled.width / 2, settled.y + settled.height / 2);
     await page.mouse.down();
-    await page.mouse.move(gapX, footing + 28, { steps: 12 });
+    await page.mouse.move(gapX, footing - 92, { steps: 12 });
     // Hold the final point long enough that this gesture is a drop rather than a throw.
     await page.waitForTimeout(125);
     await page.mouse.up();
