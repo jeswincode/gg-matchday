@@ -8,6 +8,7 @@ import { rating, date } from "../lib/format";
 import RatingExplanation from "../features/ratings/RatingExplanation";
 import ShareMatch from "../features/matches/ShareMatch";
 import { Scoreboard } from "../features/matches/Scoreboard";
+import Modal from "./Modal";
 import MatchBallot from "../features/matches/MatchBallot";
 
 function MatchLineups({ match, onPlayer }) {
@@ -97,9 +98,12 @@ export default function MatchDetail({
   const ownGoalTotal = player => Number(match.participants.find(participant => pid(participant.player) === pid(player))?.ownGoals || 0);
   const scorerLine = side => match.participants
     .filter(participant => participant.team === side && total(participant.player, "goal") > 0)
-    .map(participant => <button className="text-button" type="button" key={pid(participant.player)} onClick={() => onPlayer(pid(participant.player))}>
-      {participant.player.name} ({total(participant.player, "goal")})
-    </button>);
+    .map(participant => {
+      const label = `${participant.player.name} (${total(participant.player, "goal")})`;
+      return mobile
+        ? <button className="text-button" type="button" key={pid(participant.player)} onClick={() => onPlayer(pid(participant.player))}>{label}</button>
+        : <span key={pid(participant.player)}>{label}</span>;
+    });
   const ownGoalLine = creditedSide => match.participants
     .filter(participant => participant.team !== creditedSide && ownGoalTotal(participant.player) > 0)
     .map(participant => <span key={`og-${pid(participant.player)}`}>{participant.player.name} (OG {ownGoalTotal(participant.player)})</span>);
@@ -135,62 +139,40 @@ export default function MatchDetail({
     .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
   const expandedParticipant = sortedParticipants.find(participant => pid(participant.player) === expandedRatingPlayerId);
 
-  return (
-    <article className="mc-match-detail" aria-labelledby="match-detail-title">
-      <button type="button" className="text-button mc-detail-back" onClick={onClose}>← Back</button>
-      <h1 id="match-detail-title" ref={heading} tabIndex={-1}>{match?.name || "Match details"}</h1>
+  const content = <>
       {loading || error || !match ? <>
         <Status loading={loading} error={error} empty="Match unavailable." />
         {error && <button type="button" className="secondary-button" onClick={() => setRevision(value => value + 1)}>Retry loading match</button>}
       </> : (
         <>
-          <section className="mc-scoreboard" aria-label="Final score">
+          {mobile ? <section className="mc-scoreboard" aria-label="Final score">
             <div className="mc-card-top"><p className="mc-match-date">{date(match.date)}</p><span className="mc-status">Full time</span></div>
             <Scoreboard match={match} />
             <h2 className="sr-only">Scorers</h2>
             <div className="mc-scorers"><div>{scorerLine("A")}{ownGoalLine("A")}</div><div>{scorerLine("B")}{ownGoalLine("B")}</div></div>
             {shareEnabled && <ShareMatch match={match} />}
-          </section>
+          </section> : <>
+            <p className="eyebrow">{date(match.date)}</p>
+            <div className="gg-match-score" role="group" aria-label="Final score">
+              <div><strong>{match.teamA.label}</strong>{scorerLine("A")}{ownGoalLine("A")}</div>
+              <b>{match.teamA.score}–{match.teamB.score}</b>
+              <div><strong>{match.teamB.label}</strong>{scorerLine("B")}{ownGoalLine("B")}</div>
+            </div>
+            {shareEnabled && <ShareMatch match={match} />}
+          </>}
 
           {mobile && <div className="ballers-segments" role="group" aria-label="Match detail views">
             {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
               onClick={() => onDetailChange(view === "Overview" ? null : view.toLowerCase())}>{view}</button>)}
           </div>}
           {(mobile && section === "Overview") && <MatchRecap match={match} heading={recapHeading} story={story} />}
-          {(mobile && section === "Lineups") && <MatchLineups match={match} onPlayer={onPlayer} />}
+          {section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
 
-          {voting && (mobile ? <section className="card" hidden={section !== "Overview"}>
+          {voting && mobile && <section className="card" hidden={section !== "Overview"}>
             <h3>Player of the Match</h3>
             <MatchBallot matchId={matchId} voting={voting} isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={onSignIn}
               onUpdated={result => onUpdated?.(matchId, result)} />
-          </section> :
-          <section className="card">
-            <p className="eyebrow">MATCH RECOGNITION</p>
-            <h3>Player of the Match</h3>
-            <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
-            {!isSignedIn && !voting.closed && <button type="button" className="secondary-button" onClick={onSignIn}>Sign in to vote</button>}
-            <div className="gg-vote-options">
-              {voting.counts.map(player => (
-                <label className={chosen === player.playerId || voting.myVote === player.playerId ? "selected" : ""} key={player.playerId}>
-                  <input
-                    type="radio"
-                    name="motm"
-                    value={player.playerId}
-                    disabled={!isSignedIn || Boolean(voting.myVote) || voting.closed || busy}
-                    checked={(voting.myVote || chosen) === player.playerId}
-                    onChange={() => setChosen(player.playerId)}
-                  />
-                  <span>{player.name}</span><strong>{player.count} votes</strong>
-                </label>
-              ))}
-            </div>
-            {voting.closed
-              ? <p className="gg-success">Official winner: {voting.counts.find(player => player.playerId === pid(voting.winner))?.name}</p>
-              : voting.myVote
-                ? <p className="gg-success">Your vote is recorded and cannot be changed.</p>
-                : isSignedIn && <button className="save-button" disabled={!chosen || busy} onClick={() => action(`/matches/${matchId}/votes`, { playerId: chosen })}>{busy ? "Saving…" : "Confirm final vote"}</button>}
-            {isAdmin && !voting.closed && <button className="secondary-button" disabled={busy || !voting.total} onClick={() => window.confirm("Close voting permanently and award Player of the Match?") && action(`/matches/${matchId}/finalize-vote`)}>Close voting & finalize winner</button>}
-          </section>)}
+          </section>}
 
           <section className="card" hidden={mobile && section !== "Stats"}>
             <div className="section-heading">
@@ -261,6 +243,34 @@ export default function MatchDetail({
             )}
           </section>
 
+          {voting && !mobile && <section className="card">
+            <p className="eyebrow">MATCH RECOGNITION</p>
+            <h3>Player of the Match</h3>
+            <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
+            {!isSignedIn && !voting.closed && <button type="button" className="secondary-button" onClick={onSignIn}>Sign in to vote</button>}
+            <div className="gg-vote-options">
+              {voting.counts.map(player => (
+                <label className={chosen === player.playerId || voting.myVote === player.playerId ? "selected" : ""} key={player.playerId}>
+                  <input
+                    type="radio"
+                    name="motm"
+                    value={player.playerId}
+                    disabled={!isSignedIn || Boolean(voting.myVote) || voting.closed || busy}
+                    checked={(voting.myVote || chosen) === player.playerId}
+                    onChange={() => setChosen(player.playerId)}
+                  />
+                  <span>{player.name}</span><strong>{player.count} votes</strong>
+                </label>
+              ))}
+            </div>
+            {voting.closed
+              ? <p className="gg-success">Official winner: {voting.counts.find(player => player.playerId === pid(voting.winner))?.name}</p>
+              : voting.myVote
+                ? <p className="gg-success">Your vote is recorded and cannot be changed.</p>
+                : isSignedIn && <button className="save-button" disabled={!chosen || busy} onClick={() => action(`/matches/${matchId}/votes`, { playerId: chosen })}>{busy ? "Saving…" : "Confirm final vote"}</button>}
+            {isAdmin && !voting.closed && <button className="secondary-button" disabled={busy || !voting.total} onClick={() => window.confirm("Close voting permanently and award Player of the Match?") && action(`/matches/${matchId}/finalize-vote`)}>Close voting & finalize winner</button>}
+          </section>}
+
           <section className="card" hidden={mobile && section !== "Overview"}>
             <p className="eyebrow">MATCH MOMENT</p>
             {moment ? <><h3>{moment.momentTitle}</h3><p>{moment.momentText}</p></> : <p className="muted">Commentary grounded in this match's recorded performances.</p>}
@@ -269,6 +279,13 @@ export default function MatchDetail({
           {message && <p role="status" className="global-message">{message}</p>}
         </>
       )}
+    </>;
+
+  return mobile ? (
+    <article className="mc-match-detail" aria-labelledby="match-detail-title">
+      <button type="button" className="text-button mc-detail-back" onClick={onClose}>← Back</button>
+      <h1 id="match-detail-title" ref={heading} tabIndex={-1}>{match?.name || "Match details"}</h1>
+      {content}
     </article>
-  );
+  ) : <Modal title={match?.name || "Match details"} onClose={onClose}>{content}</Modal>;
 }

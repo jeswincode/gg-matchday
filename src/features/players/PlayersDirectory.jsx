@@ -22,7 +22,7 @@ export default function PlayersDirectory({
   const [view, setView] = useState("directory");
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
-  const roster = query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
+  const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(leaderboard.map(row => [String(row.playerId), row.ggRating]));
   const addPlayerForm = (
     <form onSubmit={addPlayer}>
@@ -47,31 +47,36 @@ export default function PlayersDirectory({
   );
   return (
     <>
-      <div className="mc-page-heading"><h1>Players</h1></div>
-      <div className="mc-tabs" role="group" aria-label="Players views">
-        {[["directory", mobile ? "Roster" : "Directory"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
-          onClick={() => setView(key)}>{label}</button>)}
-      </div>
+      {mobile ? <>
+        <div className="mc-page-heading"><h1>Players</h1></div>
+        <div className="mc-tabs" role="group" aria-label="Players views">
+          {[["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
+            onClick={() => setView(key)}>{label}</button>)}
+        </div>
+      </> : <div className="page-title">
+        <p className="eyebrow">SQUAD</p><h2>Players</h2><p>Profiles, player details and career statistics.</p>
+      </div>}
       {isEditor && (mobile ? <details className="card mc-add-player" data-companion-surface="add-player">
         <summary>Add a player</summary>{addPlayerForm}
       </details> : <section className="card" data-companion-surface="add-player">{addPlayerForm}</section>)}
 
-      <div className={mobile ? "ballers-lineup-screen" : undefined} hidden={view !== "Starting XI"}>
+      <div className={mobile ? "ballers-lineup-screen" : undefined} hidden={mobile && view !== "Starting XI"}>
         <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
       </div>
 
-      <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>
+      {mobile && <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>}
 
-      <section className="section-block ballers-roster-directory" hidden={view !== "directory"}>
+      <section className="section-block ballers-roster-directory" hidden={mobile && view !== "directory"}>
         <div className="section-heading">
           <div>
+            {!mobile && <p className="eyebrow">ROSTER</p>}
             <h2>All Players</h2>
           </div>
           <span className="muted">{players.length}</span>
         </div>
-        <label className="ballers-player-search">Search players
+        {mobile && <label className="ballers-player-search">Search players
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
-        </label>
+        </label>}
 
         {loadingPlayers ? (
           <div className="loading-panel">Loading players...</div>
@@ -111,10 +116,10 @@ export default function PlayersDirectory({
                     <span>{player.position || "Position not set"}</span>
                   </div>
 
-                  <span className="ballers-directory-rating">
+                  {mobile ? <span className="ballers-directory-rating">
                     <strong>{rating(playerRating)}</strong>
                     <small>{playerRating == null ? "Unrated" : "Rating"}</small>
-                  </span>
+                  </span> : <span className="profile-arrow" aria-hidden="true">→</span>}
                 </button>
               );
             })}

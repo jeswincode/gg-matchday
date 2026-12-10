@@ -3,15 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <link id="gg-favicon" rel="icon" href="/ballers-mark.png" data-gold="/favicon.svg?v=gold" data-dark="/favicon-dark.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <script>
       try {
-        const saved = JSON.parse(localStorage.getItem('gg-appearance')) || {};
-        const light = saved.mode === 'light' || ((!saved.mode || saved.mode === 'system') && matchMedia('(prefers-color-scheme: light)').matches);
-        document.documentElement.dataset.theme = light ? 'golden' : 'dark';
-        document.documentElement.dataset.accent = (saved.gold ?? (localStorage.getItem('gg-theme') === 'golden')) ? 'gold' : 'pitch';
+        if (!matchMedia('(max-width: 767px)').matches) {
+          document.documentElement.dataset.theme = localStorage.getItem('gg-theme') === 'golden' ? 'golden' : 'dark';
+        } else {
+          const saved = JSON.parse(localStorage.getItem('gg-appearance')) || {};
+          const light = saved.mode === 'light' || ((!saved.mode || saved.mode === 'system') && matchMedia('(prefers-color-scheme: light)').matches);
+          document.documentElement.dataset.theme = light ? 'golden' : 'dark';
+          document.documentElement.dataset.accent = (saved.gold ?? (localStorage.getItem('gg-theme') === 'golden')) ? 'gold' : 'pitch';
+        }
       } catch {}
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>GG Matchday · Football match centre</title>
     <meta name="description" content="Track football matches, player performances and squads with your community on Ballers." />
   </head>
