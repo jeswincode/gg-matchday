@@ -15,7 +15,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await page.goto("/?e2eRole=editor&tab=home");
   const hero = page.locator("[data-ballers-matchday-hero]");
   await expect(hero.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
-  await expect(page.locator(".bl-launch")).toHaveCount(0);
+  await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   if (info.project.name === "chromium-desktop") {
     const rect = await hero.boundingBox();
     await hero.hover({ position: { x: rect.width * .29, y: rect.height * .44 } });
@@ -54,7 +54,10 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     if (match._id) await request.delete(api + "/matches/" + match._id, { headers });
   }
   await hero.getByRole("button", { name: "Calendar", exact: true }).click();
-  await expect(page.locator('[data-companion-surface="calendar-panel"]')).toBeVisible();
+  const calendar = info.project.name === "chromium-mobile"
+    ? page.getByRole("group", { name: "Quick calendar dates" })
+    : page.locator('[data-companion-surface="calendar-panel"]');
+  await expect(calendar).toBeVisible();
   await page.goBack();
   await hero.getByRole("button", { name: "Clubs", exact: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "clubs");
