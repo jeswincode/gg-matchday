@@ -5,7 +5,8 @@ const ci = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  // Some workflows deliberately share fixture state with earlier tests in their file.
+  fullyParallel: false,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? "github" : "list",

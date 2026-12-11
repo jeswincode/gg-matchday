@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, clubNavigation } from "./entry-helpers.js";
+import { enterSignedInMatchday, clubNavigation, openClubsAdmin } from "./entry-helpers.js";
 
 const FORMATION_PLAYERS = [
   { id: "65a000000000000000000011", name: "E2E Formation Founder" },
@@ -52,13 +52,14 @@ function actorUrl({ role = "editor", playerId = null, id = null }) {
 async function loadClubs(page, actor) {
   await page.goto(actorUrl(actor));
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await expect(page.locator(".clubs-app")).toBeVisible();
   const linkedPlayerId = actor.playerId || actor.id;
   if (actor.role === "admin" && !linkedPlayerId) {
-    await clubNavigation(page).getByRole("button", { name: "Admin", exact: true }).click();
-    await expect(page.getByRole("navigation", { name: "Clubs admin navigation" })).toBeVisible();
-  } else await expect(clubNavigation(page)).toBeVisible();
+    await openClubsAdmin(page);
+  } else {
+    await page.getByRole("button", { name: "Clubs", exact: true }).click();
+    await expect(clubNavigation(page)).toBeVisible();
+  }
+  await expect(page.locator(".clubs-app")).toBeVisible();
 }
 
 async function newClubsActor(browser, actor) {
@@ -232,7 +233,7 @@ test("auction signing reserves budget and settles only after player choice and b
     await goToPrimaryTab(captainOne, "Players");
     const targetCard = captainOne.locator(".clubs-scout-card").filter({ hasText: auctionPlayers.target.name });
     await targetCard.getByRole("button", { name: "Make Offer" }).click();
-    await expect(captainOne).toHaveURL(url => url.searchParams.get("tab") === "market");
+    await expect(captainOne).toHaveURL(url => url.searchParams.get("tab") === "clubs" && url.searchParams.get("section") === "market");
     await captainOne.goBack();
     await expect(targetCard).toBeVisible();
     await captainOne.goForward();

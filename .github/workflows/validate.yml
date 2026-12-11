@@ -135,12 +135,14 @@ jobs:
           '
 
   e2e:
+    name: Browser (${{ matrix.project }}, shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:
         project: [chromium-desktop, chromium-mobile]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -152,10 +154,10 @@ jobs:
           npm audit fix --package-lock-only
           npm ci
       - run: npx playwright install --with-deps chromium
-      # Both projects need a fresh mutable MongoDB fixture.
+      # Each project and shard starts a fresh fixture. Playwright keeps each file on one shard.
       - name: Run browser end-to-end suite
         timeout-minutes: 15
-        run: npm run test:e2e -- --project=${{ matrix.project }} --workers=1
+        run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }} --workers=1
         env:
           CI: true
 

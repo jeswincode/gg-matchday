@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, clubNavigation, openAccount, openCalendar } from "./entry-helpers.js";
+import { enterSignedInMatchday, clubNavigation, isPhone, openAccount, openCalendar, openClubSection } from "./entry-helpers.js";
 
 const api = "http://127.0.0.1:5000/api";
 const captainId = "65a000000000000000000001";
@@ -34,8 +34,10 @@ test("Clubs opens the signed-in player's full profile and keeps editing optional
     await route.fulfill({ response, json: Array.isArray(data) ? data.map(addVideo) : addVideo(data) });
   });
   await openClubs(page, memberId);
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("button", { name: "My player profile", exact: true }).click();
+  if (isPhone(page)) {
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("button", { name: "My player profile", exact: true }).click();
+  } else await page.locator(".clubs-header-actions").getByRole("button", { name: "Player Profile", exact: true }).click();
   const profileHeading = page.locator(".player-profile").getByRole("heading", { name: "E2E Player Two", level: 2, exact: true });
   await expect(profileHeading).toBeInViewport();
   await expect(profileHeading).toBeFocused();
@@ -49,12 +51,13 @@ test("Clubs opens the signed-in player's full profile and keeps editing optional
   await expect(profile.locator(".profile-info-item > span")).toHaveText([
     "Height", "Weight", "Position", "Preferred Foot", "Jersey", "Date of Birth",
   ]);
+  if (test.info().project.name === "chromium-mobile") await profile.getByRole("button", { name: "Stats & history" }).click();
   await expect(profile.locator(".profile-action-row button")).toHaveText("📊 Performance");
   await expect(profile.locator(".gg-profile-rating .eyebrow")).toHaveText("GG RATING · CAREER");
-  if (test.info().project.name === "chromium-mobile") await profile.getByRole("button", { name: "Stats & history" }).click();
-  await expect(profile.locator("section.card > h3").filter({ hasNotText: "Current form" })).toHaveText([
-    "Career statistics", "Match history", "Career milestones", "Achievements", "Awards", "Season history",
-  ]);
+  const history = isPhone(page) ? "Match history" : "Recent matches";
+  for (const name of ["Career statistics", history, "Career milestones", "Achievements", "Awards", "Season history"]) {
+    await expect(profile.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
   await profile.getByRole("button", { name: "📊 Performance" }).click();
   const performance = page.getByRole("dialog", { name: /performance/i });
   await expect(performance).toBeVisible();
@@ -77,8 +80,14 @@ test("the account avatar and profile edit button open the appropriate profile se
   await expect(account.getByRole("heading", { name: "Linked player profile" })).toBeVisible();
   await expect(account).toHaveCSS("animation-name", "signature-dialog-in");
   await account.getByRole("button", { name: "Appearance", exact: true }).click();
-  await account.getByLabel("Theme", { exact: true }).selectOption("light");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
+  if (isPhone(page)) {
+    await account.getByLabel("Theme", { exact: true }).selectOption("dark");
+    await account.getByRole("checkbox", { name: "Club Gold accent" }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "gold");
+  } else {
+    await account.getByRole("button", { name: "Gold", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await account.getByRole("button", { name: "Linked player profile", exact: true }).click();
   await account.getByRole("button", { name: "Edit player profile" }).click();
@@ -107,19 +116,17 @@ test("captain fixture requests are private and a squad member can track an own-C
   let matchId;
   try {
     await Promise.all([openClubs(page, memberId), openClubs(captain, captainId)]);
-    await Promise.all([page, captain].map(actor => actor.locator('[data-primary-tab="matches"]').click()));
+    await Promise.all([page, captain].map(actor => openClubSection(actor, "matches")));
     const slate = page.locator("#clubs-match-center");
     await expect(slate.getByRole("heading", { name: "Schedule & fixtures" })).toBeVisible();
     await expect(slate.getByRole("button", { name: "Request fixture" })).toHaveCount(0);
     await expect(captain.getByRole("button", { name: "Request fixture", exact: true })).toBeVisible();
 
-    const marketButton = page.locator('[data-primary-tab="market"]');
-    if (!(await marketButton.isVisible())) await page.getByRole("button", { name: "More", exact: true }).click();
-    await marketButton.click();
+    await openClubSection(page, "market");
     await expect(page.getByRole("heading", { name: "Offers made to you" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Send a signing offer" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Players who chose your club" })).toHaveCount(0);
-    await page.locator('[data-primary-tab="matches"]').click();
+    await openClubSection(page, "matches");
 
     const approved = await (await request.get(api + "/clubs")).json();
     const own = approved.find(club => club.name === "E2E My Club Regression FC");
@@ -148,7 +155,7 @@ test("captain fixture requests are private and a squad member can track an own-C
     await expect(slate.getByRole("button", { name: "Cancel fixture" })).toHaveCount(0);
     await expect(slate.getByRole("button", { name: "Place bet" })).toHaveCount(0);
 
-    await page.locator('[data-primary-tab="betting"]').click();
+    await openClubSection(page, "betting");
     const betting = page.locator(".clubs-betting-view");
     const card = betting.locator(".clubs-fixture-card").filter({ hasText: opponent.name });
     await card.getByLabel("Back a club").selectOption(own._id);
@@ -158,7 +165,7 @@ test("captain fixture requests are private and a squad member can track an own-C
     await expect(betting.getByRole("button", { name: "Open bets" })).toHaveAttribute("aria-pressed", "true");
     await expect(betting.getByText("20 cr", { exact: true })).toBeVisible();
 
-    await page.locator('[data-primary-tab="playerDesk"]').click();
+    await openClubSection(page, "playerDesk");
     await expect(page.locator(".clubs-wallet-main-value")).toHaveText("60");
     await page.getByRole("button", { name: "Rewards", exact: true }).click();
     await expect(page.getByText("Player match reward")).toBeVisible();
@@ -166,7 +173,7 @@ test("captain fixture requests are private and a squad member can track an own-C
     const unrelated = await (await request.get(api + "/clubs/bets/me", { headers: auth(captainId) })).json();
     expect(unrelated.bets).toEqual([]);
 
-    await page.locator('[data-primary-tab="betting"]').click();
+    await openClubSection(page, "betting");
     await betting.getByRole("button", { name: "Fixed odds", exact: true }).click();
     await betting.getByLabel("Booked fixture").selectOption(matchId);
     await expect(betting.getByText(/1 of 2 lineups confirmed/)).toBeVisible();
@@ -180,13 +187,13 @@ test("captain fixture requests are private and a squad member can track an own-C
     const cancelled = await request.post(api + "/clubs/matches/" + matchId + "/cancel", { headers: auth(opponentCaptainId) });
     expect(cancelled.status(), await cancelled.text()).toBe(200);
     matchId = undefined;
-    await expect(betting.getByText("Refunded", { exact: true })).toBeVisible();
+    await expect(betting.getByText("Refunded", { exact: true }).first()).toBeVisible();
     await expect(betting.getByText("Returned 10 cr", { exact: true })).toBeVisible();
-    await page.locator('[data-primary-tab="playerDesk"]').click();
+    await openClubSection(page, "playerDesk");
     await page.getByRole("button", { name: "Wallet", exact: true }).click();
     await expect(page.locator(".clubs-wallet-main-value")).toHaveText("80");
 
-    await page.locator('[data-primary-tab="betting"]').click();
+    await openClubSection(page, "betting");
     await page.route("**/api/clubs/wallet/me", route =>
       route.fulfill({ status: 503, json: { message: "Player wallet temporarily unavailable." } }));
     await page.reload();
@@ -195,7 +202,7 @@ test("captain fixture requests are private and a squad member can track an own-C
     await expect(retry).toBeVisible();
     await betting.getByRole("button", { name: "Settled", exact: true }).click();
     await expect(retry).toHaveCount(0);
-    await expect(betting.getByText("Refunded", { exact: true })).toBeVisible();
+    await expect(betting.getByText("Refunded", { exact: true }).first()).toBeVisible();
   } finally {
     if (matchId) await request.post(api + "/clubs/matches/" + matchId + "/cancel", { headers: auth(opponentCaptainId) });
     await captain.close();

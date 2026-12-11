@@ -1,12 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, openAdmin, openAccount, clubNavigation } from "./entry-helpers.js";
+import { enterSignedInMatchday, openAdmin, openAccount, openClubsAdmin } from "./entry-helpers.js";
 
 test("Clubs operations queue drives an administrator approval and records the action", async ({ page }) => {
   test.setTimeout(45_000);
   await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await clubNavigation(page).getByRole("button", { name: "Admin", exact: true }).click();
+  await openClubsAdmin(page);
   await expect(page.locator(".clubs-app")).toBeVisible();
   const navigation = page.getByRole("navigation", { name: "Clubs admin navigation" });
   const menu = page.getByRole("button", { name: "Open Clubs admin sections" });
@@ -66,6 +65,12 @@ test("Profile administration selects its sidebar item and removes an account aft
   await expect(settings.getByRole("heading", { name: "Appearance" })).toBeVisible();
   await expect(settings.getByRole("heading", { name: "Linked player profile" })).toHaveCount(0);
   await settings.getByRole("button", { name: "Close dialog" }).click();
+  await expect(settings).toHaveCount(0);
+  const accountMenu = page.getByRole("dialog", { name: "Account", exact: true });
+  if (await accountMenu.isVisible()) {
+    await accountMenu.getByRole("button", { name: "Close dialog" }).click();
+    await expect(accountMenu).toHaveCount(0);
+  }
   await openAdmin(page);
   await expect(page.getByRole("region", { name: "GG Matchday admin control center" })).toBeVisible();
   const mobileMenu = page.getByRole("button", { name: "Open admin sections" });

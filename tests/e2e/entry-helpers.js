@@ -6,7 +6,7 @@ export const clubNavigation = page => isPhone(page) ? page.getByRole("group", { 
   : page.getByRole("navigation", { name: "Clubs navigation", exact: true });
 
 export async function enterSignedInMatchday(page) {
-  await expect(mainNavigation(page)).toBeVisible();
+  await expect(mainNavigation(page).or(clubNavigation(page)).filter({ visible: true }).first()).toBeVisible();
 }
 
 export async function openCalendar(page) {
@@ -34,4 +34,28 @@ export async function openAdmin(page) {
   }
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "Admin", exact: true }).click();
+}
+
+export async function openClubsAdmin(page) {
+  await openAdmin(page);
+  await expect(page.getByRole("region", { name: /admin control center/i })).toBeVisible();
+  const menu = page.getByRole("button", { name: "Open admin sections" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("navigation", { name: "Administration sections" })
+    .getByRole("button", { name: /^Clubs operations/ }).click();
+  await expect(page.getByRole("navigation", { name: "Clubs admin navigation" })).toBeAttached();
+}
+
+export async function openClubSection(page, key) {
+  const navigation = clubNavigation(page);
+  const button = navigation.locator(`[data-primary-tab="${key}"]`);
+  const more = navigation.getByRole("button", { name: "More", exact: true });
+  if (!(await button.isVisible()) && await more.isVisible()) await more.click();
+  await button.click();
+}
+
+export async function openStartingXI(page) {
+  if (isPhone(page)) {
+    await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
+  }
 }

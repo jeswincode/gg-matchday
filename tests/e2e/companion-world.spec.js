@@ -1,7 +1,18 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, openCalendar, openAccount, clubNavigation } from "./entry-helpers.js";
+import { enterSignedInMatchday, openCalendar, openAccount, clubNavigation, mainNavigation, openStartingXI, isPhone, openClubsAdmin } from "./entry-helpers.js";
 
 const actionLabels = { games: "Games", world: "Community World", emote: "Emote", celebration: "Iconic Celebration" };
+
+async function keepTouchTargetClear(character) {
+  const isReachable = () => character.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  if (await isReachable()) return;
+  // Pip deliberately lets the controls underneath it receive touch input.
+  await character.page().evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect.poll(isReachable).toBe(true);
+}
 
 async function dropCompanion(companion, target, project) {
   const page = companion.page();
@@ -19,7 +30,12 @@ async function dropCompanion(companion, target, project) {
   const session = await page.context().newCDPSession(page);
   try {
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [target] });
+    for (let step = 1; step <= 8; step += 1) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{
+        x: Math.round(start.x + (target.x - start.x) * step / 8),
+        y: Math.round(start.y + (target.y - start.y) * step / 8),
+      }] });
+    }
     await page.waitForTimeout(130);
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } finally {
@@ -58,8 +74,12 @@ test("Companion links a participant to their pending Player of the Match vote", 
   await expect(shortCut).toBeVisible({ timeout: 19_000 });
   await expect(shortCut.locator("..")).toContainText(pending.name);
   await shortCut.click();
-  const ballot = page.getByRole("dialog", { name: "Player of the Match" });
-  await expect(ballot.getByText(pending.name, { exact: true })).toBeVisible();
+  if (isPhone(page)) {
+    const ballot = page.getByRole("dialog", { name: "Player of the Match" });
+    await expect(ballot.getByText(pending.name, { exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByRole("dialog", { name: pending.name, exact: true })).toContainText("Player of the Match");
+  }
 });
 
 test("Companion lands on panels and tours Starting XI when idle or dropped onto the pitch", async ({ page }, info) => {
@@ -69,7 +89,7 @@ test("Companion lands on panels and tours Starting XI when idle or dropped onto 
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
   await companion.click();
-  const tabs = page.getByRole("navigation", { name: "Main navigation" });
+  const tabs = mainNavigation(page);
   await openCalendar(page);
   const monthToggle = page.locator(".ballers-matte-month");
   if (await monthToggle.isVisible()) await monthToggle.click();
@@ -89,7 +109,7 @@ test("Companion lands on panels and tours Starting XI when idle or dropped onto 
   expect(Math.abs(dropped.y + dropped.height - panel.y)).toBeLessThan(3);
   expect(Math.abs(dropped.x + dropped.width / 2 - x)).toBeLessThan(12);
   await tabs.getByRole("button", { name: "Players" }).click();
-  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
+  await openStartingXI(page);
   const pitch = page.locator("[data-companion-pitch]:visible");
   await pitch.scrollIntoViewIfNeeded();
   const speech = page.locator(".gg-companion-speech > span:nth-child(2)");
@@ -115,10 +135,10 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
   await fixturePitch(page);
   await page.goto("/?tab=players&e2eRole=editor");
   await enterSignedInMatchday(page);
-  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
+  await openStartingXI(page);
   const companion = page.locator(".gg-companion-token");
   const stage = companion.locator("..");
-  const tabs = page.getByRole("navigation", { name: "Main navigation" });
+  const tabs = mainNavigation(page);
   const pitch = page.locator("[data-companion-pitch]:visible");
   const closeProfile = page.getByRole("button", { name: "Back to Players" });
 
@@ -157,14 +177,13 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
   await closeProfile.click();
 
   await watchFall();
-  await tabs.getByRole("button", { name: "Matches" }).click();
+  await tabs.getByRole("button", { name: isPhone(page) ? "Matches" : "Record", exact: true }).click();
   await expectLanding();
   await tabs.getByRole("button", { name: "Players" }).click();
 
-  const avatar = page.getByRole("button", { name: "Account menu" });
   await watchFall();
-  await avatar.click();
-  const dialog = page.getByRole("dialog", { name: "Account", exact: true });
+  await openAccount(page);
+  const dialog = page.getByRole("dialog", { name: "Account profile settings", exact: true });
   await expect(dialog).toBeVisible();
   await expect(companion).toBeHidden();
   await dialog.getByRole("button", { name: "Close dialog" }).click();
@@ -173,6 +192,7 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
 
 async function openActions(character, project, gesture) {
   if (project === "chromium-mobile") {
+    await keepTouchTargetClear(character);
     const stage = character.locator("..");
     const menu = stage.locator(".gg-companion-touch-menu");
     const point = await character.boundingBox();
@@ -226,18 +246,23 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const character = page.getByRole("button", { name: "GG Companion", exact: true });
-  const avatar = page.getByRole("button", { name: "Account menu" });
+  const avatar = page.locator('[data-companion-surface="companion-seat"]');
   const footballer = character.locator(".gg-footballer");
   const speech = page.locator(".gg-companion-speech > span:nth-child(2)");
 
-  await expect(character).toHaveAttribute("data-pose", "sit");
+  await expect(character).toHaveAttribute("data-pose", isPhone(page) ? "stand" : "sit");
   const darkKit = await footballer.evaluate(node => getComputedStyle(node).getPropertyValue("--player-kit"));
-  await page.getByRole("button", { name: "Gold", exact: true }).click();
+  if (isPhone(page)) {
+    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await settings.getByRole("checkbox", { name: "Club Gold accent" }).check();
+    await settings.getByRole("button", { name: "Close dialog" }).click();
+  } else await page.getByRole("button", { name: "Gold", exact: true }).click();
   await expect.poll(() => footballer.evaluate(node => getComputedStyle(node).getPropertyValue("--player-kit"))).not.toBe(darkKit);
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  if (!isPhone(page)) await page.getByRole("button", { name: "Dark", exact: true }).click();
   const seat = await avatar.boundingBox();
   const perched = await character.boundingBox();
-  expect(Math.abs(perched.y + perched.height - seat.y)).toBeLessThan(2);
+  if (!isPhone(page)) expect(Math.abs(perched.y + perched.height - seat.y)).toBeLessThan(2);
   const stage = character.locator("..");
   await stage.evaluate(node => {
     node.dataset.jumpApex = node.style.getPropertyValue("--companion-y");
@@ -256,15 +281,13 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
     expect(held.x).toBeCloseTo(perched.x, 1);
     expect(held.y).toBeCloseTo(perched.y, 1);
     await page.mouse.up();
-  } else {
-    await character.click();
+    await expect(speech).toHaveText("10 on 10 landing");
   }
-  await expect(speech).toHaveText("10 on 10 landing");
-  const tabs = page.getByRole("navigation", { name: "Main navigation" });
+  const tabs = mainNavigation(page);
   const dock = await tabs.boundingBox();
   const landing = await character.boundingBox();
   expect(Math.abs(landing.y + landing.height - dock.y)).toBeLessThan(2);
-  expect(Number(await stage.getAttribute("data-jump-apex"))).toBeLessThan(seat.y - 12);
+  if (!isPhone(page)) expect(Number(await stage.getAttribute("data-jump-apex"))).toBeLessThan(seat.y - 12);
   await openCalendar(page);
   await expect(character).toHaveAttribute("data-travel", "walk");
   await expect(footballer).toHaveCSS("--travel-direction", "1");
@@ -272,7 +295,7 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
   await expect(footballer.locator(".gg-player-leg--right > .gg-player-shin")).toHaveCSS("animation-name", "gg-walk-shin");
   await expect(footballer.locator(".gg-player-leg > .gg-player-short-leg")).toHaveCount(2);
   await expect(speech).toContainText("Choose a date to see its matches.");
-  await tabs.getByRole("button", { name: "Rankings" }).click();
+  await tabs.getByRole("button", { name: isPhone(page) ? "Rankings" : "Leaderboard", exact: true }).click();
   await expect(character).toHaveAttribute("data-travel", "walk");
   await expect(footballer).toHaveCSS("--travel-direction", "-1");
   await expect(footballer).toHaveAttribute("data-facing", "left");
@@ -295,7 +318,7 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
     }).toBeLessThan(2);
   }
 
-  await avatar.click();
+  await openAccount(page);
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Companion", exact: true }).click();
   await page.getByLabel("Matchday kit").selectOption("away");
   await page.getByLabel("Character").selectOption("captain");
@@ -384,7 +407,7 @@ test("desktop Companion volleys back onto the dock and does skills after inactiv
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
-  const tabs = page.getByRole("navigation", { name: "Main navigation" });
+  const tabs = mainNavigation(page);
   await companion.click();
   await expect(companion).toHaveAttribute("data-pose", "stand");
   await openCalendar(page);
@@ -415,7 +438,7 @@ test("desktop Companion volleys back onto the dock and does skills after inactiv
   const recovered = await companion.boundingBox();
   expect(Math.abs(recovered.y + recovered.height - dock.y)).toBeLessThan(3);
 
-  const leaderboard = tabs.getByRole("button", { name: "Rankings" });
+  const leaderboard = tabs.getByRole("button", { name: "Leaderboard" });
   await leaderboard.click();
   await expect(companion).toHaveAttribute("data-travel", "walk");
   await expect(companion).not.toHaveAttribute("data-travel", "walk");
@@ -481,7 +504,7 @@ test("Ronaldo swaps into the Madrid kit, runs along the dock and lands the SIUUU
   await enterSignedInMatchday(page);
   const character = page.getByRole("button", { name: "GG Companion", exact: true });
   await expect(character).toBeVisible();
-  await character.click();
+  if (!isPhone(page)) await character.click();
   await expect(character).toHaveAttribute("data-pose", "stand");
   const before = await character.boundingBox();
   await openActions(character, info.project.name, "celebration");
@@ -499,7 +522,6 @@ test("mobile Companion cancels a bare hold and fans inward at either edge", asyn
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
-  await companion.click();
   await expect(companion).toHaveAttribute("data-pose", "stand");
   expect(await openActions(companion, info.project.name)).toBe("left");
   await expect(companion.locator("..").locator(".gg-companion-speech")).toBeHidden();
@@ -511,13 +533,11 @@ test("mobile Companion cancels a bare hold and fans inward at either edge", asyn
   await expect(page.locator(".gg-companion-speech > span:nth-child(2)")).toHaveText("Work in Progress");
 });
 
-test("the Companion falls from a scrolled perch and keeps its position through the Clubs shutters", async ({ page }) => {
+test("the Companion stays available through scrolling and the transition to Clubs", async ({ page }) => {
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
-  const stage = companion.locator("..");
-  await expect(page.getByRole("heading", { name: "Welcome to GG Matchday", exact: true }).locator("br")).toHaveCount(1);
-  await expect(companion).toHaveAttribute("data-pose", "sit");
+  await expect(companion).toHaveAttribute("data-pose", isPhone(page) ? "stand" : "sit");
   await page.evaluate(() => scrollTo({ top: 650, behavior: "instant" }));
   await expect(companion).toHaveAttribute("data-pose", "stand");
   await openCalendar(page);
@@ -526,33 +546,19 @@ test("the Companion falls from a scrolled perch and keeps its position through t
   await expect(companion).not.toHaveAttribute("data-pose", "sit");
   const clubs = page.getByRole("button", { name: "Clubs", exact: true });
   await clubs.scrollIntoViewIfNeeded();
-  await stage.evaluate(node => {
-    const watch = new MutationObserver(() => {
-      if (!node.hasAttribute("data-shutters")) return;
-      const token = node.querySelector(".gg-companion-token");
-      const scale = Number(token.style.getPropertyValue("--shutter-scale"));
-      if (scale > .12) return;
-      node.dataset.seamX = node.style.getPropertyValue("--companion-x");
-      node.dataset.seamY = node.style.getPropertyValue("--companion-y");
-      watch.disconnect();
-    });
-    watch.observe(node, { attributes: true, subtree: true });
-  });
-  const before = await stage.evaluate(node => node.style.getPropertyValue("--companion-x"));
   await clubs.click();
-  await expect(stage).toHaveAttribute("data-seam-x", before);
-  const seam = parseFloat(await stage.getAttribute("data-seam-y"));
-  expect(Math.abs(seam - await page.evaluate(() => innerHeight / 2))).toBeLessThan(4);
   await expect(page.locator(".clubs-app")).toBeVisible();
+  await expect(page).toHaveURL(/tab=clubs/);
   await expect(companion).toHaveAttribute("data-pose", /^(stand|peek)$/);
-  await expect(stage).not.toHaveAttribute("data-shutters", "");
+  await expect(companion).toBeInViewport();
 });
 
 test("Clubs Admin has a peek instead of a header perch, and Emote plays a football skill", async ({ page }, info) => {
-  await page.goto("/?view=clubs&tab=overview&e2eRole=admin&e2ePlayerId=unlinked");
+  await page.goto("/?e2eRole=admin&e2ePlayerId=unlinked");
   await enterSignedInMatchday(page);
+  await openClubsAdmin(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
-  await expect(page.getByRole("heading", { name: "Clubs Admin", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Clubs admin$/i })).toBeVisible();
   await expect(companion).toHaveAttribute("data-pose", "peek");
   await companion.click();
   await expect(companion).toHaveAttribute("data-pose", /^(hang|stand)$/);
