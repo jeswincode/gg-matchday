@@ -179,6 +179,7 @@ test("one continuous word dome stays painted at both edges while panning and ref
   const [wallSpace, floorSpace] = await Promise.all([wall.boundingBox(), floor.boundingBox()]);
   expect(wallSpace.y + wallSpace.height).toBeGreaterThan(floorSpace.y);
   await expect(floor).toHaveCSS("border-top-width", "0px");
+  await expect(wall).toHaveCSS("clip-path", /^inset/);
   const reflection = hero.locator("canvas.bl-glass-reflection");
   const mirrorBefore = await reflection.evaluate(canvas => canvas.toDataURL());
   await expect(hero.locator(".bl-floor-lights span")).toHaveCount(6);
@@ -205,6 +206,7 @@ test("one continuous word dome stays painted at both edges while panning and ref
   await page.mouse.move(scene.x + 4, scene.y + scene.height / 2);
   await expect.poll(async () => Math.min(...await edgeInk())).toBeGreaterThan(25);
   await expect.poll(() => reflection.evaluate(canvas => canvas.toDataURL())).not.toBe(mirrorBefore);
+  expect((await floor.boundingBox()).y).toBeCloseTo(floorSpace.y);
   await expect(hero).toHaveCSS("cursor", /dark-pixel\.svg.*2 2/);
   const dark = page.getByRole("button", { name: "Dark", exact: true });
   await dark.hover();

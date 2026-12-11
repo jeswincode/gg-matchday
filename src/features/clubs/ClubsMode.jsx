@@ -979,12 +979,17 @@ export default function ClubsMode({
   });
   const syncSection = useEffectEvent(section => {
     if (adminOnlyView) return;
-    const key = section === "bookings" ? "matches" : section;
+    const key = { bookings: "matches", directory: "overview", betHistory: "betting" }[section] || section;
     if (key !== activePrimaryTabKey) navigatePrimaryTab(key, true);
   });
   useEffect(() => {
     if (requestedSection) syncSection(requestedSection);
   }, [requestedSection]);
+  useEffect(() => {
+    if (requestedSection !== "directory" || activeSection !== "overview") return;
+    const frame = requestAnimationFrame(() => document.getElementById("clubs-official-directory")?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [requestedSection, activeSection]);
   const currentClubMemberKey = (currentClub?.memberIds || []).map(String).join(",");
 
   useEffect(() => {
@@ -1718,7 +1723,8 @@ export default function ClubsMode({
           onPrediction={currentPlayerId ? id => { setLocalPredictionFixture(id); navigatePrimaryTab("betting"); } : undefined}
           onBetting={currentPlayerId ? () => { setLocalPredictionFixture(""); navigatePrimaryTab("betting"); } : undefined} />
       ) : pane === "betting" && currentPlayerId ? (
-        <ClubBetting key={currentPlayerId} clubs={clubMap} fixtures={clubMatches} initialFixtureId={localPredictionFixture || initialPredictionFixture}
+        <ClubBetting key={currentPlayerId + (requestedSection === "betHistory" ? ":history" : "")}
+          initialView={requestedSection === "betHistory" ? "settled" : "available"} clubs={clubMap} fixtures={clubMatches} initialFixtureId={localPredictionFixture || initialPredictionFixture}
           limits={meta?.betting} revision={clubsRevision} onWallet={() => navigatePrimaryTab("playerDesk")} />
       ) : pane === "playerDesk" && currentPlayerId ? (
         <ClubsPlayerDesk key={currentPlayerId} player={players.find(player => String(player._id) === currentPlayerId)}

@@ -21,10 +21,10 @@ function HomeLink({ icon, title, description, onClick, id }) {
 }
 
 export default function TouchlineHome({
-  latestMatch, players, loadingPlayers, playersError, matches, loadingMatches, archiveError,
+  latestMatch, latestTopScorer, players, loadingPlayers, playersError, matches, loadingMatches, archiveError,
   onRetryArchive, overview, news, newsLoading, newsError, onPlayer, onPlayers, onRecord, onMatch, onHighlight, analyticsPanel, onAnalyticsPanel,
   onFixtures, onFixture, onClubAction, onBallot, linkedPlayerId, refreshKey, fixtureData, showIllustration,
-  savedVotes, voteNotice, active, embedded = false,
+  savedVotes, voteNotice, active, leaderboard, embedded = false,
 }) {
   const brand = useWorkspaceBrand();
   const [allNews, setAllNews] = useState(false);
@@ -48,8 +48,11 @@ export default function TouchlineHome({
     </div>}
     <div className="mc-home-hero">
       {showIllustration && brand.founding && <img className="mc-home-pitch" src={nightPitch} width="898" height="345" alt="" />}
-      <section className="mc-home-result" aria-label="Latest result">
+      <section className="mc-home-result" id={embedded ? "journal-matchday-moment" : undefined} tabIndex={embedded ? -1 : undefined} aria-label="Latest result">
         {latestMatch ? <>
+          {embedded && <h2 className="bl-home-moment-title">{latestTopScorer?.goals > 1
+            ? latestTopScorer.name + " scores " + latestTopScorer.goals + " goals"
+            : "Matchday moment"}</h2>}
           <div className="mc-home-score-meta">
             <span className="mc-home-status">Full time</span>
             <time dateTime={matchDateKey(latestMatch.date)}>{date(latestMatch.date)}</time>
@@ -81,7 +84,7 @@ export default function TouchlineHome({
     </div>
     <HighlightRail latestMatch={latestMatch} matches={matches} news={news} newsLoading={newsLoading} newsError={newsError}
       loading={loadingMatches} error={archiveError} retry={onRetryArchive} onOpen={onHighlight} />
-    <section className="mc-home-section">
+    <section className="mc-home-section" id={embedded ? "journal-matchday-news" : undefined} tabIndex={embedded ? -1 : undefined}>
       <div className="mc-card-top"><h2>{brand.monogram} Desk</h2>{stories.length > 1 && <button className="text-button" type="button"
         onClick={() => setAllNews(value => !value)}>{allNews ? "Show less" : "More stories"}</button>}</div>
       {stories.slice(0, allNews ? undefined : 1).map(article => <article className="mc-story" key={article._id}>
@@ -100,9 +103,14 @@ export default function TouchlineHome({
         matches={overview?.matches ?? "—"} goals={overview?.goals ?? "—"}
         onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />
     </details>
-    <div className="mc-browse">
+    {embedded && leaderboard?.[0] && <section className="mc-home-section">
+      <h2>Current Leader</h2>
+      <HomeLink icon="trophy" title={leaderboard[0].name} description={leaderboard[0].goals + " goals · " + leaderboard[0].assists + " assists"}
+        onClick={() => onPlayer(leaderboard[0].playerId)} />
+    </section>}
+    {!embedded && <div className="mc-browse">
       <button className="secondary-button" type="button" onClick={onRecord}>Browse results</button>
       <button className="secondary-button" type="button" onClick={onPlayers}>Browse players</button>
-    </div>
+    </div>}
   </section>;
 }

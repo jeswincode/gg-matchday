@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import config from "../../playwright.config.js";
+import { openFeature } from "../e2e/entry-helpers.js";
 
 const api = "http://127.0.0.1:5000/api";
 const headers = {
@@ -27,15 +28,31 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const dock = page.getByRole("navigation", { name: /Matchday tabs|Main navigation|Matchday sections/ });
   await expect(dock).toHaveCount(0);
   await expect(page.locator("#gg-background-video")).toHaveCount(0);
-  const pinned = page.getByRole("button", { name: "Back to GG Matchday home" });
-  await expect(pinned).toBeHidden();
-  await hero.getByRole("link", { name: "Scroll to Matchday news" }).click();
-  await expect(pinned).toBeInViewport();
-  await expect(page.getByRole("heading", { name: "Matchday news" })).toBeFocused();
+  const features = page.getByRole("navigation", { name: "Matchday features" });
+  await expect(features).toBeInViewport();
+  const matchday = features.getByRole("button", { name: "Matchday", exact: true });
+  if (info.project.name === "chromium-desktop") {
+    await matchday.hover();
+    const recent = features.getByRole("link", { name: "Recent matches", exact: true });
+    await recent.hover({ timeout: 5000 });
+    await expect(matchday).toHaveAttribute("aria-expanded", "true");
+    const calendar = features.getByRole("link", { name: "Calendar", exact: true });
+    await calendar.hover({ timeout: 5000 });
+    await expect(features.locator(".bl-feature-preview")).toContainText("Browse fixtures and results by date.");
+    await page.keyboard.press("Escape");
+    await expect(matchday).toHaveAttribute("aria-expanded", "false");
+  }
+  await openFeature(page, "Matchday", "Recent matches");
+  await expect(page.getByRole("heading", { name: "Recent results" })).toBeFocused();
+  await expect(features).not.toBeInViewport();
+  await openFeature(page, "Matchday", "Matchday moment");
+  await expect(page.locator("#journal-matchday-moment")).toBeFocused();
+  await openFeature(page, "Matchday", "Matchday news");
+  await expect(page.locator("#journal-matchday-news")).toBeFocused();
+  await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
+  await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("matchday-scroll.png") });
-  const rankings = page.getByRole("region", { name: "Rankings & season stats" });
-  await expect(rankings.getByText("Games played", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Hall of Fame" }).getByRole("heading", { name: "Historic seasons" })).toBeVisible();
   await page.getByRole("button", { name: "Compare players", exact: true }).click();
   const compare = page.getByRole("region", { name: "Compare players" });
   await expect(compare.getByRole("heading", { name: "Select players" })).toBeVisible();
@@ -72,13 +89,13 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   } finally {
     if (match._id) await request.delete(api + "/matches/" + match._id, { headers });
   }
-  await page.getByRole("button", { name: "Calendar", exact: true }).click();
+  await openFeature(page, "Matchday", "Calendar");
   const calendar = info.project.name === "chromium-mobile"
     ? page.getByRole("group", { name: "Quick calendar dates" })
     : page.locator('[data-companion-surface="calendar-panel"]');
   await expect(calendar).toBeVisible();
   await page.goBack();
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
+  await openFeature(page, "Clubs", "Club Hub");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "clubs");
   await expect(page.locator(".clubs-app")).toBeVisible();
   const viewer = "/?e2eRole=viewer&e2ePlayerId=65a000000000000000000002";

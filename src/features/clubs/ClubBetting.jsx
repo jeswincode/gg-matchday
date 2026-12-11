@@ -68,9 +68,9 @@ function BetHistory({ items, clubs }) {
   );
 }
 
-export default function ClubBetting({ clubs, fixtures, limits, revision, onWallet, initialFixtureId }) {
+export default function ClubBetting({ clubs, fixtures, limits, revision, onWallet, initialFixtureId, initialView = "available" }) {
   const [format, setFormat] = useState(() => initialFixtureId ? "fixed" : "pooled");
-  const [view, setView] = useState("available");
+  const [view, setView] = useState(initialView);
   const [page, setPage] = useState(1);
   const [now, setNow] = useState(Date.now);
   const [busy, setBusy] = useState("");

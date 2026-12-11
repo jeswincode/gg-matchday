@@ -1,7 +1,10 @@
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 
 const identifiers = /^[a-f0-9]{24}$/i;
-const matchViews = new Set(["results", "fixtures", "calendar", "clasico"]);
+const matchViews = new Set(["results", "fixtures", "calendar", "clasico", "votes"]);
+const rankingViews = new Set(["offensive", "defensive", "honours", "awards"]);
+const playerViews = new Set(["squad", "ratings"]);
+const homeViews = new Set(["journal-recent-results", "journal-matchday-moment", "journal-matchday-news"]);
 const matchDetailViews = new Set(["stats", "lineups", "recap"]);
 const destinationKeys = ["section", "match", "detail", "player", "fixture", "action", "season", "club", "panel", "ballot", "highlight"];
 const routeKeys = ["view", "mode", "tab", ...destinationKeys];
@@ -29,6 +32,7 @@ export function readMatchdayRoute(input = window.location.href) {
     detail: match && matchDetailViews.has(params.get("detail")) ? params.get("detail") : null,
     season: /^\d{4}$/.test(season || "") ? season : "",
     section: tab === "clubs" ? (legacyClubs ? requested : section) || "overview"
+      : tab === "rankings" && rankingViews.has(section) || tab === "players" && playerViews.has(section) || tab === "home" && homeViews.has(section) ? section
       : matchViews.has(section) ? section : legacyFixtureList || fixture ? "fixtures"
         : requested === "calendar" && !match ? "calendar" : "results",
     action: tab === "matches" && params.get("action") === "record" ? "record"

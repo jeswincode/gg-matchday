@@ -35,7 +35,7 @@ export default function HomePage({
     onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />;
   const newsFeed = (
       <section className="home-section">
-        <SectionHeading eyebrow={`THE ${brand.monogram} DESK`} title="Latest News" />
+        <div id={embedded ? "journal-matchday-news" : undefined} tabIndex={embedded ? -1 : undefined}><SectionHeading eyebrow={`THE ${brand.monogram} DESK`} title="Latest News" /></div>
 
         {newsLoading ? (
           <div className="loading-panel">
@@ -86,7 +86,7 @@ export default function HomePage({
         </button>
       </section>}
 
-      <section className="home-feature-card">
+      <section className="home-feature-card" id={embedded ? "journal-matchday-moment" : undefined} tabIndex={embedded ? -1 : undefined}>
         <div className="feature-label">⚡ MATCHDAY MOMENT</div>
         <h2>
           {latestMatch

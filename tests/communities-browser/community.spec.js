@@ -50,7 +50,8 @@ async function switchCommunity(page) {
 
 function rivalsBrand(page) {
   const hero = page.locator("[data-ballers-matchday-hero]").getByRole("heading", { name: "Rivals United", exact: true });
-  const clubs = isPhone(page) ? page.getByRole("button", { name: "Rivals United Ballers", exact: true })
+  const clubs = isPhone(page) ? page.locator('[data-companion-workspace="clubs"]')
+    .getByRole("button", { name: "Back to Rivals United home", exact: true })
     : page.locator(".clubs-topbar").getByText("RIVALS UNITED", { exact: true });
   return hero.or(clubs).filter({ visible: true });
 }
@@ -216,7 +217,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.goForward();
   await expect(dock).toHaveCount(0);
   await expect(entrance).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Matchday features" })).toBeVisible();
   await openAccountAction(page, "Messages");
   await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
   await expect(page).toHaveTitle("GG Matchday · Messages");

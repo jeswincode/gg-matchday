@@ -141,6 +141,15 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
     </section>;
   }
 
+  if (!mobile && !["overall", undefined].includes(view)) {
+    const leaders = data?.[category.key];
+    return <section className="bl-rank-detail" aria-label={category.title}>
+      {filters}
+      {leaders?.length ? <MobileRankings rows={leaders} onPlayer={onPlayer} ratingName={category.title} scoreKey={category.score} />
+        : <Status loading={loading} error={error} empty="No eligible players yet." />}
+    </section>;
+  }
+
   return <section className="tab-content gg-leaderboard-view">
     <div className="page-title">
       <p className="eyebrow">{brand.monogram} RANKINGS</p>

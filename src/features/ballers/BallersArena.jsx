@@ -40,9 +40,31 @@ export default function BallersArena({ interactive = false }) {
     let tilt = 0;
     let targetYaw = 0;
     let targetTilt = 0;
-    let palette;
+    const glyphs = new Map();
+    let horizon = 0;
     let glassFade;
     let disposed = false;
+
+    function rasterize(palette) {
+      glyphs.clear();
+      const measure = document.createElement("canvas").getContext("2d");
+      const font = '800 32px "Ballers Display", "Arial Narrow", sans-serif';
+      measure.font = font;
+      for (const word of dome) {
+        const key = word.text + "|" + word.shade;
+        if (glyphs.has(key)) continue;
+        const stamp = document.createElement("canvas");
+        stamp.width = Math.ceil(measure.measureText(word.text).width) + 4;
+        stamp.height = 40;
+        const context = stamp.getContext("2d");
+        context.font = font;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillStyle = palette[word.shade];
+        context.fillText(word.text, stamp.width / 2, stamp.height / 2);
+        glyphs.set(key, stamp);
+      }
+    }
 
     function paint() {
       frame = 0;
@@ -76,8 +98,6 @@ export default function BallersArena({ interactive = false }) {
 
       face.resetTransform();
       face.clearRect(0, 0, width, height);
-      face.textAlign = "center";
-      face.textBaseline = "middle";
       for (const word of dome) {
         const angle = word.heading - yaw;
         const east = Math.sin(angle);
@@ -102,10 +122,12 @@ export default function BallersArena({ interactive = false }) {
         const floorFade = Math.min(1, Math.max(0, (word.y / domeTexture.height - .999) / -.08));
         const roofFade = .62 + .38 * Math.min(1, word.y / 560);
         face.globalAlpha = floorFade * roofFade * Math.min(1, .59 + .39 * north);
-        face.fillStyle = palette[word.shade];
-        face.font = '800 ' + word.size + 'px "Ballers Display", "Arial Narrow", sans-serif';
+        const stamp = glyphs.get(word.text + "|" + word.shade);
+        const ratio = word.size / 32 * .82;
+        const stampWidth = Math.min(word.width * .86, stamp.width * ratio);
+        const stampHeight = stamp.height * ratio;
         face.setTransform(dx, dy, downX, downY, center.x + push, center.y);
-        face.fillText(word.text, 0, 0, word.width);
+        face.drawImage(stamp, -stampWidth / 2, -stampHeight / 2, stampWidth, stampHeight);
       }
       face.resetTransform();
       face.globalAlpha = 1;
@@ -114,7 +136,6 @@ export default function BallersArena({ interactive = false }) {
       floor.save();
       floor.translate(0, glassHeight);
       floor.scale(1, -1);
-      const horizon = mirror.parentElement.offsetTop * height / Math.max(1, space.clientHeight);
       const start = Math.max(0, horizon - height * .42);
       const sample = Math.max(1, horizon - start);
       for (let row = 0; row < glassHeight; row += 3) {
@@ -144,6 +165,7 @@ export default function BallersArena({ interactive = false }) {
       canvas.height = Math.max(1, Math.round(clientHeight * resolution));
       mirror.width = Math.max(1, Math.round(canvas.width * .72));
       mirror.height = 128;
+      horizon = mirror.parentElement.offsetTop * canvas.height / Math.max(1, clientHeight);
       glassFade = floor.createLinearGradient(0, 0, 0, mirror.height);
       glassFade.addColorStop(0, "#fffd");
       glassFade.addColorStop(.54, "#fff5");
@@ -152,7 +174,7 @@ export default function BallersArena({ interactive = false }) {
     }
 
     function refresh() {
-      palette = (ballersThemes[document.documentElement.dataset.ballersEntryTheme] || ballersThemes.dark).words;
+      rasterize((ballersThemes[document.documentElement.dataset.ballersEntryTheme] || ballersThemes.dark).words);
       schedule();
     }
 
@@ -183,7 +205,7 @@ export default function BallersArena({ interactive = false }) {
     refresh();
     resize();
     void document.fonts.load('800 24px "Ballers Display"').then(() => {
-      if (!disposed) schedule();
+      if (!disposed) refresh();
     }, () => {});
     const theme = new MutationObserver(refresh);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ballers-entry-theme"] });

@@ -1,5 +1,17 @@
 import { expect } from "@playwright/test";
 
+export async function openFeature(page, category, label) {
+  const nav = page.getByRole("navigation", { name: "Matchday features" });
+  const trigger = nav.getByRole("button", { name: category, exact: true });
+  if (await trigger.getAttribute("aria-expanded") !== "true") {
+    if (isPhone(page)) await trigger.tap();
+    else await trigger.click();
+  }
+  const link = nav.getByRole("link", { name: label, exact: true });
+  if (isPhone(page)) await link.tap();
+  else await link.click();
+}
+
 export const isPhone = page => page.viewportSize().width < 768;
 export const mainNavigation = page => page.getByRole("navigation", { name: isPhone(page) ? "Main navigation" : "Matchday tabs", exact: true });
 export const clubNavigation = page => isPhone(page) ? page.getByRole("group", { name: "Club sections" })

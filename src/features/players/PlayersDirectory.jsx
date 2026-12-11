@@ -19,6 +19,7 @@ export default function PlayersDirectory({
   ownPlayer,
   mobile,
   embedded = false,
+  showRatings = false,
   directory,
   onCompare,
 }) {
@@ -51,7 +52,7 @@ export default function PlayersDirectory({
   );
   return (
     <>
-      {mobile ? <>
+      {mobile && !showRatings ? <>
         {!embedded && <div className="mc-page-heading"><h1>Players</h1></div>}
         <div className="mc-tabs mc-view-pills" role="group" aria-label="Players views" data-no-tab-swipe>
           {[["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
@@ -64,13 +65,13 @@ export default function PlayersDirectory({
         <summary>Add a player</summary>{addPlayerForm}
       </details> : <section className="card" data-companion-surface="add-player">{addPlayerForm}</section>)}
 
-      <div className={mobile ? "ballers-lineup-screen" : undefined} hidden={mobile && view !== "Starting XI"}>
+      {!showRatings && <div className={mobile ? "ballers-lineup-screen" : undefined} hidden={mobile && view !== "Starting XI"}>
         <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
-      </div>
+      </div>}
 
       {mobile && !onCompare && <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>}
 
-      <section className="section-block ballers-roster-directory" hidden={mobile && view !== "directory"}>
+      <section className="section-block ballers-roster-directory" hidden={mobile && !showRatings && view !== "directory"}>
         <div className="section-heading">
           <div>
             {!mobile && <p className="eyebrow">ROSTER</p>}
@@ -120,7 +121,7 @@ export default function PlayersDirectory({
                     <span>{player.position || "Position not set"}</span>
                   </div>
 
-                  {mobile ? <span className="ballers-directory-rating">
+                  {mobile || showRatings ? <span className="ballers-directory-rating">
                     <strong>{rating(playerRating)}</strong>
                     <small>{playerRating == null ? "Unrated" : "Rating"}</small>
                   </span> : <span className="profile-arrow" aria-hidden="true">→</span>}

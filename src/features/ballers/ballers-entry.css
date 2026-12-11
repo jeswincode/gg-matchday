@@ -19,7 +19,7 @@
   font-display: swap;
 }
 
-:is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell) {
+:is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell, body:has(.bl-matchday-shell) > .gg-backdrop) {
   --bl-bg: #060409;
   --bl-ink: #f5eeff;
   --bl-muted: #d0c2dd;
@@ -44,7 +44,7 @@
   outline-offset: 4px;
 }
 
-html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell) {
+html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell, body:has(.bl-matchday-shell) > .gg-backdrop) {
   --bl-bg: #100905;
   --bl-ink: #fff2da;
   --bl-muted: #dbc7a7;

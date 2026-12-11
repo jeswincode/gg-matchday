@@ -14,7 +14,7 @@ const football = [
 ];
 const spanish = ["¡GOLAZO!", "TIQUI-TACA", "TIRO LIBRE", "EL CLÁSICO", "PASE FILTRADO"];
 
-export const domeTexture = { width: 3600, height: 1250 };
+export const domeTexture = { width: 4500, height: 1500 };
 
 function buildDome() {
   const { width, height } = domeTexture;
@@ -27,17 +27,17 @@ function buildDome() {
   function place(text, x, y, size, shade) {
     const lettering = text.length * size * .48;
     if (x < lettering / 2 || x > width - lettering / 2 || y < size || y > height - size) return false;
-    if (words.some(word => Math.abs(word.x - x) < (word.width + lettering) / 2 + 8 &&
+    if (words.some(word => Math.min(Math.abs(word.x - x), width - Math.abs(word.x - x)) < (word.width + lettering) / 2 + 8 &&
       Math.abs(word.y - y) < (word.size + size) * .47 + 4)) return false;
     words.push({ text, x, y, size, width: lettering, shade });
     return true;
   }
 
-  const clusters = Array.from({ length: 42 }, (_, index) => [
-    (index % 14 + .45 + (random() - .5) * .45) * width / 14,
-    (Math.floor(index / 14) + .35 + (random() - .5) * .65) * height / 3,
+  const clusters = Array.from({ length: 64 }, (_, index) => [
+    (index % 16 + .45 + (random() - .5) * .45) * width / 16,
+    (Math.floor(index / 16) + .35 + (random() - .5) * .65) * height / 4,
   ]);
-  for (let i = 0; i < 1200; i++) {
+  for (let i = 0; i < 1350; i++) {
     const [cx, cy] = clusters[(i * 17) % clusters.length];
     const text = i % 37 === 9 ? spanish[Math.floor(i / 37) % spanish.length]
       : football[(i * 13 + Math.floor(i / 7)) % football.length];
