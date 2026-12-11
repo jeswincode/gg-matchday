@@ -13,7 +13,7 @@
   overflow: visible;
 }
 
-:root[data-theme="golden"] .gg-footballer {
+:where(:root:is([data-theme="golden"]:not([data-accent]), [data-accent="gold"])) .gg-footballer {
   --player-kit: #bb922e;
   --player-panel: #665020;
   --player-trim: #cbff72;

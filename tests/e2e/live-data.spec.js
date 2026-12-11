@@ -11,7 +11,8 @@ const auth = (role, player = "unlinked") => ({
 });
 
 function calendarResult(page, name) {
-  return page.locator('[data-pane="current"] article.match-card, [data-pane="current"] article.ballers-match-tile')
+  const card = isPhone(page) ? "article.ballers-match-tile" : "article.match-card";
+  return page.locator('[data-pane="current"]').locator(card)
     .filter({ has: page.getByText(name, { exact: true }), visible: true });
 }
 
@@ -101,7 +102,7 @@ test("the Calendar and match editor preserve the recorded day across time zones"
     await expect(page.getByRole("heading", { name: "December 2025" })).toBeVisible();
     await page.locator(".calendar-day").filter({ hasText: /^31$/ }).click();
     const card = calendarResult(page, name);
-    await expect(card.locator(".match-date, time")).toHaveText(await page.evaluate(() =>
+    await expect(card.locator(isMobile ? "time" : ".match-date")).toHaveText(await page.evaluate(() =>
       new Date("2025-12-31T12:00:00Z").toLocaleDateString(undefined, {
         day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
       }),
@@ -109,6 +110,10 @@ test("the Calendar and match editor preserve the recorded day across time zones"
     await card.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByLabel("Date", { exact: true })).toHaveValue(date);
     await page.getByLabel("Match name").fill(name + " edited");
+    if (isMobile) {
+      await page.getByRole("button", { name: "Continue to players" }).click();
+      await page.getByRole("button", { name: "Review match" }).click();
+    }
     await page.getByRole("button", { name: "Update Match" }).click();
     await expect(page.getByText("Match updated.")).toBeVisible();
     const updated = await request.get(api + "/matches/" + match._id, { headers: editor });

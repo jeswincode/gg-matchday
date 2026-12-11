@@ -401,6 +401,9 @@
   .mc-shell .ballers-matte-date-controls { grid-template-columns: auto minmax(0, 1fr); }
   .mc-shell .ballers-date-strip { min-width: 0; }
   .mc-shell .mc-calendar-month { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+  @media (min-width: 425px) {
+    .mc-shell .mc-calendar-month { overflow-x: visible; }
+  }
   .mc-shell .mc-calendar-month :is(.calendar-grid, .calendar-weekdays) { min-width: 326px; }
   .mc-shell .mc-calendar-month .calendar-day { min-width: 44px; min-height: 44px; }
   .mc-shell .mc-action:not(:disabled):active { filter: brightness(.92); }

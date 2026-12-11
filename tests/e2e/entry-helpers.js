@@ -25,8 +25,20 @@ export async function openAccount(page) {
     await page.getByRole("button", { name: "Account profile settings" }).click();
     return;
   }
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "My account", exact: true }).click();
+  const account = page.getByRole("dialog", { name: "Account", exact: true });
+  if (!(await account.isVisible())) await page.getByRole("button", { name: "Account menu" }).click();
+  await account.getByRole("button", { name: "My account", exact: true }).click();
+}
+
+export async function closeAccountSettings(page) {
+  const settings = page.getByRole("dialog", { name: "Account profile settings", exact: true });
+  await settings.getByRole("button", { name: "Close dialog" }).click();
+  await expect(settings).toBeHidden();
+  const account = page.getByRole("dialog", { name: "Account", exact: true });
+  if (await account.isVisible()) {
+    await account.getByRole("button", { name: "Close dialog" }).click();
+    await expect(account).toBeHidden();
+  }
 }
 
 export async function openAdmin(page) {

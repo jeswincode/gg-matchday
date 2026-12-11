@@ -13,7 +13,7 @@ export function readPitch(room) {
   const bottom = Math.min(rect.bottom - footprint, room.playBottom - footprint);
   if (right - left < 65 || bottom - top < 65) return null;
 
-  const cards = [...element.querySelectorAll(".gg-pitch-spot > :is(.gg-lineup-player, .gg-lineup-empty)")]
+  const cards = [...element.querySelectorAll("[data-companion-pitch-slot] > :first-child")]
     .map(card => ({ box: card.getBoundingClientRect(), spot: card.parentElement.dataset }));
   const bounds = { left, right, top, bottom };
   const standable = ([x, y]) => x >= left && x <= right && y >= top && y <= bottom &&

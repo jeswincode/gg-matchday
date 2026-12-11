@@ -48,13 +48,13 @@ export default function Squad({ players, statistics = [], onPlayer, mobile, ownP
     const key = player ? `player-${player._id}` : `open-${index}`;
     const stats = statsById.get(String(player?._id));
     if (mobile && view === "pitch") return <div key={key} className="ballers-pitch-marker"
-      data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
+      data-companion-pitch-slot data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
       style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${6 + slot.y * .86}%` }}>
       <PitchMarker player={player} position={slot.position} onPlayer={onPlayer} />
     </div>;
     const card = <LineupPlayer player={player} position={slot.position} playerRating={stats?.ggRating} onPlayer={onPlayer} />;
     return view === "pitch" ? <div key={key} className="gg-pitch-spot"
-      data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
+      data-companion-pitch-slot data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
       style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${7 + slot.y * .86}%` }}>{card}</div> : <li key={key}>{card}</li>;
   });
 

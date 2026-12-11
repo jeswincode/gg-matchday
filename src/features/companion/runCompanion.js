@@ -1231,7 +1231,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function repositionPitch(event) {
-    if (event.target instanceof Element && event.target.matches(".gg-pitch-spot")) invalidate();
+    if (event.target instanceof Element && event.target.hasAttribute("data-companion-pitch-slot")) invalidate();
   }
 
   function visibility() {

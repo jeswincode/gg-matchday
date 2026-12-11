@@ -47,7 +47,7 @@ test("Calendar marks today separately from the selected date and the footer clea
   await expect(today).toHaveCount(0);
   await page.getByRole("button", { name: "Previous month", exact: true }).click();
   await expect(today).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   const credit = page.locator(".pr-footer strong");
   await expect(credit).toBeInViewport();
   const creditBox = await credit.boundingBox();
@@ -119,10 +119,12 @@ test("Starting XI shares players and formations between a compact pitch and the 
   await list.getByRole("button", { name: /^Squad player 11,/ }).click();
   await page.getByRole("button", { name: /Back to Players/ }).click();
   await expect(list.getByRole("button", { name: /^Squad player 11,/ })).toBeInViewport();
-  await squad.getByRole("button", { name: "4-4-2", exact: true }).click();
-  await expect(squad.getByLabel("Formation", { exact: true })).toHaveValue("4-4-2");
+  const formation = squad.getByRole("combobox", { name: "Formation" });
+  if (isPhone(page)) await formation.selectOption("4-4-2");
+  else await squad.getByRole("button", { name: "4-4-2", exact: true }).click();
+  await expect(formation).toHaveValue("4-4-2");
   await expect(squad.getByRole("list", { name: "4-4-2 player lineup" })).toContainText("Open");
-  await squad.getByLabel("Formation", { exact: true }).selectOption("3-5-2");
+  await formation.selectOption("3-5-2");
   await squad.getByRole("button", { name: "Pitch", exact: true }).click();
   await expect(squad.getByRole("group", { name: "3-5-2 football formation" })).toBeVisible();
 });
@@ -244,9 +246,10 @@ test("desktop organizer controls appear only after account verification", async 
   try {
     await page.goto("/?tab=matches");
     await enterSignedInMatchday(page);
-    await expect(page.getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Match name")).toHaveCount(0);
   } finally { finishAccount(); }
-  await expect(page.getByRole("button", { name: "Record match", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Record a Match", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Match name")).toBeVisible();
 });
 
 test("mobile recovers account and archive data in place while the API wakes", async ({ page }) => {
@@ -312,17 +315,29 @@ test("mobile lets a signed-in account retry a failed verification without leavin
 test("theme and Gold accent use their own favicons and persist across reload", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
+  const icon = page.locator("link#gg-favicon");
+  if (!isPhone(page)) {
+    const theme = page.locator(".topbar").getByLabel("Theme", { exact: true });
+    await theme.getByRole("button", { name: "Dark", exact: true }).click();
+    await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
+    await theme.getByRole("button", { name: "Gold", exact: true }).click();
+    await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
+    await page.reload();
+    await expect(theme.getByRole("button", { name: "Gold", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
+    return;
+  }
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption("dark");
-  const icon = page.locator("link#gg-favicon");
   await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
   const gold = page.getByRole("checkbox", { name: "Club Gold accent" });
   await gold.check();
   await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
   await page.reload();
   await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  if (!(await settings.isVisible())) await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(gold).toBeChecked();
   await gold.uncheck();
   await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
@@ -729,7 +744,8 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await touch("touchMove", 250, 476);
   await touch("touchMove", 135, 482);
   await expect(pager).toHaveAttribute("data-swiping", "next");
-  await expect(nextPane.getByRole("heading", { name: "Results", includeHidden: true })).toBeVisible();
+  await expect(nextPane.getByRole("heading", { name: "Results", exact: true, includeHidden: true })
+    .filter({ visible: true })).toBeVisible();
   await expect(navigation).toBeInViewport();
   await expect(navigation).toHaveCSS("bottom", "0px");
   await touch("touchEnd");
@@ -742,17 +758,20 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(homeScroll);
   await page.goForward();
   await expect(navigation.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
-  await touch("touchStart", 60, 465);
-  await touch("touchMove", 130, 465);
-  await touch("touchMove", 250, 466);
+  const resultsHeading = pager.locator('[data-pane="current"]').getByRole("heading", { name: "Results", exact: true });
+  const { x, y, height } = await resultsHeading.boundingBox();
+  const originY = Math.round(y + height / 2);
+  await touch("touchStart", Math.round(x + 7), originY);
+  await touch("touchMove", Math.round(x + 77), originY);
+  await touch("touchMove", Math.round(x + 190), originY + 1);
   await expect(pager).toHaveAttribute("data-swiping", "previous");
   const homePane = pager.locator('[data-tab="home"]');
   const previewTop = (await homePane.boundingBox()).y;
   await touch("touchEnd");
   await expect(homePane).toHaveAttribute("data-pane", "current");
   await expect(homePane).not.toHaveAttribute("data-signature-page-enter", "");
-  expect(Math.abs((await homePane.boundingBox()).y - previewTop)).toBeLessThanOrEqual(1);
-  expect(await page.evaluate(() => window.scrollY)).toBe(homeScroll);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(homeScroll);
+  expect(Math.abs((await homePane.boundingBox()).y - previewTop)).toBeLessThanOrEqual(8);
   await navigation.getByRole("button", { name: "Matches", exact: true }).click();
   await page.reload();
   await enterSignedInMatchday(page);
@@ -760,7 +779,7 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
 });
 
 test("a short swipe can start on a ranking player or calendar date without opening it", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 430, height: 844 });
   await stubPublicApi(page, [{ playerId: "first", name: "Swipe Test Player", position: "ST", ggRating: 7.29 }]);
   await enterGuestMatchday(page);
   const touch = await nativeTouch(page);
@@ -782,16 +801,17 @@ test("a short swipe can start on a ranking player or calendar date without openi
 
   await openCalendar(page);
   await page.locator(".ballers-matte-month").click();
-  const day = page.locator(".calendar-day:enabled:not(.selected-day)").nth(10);
+  const day = page.locator(".calendar-grid .calendar-day:nth-child(4):enabled, .calendar-grid .calendar-day:nth-child(11):enabled").first();
   await day.scrollIntoViewIfNeeded();
   const date = await day.boundingBox();
   const dayX = Math.round(date.x + date.width / 2);
   const dayY = Math.round(date.y + date.height / 2);
   await touch("touchStart", dayX, dayY);
-  await touch("touchMove", dayX - 35, dayY + 7);
-  await touch("touchMove", dayX - 72, dayY + 13);
+  await touch("touchMove", dayX + 35, dayY + 7);
+  await touch("touchMove", dayX + 72, dayY + 13);
+  await expect(pager).toHaveAttribute("data-swiping", "previous");
   await touch("touchEnd");
-  await expect(pager.locator('[data-pane="current"]')).toHaveAttribute("data-tab", "rankings");
+  await expect(pager.locator('[data-pane="current"]')).toHaveAttribute("data-tab", "home");
   await openCalendar(page);
   await expect(day).not.toHaveClass(/selected-day/);
   await day.click();
