@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import localTestConfig from "../../playwright.config.js";
-import { isPhone, mainNavigation } from "../e2e/entry-helpers.js";
+import { mainNavigation } from "../e2e/entry-helpers.js";
 
 const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 
@@ -50,9 +50,8 @@ async function switchCommunity(page) {
 
 function rivalsBrand(page) {
   const hero = page.locator("[data-ballers-matchday-hero]").getByRole("heading", { name: "Rivals United", exact: true });
-  const clubs = isPhone(page) ? page.locator('[data-companion-workspace="clubs"]')
-    .getByRole("button", { name: "Back to Rivals United home", exact: true })
-    : page.locator(".clubs-topbar").getByText("RIVALS UNITED", { exact: true });
+  const clubs = page.locator('[data-companion-workspace="clubs"]')
+    .getByRole("button", { name: "Back to Rivals United home", exact: true });
   return hero.or(clubs).filter({ visible: true });
 }
 
