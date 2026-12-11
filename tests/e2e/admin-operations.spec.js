@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, openAdmin, openAccount, openClubsAdmin } from "./entry-helpers.js";
+import { enterSignedInMatchday, openAdmin, openAccount, openClubsAdmin, openClubsAdminSection } from "./entry-helpers.js";
 
 test("Clubs operations queue drives an administrator approval and records the action", async ({ page }) => {
   test.setTimeout(45_000);
@@ -7,13 +7,7 @@ test("Clubs operations queue drives an administrator approval and records the ac
   await enterSignedInMatchday(page);
   await openClubsAdmin(page);
   await expect(page.locator(".clubs-app")).toBeVisible();
-  const navigation = page.getByRole("navigation", { name: "Clubs admin navigation" });
-  const menu = page.getByRole("button", { name: "Open Clubs admin sections" });
-  async function openAdminTab(name) {
-    if (await menu.isVisible()) await menu.click();
-    await navigation.getByRole("button", { name, exact: true }).click();
-  }
-  await openAdminTab("Dashboard");
+  await openClubsAdminSection(page, "Dashboard");
   await expect(page.getByRole("button", { name: /Profile Admin|Player Profile/ })).toHaveCount(0);
 
   const metrics = page.getByRole("region", { name: "Clubs operational metrics" });
@@ -42,7 +36,7 @@ test("Clubs operations queue drives an administrator approval and records the ac
   await application.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByText("Club formation approved.")).toBeVisible();
 
-  await openAdminTab("Dashboard");
+  await openClubsAdminSection(page, "Dashboard");
   await expect(metrics.getByRole("button", { name: /Pending approvals/ }).locator("strong")).toHaveText("0");
   await expect(page.locator(".clubs-operations-item").filter({ hasText: "E2E Operations Review FC" })).toHaveCount(0);
 
@@ -52,7 +46,7 @@ test("Clubs operations queue drives an administrator approval and records the ac
   await expect(page.locator(".clubs-operations-activity-item").filter({ hasText: "Administrator approved a fully captain-approved Club formation." })).toBeVisible();
   await page.getByLabel("Event type").selectOption("clubMatch");
   await expect(page.locator(".clubs-operations-activity-item").filter({ hasText: "Formation approval" })).toHaveCount(0);
-  await openAdminTab("Matches");
+  await openClubsAdminSection(page, "Matches");
   await expect(page.getByLabel("Search fixtures")).toBeVisible();
 });
 

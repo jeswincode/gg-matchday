@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, openAdmin } from "./entry-helpers.js";
+import { enterSignedInMatchday, matchesTab, openAdmin } from "./entry-helpers.js";
 
 async function enterMatchday(page, role, playerId) {
   const query = playerId ? `?e2eRole=${role}&e2ePlayerId=${playerId}` : `?e2eRole=${role}&e2ePlayerId=unlinked`;
@@ -9,7 +9,7 @@ async function enterMatchday(page, role, playerId) {
 
 test("player can inspect canonical rating breakdown and submit a non-mutating dispute", async ({ page }) => {
   await enterMatchday(page, "editor", "65a000000000000000000001");
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Matches" }).click();
+  await matchesTab(page).click();
 
   const matchCard = page.locator('[data-pane="current"] .gg-match-open').filter({ hasText: "E2E Rating Explanation Match" });
   await expect(matchCard).toBeVisible();

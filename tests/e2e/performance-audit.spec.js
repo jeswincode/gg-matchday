@@ -1,22 +1,21 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, mainNavigation } from "./entry-helpers.js";
+import { enterSignedInMatchday, isPhone, matchesTab } from "./entry-helpers.js";
 
 async function openGuest(page) {
   await page.goto("/?e2eRole=guest");
   await enterSignedInMatchday(page);
-  return mainNavigation(page);
 }
 
-test("Home skips the stadium video and loads goal leaders on demand", async ({ page }) => {
+test("Home loads goal leaders on demand and skips the stadium video on phones", async ({ page }) => {
   const paths = [];
   page.on("request", request => paths.push(new URL(request.url()).pathname));
   await page.route("**/api/stats/goals", route => route.fulfill({
     json: { records: [{ playerId: "goal-leader", name: "On-demand scorer", goals: 8 }] },
   }));
   await openGuest(page);
-  await expect(page.getByRole("heading", { name: "Matchday" })).toBeVisible();
-  expect(paths).not.toContain("/ggmatchdaybg.mp4");
-  await page.getByText("Season at a glance", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: isPhone(page) ? "Matchday" : "Welcome to GG Matchday", exact: true })).toBeVisible();
+  if (isPhone(page)) expect(paths).not.toContain("/ggmatchdaybg.mp4");
+  if (isPhone(page)) await page.getByText("Season at a glance", { exact: true }).click();
 
   const overview = page.getByRole("region", { name: "Matchday overview" });
   await expect(overview.getByRole("button", { name: /SEASONS/ })).toBeVisible();
@@ -46,8 +45,8 @@ test("loading more archived matches keeps earlier pages and skips duplicate read
     overviewReads += 1;
     return route.fulfill({ json: { players: 0, matches: 150, goals: 0 } });
   });
-  const nav = await openGuest(page);
-  await nav.getByRole("button", { name: "Matches", exact: true }).click();
+  await openGuest(page);
+  await matchesTab(page).click();
   const more = page.getByRole("button", { name: "Load more matches" });
   await expect(more).toBeEnabled();
 
@@ -57,8 +56,8 @@ test("loading more archived matches keeps earlier pages and skips duplicate read
     Date.now = () => now() + 16_000;
   });
   await more.click();
-  await expect(page.getByRole("heading", { name: "Archive page 2 match 0" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Archive page 1 match 0" })).toBeVisible();
+  await expect(page.getByText("Archive page 2 match 0", { exact: true })).toBeVisible();
+  await expect(page.getByText("Archive page 1 match 0", { exact: true })).toBeVisible();
   expect(archiveRequests).toEqual([1, 2]);
   expect(overviewReads).toBe(1);
 });
@@ -77,13 +76,13 @@ test("retrying a failed archive read keeps the current list and retries the same
     }] });
   });
   await page.route("**/api/stats/overview", route => route.fulfill({ json: { matches: 2 } }));
-  const nav = await openGuest(page);
-  await nav.getByRole("button", { name: "Matches", exact: true }).click();
+  await openGuest(page);
+  await matchesTab(page).click();
   await page.getByRole("button", { name: "Load more matches" }).click();
   await expect(page.getByRole("alert")).toContainText("Archive temporarily unavailable.");
-  await expect(page.getByRole("heading", { name: "Archive match 1" })).toBeVisible();
+  await expect(page.getByText("Archive match 1", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retry loading matches" }).click();
-  await expect(page.getByRole("heading", { name: "Archive match 2" })).toBeVisible();
+  await expect(page.getByText("Archive match 2", { exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(reads).toEqual([1, 2, 2]);
 });
@@ -95,8 +94,10 @@ test("the profile editor saves approved positions without a roster refetch on op
   });
   await page.goto("/?e2eRole=editor&e2ePlayerId=65a000000000000000000001");
   await enterSignedInMatchday(page);
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("button", { name: "My player profile", exact: true }).click();
+  if (isPhone(page)) {
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("button", { name: "My player profile", exact: true }).click();
+  } else await page.getByRole("button", { name: "Player Profile", exact: true }).click();
   await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
   const positions = page.getByRole("group", { name: "Approved positions" });
   await expect(positions).toBeVisible();

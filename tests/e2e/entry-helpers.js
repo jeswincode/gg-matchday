@@ -4,6 +4,8 @@ export const isPhone = page => page.viewportSize().width < 768;
 export const mainNavigation = page => page.getByRole("navigation", { name: isPhone(page) ? "Main navigation" : "Matchday tabs", exact: true });
 export const clubNavigation = page => isPhone(page) ? page.getByRole("group", { name: "Club sections" })
   : page.getByRole("navigation", { name: "Clubs navigation", exact: true });
+export const rankingsTab = page => mainNavigation(page).getByRole("button", { name: isPhone(page) ? "Rankings" : "Leaderboard", exact: true });
+export const matchesTab = page => mainNavigation(page).getByRole("button", { name: isPhone(page) ? "Matches" : "Record", exact: true });
 
 export async function enterSignedInMatchday(page) {
   await expect(mainNavigation(page).or(clubNavigation(page)).filter({ visible: true }).first()).toBeVisible();
@@ -43,7 +45,14 @@ export async function openClubsAdmin(page) {
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("navigation", { name: "Administration sections" })
     .getByRole("button", { name: /^Clubs operations/ }).click();
-  await expect(page.getByRole("navigation", { name: "Clubs admin navigation" })).toBeAttached();
+  await expect(page.getByRole("region", { name: "Clubs admin workspace" })).toBeVisible();
+}
+
+export async function openClubsAdminSection(page, name) {
+  const menu = page.getByRole("button", { name: "Open Clubs admin sections" });
+  if (await menu.isVisible()) await menu.click();
+  await page.getByRole("navigation", { name: "Clubs admin navigation" })
+    .getByRole("button", { name, exact: typeof name === "string" }).click();
 }
 
 export async function openClubSection(page, key) {

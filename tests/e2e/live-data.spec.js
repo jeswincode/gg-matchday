@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, mainNavigation, openCalendar } from "./entry-helpers.js";
+import { enterSignedInMatchday, isPhone, openCalendar, rankingsTab } from "./entry-helpers.js";
 
 const api = "http://127.0.0.1:5000/api";
 const playerOne = "65a000000000000000000001";
@@ -9,6 +9,11 @@ const auth = (role, player = "unlinked") => ({
   "X-E2E-Test-Role": role,
   "X-E2E-Test-Player-Id": player,
 });
+
+function calendarResult(page, name) {
+  return page.locator("article.match-card, article.ballers-match-tile")
+    .filter({ has: page.getByText(name, { exact: true }) });
+}
 
 async function enter(page, role = "guest", player = "unlinked") {
   await page.goto(`/?e2eRole=${role}&e2ePlayerId=${player}`);
@@ -21,7 +26,7 @@ test("open calendar and leaderboard follow a saved match and recover after recon
   try {
     await Promise.all([enter(page), enter(calendar)]);
     await Promise.all([
-      mainNavigation(page).getByRole("button", { name: "Rankings" }).click(),
+      rankingsTab(page).click(),
       openCalendar(calendar),
     ]);
     if (isMobile) await calendar.locator(".ballers-matte-month").click();
@@ -52,15 +57,15 @@ test("open calendar and leaderboard follow a saved match and recover after recon
     expect(saved.status(), await saved.text()).toBe(201);
     const id = (await saved.json()).match._id;
     try {
-      await expect(calendar.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(calendarResult(calendar, name)).toBeVisible();
       await expect(played).toHaveText(`${before + 1}/5 matches`);
       await calendar.context().setOffline(true);
       const renamed = name + " edited";
       const edit = await request.put(api + "/matches/" + id, { headers: auth("editor", playerOne), data: { ...data, name: renamed } });
       expect(edit.status(), await edit.text()).toBe(200);
-      await expect(calendar.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(calendarResult(calendar, name)).toBeVisible();
       await calendar.context().setOffline(false);
-      await expect(calendar.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
+      await expect(calendarResult(calendar, renamed)).toBeVisible();
       expect(navigations).toBe(0);
     } finally {
       await request.delete(api + "/matches/" + id, { headers: auth("editor", playerOne) });
@@ -95,8 +100,8 @@ test("the Calendar and match editor preserve the recorded day across time zones"
     if (await page.getByRole("heading", { name: "January 2026" }).isVisible()) await page.getByRole("button", { name: "Previous month" }).click();
     await expect(page.getByRole("heading", { name: "December 2025" })).toBeVisible();
     await page.locator(".calendar-day").filter({ hasText: /^31$/ }).click();
-    const card = page.locator(".match-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
-    await expect(card.locator(".match-date")).toHaveText(await page.evaluate(() =>
+    const card = calendarResult(page, name);
+    await expect(card.locator(".match-date, time")).toHaveText(await page.evaluate(() =>
       new Date("2025-12-31T12:00:00Z").toLocaleDateString(undefined, {
         day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
       }),
@@ -119,8 +124,10 @@ test("chat and announcements update open community views across accounts", async
   const unauthorized = await request.get(api + "/live/account");
   expect(unauthorized.status()).toBe(401);
   await enter(page, "viewer", playerTwo);
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("button", { name: "Messages", exact: true }).click();
+  if (isPhone(page)) {
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("button", { name: "Messages", exact: true }).click();
+  } else await page.getByRole("button", { name: "Chat", exact: true }).click();
   const composer = page.getByRole("textbox", { name: "Message" });
   await expect(composer).toBeEnabled();
   const message = `Live chat fixture ${Date.now()}`;

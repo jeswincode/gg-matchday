@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, mainNavigation, openCalendar, openAdmin, clubNavigation } from "./entry-helpers.js";
+import { enterSignedInMatchday, mainNavigation, openCalendar, openAdmin, clubNavigation, isPhone,
+  rankingsTab, matchesTab, openStartingXI } from "./entry-helpers.js";
 
 async function stubPublicApi(page, leaderboard = []) {
   await page.route("**/api/**", async route => {
@@ -25,13 +26,13 @@ async function stubPublicApi(page, leaderboard = []) {
 async function enterGuestMatchday(page) {
   await page.goto("/?e2eRole=guest");
   await enterSignedInMatchday(page);
-  await expect(page.locator(".mc-nav").getByRole("button", { name: "Rankings" })).toBeVisible();
+  await expect(rankingsTab(page)).toBeVisible();
 }
 
 test("Calendar marks today separately from the selected date and the footer clears the dock", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-  const dock = page.getByRole("navigation", { name: "Main navigation" });
+  const dock = mainNavigation(page);
   await openCalendar(page);
   const monthToggle = page.locator(".ballers-matte-month");
   if (await monthToggle.isVisible()) await monthToggle.click();
@@ -58,8 +59,8 @@ test("Calendar marks today separately from the selected date and the footer clea
 test("guest can open Matchday and reach the live leaderboard", async ({ page }) => {
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-  await page.getByRole("button", { name: "Rankings" }).click();
-  await expect(page.getByRole("heading", { name: "Player rankings" })).toBeVisible();
+  await rankingsTab(page).click();
+  await expect(page.getByRole("heading", { name: isPhone(page) ? "Player rankings" : "Leaderboard", exact: true })).toBeVisible();
   await expect(page.getByText("How GG Rating works")).toBeVisible();
 });
 
@@ -76,10 +77,10 @@ test("leaderboard filters stay visible and keep the old rankings while applying 
     await route.fulfill({ json: { leaderboard, offensive: [], defensive: [] } });
   });
   await enterGuestMatchday(page);
-  await page.locator(".mc-nav").getByRole("button", { name: "Rankings" }).click();
+  await rankingsTab(page).click();
   const table = test.info().project.name === "chromium-mobile" ? page.getByRole("region", { name: "Player rankings" })
     : page.getByRole("table", { name: "Player ranking statistics" });
-  await page.getByText("Filters", { exact: true }).click();
+  if (isPhone(page)) await page.getByText("Filters", { exact: true }).click();
   const filters = page.getByRole("group", { name: "Leaderboard filters" });
   try {
     await expect(table.getByRole("button", { name: /Ranked player 25/ })).toBeVisible();
@@ -102,13 +103,13 @@ test("Starting XI shares players and formations between a compact pitch and the 
   await page.route("**/api/players", route => route.fulfill({ json: players }));
   await enterGuestMatchday(page);
   await mainNavigation(page).getByRole("button", { name: "Players" }).click();
-  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
+  await openStartingXI(page);
   const squad = page.getByRole("region", { name: "Starting XI" });
   const pitch = squad.getByRole("group", { name: "4-3-3 football formation" });
   await expect(pitch.getByRole("button")).toHaveCount(11);
   const pitchBox = await pitch.boundingBox();
   const keeperBox = await pitch.getByRole("button", { name: "Squad player 11, GK, GG rating 7.00" }).boundingBox();
-  expect(pitchBox.height).toBeLessThanOrEqual(480);
+  if (isPhone(page)) expect(pitchBox.height).toBeLessThanOrEqual(480);
   expect(keeperBox.y + keeperBox.height).toBeLessThan(pitchBox.y + pitchBox.height);
   await squad.getByRole("button", { name: "List", exact: true }).click();
   const list = squad.getByRole("list", { name: "4-3-3 player lineup" });
@@ -136,7 +137,7 @@ test("substitutes use pitch cards on a vertical bench or a scrollable mobile row
   await page.route("**/api/players", route => route.fulfill({ json: players }));
   await enterGuestMatchday(page);
   await mainNavigation(page).getByRole("button", { name: "Players" }).click();
-  await page.getByRole("group", { name: "Players views" }).getByRole("button", { name: "Starting XI" }).click();
+  await openStartingXI(page);
 
   const pitch = page.getByRole("group", { name: "4-3-3 football formation" });
   const bench = page.getByRole("list", { name: "Substitute seats" });
@@ -175,9 +176,16 @@ test("substitutes use pitch cards on a vertical bench or a scrollable mobile row
 
 test("shared dialog motion restores focus and respects reduced motion", async ({ page }) => {
   await stubPublicApi(page);
-  await enterGuestMatchday(page);
-  const opener = page.getByRole("button", { name: "Account menu" });
-  const dialog = page.getByRole("dialog", { name: "Account", exact: true });
+  const phone = isPhone(page);
+  if (phone) await enterGuestMatchday(page);
+  else {
+    await page.route("**/api/auth/me", route => route.fulfill({ json: {
+      user: { id: "e2e-editor", name: "E2E Player One", role: "editor", playerProfile: "65a000000000000000000001" },
+    } }));
+    await page.goto("/?e2eRole=editor");
+  }
+  const opener = page.getByRole("button", { name: phone ? "Account menu" : "Account profile settings", exact: true });
+  const dialog = page.getByRole("dialog", { name: phone ? "Account" : "Account profile settings", exact: true });
   await opener.click();
   await expect(dialog).toHaveCSS("animation-name", "signature-dialog-in");
   const close = dialog.getByRole("button", { name: "Close dialog" });
@@ -335,15 +343,16 @@ test("desktop Home is reachable on load and supports keyboard navigation", async
   const nav = mainNavigation(page);
   await expect(nav).toBeVisible();
   await expect(page.locator(".gg-matchday-intro")).toHaveCount(0);
-  const matches = nav.getByRole("button", { name: "Matches", exact: true });
+  const matches = matchesTab(page);
   await matches.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Results", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent Matches", exact: true })).toBeVisible();
   await page.reload();
   await expect(matches).toHaveAttribute("aria-current", "page");
 });
 
 test("first visits to all five Matchday tabs keep the shell visible and never show a full-screen loader", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page);
   await enterGuestMatchday(page);
 
@@ -352,7 +361,7 @@ test("first visits to all five Matchday tabs keep the shell visible and never sh
   const topbar = page.locator(".mc-header");
   for (const label of ["Matches", "Rankings", "Clubs", "Players", "Home"]) {
     await navigation.getByRole("button", { name: new RegExp(label + "$") }).click();
-    await expect(shell).toBeVisible();
+    await expect(shell.filter({ visible: true })).toBeVisible();
     await expect(topbar).toBeVisible();
     await expect(navigation).toBeVisible();
     await expect(page.getByText("Opening Matchday…")).toHaveCount(0);
@@ -385,10 +394,10 @@ test("editor can authenticate and record a match through the real browser and AP
   await page.goto("/?e2eRole=editor&e2ePlayerId=65a000000000000000000001");
   await enterSignedInMatchday(page);
 
-  await mainNavigation(page).getByRole("button", { name: "Matches", exact: true }).click();
-  await page.getByRole("button", { name: "Record match", exact: true }).click();
+  const mobile = isPhone(page);
+  await matchesTab(page).click();
+  if (mobile) await page.getByRole("button", { name: "Record match", exact: true }).click();
   await page.getByLabel("Match name").fill("E2E Browser Regression Match");
-  const mobile = test.info().project.name === "chromium-mobile";
   if (mobile) await page.getByRole("button", { name: "Continue to players" }).click();
   await page.getByRole("button", { name: "E2E Player One Side 1" }).click();
   const rosterSearch = page.getByRole("searchbox", { name: "Find a player in the match roster" });

@@ -120,6 +120,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [clubsAdminEntry, setClubsAdminEntry] = useState(false);
   const [clubFixtureView, setClubFixtureView] = useState(null);
   const [profileRequestMode, setProfileRequestMode] = useState(null);
+  const profileRequestOpener = useRef(null);
   const [openingOwnProfile, setOpeningOwnProfile] = useState(false);
   const [ownProfileError, setOwnProfileError] = useState("");
   const [profileFocusRequest, setProfileFocusRequest] = useState(null);
@@ -2475,7 +2476,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               backLabel={window.history.state?.ggBack === navigationId ? window.history.state.ggFrom || "Players" : "Players"}
               onBack={() => leaveDetail({ tab: "players" })}
               onClearReview={()=>setPlayerReview(null)}
-              onRequestEdit={!isEditor && sameId(selectedPlayer._id, linkedPlayerId) ? () => setProfileRequestMode("edit") : null}
+              onRequestEdit={!isEditor && sameId(selectedPlayer._id, linkedPlayerId) ? event => {
+                profileRequestOpener.current = event.currentTarget;
+                setProfileRequestMode("edit");
+              } : null}
               profileFocusRequest={activeTab === TABS.PLAYERS ? profileFocusRequest : null}
               visible={activeTab === TABS.PLAYERS}
             />
@@ -2625,7 +2629,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {modal==='chat'&&isSignedIn&&<Chat onClose={closeModal}/>}
       {((profileRequestMode === "admin" && isAdmin) || (profileRequestMode === "edit" && linkedPlayerId)) &&
         <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode}
-          playerId={linkedPlayerId} onClose={() => setProfileRequestMode(null)} />}
+          playerId={linkedPlayerId} onClose={() => {
+            setProfileRequestMode(null);
+            const opener = profileRequestOpener.current;
+            profileRequestOpener.current = null;
+            if (opener) requestAnimationFrame(() => opener.focus({ preventScroll: true }));
+          }} />}
       </Suspense>
     {showHighlights && <MobileHighlights key={route.highlight} highlight={route.highlight}
       news={news} newsLoading={newsLoading} newsError={newsError} refreshKey={refreshKey}

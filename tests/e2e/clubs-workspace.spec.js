@@ -81,7 +81,7 @@ test("the account avatar and profile edit button open the appropriate profile se
   await expect(account).toHaveCSS("animation-name", "signature-dialog-in");
   await account.getByRole("button", { name: "Appearance", exact: true }).click();
   if (isPhone(page)) {
-    await account.getByLabel("Theme", { exact: true }).selectOption("dark");
+    await account.getByRole("combobox", { name: "Theme", exact: true }).selectOption("dark");
     await account.getByRole("checkbox", { name: "Club Gold accent" }).check();
     await expect(page.locator("html")).toHaveAttribute("data-accent", "gold");
   } else {

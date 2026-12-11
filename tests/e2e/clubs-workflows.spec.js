@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { enterSignedInMatchday, clubNavigation, openClubsAdmin } from "./entry-helpers.js";
+import { enterSignedInMatchday, clubNavigation, openClubsAdmin, openClubsAdminSection } from "./entry-helpers.js";
 
 const FORMATION_PLAYERS = [
   { id: "65a000000000000000000011", name: "E2E Formation Founder" },
@@ -179,7 +179,7 @@ test("Club formation works across member, captain, and admin browser sessions", 
     // An administrator must not see a formation before its elected captain approves the details.
     adminBeforeDetails = await newClubsActor(browser, { role: "admin" });
     pages.push(adminBeforeDetails);
-    await adminBeforeDetails.getByRole("button", { name: /^Applications/ }).click();
+    await openClubsAdminSection(adminBeforeDetails, /^Applications/);
     await expect(adminBeforeDetails.locator(".clubs-application").filter({ hasText: formationClubName })).toHaveCount(0);
 
     // The elected captain approves the details using their own session.
@@ -205,8 +205,7 @@ test("Club formation works across member, captain, and admin browser sessions", 
       201,
     );
     await expect(application).toHaveCount(0);
-    await admin.getByRole("navigation", { name: "Clubs admin navigation" })
-      .getByRole("button", { name: "Clubs", exact: true }).click();
+    await openClubsAdminSection(admin, "Clubs");
     await expect(admin.locator(".clubs-admin-directory-card").filter({ hasText: formationClubName })).toBeVisible();
 
     // Verify approval from an already-open member session.
