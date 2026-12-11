@@ -2559,7 +2559,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           organizer={isEditor} onRecord={startRecord} onCompare={startComparison}
           results={<section className="bl-journal-archive" aria-labelledby="journal-recent-results">
             <div className="section-heading"><h3 id="journal-recent-results" tabIndex={-1}>Recent results</h3></div>
-            <div className="match-list">{matches.slice(0, 4).map(match => <MatchHistoryCard key={match._id} match={match}
+            <div className="match-list" data-journal-reveal="">{matches.slice(0, 4).map(match => <MatchHistoryCard key={match._id} match={match}
               canEdit={isEditor} onOpen={() => openMatchDetail(match._id)} onEdit={() => startEditingMatch(match)}
               onDelete={() => deleteMatch(match._id)} />)}</div>
             {!matches.length && !loadingMatches && !archiveError && <p>No matches recorded yet.</p>}

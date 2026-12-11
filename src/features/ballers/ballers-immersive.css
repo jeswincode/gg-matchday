@@ -103,13 +103,12 @@
   }
   html[data-ballers] :is(.ballers-launch, .ballers-workspace-reveal) > :is(img, span) { position: relative; }
   html[data-ballers] :is(.ballers-launch img, .ballers-workspace-reveal img, .ballers-header-mark, .ballers-highlights-top img) {
-    content: url("/ballers-mark-mobile.png");
+    content: var(--ballers-mobile-mark, url("/ballers-mark-dark.svg"));
   }
   html[data-ballers] :is(.ballers-wordmark, .ballers-auth-brand, .ballers-intro-wordmark)::before {
-    background-image: url("/ballers-mark-mobile.png");
+    background-image: var(--ballers-mobile-mark, url("/ballers-mark-dark.svg"));
   }
-  html[data-ballers][data-theme="golden"] :is(.ballers-launch img, .ballers-workspace-reveal img, .ballers-header-mark, .ballers-highlights-top img),
-  html[data-ballers][data-theme="golden"] :is(.ballers-wordmark, .ballers-auth-brand, .ballers-intro-wordmark)::before { filter: brightness(.09); }
+  html[data-ballers][data-ballers-entry-theme="gold"] { --ballers-mobile-mark: url("/ballers-mark-gold.svg"); }
 
   html[data-ballers][data-theme] #root :is(.app .topbar, .app .account-bar, .clubs-workspace .clubs-topbar.clubs-compact-header) {
     border: 0;

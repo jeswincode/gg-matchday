@@ -46,7 +46,7 @@ export default function TouchlineHome({
       <p>{brand.founding ? "Club home" : brand.name}</p>
       <h1>Matchday</h1>
     </div>}
-    <div className="mc-home-hero">
+    <div className="mc-home-hero" data-journal-reveal={embedded ? "" : undefined}>
       {showIllustration && brand.founding && <img className="mc-home-pitch" src={nightPitch} width="898" height="345" alt="" />}
       <section className="mc-home-result" id={embedded ? "journal-matchday-moment" : undefined} tabIndex={embedded ? -1 : undefined} aria-label="Latest result">
         {latestMatch ? <>
@@ -66,7 +66,7 @@ export default function TouchlineHome({
         </div>}
       </section>
     </div>
-    <div className="mc-home-next">
+    <div className="mc-home-next" data-journal-reveal={embedded ? "" : undefined}>
       {pendingVote ? <section className="mc-home-row" aria-label="Pending vote">
         <BallersIcon name="trophy" />
         <div><strong>Player of the Match</strong><small>{pendingVote.name || "Pick your standout player."}</small></div>
@@ -84,7 +84,8 @@ export default function TouchlineHome({
     </div>
     <HighlightRail latestMatch={latestMatch} matches={matches} news={news} newsLoading={newsLoading} newsError={newsError}
       loading={loadingMatches} error={archiveError} retry={onRetryArchive} onOpen={onHighlight} />
-    <section className="mc-home-section" id={embedded ? "journal-matchday-news" : undefined} tabIndex={embedded ? -1 : undefined}>
+    <section className="mc-home-section" id={embedded ? "journal-matchday-news" : undefined}
+      tabIndex={embedded ? -1 : undefined} data-journal-reveal={embedded ? "" : undefined}>
       <div className="mc-card-top"><h2>{brand.monogram} Desk</h2>{stories.length > 1 && <button className="text-button" type="button"
         onClick={() => setAllNews(value => !value)}>{allNews ? "Show less" : "More stories"}</button>}</div>
       {stories.slice(0, allNews ? undefined : 1).map(article => <article className="mc-story" key={article._id}>
@@ -103,7 +104,7 @@ export default function TouchlineHome({
         matches={overview?.matches ?? "—"} goals={overview?.goals ?? "—"}
         onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />
     </details>
-    {embedded && leaderboard?.[0] && <section className="mc-home-section">
+    {embedded && leaderboard?.[0] && <section className="mc-home-section" data-journal-reveal="">
       <h2>Current Leader</h2>
       <HomeLink icon="trophy" title={leaderboard[0].name} description={leaderboard[0].goals + " goals · " + leaderboard[0].assists + " assists"}
         onClick={() => onPlayer(leaderboard[0].playerId)} />

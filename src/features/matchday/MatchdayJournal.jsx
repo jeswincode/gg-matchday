@@ -2,34 +2,17 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { ballersMark } from "../ballers/entryAppearance";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
+import LiquidSpotlight from "./LiquidSpotlight";
 import MatchdayFeatureNav from "./MatchdayFeatureNav";
 import PixelTitle from "./PixelTitle";
 import { scrollMatchdaySection } from "./scrollMatchdaySection";
 import "./matchday-journal.css";
 
 export function MatchdayHero({ brand, theme, interactive = true }) {
+  const hero = useRef(null);
   const title = useRef(null);
 
-  function follow(event) {
-    if (event.pointerType !== "mouse" || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-    const cover = event.currentTarget;
-    const bounds = cover.getBoundingClientRect();
-    const word = title.current.getBoundingClientRect();
-    cover.style.setProperty("--hero-light-x", (event.clientX - bounds.left) / bounds.width * 100 + "%");
-    cover.style.setProperty("--hero-light-y", (event.clientY - bounds.top) / bounds.height * 100 + "%");
-    title.current.style.setProperty("--pixel-x", (event.clientX - word.left) / word.width * 100 + "%");
-    title.current.style.setProperty("--pixel-y", (event.clientY - word.top) / word.height * 100 + "%");
-    cover.dataset.spotlight = "";
-  }
-
-  function reset(event) {
-    delete event.currentTarget.dataset.spotlight;
-    event.currentTarget.style.removeProperty("--hero-light-x");
-    event.currentTarget.style.removeProperty("--hero-light-y");
-  }
-
-  return <section className="bl-matchday-hero" data-ballers-matchday-hero={interactive || undefined}
-    onPointerMove={interactive ? follow : undefined} onPointerLeave={interactive ? reset : undefined}>
+  return <section className="bl-matchday-hero" ref={hero} data-ballers-matchday-hero={interactive || undefined}>
     <div className="bl-matchday-art" aria-hidden="true">
       <div className="bl-matchday-floodlight">
         <div className="bl-matchday-pitch" />
@@ -38,6 +21,7 @@ export function MatchdayHero({ brand, theme, interactive = true }) {
           : <span className="bl-matchday-crest bl-matchday-monogram">{brand.monogram}</span>}
       </div>
     </div>
+    {interactive && <LiquidSpotlight hero={hero} title={title} brand={brand} theme={theme} />}
     <div className="bl-matchday-hero-inner">
       <p>Matchday</p>
       <div className="bl-title-slot">
@@ -49,6 +33,27 @@ export function MatchdayHero({ brand, theme, interactive = true }) {
     {interactive && <a className="bl-matchday-scroll" href="#matchday-chapter-results" aria-label="Scroll to Matchday news"
       onClick={event => { event.preventDefault(); scrollMatchdaySection("matchday-chapter-results"); }}><BallersIcon name="down" /></a>}
   </section>;
+}
+
+function JournalLightLines() {
+  return <div className="bl-journal-light-field" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <g className="bl-journal-light-lines">
+        <path d="M-240 112C140 -137 242 287 537 268S1031 -76 1680 137
+          M-240 146C142 -103 247 318 544 299S1045 -42 1680 168
+          M-240 177C133 -71 269 347 557 325S1061 -10 1680 202
+          M-240 587C174 357 311 737 677 647S1180 414 1680 642
+          M-240 614C172 391 323 771 689 679S1192 444 1680 675
+          M-240 644C180 423 336 800 703 710S1205 477 1680 708" />
+      </g>
+      <g className="bl-journal-light-lines bl-journal-light-lines--cross">
+        <path d="M-130 886Q251 640 420 390T845 123T1508 -142
+          M-143 916Q242 674 439 408T866 148T1518 -111
+          M-157 946Q241 703 455 430T883 174T1528 -80
+          M545 1055Q815 795 1148 765T1600 384" />
+      </g>
+    </svg>
+  </div>;
 }
 
 export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump }) {
@@ -69,7 +74,7 @@ function Chapter({ id, name, children }) {
   const headingId = "matchday-chapter-" + id;
   return <section className="bl-matchday-chapter" data-chapter={id} aria-labelledby={headingId}>
     <div className="bl-chapter-body">
-      <h2 id={headingId} tabIndex={-1}>{name}</h2>
+      <h2 id={headingId} tabIndex={-1} data-journal-reveal="heading">{name}</h2>
       {children}
     </div>
   </section>;
@@ -87,28 +92,35 @@ export default function MatchdayJournal({ brand, theme, home, results, jump, org
   }, [jump]);
   useEffect(() => {
     if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+    const root = journal.current;
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         entry.target.dataset.arrived = "";
         observer.unobserve(entry.target);
       }
-    }, { threshold: .16 });
-    for (const chapter of journal.current.querySelectorAll(".bl-chapter-body > h2")) observer.observe(chapter);
-    return () => observer.disconnect();
+    }, { rootMargin: "0px 0px -12% 0px" });
+    function observeSections() {
+      for (const section of root.querySelectorAll("[data-journal-reveal]:not([data-arrived])")) observer.observe(section);
+    }
+    observeSections();
+    const mountedSections = new MutationObserver(observeSections);
+    mountedSections.observe(root, { childList: true, subtree: true });
+    return () => { observer.disconnect(); mountedSections.disconnect(); };
   }, []);
 
   return <div className="bl-matchday-journal" ref={journal}>
+    <JournalLightLines />
     <MatchdayHero brand={brand} theme={theme} />
     <Chapter id="results" name="Matchday news">
       <div className="bl-journal-results">{home}{results}</div>
-      <div className="bl-journal-tools">
+      <div className="bl-journal-tools" data-journal-reveal="">
         {organizer && <button className="bl-journal-action" type="button" onClick={onRecord}>Record Result <BallersIcon name="right" /></button>}
         <button className="bl-journal-action" type="button" onClick={onCompare}>Compare players <BallersIcon name="right" /></button>
       </div>
     </Chapter>
     <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top">
-      <section className="bl-journal-about" aria-labelledby="journal-about">
+      <section className="bl-journal-about" aria-labelledby="journal-about" data-journal-reveal="">
         <h2 id="journal-about" tabIndex={-1}>About {brand.name}</h2>
         <p>Follow {brand.name}’s football fixtures, match reports, and player records on Ballers.</p>
       </section>

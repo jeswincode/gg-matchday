@@ -1,23 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 420 420">
-  <defs>
-    <linearGradient id="crest" x1="0" y1="20" x2="0" y2="395" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff2cd"/>
-      <stop offset=".48" stop-color="#ecc17f"/>
-      <stop offset="1" stop-color="#b9914c"/>
-    </linearGradient>
-    <path id="wing" fill-rule="evenodd" d="M211 111C182 96 145 87 116 80
-      C107 78 109 69 111 58L116 34V24h4V15h-5v3h-6v4h-6
-      C82 33 60 53 47 75l46 3c10 1 13 5 13 14-1 40 0 64 9 94l-39 55c-5 7-8 9-17 5
-      C37 237 20 225 5 214c0 33 18 76 38 104l18-47c4-10 10-15 21-12l59 17
-      c16 23 41 58 63 76l7 5v-20c-7-13-13-33-18-51l-16-53c-4-14-10-19-24-25l-25-13
-      c-9-5-9-10-3-17l20-18c19-16 43-32 66-40z
-      M115 108c-3-3-4 0-3 6l5 29c2 13 7 19 15 24l11-7z
-      M126 222c16 6 30 12 39 26l32 79-42-55c-7 1-15-5-17-12z"/>
-  </defs>
-  <g fill="url(#crest)">
-    <use href="#wing"/>
-    <use href="#wing" transform="translate(420) scale(-1 1)"/>
-    <path d="M210 330c4 12 5 22 9 27 10 12 28 25 43 35v5c-17 4-33 6-52 6s-35-2-52-6v-5c15-10 33-23 43-35 4-5 5-15 9-27z"/>
-  </g>
-  <path fill="#c4ef9e" d="M104 34h6v6h-6zm206 0h6v6h-6zM21 240h5v5h-5zm373 0h5v5h-5zM207 389h6v6h-6z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 420 420" role="img" aria-labelledby="title">
+<title>Ballers Arcade Crest – Gold</title>
+<defs>
+<linearGradient id="crest" x1="0" y1="15" x2="0" y2="405" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#fff0c8"/>
+<stop offset=".54" stop-color="#ebbd78"/>
+<stop offset="1" stop-color="#b88941"/>
+</linearGradient>
+</defs>
+<path fill="url(#crest)" fill-rule="evenodd" d="M210 111H190v-10h-28v-8h-29v-9h-21V68h7V47h6V19h-18v9H91v12H75v12H63v11H51v16h18v5h27v12h11v58h5v25h8l-20 27v13H87v12H75v13H60v-7H40v-8H22v-10H3v25h7v19h7v19h10v16h9v20h8l15-40h9v-9h15l54 17 40 48 23 18h12v-18l-15-34-17-52-29-18-23-13v-10l28-25 56-46z M113 104h9v17h7v16l14 25-10 6-13-12-7-19z M128 224l28 10 13 15 29 76-31-39-12-14-13-8z"/>
+<path fill="#fff0c8" opacity=".35" d="M47 75l49-21 16-31-6 54zm4 202 9-29-38-17zm91-101 17-17 46-40-24 2z"/>
+<path fill="#c5ee9c" d="M103 30h9v9h-9zM15 236h7v7h-7zM89 70h6v6h-6z"/>
+<g transform="translate(420) scale(-1 1)">
+<path fill="url(#crest)" fill-rule="evenodd" d="M210 111H190v-10h-28v-8h-29v-9h-21V68h7V47h6V19h-18v9H91v12H75v12H63v11H51v16h18v5h27v12h11v58h5v25h8l-20 27v13H87v12H75v13H60v-7H40v-8H22v-10H3v25h7v19h7v19h10v16h9v20h8l15-40h9v-9h15l54 17 40 48 23 18h12v-18l-15-34-17-52-29-18-23-13v-10l28-25 56-46z M113 104h9v17h7v16l14 25-10 6-13-12-7-19z M128 224l28 10 13 15 29 76-31-39-12-14-13-8z"/>
+<path fill="#fff0c8" opacity=".35" d="M47 75l49-21 16-31-6 54zm4 202 9-29-38-17zm91-101 17-17 46-40-24 2z"/>
+<path fill="#c5ee9c" d="M103 30h9v9h-9zM15 236h7v7h-7zM89 70h6v6h-6z"/>
+</g>
+<path fill="url(#crest)" d="M205 337h10v15h8v12h12v10h14v10h11v14h-22v5h-56v-5h-22v-14h11v-10h14v-10h12v-12h8z"/>
+<path fill="#c5ee9c" d="M204 382h12v10h-12z"/>
 </svg>

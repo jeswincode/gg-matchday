@@ -51,7 +51,34 @@
   margin: 0;
 }
 .bl-journal-page > .mobile-tab-stage { max-width: none; padding: 0; margin: 0; overflow: visible; }
-.bl-matchday-journal { min-width: 0; }
+.bl-matchday-journal { position: relative; isolation: isolate; min-width: 0; }
+.bl-journal-light-field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bl-journal-light-field svg { display: block; width: 100%; height: 100%; }
+.bl-journal-light-lines {
+  fill: none;
+  stroke: var(--bl-signal);
+  stroke-width: 1.15;
+  opacity: .16;
+  transform-origin: center;
+  animation: bl-drifting-light 24s ease-in-out infinite alternate;
+}
+.bl-journal-light-lines--cross {
+  stroke: var(--bl-accent);
+  opacity: .09;
+  animation-duration: 34s;
+  animation-delay: -17s;
+  animation-direction: alternate-reverse;
+}
+@keyframes bl-drifting-light {
+  from { transform: translate(-9%, -9%) rotate(-7deg); }
+  to { transform: translate(8%, 13%) rotate(8deg); }
+}
 .bl-matchday-hero {
   position: relative;
   display: grid;
@@ -68,13 +95,13 @@
   background:
     radial-gradient(ellipse 65% 59% at 50% 50%, var(--bl-soft), transparent),
     repeating-linear-gradient(0deg, transparent 0 5px, color-mix(in srgb, var(--bl-ink) 3%, transparent) 6px 7px),
-    var(--bl-bg);
+    color-mix(in srgb, var(--bl-bg) 72%, transparent);
 }
 .bl-matchday-art::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, var(--bl-bg), transparent 18%);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--bl-bg) 80%, transparent), transparent 22%);
 }
 .bl-matchday-hero-inner {
   position: relative;
@@ -147,6 +174,24 @@
   opacity: .45;
 }
 .bl-matchday-monogram { font: 800 clamp(7rem, 26vw, 27rem)/1 var(--bl-display); text-align: center; }
+.bl-liquid-spotlight {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+}
+.bl-liquid-wake {
+  fill: color-mix(in srgb, var(--bl-glow) 14%, transparent);
+  stroke: color-mix(in srgb, var(--bl-signal) 32%, transparent);
+  stroke-width: 1;
+}
+.bl-liquid-tint { fill: color-mix(in srgb, var(--bl-glow) 18%, transparent); }
+.bl-liquid-pitch { fill: none; stroke: var(--bl-signal); stroke-width: 2; opacity: .56; }
+.bl-liquid-crest { opacity: .88; }
+.bl-liquid-crest text { fill: var(--bl-accent); font: 800 232px/1 var(--bl-display); }
 .bl-matchday-scroll {
   position: absolute;
   bottom: max(24px, env(safe-area-inset-bottom));
@@ -172,7 +217,7 @@
 .bl-matchday-chapter {
   padding: clamp(62px, 9vw, 150px) clamp(14px, 5vw, 90px);
   border-bottom: 1px solid var(--bl-line);
-  background: var(--bl-bg);
+  background: linear-gradient(172deg, color-mix(in srgb, var(--bl-bg) 36%, transparent) 5%, transparent 78%);
 }
 .bl-chapter-body { width: min(100%, 1390px); margin: 0 auto; }
 .bl-chapter-body > h2, .bl-record-workspace > h1 {
@@ -184,10 +229,38 @@
   text-transform: uppercase;
   scroll-margin-top: 80px;
 }
-.bl-chapter-body > h2[data-arrived] { animation: bl-matchday-chapter-in 620ms cubic-bezier(.2,.74,.22,1) both; }
+.bl-matchday-journal [data-arrived] { animation: bl-matchday-card-in 680ms cubic-bezier(.18,.72,.26,1) both; }
+.bl-matchday-journal [data-journal-reveal="heading"][data-arrived] {
+  animation-name: bl-matchday-chapter-in;
+  animation-duration: 850ms;
+}
 @keyframes bl-matchday-chapter-in {
-  from { opacity: .62; clip-path: inset(58% 0 0); translate: 0 22px; }
+  from { opacity: .58; clip-path: inset(60% -2% 0); translate: 0 25px; }
   to { clip-path: inset(0); }
+}
+@keyframes bl-matchday-card-in {
+  from { opacity: .55; translate: 0 30px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .bl-matchday-hero-inner {
+      animation: bl-hero-pullback both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 78%;
+    }
+    .bl-matchday-art {
+      animation: bl-hero-background-out both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 92%;
+    }
+  }
+}
+@keyframes bl-hero-pullback {
+  to { transform: translateY(13svh) scale(.8); opacity: .16; }
+}
+@keyframes bl-hero-background-out {
+  to { opacity: .15; }
 }
 .bl-journal-results {
   display: grid;
@@ -259,7 +332,8 @@
   .bl-matchday-journal :is(button:not(:disabled), a[href]) { cursor: var(--journal-cursor) 2 2, pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bl-chapter-body > h2[data-arrived] { animation: none; }
+  .bl-matchday-journal [data-arrived], .bl-journal-light-lines { animation: none; }
+  .bl-liquid-spotlight { display: none; }
   .bl-matchday-hero h1 { transform: none; }
 }
 
@@ -377,7 +451,10 @@
 .bl-journal-about p { margin: 0; color: var(--bl-muted); line-height: 1.5; }
 .bl-journal-page [id^="journal-"] { scroll-margin-top: 28px; }
 .bl-journal-page .news-list { max-height: none; overflow: visible; }
-.bl-journal-page .bl-app-footer { margin-top: 0; }
+.bl-journal-page .bl-app-footer {
+  margin-top: 0;
+  background: radial-gradient(ellipse at 22% 94%, color-mix(in srgb, var(--bl-track) 62%, transparent), transparent 74%);
+}
 .bl-feature-votes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; padding: 16px; border: 1px solid var(--bl-line); background: var(--bl-panel); }
 .bl-feature-votes li > div { display: grid; gap: 3px; }
 .bl-feature-votes li span { color: var(--bl-muted); }

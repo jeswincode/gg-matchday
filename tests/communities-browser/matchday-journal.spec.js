@@ -19,10 +19,24 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const hero = page.locator("[data-ballers-matchday-hero]");
   await expect(hero.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+  await expect(hero.locator("img.bl-matchday-crest")).toHaveAttribute("src", "/ballers-mark-dark.svg");
+  const background = page.locator(".bl-journal-light-field");
+  await expect(background).toHaveCSS("position", "fixed");
   if (info.project.name === "chromium-desktop") {
     const rect = await hero.boundingBox();
-    await hero.hover({ position: { x: rect.width * .29, y: rect.height * .44 } });
-    await expect.poll(() => hero.evaluate(element => element.style.getPropertyValue("--hero-light-x"))).toMatch(/^2\d/);
+    const liquid = hero.locator(".bl-liquid-spotlight");
+    await page.mouse.move(rect.x + rect.width * .29, rect.y + rect.height * .44);
+    await expect.poll(() => hero.evaluate(element => parseFloat(element.style.getPropertyValue("--hero-light-x")))).toBeCloseTo(29);
+    const wake = liquid.locator("defs path");
+    const initial = await wake.getAttribute("d");
+    await page.mouse.move(rect.x + rect.width * .60, rect.y + rect.height * .51);
+    await expect(wake).not.toHaveAttribute("d", initial);
+    await expect.poll(() => hero.evaluate(element => parseFloat(element.style.getPropertyValue("--hero-light-x")))).toBeCloseTo(60);
+    await expect(liquid).toHaveCSS("opacity", /^(?:0\.99\d*|1)$/);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(liquid).toBeHidden();
+    await expect(background.locator(".bl-journal-light-lines").first()).toHaveCSS("animation-name", "none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
   }
   await page.screenshot({ path: info.outputPath("matchday-hero.png") });
   const dock = page.getByRole("navigation", { name: /Matchday tabs|Main navigation|Matchday sections/ });
@@ -61,9 +75,11 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await openFeature(page, "Discover", "Matchday news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
   await expect(page.locator("#journal-matchday-news")).toBeInViewport();
+  await expect(page.locator(".bl-journal-results [data-arrived]").first()).toBeAttached();
   await openFeature(page, "Discover", "About");
   await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeInViewport();
+  await expect(background).toBeInViewport();
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
   await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);

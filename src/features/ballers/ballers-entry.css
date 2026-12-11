@@ -32,6 +32,7 @@
   --bl-glow: #9451ef;
   --bl-track: #472366;
   --bl-on-accent: #160b23;
+  --bl-mark: url("/ballers-mark-dark.svg");
   --bl-display: "Ballers Display", "Arial Narrow", sans-serif;
   --bl-score: "Ballers Score", ui-monospace, monospace;
   font-family: "Ballers Body", system-ui, sans-serif;
@@ -57,6 +58,7 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   --bl-glow: #ae793f;
   --bl-track: #624226;
   --bl-on-accent: #211306;
+  --bl-mark: url("/ballers-mark-gold.svg");
 }
 
 .bl-page, .bl-community-page { background: var(--bl-bg); overflow: clip; }
@@ -89,6 +91,18 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   letter-spacing: .035em;
 }
 .bl-wordmark span, .bl-auth-mark span { color: var(--bl-accent); }
+.bl-auth-mark::before, .bl-header .bl-wordmark::before {
+  content: "";
+  display: inline-block;
+  width: .91em;
+  height: .91em;
+  margin-inline-end: .35em;
+  background: var(--bl-mark) center / contain no-repeat;
+  vertical-align: -.035em;
+}
+@media (max-width: 650px) {
+  .bl-header .bl-wordmark::before { display: none; }
+}
 
 :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog) .bl-button {
   min-height: 46px;

@@ -34,7 +34,7 @@ export default function HomePage({
     goals={overview?.goals ?? ((loadingMatches || archiveError) && !matches.length ? "…" : totalAllTimeGoals)}
     onPlayers={onPlayers} onRecord={onRecord} onPlayer={onPlayer} />;
   const newsFeed = (
-      <section className="home-section">
+      <section className="home-section" data-journal-reveal={embedded ? "" : undefined}>
         <div id={embedded ? "journal-matchday-news" : undefined} tabIndex={embedded ? -1 : undefined}><SectionHeading eyebrow={`THE ${brand.monogram} DESK`} title="Latest News" /></div>
 
         {newsLoading ? (
@@ -53,7 +53,7 @@ export default function HomePage({
         ) : (
           <div className="news-list">
             {news.slice(0, 6).map(article => (
-              <article className="news-card" key={article._id}>
+              <article className="news-card" key={article._id} data-journal-reveal={embedded ? "" : undefined}>
                 <div className="news-icon">{article.icon || "⚽"}</div>
                 <div className="news-content">
                   <span className="news-type">
@@ -86,7 +86,8 @@ export default function HomePage({
         </button>
       </section>}
 
-      <section className="home-feature-card" id={embedded ? "journal-matchday-moment" : undefined} tabIndex={embedded ? -1 : undefined}>
+      <section className="home-feature-card" id={embedded ? "journal-matchday-moment" : undefined}
+        tabIndex={embedded ? -1 : undefined} data-journal-reveal={embedded ? "" : undefined}>
         <div className="feature-label">⚡ MATCHDAY MOMENT</div>
         <h2>
           {latestMatch
@@ -136,7 +137,7 @@ export default function HomePage({
       />}
 
       {leader && (
-        <section className="home-section">
+        <section className="home-section" data-journal-reveal={embedded ? "" : undefined}>
           <SectionHeading
             eyebrow="GG RANKINGS"
             title="Current Leader"
