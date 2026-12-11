@@ -25,6 +25,7 @@ import { AppearanceSettings, MatchdayNavigation } from "./features/matchday/Matc
 import { DesktopHeader, DesktopNavigation, DesktopRecord, DesktopTheme } from "./features/matchday/DesktopMatchday";
 import { pauseBackgroundForSwipe, setBackgroundActive } from "./video-background";
 import { useAppearance } from "./features/matchday/appearance";
+import { ballersMark } from "./features/ballers/entryAppearance";
 import { FixtureCard, FixturePreview } from "./features/ballers/FixtureSchedule";
 import { upcomingFixtures } from "./features/clubs/clubPresentation";
 import HomePage from './features/home/HomePage';
@@ -2537,7 +2538,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           <button type="button" className="mc-brand" aria-label={brand.name + " Ballers"} onClick={() => navigateMatchdayTab("home")}>
             {ballersMobile && activeTab === TABS.HOME && route.tab === "home" && brand.founding
               ? <span className="mc-home-crest" aria-hidden="true">{brand.monogram}</span>
-              : <img src="/ballers-mark.png" alt="" />}
+              : <img src={ballersMark(preferences.gold ? "gold" : "dark")} alt="" />}
             <span><strong>{brand.name}</strong><small>Ballers · {tabLabel[activeTab === TABS.ADMIN ? activeTab : route.tab]}</small></span>
           </button>
           <MatchdayNavigation active={route.tab} navigate={navigateMatchdayTab} />

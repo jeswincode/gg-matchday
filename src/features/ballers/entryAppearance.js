@@ -7,6 +7,15 @@ function storedAppearance() {
   }
 }
 
+export function ballersMark(theme) {
+  return theme === "gold" || theme === "golden" ? "/ballers-mark-gold.svg" : "/ballers-mark-dark.svg";
+}
+
+export function setBallersFavicon(theme) {
+  const icon = document.getElementById("gg-favicon");
+  if (icon) icon.href = ballersMark(theme);
+}
+
 export function readEntryTheme(mobile) {
   try {
     if (mobile) {

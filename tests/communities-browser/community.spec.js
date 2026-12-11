@@ -60,7 +60,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
   await expect(page).toHaveTitle("Ballers · Football communities");
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/ballers-mark.png");
+  const favicon = page.locator('#gg-favicon');
+  await expect(favicon).toHaveAttribute("href", "/ballers-mark-dark.svg");
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your football. On the record." })).toBeVisible();
   await expect(dock).toHaveCount(0);
@@ -83,28 +84,65 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   const picker = page.getByRole("group", { name: "Your communities" });
   const cards = picker.getByRole("button");
   await expect(cards).toHaveCount(mobile ? 3 : 5);
-  await expect(page.getByRole("status", { name: "Community panel position" })).toHaveText("3 / 5");
+  const navigation = page.getByRole("group", { name: "Community navigation" });
+  await expect(navigation.getByRole("button")).toHaveCount(2);
+  await expect(navigation).toHaveText("");
   const stats = await (await request.get(apiUrl + "/stats/overview", { headers: linked })).json();
   const highlight = page.locator(".bl-picker-highlight");
+  const crest = picker.getByRole("button", { name: "Open GG Matchday" });
+  const mark = page.getByRole("link", { name: "Ballers home" });
+  await expect(mark).toHaveAttribute("href", "/");
+  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-mark-dark.svg");
   await expect(highlight.locator("dd")).toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
-  await expect(picker.getByRole("button", { name: "Open GG Matchday" }).locator(".bl-plate-meta")).toContainText(String(stats.players));
+  await expect(crest.locator(".bl-card-face > .bl-card-surface .bl-plate-meta")).toContainText(String(stats.players));
+  const themes = page.getByRole("group", { name: "Ballers theme" });
+  await themes.getByRole("button", { name: "Gold" }).click();
+  await expect(favicon).toHaveAttribute("href", "/ballers-mark-gold.svg");
+  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-mark-gold.svg");
+  await expect(themes.getByRole("button", { name: "Gold" })).toHaveCSS("border-top-color", "rgb(228, 186, 120)");
+  await expect(navigation).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("picker-gold.png") });
+  if (!mobile) await expect(crest).toHaveCSS("cursor", /gold-ball\.svg/);
+  await themes.getByRole("button", { name: "Dark" }).click();
+  await expect(favicon).toHaveAttribute("href", "/ballers-mark-dark.svg");
   if (!mobile) {
-    const crest = picker.getByRole("button", { name: "Open GG Matchday" });
     await expect(crest).toHaveCSS("cursor", /dark-ball\.svg.*2 2, pointer/);
-    const themes = page.getByRole("group", { name: "Ballers theme" });
-    await themes.getByRole("button", { name: "Gold" }).click();
-    await expect(crest).toHaveCSS("cursor", /gold-ball\.svg/);
-    await themes.getByRole("button", { name: "Dark" }).click();
     const empty = picker.getByRole("button", { name: "Create or join a community, panel 2" });
-    const beforeHover = await highlight.evaluate(node => getComputedStyle(node).transform);
+    const mirror = empty.locator(".bl-card-reflection");
+    const beforeHover = await mirror.boundingBox();
     await empty.hover();
-    await expect(highlight.getByRole("heading", { name: "Create or join a community" })).toBeVisible();
-    await expect.poll(() => highlight.evaluate(node => getComputedStyle(node).transform)).not.toBe(beforeHover);
+    await expect(highlight.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
+    await expect.poll(async () => Math.abs((await mirror.boundingBox()).y - beforeHover.y)).toBeGreaterThan(2);
     await expect(crest).toHaveAttribute("aria-current", "true");
     await expect(empty).toHaveAttribute("data-preview", "true");
-    await expect(empty.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
+    await expect(empty.locator(".bl-card-sweep")).toHaveCSS("opacity", "0");
     await page.getByRole("heading", { name: "Choose your community" }).hover();
-    await expect(highlight.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
+  }
+  const credits = page.getByRole("heading", { name: "Ballers credits" });
+  await crest.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(credits).toBeInViewport();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(crest).toBeFocused();
+  await page.getByRole("button", { name: "View Ballers credits" }).click();
+  await expect(credits).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(3);
+  await page.screenshot({ path: info.outputPath("picker-credits.png") });
+  if (mobile) await page.getByRole("button", { name: "Back to community picker" }).tap();
+  else {
+    const box = await credits.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -1400);
+  }
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  if (mobile) {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(navigation).toBeInViewport({ ratio: 1 });
+    await expect(mark).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("picker-320.png") });
+    await page.setViewportSize(viewport);
   }
   const bounds = await Promise.all((await cards.all()).map(card => card.boundingBox()));
   expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
@@ -124,11 +162,11 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.keyboard.press("Home");
   await expect(page.getByRole("button", { name: "Previous community" })).toBeDisabled();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("status", { name: "Community panel position" })).toHaveText("1 / 5");
+  await expect(page.getByRole("button", { name: "Create or join a community, panel 1" })).toBeFocused();
   await page.keyboard.press("End");
   await expect(page.getByRole("button", { name: "Next community" })).toBeDisabled();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("status", { name: "Community panel position" })).toHaveText("5 / 5");
+  await expect(page.getByRole("button", { name: "Create or join a community, panel 5" })).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   const founding = page.getByRole("button", { name: "Open GG Matchday" });
@@ -144,6 +182,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   try {
     await expect(entrance).toHaveAttribute("data-phase", "approach");
     await expect(page.locator("[data-lifted] .bl-card-face")).toHaveCSS("visibility", "hidden");
+    await expect(page.locator("[data-lifted] .bl-card-reflection")).toHaveCSS("animation-name", "bl-reflection-depart");
     await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
     await expect(entrance).toHaveAttribute("data-phase", "waiting");
     await expect(page.locator(".community-app-brand")).toHaveAttribute("inert", "");
@@ -255,7 +294,7 @@ test("private communities use shared football workflows and isolate access and d
   await decision.selectOption("approve");
   await page.getByRole("button", { name: "Save decision" }).click();
   await applicant.bringToFront();
-  const rivalsPlate = applicant.getByRole("button", { name: "Open Rivals United" });
+  const rivalsPlate = applicant.getByRole("button", { name: /^(Select|Open) Rivals United$/ });
   await expect(rivalsPlate).toBeVisible({ timeout: 26_000 });
   const picker = applicant.getByRole("group", { name: "Your communities" });
   const standings = picker.locator('[aria-current="true"]');
@@ -273,6 +312,16 @@ test("private communities use shared football workflows and isolate access and d
   if (mobile) await towardRivals.tap();
   else await towardRivals.click();
   await expect(rivalsPlate).toBeFocused();
+  await applicant.keyboard.press(goesRight ? "ArrowLeft" : "ArrowRight");
+  const selectedBeforeClick = await standings.getAttribute("aria-label");
+  if (mobile) await rivalsPlate.tap();
+  else {
+    await rivalsPlate.hover();
+    await expect(standings).toHaveAttribute("aria-label", selectedBeforeClick);
+    await rivalsPlate.click();
+  }
+  await expect(rivalsPlate).toHaveAttribute("aria-current", "true");
+  await expect(applicant.getByRole("heading", { name: "Choose your community" })).toBeVisible();
   await applicant.keyboard.press("Enter");
   await expect(rivalsBrand(applicant)).toBeVisible();
   await expect(applicant).toHaveURL(new RegExp("community=" + communityId));
@@ -310,7 +359,7 @@ test("private communities use shared football workflows and isolate access and d
 
   await switchCommunity(applicant);
   const rivalPlayers = await (await request.get(workspace + "/stats/overview", { headers: linked })).json();
-  await expect(rivalsPlate.locator(".bl-plate-meta")).toContainText(String(rivalPlayers.players));
+  await expect(rivalsPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-meta")).toContainText(String(rivalPlayers.players));
   if (await rivalsPlate.getAttribute("aria-current") !== "true") {
     await applicant.keyboard.press("ArrowRight");
   }

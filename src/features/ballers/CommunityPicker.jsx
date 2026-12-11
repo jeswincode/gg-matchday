@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { foundingCommunityId } from "../../../shared/foundingCommunity";
 import BallersIcon from "./BallersIcon";
+import { ballersMark } from "./entryAppearance";
 
 const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
 const motionQuery = "(prefers-reduced-motion: no-preference)";
@@ -47,7 +48,22 @@ export function CommunityTotals({ totals }) {
   </dl>;
 }
 
-export default function CommunityPicker({ communities, onEnter, onAdd, active, entering }) {
+function PlateArtwork({ community, players, metadata }) {
+  return community ? <>
+    <span className="bl-plate-crest" aria-hidden="true">{community.brand.monogram}</span>
+    <span className="bl-plate-caption">
+      <strong>{community.brand.name}</strong>
+      <span className="bl-plate-meta" id={metadata}>
+        <small>{community.role}</small>
+        {Number.isFinite(players) && <small>
+          <BallersIcon name="players" />{formatTotal.format(players)}<span className="sr-only"> players</span>
+        </small>}
+      </span>
+    </span>
+  </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>;
+}
+
+export default function CommunityPicker({ communities, onEnter, onAdd, onCredits, theme, active, arrival }) {
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
   const count = Math.max(5, communities.length + 1);
@@ -63,8 +79,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active, e
   const compactStart = visibleStart(current, count, 3);
   const visible = slots.slice(wideStart, wideStart + 5);
   const hovered = visible.findIndex(slot => slot.key === hoverKey);
-  const preview = hovered === -1 ? slots[current] : visible[hovered];
-  const selected = preview.community;
+  const selected = slots[current].community;
   const totals = useCommunityTotals(visible.map(slot => slot.community?.id).filter(Boolean).join(","));
   const deck = useRef(null);
   const feature = useRef(null);
@@ -74,6 +89,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active, e
   const focusRequested = useRef(false);
   const heading = useId();
   const instructions = useId();
+  const reflectionShift = arrival && (arrival.destination.x + arrival.destination.width / 2 -
+    arrival.source.x - arrival.source.width / 2);
 
   useLayoutEffect(() => {
     if (!active || (hasFocused.current && !focusRequested.current)) return;
@@ -131,15 +148,17 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active, e
     setHoverKey(null);
   }
 
-  function openPlate(event, community) {
+  function openPlate(event, community, index) {
     if (!active) return;
     if (!community) return onAdd();
+    if (index !== current) return move(index);
     const source = event.currentTarget.querySelector(".bl-card-face").getBoundingClientRect();
     const destination = feature.current.getBoundingClientRect();
     onEnter(community, { source, destination, trigger: event.currentTarget, totals: totals[community.id] });
   }
 
   return <section className="bl-community-picker" aria-labelledby={heading} ref={deck}
+    data-selected-hover={hoverKey === selectedKey || undefined}
     style={{ "--bl-hover-slot": hovered === -1 ? 0 : hovered - (current - wideStart), "--bl-panel-focus": hovered === -1 ? 0 : 1 }}>
     <div className="bl-picker-feature">
       <h1 id={heading}>{communities.length ? "Choose your community" : "Start with your community"}</h1>
@@ -149,14 +168,14 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active, e
           <div className="bl-picker-large-crest" aria-hidden="true">
             {selected ? selected.brand.monogram : <BallersIcon name="record" />}
           </div>
-          <div className="bl-feature-content" key={preview.key}>
+          <div className="bl-feature-content" key={selectedKey}>
             <h2>{selected ? selected.brand.name : "Create or join a community"}</h2>
             {selected && <CommunityTotals totals={totals[selected.id]} />}
           </div>
         </div>
       </div>
     </div>
-    <p className="sr-only" id={instructions}>Use Left and Right to browse. Press Enter to open the current panel.</p>
+    <p className="sr-only" id={instructions}>Use Left and Right to select a community. Click the selected panel or press Enter to open it.</p>
     <div className="bl-picker-track" aria-label="Your communities" role="group" onKeyDown={moveWithKey} onPointerLeave={resetHover}
       style={{ "--bl-wide-active": current - wideStart - 2, "--bl-compact-active": current - compactStart - 1 }}>
       {slots.map(({ key, community }, index) => {
@@ -168,43 +187,46 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active, e
           ref={node => { if (node) cards.current.set(key, node); else cards.current.delete(key); }}
           tabIndex={index === current ? 0 : -1} aria-current={index === current || undefined}
           data-preview={hoverKey === key || undefined}
-          data-lifted={entering === key || undefined}
+          data-lifted={arrival?.community.id === key || undefined}
           data-wide={wide >= 0 && wide < 5 ? "" : undefined}
           data-compact={compact >= 0 && compact < 3 ? "" : undefined}
           data-empty={community ? undefined : ""}
           aria-describedby={description}
-          aria-label={community ? "Open " + community.brand.name : "Create or join a community, panel " + (index + 1)}
+          aria-label={community ? (index === current ? "Open " : "Select ") + community.brand.name : "Create or join a community, panel " + (index + 1)}
           aria-haspopup={community ? undefined : "dialog"}
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
-          onFocus={() => { if (index === current && currentKey !== key) setCurrentKey(key); }}
-          onClick={event => openPlate(event, community)}
-          style={{ "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
+          onClick={event => openPlate(event, community, index)}
+          style={{ "--bl-reflection-shift": arrival?.community.id === key ? reflectionShift + "px" : undefined,
+            "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
-            <span className="bl-card-sweep" aria-hidden="true" />
-            {community ? <>
-              <span className="bl-plate-crest" aria-hidden="true">{community.brand.monogram}</span>
-              <span className="bl-plate-caption">
-                <strong>{community.brand.name}</strong>
-                <span className="bl-plate-meta" id={metadata}>
-                  <small>{community.role}</small>
-                  {Number.isFinite(totals[community.id]?.players) && <small>
-                    <BallersIcon name="players" />{formatTotal.format(totals[community.id].players)}<span className="sr-only"> players</span>
-                  </small>}
-                </span>
+            <span className="bl-card-surface">
+              <span className="bl-card-sweep" aria-hidden="true" />
+              <PlateArtwork community={community} players={totals[key]?.players} metadata={metadata} />
+            </span>
+            <span className="bl-card-reflection" aria-hidden="true">
+              <span className="bl-card-surface">
+                <PlateArtwork community={community} players={totals[key]?.players} />
               </span>
-            </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>}
+            </span>
           </span>
         </button>;
       })}
     </div>
-    <div className="bl-picker-controls">
-      <button type="button" className="bl-round-action" aria-label="Previous community" title="Previous community"
-        disabled={current === 0} onClick={() => move(current - 1)}><BallersIcon name="left" /></button>
-      <span role="status" aria-label="Community panel position">{current + 1} / {count}</span>
-      <button type="button" className="bl-round-action" aria-label="Next community" title="Next community"
-        disabled={current === count - 1} onClick={() => move(current + 1)}><BallersIcon name="right" /></button>
+    <div className="bl-picker-toolbar">
+      <a className="bl-round-action bl-picker-home" href="/" aria-label="Ballers home">
+        <img src={ballersMark(theme)} alt="" width="26" height="26" />
+      </a>
+      <div className="bl-picker-controls" aria-label="Community navigation" role="group">
+        <button type="button" className="bl-round-action" aria-label="Previous community" title="Previous community"
+          disabled={current === 0} onClick={() => move(current - 1)}><BallersIcon name="left" /></button>
+        <button type="button" className="bl-round-action" aria-label="Next community" title="Next community"
+          disabled={current === count - 1} onClick={() => move(current + 1)}><BallersIcon name="right" /></button>
+      </div>
+      <button type="button" className="bl-round-action bl-picker-credits-link" aria-label="View Ballers credits" onClick={onCredits}>
+        <BallersIcon name="down" />
+      </button>
     </div>
   </section>;
 }

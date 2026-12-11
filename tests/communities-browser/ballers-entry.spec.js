@@ -11,6 +11,7 @@ test("Ballers shows its saved theme and pixel cursor before the application scri
   try {
     await expect(firstFrame).toBeVisible();
     await expect(firstFrame).toHaveCSS("background-color", "rgb(16, 9, 5)");
+    await expect(page.locator("#gg-favicon")).toHaveAttribute("href", "/ballers-mark-gold.svg");
     if (info.project.name === "chromium-desktop") await expect(firstFrame).toHaveCSS("cursor", /data:image\/svg.*e4ba78.*2 2/);
   } finally { release(); }
   await expect(page.getByRole("banner").getByRole("button", { name: "Open Ballers" })).toBeVisible();

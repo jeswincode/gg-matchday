@@ -1,4 +1,5 @@
 import MatchHistoryCard from "../../components/ui/MatchHistoryCard";
+import { ballersMark } from "../ballers/entryAppearance";
 
 export function DesktopTheme({ theme, onTheme }) {
   return <div className="gg-theme" aria-label="Theme">
@@ -18,7 +19,7 @@ export function DesktopHeader({
       <div>
         <p className="eyebrow">{brand.name.toUpperCase()}</p>
         <h1 className={platform ? "ballers-workspace-title" : undefined}>
-          {platform ? <><img className="ballers-header-mark" src="/ballers-mark.png" alt="" />Ballers</> : "Football Stats"}
+          {platform ? <><img className="ballers-header-mark" src={ballersMark(theme)} alt="" />Ballers</> : "Football Stats"}
         </h1>
       </div>
       <div className="status-dot"><span />Matchday</div>

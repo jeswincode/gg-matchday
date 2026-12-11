@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { setBallersFavicon } from "../ballers/entryAppearance";
 
 const media = "(prefers-color-scheme: light)";
 
@@ -22,10 +23,8 @@ export function useAppearance(mobile) {
     document.documentElement.dataset.theme = desktopTheme;
     delete document.documentElement.dataset.accent;
     const icon = document.getElementById("gg-favicon");
-    if (icon) {
-      icon.href = document.documentElement.hasAttribute("data-ballers") ? "/ballers-mark.png"
-        : desktopTheme === "golden" ? icon.dataset.gold : icon.dataset.dark;
-    }
+    if (document.documentElement.hasAttribute("data-ballers")) setBallersFavicon(desktopTheme);
+    else if (icon) icon.href = desktopTheme === "golden" ? icon.dataset.gold : icon.dataset.dark;
   }, [desktopTheme, mobile]);
 
   useEffect(() => {
@@ -37,9 +36,8 @@ export function useAppearance(mobile) {
       document.documentElement.dataset.theme = light ? "golden" : "dark";
       document.documentElement.dataset.accent = preferences.gold ? "gold" : "pitch";
       const icon = document.getElementById("gg-favicon");
-      if (mobile && icon && !document.documentElement.hasAttribute("data-ballers")) {
-        icon.href = preferences.gold ? icon.dataset.gold : icon.dataset.dark;
-      }
+      if (document.documentElement.hasAttribute("data-ballers")) setBallersFavicon(preferences.gold ? "gold" : "dark");
+      else if (icon) icon.href = preferences.gold ? icon.dataset.gold : icon.dataset.dark;
     };
     apply();
     scheme.addEventListener("change", apply);

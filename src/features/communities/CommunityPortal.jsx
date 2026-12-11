@@ -23,8 +23,9 @@ import BallersArrival from "../ballers/BallersArrival";
 import BallersEntryTheme from "../ballers/BallersEntryTheme";
 import BallersHeaderAction from "../ballers/BallersHeaderAction";
 import BallersPresence from "../ballers/BallersPresence";
+import CommunityCredits from "../ballers/CommunityCredits";
 import CommunityPicker from "../ballers/CommunityPicker";
-import { readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
+import { readEntryTheme, saveEntryTheme, setBallersFavicon } from "../ballers/entryAppearance";
 import { useBallersBoot, useBallersPreview } from "../ballers/useBallersBoot";
 import useBallersPresence from "../ballers/useBallersPresence";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
@@ -57,6 +58,16 @@ function requestedWorkspace() {
   if (validCommunityCode(id)) return id;
   if (params.has("communities") || visibleRequest() || visibleInvite()) return null;
   return workspaceRoutes.some(key => params.has(key)) ? "founding" : null;
+}
+
+function scrollCommunityPage(showCredits) {
+  const section = document.getElementById(showCredits ? "ballers-credits" : "ballers-community-arena");
+  if (!section) return;
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  const focusTarget = showCredits ? section : section.querySelector('.bl-community-plate[aria-current="true"]') || section;
+  focusTarget.focus({ preventScroll: true });
+  if (showCredits) section.scrollIntoView({ block: "start", behavior });
+  else window.scrollTo({ top: 0, behavior });
 }
 
 function ActiveWorkspace({ brand, community, inert, children }) {
@@ -145,8 +156,6 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
   useEffect(() => {
     if (selected) return;
     setBallersTitle(panel === "profile" ? "Account settings" : "Communities");
-    const icon = document.getElementById("gg-favicon");
-    if (icon) icon.href = "/ballers-mark.png";
     return () => setBallersTitle();
   }, [panel, selected]);
 
@@ -208,6 +217,22 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     if (error || (identity && (!selected || needsProfile))) onReady(!needsProfile);
   }, [selected, identity, error, needsProfile, onReady]);
 
+  const browsing = Boolean(active && identity && !selected && !panel && !arrival && !needsProfile);
+  useEffect(() => {
+    if (!browsing) return;
+    function turnPage(event) {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+        event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role='dialog']")) return;
+      const showCredits = event.key === "ArrowDown";
+      if (!showCredits && window.scrollY === 0) return;
+      event.preventDefault();
+      scrollCommunityPage(showCredits);
+    }
+    window.addEventListener("keydown", turnPage);
+    return () => window.removeEventListener("keydown", turnPage);
+  }, [browsing]);
+
   if (!identity && !error) return null;
   const saveProfile = profile => {
     setIdentity(current => ({ ...current, profile }));
@@ -247,13 +272,14 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
         <BallersHeaderAction icon="signOut" label="Sign out" onClick={logout} />
       </div>
     </header>
-    <div className="bl-picker-scene">
+    <div className="bl-picker-scene" id="ballers-community-arena" tabIndex={-1}>
       <BallersArena interactive />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
-      {identity && <CommunityPicker communities={communities} active={active && !panel && !arrival} onEnter={openPlate}
-        entering={arrival?.community.id} onAdd={() => setPanel("access")} />}
+      {identity && <CommunityPicker communities={communities} active={browsing} theme={theme} onEnter={openPlate}
+        arrival={arrival} onAdd={() => setPanel("access")} onCredits={() => scrollCommunityPage(true)} />}
     </div>
     {identity && <>
+      <CommunityCredits theme={theme} onArena={() => scrollCommunityPage(false)} />
       {active && panel === "access" && <Modal title="Create or join a community" showBrand={false}
         className="bl-access-dialog" onClose={() => setPanel(null)}>
         <CommunityMembership identity={identity} requestId={requestId} invitation={invitation} refresh={refresh} enter={select} />
@@ -278,6 +304,7 @@ export default function CommunityPortal({ Matchday }) {
   const syncTheme = useCallback(() => setTheme(readEntryTheme(mobile)), [mobile]);
   useLayoutEffect(() => {
     document.documentElement.dataset.ballersEntryTheme = theme;
+    setBallersFavicon(theme);
     return () => { delete document.documentElement.dataset.ballersEntryTheme; };
   }, [theme]);
 
