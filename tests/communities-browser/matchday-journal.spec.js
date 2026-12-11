@@ -9,7 +9,8 @@ const headers = {
   "X-E2E-Test-Player-Id": "65a000000000000000000001",
 };
 
-test("the journal shows recorded standouts, newest-first articles and an accessible results loop", async ({ page }, info) => {
+test("the journal centers the score, moves the latest news across, and loops wide result cards", async ({ page }, info) => {
+  const mobile = info.project.name === "chromium-mobile";
   const theme = info.project.name === "chromium-mobile" ? "gold" : "dark";
   await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
   const pageErrors = [];
@@ -26,9 +27,10 @@ test("the journal shows recorded standouts, newest-first articles and an accessi
     votingClosed: true, motmWinner: alice._id,
   }));
   const stories = [
-    { _id: id(100), match: matches[0]._id, headline: "Forwards share the scoring honours", summary: "Two forwards share top scorer.",
+    { _id: id(100), match: matches[0], headline: "Forwards share the scoring honours", summary: "Two forwards share top scorer.",
       body: "The home side finished 2–1.\n\nBea added the only recorded assist.", createdAt: matches[0].date, generatedBy: "gemini" },
-    { _id: id(101), headline: "Earlier from the football desk", summary: "An earlier result.", createdAt: matches[1].date },
+    ...matches.slice(1).map((match, index) => ({ _id: id(101 + index), match,
+      headline: `Earlier from the football desk ${index + 1}`, summary: "An earlier result.", createdAt: match.date })),
   ];
   await page.route(url => url.pathname.endsWith("/matches") && url.searchParams.has("page"), route => route.fulfill({ json: matches }));
   await page.route(url => url.pathname.endsWith("/news"), route => route.fulfill({ json: stories }));
@@ -39,19 +41,53 @@ test("the journal shows recorded standouts, newest-first articles and an accessi
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   const moment = page.getByRole("region", { name: "Matchday Moment", exact: true });
   await expect(moment.getByText("Joint top scorer")).toBeVisible();
-  await expect(moment.getByText("Alice Forward, Bea Winger")).toBeVisible();
+  const tiedScorers = moment.locator('[data-placement="scorer"]');
+  await expect(tiedScorers.locator("strong span")).toHaveText(["Alice Forward", "Bea Winger"]);
   await expect(moment.getByText("1 assist", { exact: true })).toBeVisible();
-  await expect(moment.getByText("Alice Forward", { exact: true })).toBeVisible();
+  await expect(moment.locator('[data-placement="winner"]').getByText("Alice Forward", { exact: true })).toBeVisible();
   await expect(moment.getByText("Gemini match report")).toBeVisible();
+  const geometry = await moment.locator(".bl-editorial-formation").evaluate(element => {
+    const rect = selector => element.querySelector(selector).getBoundingClientRect();
+    const center = box => (box.left + box.right) / 2;
+    const score = rect(".bl-editorial-scoreboard");
+    return {
+      centered: Math.abs(center(element.getBoundingClientRect()) - center(score)) < 2,
+      flanked: rect('[data-placement="scorer"]').right < score.left && rect('[data-placement="assister"]').left > score.right,
+      winnerBelow: rect('[data-placement="winner"]').top >= score.bottom,
+    };
+  });
+  expect(geometry).toEqual({ centered: true, flanked: !mobile, winnerBelow: true });
   await moment.screenshot({ path: info.outputPath("matchday-moment.png"), animations: "disabled" });
-  const news = page.getByRole("region", { name: "Matchday news" });
-  await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.map(story => story.headline));
-  await news.getByText("Read article", { exact: true }).click();
-  await expect(news.getByText("Bea added the only recorded assist.")).toBeVisible();
+  const news = page.getByRole("region", { name: "Latest news" });
+  await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.slice(0, 5).map(story => story.headline));
+  await news.getByRole("button", { name: "Read article", exact: true }).first().click();
+  const article = page.getByRole("dialog", { name: stories[0].headline });
+  await expect(article.getByText("Bea added the only recorded assist.")).toBeVisible();
+  await article.getByRole("button", { name: "Close dialog" }).click();
+  await expect(article).toHaveCount(0);
+  const gallery = news.locator(".bl-editorial-news-viewport");
+  if (!mobile) {
+    await expect(news.locator(".bl-editorial-news-pin")).toHaveCSS("position", "sticky");
+    await news.locator(".bl-editorial-news-scene").evaluate(element => {
+      const pin = element.firstElementChild;
+      const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);
+      window.scrollTo({ top: top + (element.offsetHeight - pin.offsetHeight) / 2, behavior: "instant" });
+    });
+    await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
+    const pinTop = await news.locator(".bl-editorial-news-pin").evaluate(element => element.getBoundingClientRect().top);
+    expect(pinTop).toBeGreaterThan(0);
+  } else {
+    await expect(news.locator(".bl-editorial-news-pin")).toHaveCSS("position", "static");
+    await gallery.evaluate(element => { element.scrollLeft = 260; });
+    await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
+  }
+  await gallery.screenshot({ path: info.outputPath("latest-news.png"), animations: "disabled" });
   const results = page.getByRole("region", { name: "Recent results" });
   await expect(results.getByRole("button", { name: /Journal fixture/ })).toHaveCount(5);
   await expect(results.getByRole("button", { name: /Journal fixture 6/ })).toHaveCount(0);
+  await expect(results.getByRole("button", { name: /^(Next|Previous) result$/ })).toHaveCount(0);
   const rail = results.locator(".bl-editorial-rail-viewport");
+  await expect(rail).toHaveCSS("scrollbar-width", "none");
   await rail.scrollIntoViewIfNeeded();
   if (info.project.name === "chromium-desktop") await page.mouse.move(1, 1);
   await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
@@ -65,7 +101,13 @@ test("the journal shows recorded standouts, newest-first articles and an accessi
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(results.getByRole("button", { name: "Play results" })).toHaveCount(0);
   await expect(results.locator(".bl-editorial-track ul")).toHaveCount(1);
-  await results.getByRole("button", { name: "Next result" }).click();
+  await rail.evaluate(element => { element.scrollLeft = 0; });
+  const cardsFitting = await rail.evaluate(element => {
+    const viewport = element.getBoundingClientRect();
+    return [...element.querySelectorAll("li")].filter(card => card.getBoundingClientRect().right <= viewport.right).length;
+  });
+  expect(cardsFitting).toBe(mobile ? 1 : 3);
+  await rail.screenshot({ path: info.outputPath("recent-results.png"), animations: "disabled" });
   await results.getByRole("button", { name: /Journal fixture 2/ }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("match") === matches[1]._id);
   await expect(page.getByText("Journal fixture 2", { exact: true }).last()).toBeVisible();
@@ -75,6 +117,8 @@ test("the journal shows recorded standouts, newest-first articles and an accessi
   await expect(page.locator(".pr-footer")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   const footer = page.locator("#ballers-app");
+  await expect(footer.getByRole("heading", { name: "About GG Matchday" })).toBeVisible();
+  await expect.poll(() => footer.evaluate(element => element.getBoundingClientRect().height - window.innerHeight)).toBeGreaterThanOrEqual(-1);
   await expect(footer.getByRole("link", { name: "Ballers home" }).locator("img")).toHaveAttribute("src", `/ballers-mark-${theme}.svg`);
   await expect(footer.locator(".bl-app-footer-wordmark")).toBeInViewport();
   await expect.poll(() => footer.evaluate(element => Math.abs(element.getBoundingClientRect().bottom - window.innerHeight))).toBeLessThanOrEqual(2);

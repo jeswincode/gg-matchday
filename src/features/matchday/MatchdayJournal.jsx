@@ -122,7 +122,7 @@ export default function MatchdayJournal({ brand, theme, moment, news, results, c
         <button className="bl-journal-action" type="button" onClick={onCompare}>Compare players <BallersIcon name="right" /></button>
       </div>
     </Chapter>
-    <Chapter id="matchday-news" name="Matchday news">
+    <Chapter id="matchday-news" name="Latest news">
       <MatchdayNews {...news} onMatch={onMatch} />
     </Chapter>
     <Chapter id="recent-results" name="Recent results">
@@ -132,12 +132,7 @@ export default function MatchdayJournal({ brand, theme, moment, news, results, c
         <button type="button" className="secondary-button" onClick={onCalendar}>Open calendar</button>
       </div>
     </Chapter>
-    <Chapter id="about" name={`About ${brand.name}`}>
-      <div className="bl-journal-about" data-journal-reveal="">
-        <p>Follow {brand.name}’s football fixtures, match reports, and player records on Ballers.</p>
-      </div>
-    </Chapter>
-    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top" />
+    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top" communityName={brand.name} />
   </div>;
 }
 

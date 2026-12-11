@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { matchPerformers, matchPlayerId } from "../../../shared/matchPerformers.js";
+import Modal from "../../components/Modal";
 import { matchDateKey } from "../../lib/date";
 import { date } from "../../lib/format";
 import BallersIcon from "../ballers/BallersIcon";
@@ -19,13 +20,13 @@ function ReportBody({ body }) {
   return body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>);
 }
 
-function Leaders({ label, leaders, unit, empty }) {
+function Leaders({ label, leaders, unit, empty, placement, icon }) {
   const count = leaders[0]?.count;
-  return <div>
-    <dt>{leaders.length > 1 ? `Joint ${label.toLowerCase()}` : label}</dt>
-    <dd>{count ? <><strong>{leaders.map(player => player.name || "Player unavailable").join(", ")}</strong>
+  return <dl className="bl-editorial-performer" data-placement={placement}>
+    <dt><BallersIcon name={icon} />{leaders.length > 1 ? `Joint ${label.toLowerCase()}` : label}</dt>
+    <dd>{count ? <><strong>{leaders.map(player => <span key={player.id}>{player.name || "Player unavailable"}</span>)}</strong>
       <span>{count} {unit}{count === 1 ? "" : "s"}{leaders.length > 1 ? " each" : ""}</span></> : empty}</dd>
-  </div>;
+  </dl>;
 }
 
 export function MatchdayMoment({ match, story, players, loading, error, onRetry, onMatch }) {
@@ -37,20 +38,20 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
   const recap = story?.body || story?.summary;
 
   return <div className="bl-editorial-moment" data-journal-reveal="">
-    <div className="bl-editorial-scoreboard">
-      <div className="bl-editorial-meta"><span>Full time</span><MatchDate value={match.date} /></div>
-      <h3>{matchTitle(match)}</h3>
-      <Scoreboard match={match} pixel />
-      <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>
-    </div>
-    <dl className="bl-editorial-performers">
-      <Leaders label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" />
-      <Leaders label="Top assister" leaders={assisters} unit="assist" empty="No assists recorded" />
-      <div>
-        <dt>Player of the Match</dt>
-        <dd>{winner ? <strong>{winner.name || "Player unavailable"}</strong> : match.votingClosed ? "No winner awarded" : "Winner pending"}</dd>
+    <div className="bl-editorial-formation">
+      <div className="bl-editorial-scoreboard">
+        <div className="bl-editorial-meta"><span>Full time</span><MatchDate value={match.date} /></div>
+        <h3>{matchTitle(match)}</h3>
+        <Scoreboard match={match} pixel />
+        <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>
       </div>
-    </dl>
+      <Leaders label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" placement="scorer" icon="leaderboard" />
+      <Leaders label="Top assister" leaders={assisters} unit="assist" empty="No assists recorded" placement="assister" icon="players" />
+      <dl className="bl-editorial-performer" data-placement="winner">
+        <dt><BallersIcon name="trophy" />Player of the Match</dt>
+        <dd>{winner ? <strong>{winner.name || "Player unavailable"}</strong> : match.votingClosed ? "No winner awarded" : "Winner pending"}</dd>
+      </dl>
+    </div>
     {recap && <div className="bl-editorial-recap">
       <span className="bl-editorial-kicker">{story.generatedBy === "gemini" ? "Gemini match report" : "Match report"}</span>
       {story.headline && <h3>{story.headline}</h3>}
@@ -59,31 +60,99 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
   </div>;
 }
 
-export function MatchdayNews({ stories, loading, error, onRetry, onMore, onMatch }) {
+export function MatchdayNews({ stories, loading, error, onRetry, onMatch }) {
+  const [selectedId, setSelectedId] = useState(null);
+  const stage = useRef(null);
+  const pin = useRef(null);
+  const viewport = useRef(null);
+  const featured = stories.slice(0, 5);
+  const selected = stories.find(story => story._id === selectedId);
+  const hasRunway = featured.length > 3;
+
+  useEffect(() => {
+    if (!hasRunway) return;
+    const scene = stage.current;
+    const sticky = pin.current;
+    const gallery = viewport.current;
+    let frame = 0;
+    let stickyTop = null;
+    let vertical = 0;
+    let horizontal = 0;
+
+    function paint() {
+      frame = 0;
+      if (stickyTop === null || !vertical || !horizontal) return;
+      const progress = (stickyTop - scene.getBoundingClientRect().top) / vertical;
+      gallery.scrollLeft = Math.round(Math.min(1, Math.max(0, progress)) * horizontal);
+    }
+
+    function move() {
+      if (stickyTop !== null && !frame) frame = requestAnimationFrame(paint);
+    }
+
+    function measure() {
+      const style = getComputedStyle(sticky);
+      stickyTop = style.position === "sticky" ? parseFloat(style.top) : null;
+      vertical = scene.offsetHeight - sticky.offsetHeight;
+      horizontal = gallery.scrollWidth - gallery.clientWidth;
+      move();
+    }
+
+    const resize = new ResizeObserver(measure);
+    resize.observe(scene);
+    resize.observe(gallery.firstElementChild);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", move, { passive: true });
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", measure);
+    measure();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      motion.removeEventListener("change", measure);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", move);
+    };
+  }, [hasRunway]);
+
   return <div className="bl-editorial-desk">
-    {!!stories.length && <ol className="bl-editorial-stories">
-      {stories.map(story => <li key={story._id} data-journal-reveal="">
-        <article className="bl-editorial-story">
-          <div className="bl-editorial-story-date"><MatchDate value={story.createdAt} /></div>
-          <div className="bl-editorial-story-copy">
-            <h3>{story.headline}</h3>
-            {story.summary && <p>{story.summary}</p>}
-            {story.body && story.body !== story.summary && <details>
-              <summary>Read article</summary>
-              <ReportBody body={story.body} />
-            </details>}
-            {story.match && <button type="button" className="bl-editorial-link" onClick={() => onMatch(matchPlayerId(story.match))}>
-              View match <BallersIcon name="right" />
-            </button>}
-          </div>
-        </article>
-      </li>)}
-    </ol>}
+    {!!featured.length && <div className="bl-editorial-news-scene" ref={stage} data-scroll-gallery={hasRunway || undefined}>
+      <div className="bl-editorial-news-pin" ref={pin}>
+        <div className="bl-editorial-news-viewport" ref={viewport}>
+          <ol className="bl-editorial-stories">
+            {featured.map(story => <li key={story._id}>
+              <article className="bl-editorial-story" data-journal-reveal="">
+                <div className="bl-editorial-story-art">
+                  <MatchDate value={story.createdAt} />
+                  {story.match?.teamA && story.match?.teamB
+                    ? <Scoreboard match={story.match} pixel />
+                    : <BallersIcon name="recap" />}
+                </div>
+                <div className="bl-editorial-story-copy">
+                  <h3>{story.headline}</h3>
+                  {story.summary && <p>{story.summary}</p>}
+                  {(story.body || story.summary) && <button className="bl-editorial-link" type="button" aria-haspopup="dialog"
+                    onClick={() => setSelectedId(story._id)}>Read article</button>}
+                  {story.match && <button type="button" className="bl-editorial-link" onClick={() => onMatch(matchPlayerId(story.match))}>
+                    View match <BallersIcon name="right" />
+                  </button>}
+                </div>
+              </article>
+            </li>)}
+          </ol>
+        </div>
+      </div>
+    </div>}
+    {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog" onClose={() => setSelectedId(null)}>
+      <article>
+        <MatchDate value={selected.createdAt} />
+        <ReportBody body={selected.body || selected.summary} />
+      </article>
+    </Modal>}
     {loading && <p role="status">Loading matchday news…</p>}
     {!loading && !error && !stories.length && <p>No match reports yet.</p>}
     {error && <div className="bl-editorial-notice"><p role="alert">{error}</p>
       <button type="button" className="secondary-button" onClick={onRetry}>Retry news</button></div>}
-    {onMore && !error && <button type="button" className="secondary-button" disabled={loading} onClick={onMore}>Load older stories</button>}
   </div>;
 }
 
@@ -92,19 +161,28 @@ export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
   const track = useRef(null);
   const manualUntil = useRef(0);
   const [paused, setPaused] = useState(false);
-  const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const count = Math.min(matches.length, 5);
-  const cycles = count > 1 && !reduced ? 4 : 1;
+  const [loop, setLoop] = useState(false);
+  const cycles = loop ? 3 : 1;
 
   useEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(preference.matches);
+    const wide = matchMedia("(min-width: 1010px)");
+    const medium = matchMedia("(min-width: 650px)");
+    const update = () => setLoop(!preference.matches && count > (wide.matches ? 3 : medium.matches ? 2 : 1));
+    update();
     preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  }, []);
+    wide.addEventListener("change", update);
+    medium.addEventListener("change", update);
+    return () => {
+      preference.removeEventListener("change", update);
+      wide.removeEventListener("change", update);
+      medium.removeEventListener("change", update);
+    };
+  }, [count]);
 
   useEffect(() => {
-    if (paused || cycles === 1) return;
+    if (!count || paused || cycles === 1) return;
     const rail = viewport.current;
     const strip = track.current;
     const canHover = matchMedia("(hover: hover)");
@@ -119,7 +197,8 @@ export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
     function tick(now) {
       const interacting = rail.matches(":focus-within") || (canHover.matches && rail.matches(":hover"));
       if (previous && now > manualUntil.current && !interacting && stride) {
-        remainder += Math.min(now - previous, 50) * .032;
+        const pixelsPerMillisecond = Math.max(.055, stride / (count * 7200));
+        remainder += Math.min(now - previous, 50) * pixelsPerMillisecond;
         const advance = Math.floor(remainder);
         if (advance) {
           remainder -= advance;
@@ -145,21 +224,12 @@ export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
     };
   }, [count, cycles, paused]);
 
-  function nudge(direction) {
-    const rail = viewport.current;
-    const card = track.current.firstElementChild.firstElementChild;
-    manualUntil.current = performance.now() + 1200;
-    rail.scrollBy({ left: direction * (card.offsetWidth + 16), behavior: reduced ? "instant" : "smooth" });
-  }
-
   return <>
     {!!count && <div className="bl-editorial-rail" data-journal-reveal="">
-      {count > 1 && <div className="bl-editorial-rail-controls" aria-label="Recent results controls">
-        {!reduced && <button className="bl-editorial-link" type="button" onClick={() => setPaused(value => !value)}>
-          {paused ? "Play results" : "Pause results"}
-        </button>}
-        <button className="bl-round-action" type="button" aria-label="Previous result" onClick={() => nudge(-1)}><BallersIcon name="left" /></button>
-        <button className="bl-round-action" type="button" aria-label="Next result" onClick={() => nudge(1)}><BallersIcon name="right" /></button>
+      {loop && <div className="bl-editorial-rail-controls">
+        <button className="bl-editorial-link" type="button" onClick={() => setPaused(value => !value)}>
+          <BallersIcon name={paused ? "play" : "pause"} /> {paused ? "Play results" : "Pause results"}
+        </button>
       </div>}
       <div className="bl-editorial-rail-viewport" ref={viewport} onWheel={() => { manualUntil.current = performance.now() + 1200; }}
         onTouchStart={() => { manualUntil.current = Infinity; }} onTouchEnd={() => { manualUntil.current = performance.now() + 1500; }}
@@ -170,9 +240,10 @@ export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
               <button className="bl-editorial-result" type="button" tabIndex={copy ? -1 : undefined} onClick={() => onMatch(match._id)}>
                 <span className="bl-editorial-result-meta"><MatchDate value={match.date} /><span>FT</span></span>
                 <strong>{matchTitle(match)}</strong>
-                <span className="bl-editorial-result-team">{match.teamA.label}<b>{match.teamA.score}</b></span>
-                <span className="bl-editorial-result-team">{match.teamB.label}<b>{match.teamB.score}</b></span>
-                <span className="bl-editorial-result-cta">Match card <BallersIcon name="right" /></span>
+                <span className="bl-editorial-result-score">
+                  <span>{match.teamA.label}</span><b>{match.teamA.score}–{match.teamB.score}</b><span>{match.teamB.label}</span>
+                </span>
+                <span className="bl-editorial-result-cta">Match card</span>
               </button>
             </li>)}
           </ul>)}

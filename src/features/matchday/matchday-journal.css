@@ -227,6 +227,14 @@
   text-transform: uppercase;
   scroll-margin-top: 80px;
 }
+.bl-matchday-journal .bl-chapter-body > h2 {
+  max-width: none;
+  margin-bottom: clamp(22px, 4.4vw, 54px);
+  font-size: clamp(2.55rem, 6.5vw, 6.75rem);
+  line-height: .95;
+}
+.bl-matchday-journal [data-chapter="matchday-moment"] .bl-chapter-body > h2 { text-align: center; }
+.bl-matchday-chapter:is([data-chapter="matchday-news"], [data-chapter="recent-results"]) .bl-chapter-body { width: min(100%, 1720px); }
 .bl-matchday-journal [data-arrived] { animation: bl-matchday-card-in 680ms cubic-bezier(.18,.72,.26,1) both; }
 .bl-matchday-journal [data-journal-reveal="heading"][data-arrived] {
   animation-name: bl-matchday-chapter-in;
@@ -435,13 +443,14 @@
 .bl-feature-votes ul { list-style: none; padding: 0; margin: 0; }
 .bl-honours-content { display: grid; gap: clamp(28px, 5vw, 66px); }
 .bl-journal-match-links { display: flex; flex-wrap: wrap; gap: 10px; }
-.bl-journal-about { max-width: 50ch; }
-.bl-journal-about p { margin: 0; color: var(--bl-muted); font-size: clamp(1rem, 2vw, 1.3rem); line-height: 1.55; }
-.bl-matchday-chapter[data-chapter="about"] { border-bottom: 0; }
+.bl-journal-about { max-width: 50ch; margin-top: clamp(12px, 2vh, 28px); }
+.bl-journal-page .bl-journal-about h2 { margin: 0 0 10px; font: 800 clamp(1.5rem, 2.65vw, 2.65rem)/1.04 var(--bl-display); }
+.bl-journal-page .bl-journal-about p { color: var(--bl-muted); font-size: clamp(.91rem, 1.25vw, 1.06rem); line-height: 1.5; }
 .bl-journal-page [id^="journal-"] { scroll-margin-top: 28px; }
 .bl-journal-page .news-list { max-height: none; overflow: visible; }
 .bl-journal-page .bl-app-footer {
-  min-height: auto;
+  min-height: 100svh;
+  min-height: 100dvh;
   margin-top: 0;
   scroll-snap-align: none;
   background: linear-gradient(165deg, var(--bl-bg), var(--bl-panel) 38%, var(--bl-track));

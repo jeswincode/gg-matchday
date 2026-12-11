@@ -130,7 +130,6 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [preferences, changeAppearance, desktopTheme, setDesktopTheme] = useAppearance(ballersMobile);
   const [clubsVisited, setClubsVisited] = useState(() => route.tab === "clubs");
   const [newsError, setNewsError] = useState("");
-  const [newsLimit, setNewsLimit] = useState(12);
   const [newsRetry, setNewsRetry] = useState(0);
   const mobileHeader = useRef(null);
   const dockViews = useRef(new Map());
@@ -719,7 +718,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   useEffect(() => {
     if (!primaryTabsActive) return undefined;
     let active = true;
-    api(`/news?limit=${platform ? newsLimit : 6}`, { publicRead: true }).then(data => {
+    api(`/news?limit=${platform ? 12 : 6}`, { publicRead: true }).then(data => {
       if (active) {
         setNews(Array.isArray(data) ? data : []);
         setNewsError("");
@@ -727,7 +726,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     }).catch(error => { if (active) setNewsError(error.message); })
       .finally(() => { if (active) setNewsLoading(false); });
     return () => { active = false; };
-  }, [primaryTabsActive, platform, newsLimit, newsRevision, newsRetry]);
+  }, [primaryTabsActive, platform, newsRevision, newsRetry]);
 
   useEffect(() => {
     if (!primaryTabsActive) return undefined;
@@ -2567,11 +2566,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             story: latestMatch && news.find(story => matchPlayerId(story.match) === latestMatch._id) }}
           results={{ matches, loading: loadingMatches, error: archiveError, onRetry: retryMatches }}
           news={{ stories: news, loading: newsLoading, error: newsError,
-            onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); },
-            onMore: news.length === newsLimit && newsLimit < 50 ? () => {
-              setNewsLoading(true);
-              setNewsLimit(value => Math.min(value + 12, 50));
-            } : undefined }}
+            onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); } }}
           community={<div className="bl-editorial-community" data-journal-reveal="">
             <div>
               <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
