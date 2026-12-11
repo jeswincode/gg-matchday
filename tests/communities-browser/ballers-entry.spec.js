@@ -1,4 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { stadiumWords, wallSize } from "../../src/features/ballers/stadiumWords.js";
+
+test("Ballers shows its saved theme and pixel cursor before the application script loads", async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem("gg-theme", "golden"));
+  let release;
+  const bundle = new Promise(resolve => { release = resolve; });
+  await page.route("**/src/main.jsx", async route => { await bundle; await route.continue(); });
+  await page.goto("/?e2eRole=guest", { waitUntil: "commit" });
+  const firstFrame = page.locator("#bl-first-frame");
+  try {
+    await expect(firstFrame).toBeVisible();
+    await expect(firstFrame).toHaveCSS("background-color", "rgb(16, 9, 5)");
+    if (info.project.name === "chromium-desktop") await expect(firstFrame).toHaveCSS("cursor", /data:image\/svg.*e4ba78.*2 2/);
+  } finally { release(); }
+  await expect(page.getByRole("banner").getByRole("button", { name: "Open Ballers" })).toBeVisible();
+  await expect(firstFrame).toHaveCount(0);
+});
 
 test("the launch waits for both databases and the public showcase leads to login and signup", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
@@ -98,7 +115,7 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
   try {
     await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
     await expect(splash.locator(".bl-pixel-fill")).toHaveCSS("--bl-progress", "24%");
-    await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("mask-image", /data:image\/svg/);
+    await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("mask-image", /ballers-wordmark-mask\.svg/);
     await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("clip-path", /^inset\(0px(?: 0% 0px 0px)?\)$/);
     await expect(splash.locator(".bl-launch-light")).toHaveCSS("opacity", "0");
     await page.screenshot({ path: test.info().outputPath("gold-loader.png") });
@@ -138,23 +155,32 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
   await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the arena keeps phrases inside their columns and responds to a desktop pointer near the edge", async ({ page }, info) => {
+test("the jumbled word wall reflects into the floor and parts around a desktop pointer", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/?e2eRole=guest");
   await expect(page.locator(".bl-launch")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   const hero = page.locator(".bl-hero");
-  const fits = await hero.locator(".bl-wall-type .bl-word-row").evaluateAll(rows =>
-    rows.length > 200 && rows.every(row => row.children.length >= 2 && row.scrollWidth <= row.clientWidth + 1));
-  expect(fits).toBe(true);
-  await expect(hero.locator(".bl-wall-type").filter({ hasText: /TIQUI-TACA|FUERA DE JUEGO|TIRO LIBRE/ }).first()).toHaveCount(1);
-  await expect(hero.locator(".bl-glass-reflection")).toHaveCount(11);
+  expect(stadiumWords.length).toBeGreaterThan(180);
+  expect(new Set(stadiumWords.map(word => Math.round(word.y))).size).toBeGreaterThan(90);
+  const spanish = stadiumWords.filter(word => /TIQUI-TACA|TIRO LIBRE|EL CLÁSICO|PASE FILTRADO|GOLAZO/.test(word.text));
+  expect(spanish.length).toBeLessThan(stadiumWords.length / 12);
+  expect(spanish.length).toBeGreaterThan(1);
+  const wall = hero.locator("canvas.bl-wall-type");
+  const reflection = hero.locator("canvas.bl-glass-reflection");
+  const mirrorBefore = await reflection.evaluate(canvas => canvas.toDataURL());
+  await expect(hero.locator(".bl-floor-lights span")).toHaveCount(6);
   if (info.project.name === "chromium-mobile") return;
   const world = hero.locator(".bl-arena-world");
   const before = await world.evaluate(element => getComputedStyle(element).transform);
   const scene = await hero.boundingBox();
   await page.mouse.move(scene.x + scene.width - 5, scene.y + scene.height / 2);
   await expect.poll(() => world.evaluate(element => getComputedStyle(element).transform)).not.toBe(before);
+  const phrase = stadiumWords.find(word => word.text === "MATCHDAY");
+  const target = await wall.boundingBox();
+  await page.mouse.move(target.x + target.width * phrase.x / wallSize.width, target.y + target.height * phrase.y / wallSize.height);
+  await expect.poll(async () => Number(await wall.getAttribute("data-moving-words"))).toBeGreaterThan(0);
+  await expect.poll(() => reflection.evaluate(canvas => canvas.toDataURL())).not.toBe(mirrorBefore);
   await expect(hero).toHaveCSS("cursor", /dark-pixel\.svg.*2 2/);
   const dark = page.getByRole("button", { name: "Dark", exact: true });
   await dark.hover();
@@ -162,4 +188,5 @@ test("the arena keeps phrases inside their columns and responds to a desktop poi
   await expect(dark.locator(".bl-action-preview")).toHaveCSS("opacity", "1");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(world).toHaveCSS("transition-property", "none");
+  await expect(hero.locator(".bl-floor-lights span").first()).toHaveCSS("animation-name", "none");
 });

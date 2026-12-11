@@ -18,6 +18,7 @@ import CommunityPortal from './features/communities/CommunityPortal.jsx'
 if (ballersEnabled) {
   document.documentElement.dataset.ballers = "";
 } else {
+  document.getElementById("bl-first-frame")?.remove();
   document.title = "GG Matchday · Football Journal";
   const icon = document.getElementById("gg-favicon");
   icon.href = document.documentElement.dataset.theme === "golden" ? icon.dataset.gold : icon.dataset.dark;

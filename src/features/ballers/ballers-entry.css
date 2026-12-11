@@ -19,7 +19,7 @@
   font-display: swap;
 }
 
-:is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog, .bl-access-dialog) {
+:is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog) {
   --bl-bg: #060409;
   --bl-ink: #f5eeff;
   --bl-muted: #d0c2dd;
@@ -44,7 +44,7 @@
   outline-offset: 4px;
 }
 
-html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog, .bl-access-dialog) {
+html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog) {
   --bl-bg: #100905;
   --bl-ink: #fff2da;
   --bl-muted: #dbc7a7;
@@ -90,7 +90,7 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
 }
 .bl-wordmark span, .bl-auth-mark span { color: var(--bl-accent); }
 
-:is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog) .bl-button {
+:is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog) .bl-button {
   min-height: 46px;
   padding: 10px clamp(12px, 1.8vw, 22px);
   border: 1px solid var(--bl-accent);

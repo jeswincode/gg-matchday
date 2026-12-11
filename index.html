@@ -4,6 +4,46 @@
     <meta charset="UTF-8" />
     <link id="gg-favicon" rel="icon" href="/ballers-mark.png" data-gold="/favicon.svg?v=gold" data-dark="/favicon-dark.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="preload" href="/ballers-wordmark-mask.svg" as="image" type="image/svg+xml" />
+    <style>
+      html:has(#bl-first-frame) { background: #060409; }
+      html[data-accent="gold"]:has(#bl-first-frame), html[data-theme="golden"]:not([data-accent]):has(#bl-first-frame) {
+        background: #100905;
+      }
+      /* Match the hydrated pixel cursors while the asset requests are still in flight. */
+      #bl-first-frame {
+        --boot-bg: #060409;
+        --boot-ink: #f5eeff;
+        --boot-accent: #c396ff;
+        --boot-signal: #d09fff;
+        --boot-track: #472366;
+        --boot-cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23120c1b%22%20d%3D%22M1%201h5v2h2v2h2v2h2v2h2v2h2v2h2v3h-5v2h-2v4H7v-2H5v-4H1z%22%2F%3E%3Cpath%20fill%3D%22%23c396ff%22%20d%3D%22M2%202h3v2h2v2h2v2h2v2h2v2h2v2h-4v2H9v4H8v-2H6v-4H2z%22%2F%3E%3Cpath%20fill%3D%22%23f5eeff%22%20d%3D%22M2%202h1v9H2z%22%2F%3E%3C%2Fsvg%3E");
+        position: fixed;
+        z-index: 1101;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--boot-bg);
+      }
+      html[data-accent="gold"] #bl-first-frame, html[data-theme="golden"]:not([data-accent]) #bl-first-frame {
+        --boot-bg: #100905;
+        --boot-ink: #fff2da;
+        --boot-accent: #e4ba78;
+        --boot-signal: #b8ef88;
+        --boot-track: #624226;
+        --boot-cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22%23211306%22%20d%3D%22M1%201h5v2h2v2h2v2h2v2h2v2h2v2h2v3h-5v2h-2v4H7v-2H5v-4H1z%22%2F%3E%3Cpath%20fill%3D%22%23e4ba78%22%20d%3D%22M2%202h3v2h2v2h2v2h2v2h2v2h2v2h-4v2H9v4H8v-2H6v-4H2z%22%2F%3E%3Cpath%20fill%3D%22%23fff2da%22%20d%3D%22M2%202h1v9H2z%22%2F%3E%3C%2Fsvg%3E");
+      }
+      #bl-first-frame span {
+        width: clamp(224px, 40vw, 630px);
+        aspect-ratio: 41 / 7;
+        mask: url("/ballers-wordmark-mask.svg") center / 100% 100% no-repeat;
+        background: linear-gradient(0deg, var(--boot-signal) 0 20%, var(--boot-accent) 21% 82%, var(--boot-ink) 83%) left / 24% 100% no-repeat,
+          var(--boot-track);
+      }
+      @media (any-hover: hover) and (any-pointer: fine) {
+        #bl-first-frame { cursor: var(--boot-cursor) 2 2, auto; }
+      }
+    </style>
     <script>
       try {
         if (!matchMedia('(max-width: 767px)').matches) {
@@ -15,11 +55,22 @@
           document.documentElement.dataset.accent = (saved.gold ?? (localStorage.getItem('gg-theme') === 'golden')) ? 'gold' : 'pitch';
         }
       } catch {}
+      if (matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) {
+        const root = document.documentElement.dataset;
+        const gold = root.accent === 'gold' || (!root.accent && root.theme === 'golden');
+        const cursor = document.createElement('link');
+        cursor.rel = 'preload';
+        cursor.as = 'image';
+        cursor.href = '/ballers-cursors/' + (gold ? 'gold' : 'dark') + '-pixel.svg';
+        document.head.append(cursor);
+      }
     </script>
     <title>GG Matchday · Football match centre</title>
     <meta name="description" content="Track football matches, player performances and squads with your community on Ballers." />
   </head>
   <body>
+    <div id="bl-first-frame" aria-hidden="true"><span></span></div>
+    <noscript><style>#bl-first-frame { display: none; }</style></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -40,7 +40,7 @@ function useCommunityTotals(visibleIds) {
   return totals;
 }
 
-function CommunityTotals({ totals }) {
+export function CommunityTotals({ totals }) {
   return <dl className="bl-picker-totals" aria-label="Community totals">
     {[["matches", "Games played"], ["goals", "Total goals"], ["players", "Total players"]].map(([key, label]) =>
       <div key={key}><dt>{label}</dt><dd>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</dd></div>)}
@@ -67,6 +67,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
   const selected = preview.community;
   const totals = useCommunityTotals(visible.map(slot => slot.community?.id).filter(Boolean).join(","));
   const deck = useRef(null);
+  const feature = useRef(null);
   const cards = useRef(new Map());
   const pointer = useRef({ frame: 0, card: null, fine: null, motion: null });
   const hasFocused = useRef(false);
@@ -130,11 +131,19 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
     setHoverKey(null);
   }
 
+  function openPlate(event, community) {
+    if (!active) return;
+    if (!community) return onAdd();
+    const source = event.currentTarget.querySelector(".bl-card-face").getBoundingClientRect();
+    const destination = feature.current.getBoundingClientRect();
+    onEnter(community, { source, destination, trigger: event.currentTarget, totals: totals[community.id] });
+  }
+
   return <section className="bl-community-picker" aria-labelledby={heading} ref={deck}
-    style={{ "--bl-hover-slot": hovered === -1 ? 0 : hovered - (current - wideStart) }}>
+    style={{ "--bl-hover-slot": hovered === -1 ? 0 : hovered - (current - wideStart), "--bl-panel-focus": hovered === -1 ? 0 : 1 }}>
     <div className="bl-picker-feature">
       <h1 id={heading}>{communities.length ? "Choose your community" : "Start with your community"}</h1>
-      <div className="bl-picker-highlight" data-empty={selected ? undefined : ""}>
+      <div className="bl-picker-highlight" ref={feature} data-empty={selected ? undefined : ""}>
         <div className="bl-feature-glass">
           <span className="bl-feature-sweep" aria-hidden="true" />
           <div className="bl-picker-large-crest" aria-hidden="true">
@@ -168,7 +177,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
           onFocus={() => { if (index === current && currentKey !== key) setCurrentKey(key); }}
-          onClick={() => community ? onEnter(community) : onAdd()}
+          onClick={event => openPlate(event, community)}
           style={{ "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">

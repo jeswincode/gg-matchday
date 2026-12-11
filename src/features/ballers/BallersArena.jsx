@@ -1,97 +1,163 @@
 import { useEffect, useRef } from "react";
-
-const lines = [
-  "MATCH CENTRE", "OFF THE BAR", "FIRST TOUCH", "PLAYER OF THE MATCH", "THE FLAGS STAY DOWN", "CLUBS",
-  "UNDER THE LIGHTS", "HALF-TIME", "HE’S THROUGH", "FROM THE SPOT", "A KICK TO REMEMBER", "SHARED RESULTS",
-  "ONE TOUCH AND IN", "LINEUPS", "STAY ON YOUR FEET", "LAST-DITCH BLOCK", "MATCHDAY", "FIXTURES", "THE AWAY END",
-  "HE’S PICKED HIS SPOT", "RANKINGS", "ROSTER", "RIGHT INTO THE CORNER", "GG RATING", "THE KEEPER GOT A HAND TO IT",
-  "FULL-TIME", "CLUB CAPTAINS", "ON THE VOLLEY", "NEXT KICKOFF", "FORM TABLE", "HAT-TRICK", "THE TOUCHLINE",
-  "COMPANION", "CLEAN SHEET", "PLAY IT WIDE", "HISTORY", "THAT’S SOME HIT", "SET PIECE", "KEEP IT MOVING",
-  "WHAT A SAVE", "AWARDS", "SEASON RECORD", "INTO STOPPAGE TIME", "TOP CORNER", "SECOND BALL", "CAPTAIN’S CALL",
-  "PASS AND MOVE", "THE FINAL WHISTLE", "HOME AND AWAY", "COMMUNITIES", "GOLDEN BOOT", "BALLERS",
-  "PLAY ADVANTAGE", "COUNTERPRESS", "BACK POST", "LOW BLOCK", "FALSE NINE", "OFFSIDE TRAP",
-  "93:20", "AGÜEROOOO", "THEY THINK IT’S ALL OVER", "IT IS NOW", "SOME PEOPLE ARE ON THE PITCH",
-  "HALF SPACE", "SWITCH PLAY", "BOX TO BOX", "FIRST-TIME FINISH", "DUMMY RUN", "PRESSING TRIGGER",
-  "INVERTED WINGER", "CHIP SHOT", "OPEN PLAY", "HIGH LINE", "QUICK THROW", "GOAL KICK", "PASSING LANE",
-  "FINESSE SHOT", "THROUGH BALL", "MAN ON", "DROP DEEP", "STAY WIDE", "PENALTY SHOOTOUT", "FIVE-A-SIDE",
-  "¡GOLAZO!", "LA CANCHA", "TIQUI-TACA", "FUERA DE JUEGO", "TIRO LIBRE", "A LA ESCUADRA", "DOBLETE",
-  "EL CLÁSICO", "PASE FILTRADO", "PORTERÍA A CERO", "EL DERBI", "CONTRAGOLPE", "FÚTBOL TOTAL",
-  "JUEGO DE POSICIÓN", "SOMBRERO", "LA AFICIÓN", "TIEMPO AÑADIDO", "CAÑO", "ZURDA", "PARED",
-];
-
-const shorts = lines.filter(phrase => phrase.length <= 11);
-const weights = [1.42, .8, .94, 1.16, .88, 1.04];
-const columns = Array.from({ length: 11 }, (_, column) =>
-  Array.from({ length: 25 }, (_, row) => {
-    const phrase = lines[(column * 23 + row * 11) % lines.length];
-    const pairs = [phrase, shorts[(column * 7 + row * 3 + 8) % shorts.length]];
-    if (row % 4 !== 1 && phrase.length < 15) pairs.push(shorts[(column * 3 + row + 5) % shorts.length]);
-    const words = pairs.map((text, index) => ({ text, weight: weights[(row + column + index * 2) % weights.length] }));
-    return { words, width: words.reduce((sum, word) => sum + word.text.length * word.weight, 0) };
-  }));
+import { stadiumWords, wallSize } from "./stadiumWords";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
+const beams = [[9, 0], [23, -3], [38, -7], [62, -2], [77, -6], [91, -1]];
+const paintWidth = wallSize.width;
+const paintHeight = wallSize.height;
+const floorHeight = 156;
 
 function edgeOffset(ratio) {
-  const edge = Math.sign(ratio) * Math.max(0, (Math.abs(ratio) - .42) / .58);
+  const edge = Math.sign(ratio) * Math.max(0, (Math.abs(ratio) - .31) / .69);
   return Math.min(1, Math.max(-1, edge));
-}
-
-function WordRows({ rows }) {
-  return rows.map(({ words, width }, row) => <div className="bl-word-row" key={row} style={{ "--bl-word-width": width }}>
-    {words.map(({ text, weight }, index) => <span key={index} style={{ "--bl-word-weight": weight }}>{text}</span>)}
-  </div>);
 }
 
 export default function BallersArena({ interactive = false }) {
   const arena = useRef(null);
+  const wall = useRef(null);
+  const glass = useRef(null);
+
   useEffect(() => {
-    if (!interactive) return;
     const stage = arena.current.parentElement;
+    const canvas = wall.current;
+    const mirror = glass.current;
+    const face = canvas.getContext("2d");
+    const floor = mirror.getContext("2d");
+    if (!face || !floor) return;
     const motion = matchMedia(desktopMotion);
     let frame = 0;
-    let priorX;
-    let priorY;
+    let pointer = null;
+    let pendingPoint = null;
+    let faded = false;
+    let disposed = false;
+    let palette;
+    const shifts = new Float32Array(stadiumWords.length);
+    const glassFade = floor.createLinearGradient(0, 0, 0, floorHeight);
+    glassFade.addColorStop(0, "#fffd");
+    glassFade.addColorStop(.53, "#fff6");
+    glassFade.addColorStop(1, "#fff0");
+
+    function paint() {
+      face.clearRect(0, 0, paintWidth, paintHeight);
+      face.textAlign = "center";
+      for (let i = 0; i < stadiumWords.length; i++) {
+        const word = stadiumWords[i];
+        face.font = '800 ' + word.size + 'px "Ballers Display", "Arial Narrow", sans-serif';
+        face.fillStyle = palette[word.shade];
+        face.setTransform(1, word.slope, 0, 1, word.x + shifts[i], word.y);
+        face.fillText(word.text, 0, word.size * .29, word.width);
+      }
+      face.resetTransform();
+      floor.clearRect(0, 0, paintWidth, floorHeight);
+      floor.save();
+      floor.translate(0, floorHeight);
+      floor.scale(1, -1);
+      const bandHeight = 8;
+      for (let line = 0; line < floorHeight; line += bandHeight) {
+        const offset = Math.sin(line * .24) * (floorHeight - line) * .074;
+        const height = Math.min(bandHeight, floorHeight - line);
+        floor.drawImage(canvas, 0, line / floorHeight * paintHeight, paintWidth, height / floorHeight * paintHeight,
+          offset, line, paintWidth, height);
+      }
+      floor.restore();
+      floor.save();
+      floor.globalCompositeOperation = "destination-in";
+      floor.fillStyle = glassFade;
+      floor.fillRect(0, 0, paintWidth, floorHeight);
+      floor.restore();
+    }
+
+    function refresh() {
+      const gold = document.documentElement.dataset.ballersEntryTheme === "gold";
+      palette = gold ? ["#513d21", "#846037", "#968053", "#b8a961"] : ["#392450", "#654486", "#847096", "#ab79db"];
+      paint();
+    }
+
+    function bend() {
+      if (pendingPoint) {
+        const { clientX, clientY } = pendingPoint;
+        pendingPoint = null;
+        const bounds = canvas.getBoundingClientRect();
+        const { left, top, width, height } = stage.getBoundingClientRect();
+        pointer = {
+          x: (clientX - bounds.left) / bounds.width * paintWidth,
+          y: (clientY - bounds.top) / bounds.height * paintHeight,
+        };
+        stage.style.setProperty("--bl-look-x", edgeOffset((clientX - left) / width * 2 - 1).toFixed(3));
+        stage.style.setProperty("--bl-look-y", edgeOffset((clientY - top) / height * 2 - 1).toFixed(3));
+      }
+      let moving = 0;
+      let unfinished = false;
+      stadiumWords.forEach((word, index) => {
+        const dx = pointer ? word.x - pointer.x : 1000;
+        const dy = pointer ? word.y - pointer.y : 1000;
+        const distance = Math.hypot(Math.max(0, Math.abs(dx) - word.width / 3), dy * 1.33);
+        const target = distance > 106 ? 0 : (Math.sign(dx) || 1) * Math.pow(1 - distance / 106, 2) * 31;
+        const difference = target - shifts[index];
+        if (Math.abs(difference) > .38) {
+          shifts[index] += difference * .22;
+          unfinished = true;
+        } else shifts[index] = target;
+        if (Math.abs(shifts[index]) > .5) moving++;
+      });
+      canvas.dataset.movingWords = moving;
+      if (moving || !faded) paint();
+      faded = !moving;
+      frame = unfinished ? requestAnimationFrame(bend) : 0;
+    }
 
     function reset() {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      priorX = priorY = undefined;
+      pendingPoint = null;
+      pointer = null;
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
+      if (!motion.matches) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        shifts.fill(0);
+        canvas.dataset.movingWords = "0";
+        paint();
+      } else if (!frame) frame = requestAnimationFrame(bend);
     }
 
     function look(event) {
       if (event.pointerType !== "mouse" || !motion.matches) return;
-      cancelAnimationFrame(frame);
-      const { clientX, clientY } = event;
-      frame = requestAnimationFrame(() => {
-        const { left, top, width, height } = stage.getBoundingClientRect();
-        const x = edgeOffset((clientX - left) / width * 2 - 1).toFixed(3);
-        const y = edgeOffset((clientY - top) / height * 2 - 1).toFixed(3);
-        if (x !== priorX) stage.style.setProperty("--bl-look-x", priorX = x);
-        if (y !== priorY) stage.style.setProperty("--bl-look-y", priorY = y);
-      });
+      pendingPoint = event;
+      if (!frame) frame = requestAnimationFrame(bend);
     }
 
-    stage.addEventListener("pointermove", look, { passive: true });
-    stage.addEventListener("pointerleave", reset);
-    motion.addEventListener("change", reset);
+    refresh();
+    void document.fonts.load('800 24px "Ballers Display"').then(() => {
+      if (!disposed) paint();
+    }, () => {});
+    const theme = new MutationObserver(refresh);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ballers-entry-theme"] });
+    if (interactive) {
+      stage.addEventListener("pointermove", look, { passive: true });
+      stage.addEventListener("pointerleave", reset);
+      motion.addEventListener("change", reset);
+    }
     return () => {
-      reset();
+      disposed = true;
+      theme.disconnect();
+      cancelAnimationFrame(frame);
       stage.removeEventListener("pointermove", look);
       stage.removeEventListener("pointerleave", reset);
       motion.removeEventListener("change", reset);
+      stage.style.removeProperty("--bl-look-x");
+      stage.style.removeProperty("--bl-look-y");
     };
   }, [interactive]);
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div className="bl-arena-world">
-      {columns.map((rows, column) => <div className="bl-word-column" key={column} style={{ "--column": column - 5 }}>
-        <div className="bl-wall-type"><WordRows rows={rows} /></div>
-        <div className="bl-glass-reflection"><WordRows rows={rows.slice(-10).reverse()} /></div>
-      </div>)}
-      <div className="bl-arena-floor" />
+      <canvas ref={wall} className="bl-wall-type" width={paintWidth} height={paintHeight} />
+      <div className="bl-arena-floor">
+        <canvas ref={glass} className="bl-glass-reflection" width={paintWidth} height={floorHeight} />
+        <div className="bl-floor-lights">
+          {beams.map(([x, delay]) => <span key={x} style={{ "--bl-beam-x": x + "%", "--bl-beam-delay": delay + "s" }} />)}
+        </div>
+      </div>
     </div>
   </div>;
 }

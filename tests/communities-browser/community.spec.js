@@ -132,13 +132,30 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   const founding = page.getByRole("button", { name: "Open GG Matchday" });
+  let releaseWorkspace;
+  const workspaceAuth = new Promise(resolve => { releaseWorkspace = resolve; });
+  await page.route("**/api/auth/me", async route => { await workspaceAuth; await route.continue(); });
   if (mobile) await founding.tap();
   else {
     const box = await founding.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * .7);
   }
+  const entrance = page.locator(".bl-arrival");
+  try {
+    await expect(entrance).toHaveAttribute("data-phase", "approach");
+    await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
+    await expect(entrance).toHaveAttribute("data-phase", "waiting");
+    await expect(page.locator(".community-app-brand")).toHaveAttribute("inert", "");
+  } finally { releaseWorkspace(); }
+  await expect(entrance).toHaveCount(0);
+  await page.unroute("**/api/auth/me");
   if (mobile) await mobileHome(page);
   await expect(page).toHaveTitle("GG Matchday · Match centre");
+  await page.goBack();
+  await expect(founding).toBeVisible();
+  await page.goForward();
+  await expect(dock).toBeVisible();
+  await expect(entrance).toHaveCount(0);
   await dock.getByRole("button", { name: mobile ? "Rankings" : "Leaderboard", exact: true }).click();
   await expect(page).toHaveTitle("GG Matchday · Rankings");
   await openAccountAction(page, mobile ? "Messages" : "Chat");

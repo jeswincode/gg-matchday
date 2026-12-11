@@ -19,6 +19,7 @@ import BallersAtmosphere from "../ballers/BallersAtmosphere";
 import BallersLaunch from "../ballers/BallersLaunch";
 import BallersLanding from "../ballers/BallersLanding";
 import BallersArena from "../ballers/BallersArena";
+import BallersArrival from "../ballers/BallersArrival";
 import BallersEntryTheme from "../ballers/BallersEntryTheme";
 import BallersHeaderAction from "../ballers/BallersHeaderAction";
 import BallersPresence from "../ballers/BallersPresence";
@@ -58,14 +59,14 @@ function requestedWorkspace() {
   return workspaceRoutes.some(key => params.has(key)) ? "founding" : null;
 }
 
-function ActiveWorkspace({ brand, community, children }) {
+function ActiveWorkspace({ brand, community, inert, children }) {
   const workspaceId = community?.id;
   useLayoutEffect(() => {
     setMatchdayWorkspace(brand.founding ? null : workspaceId);
     return () => { setMatchdayWorkspace(null); };
   }, [brand.founding, workspaceId]);
   return <WorkspaceBrand.Provider value={brand}>
-    <div className="community-app-brand" style={{ "--workspace-monogram": JSON.stringify(brand.monogram) }}>{children}</div>
+    <div className="community-app-brand" inert={inert} style={{ "--workspace-monogram": JSON.stringify(brand.monogram) }}>{children}</div>
   </WorkspaceBrand.Provider>;
 }
 
@@ -84,8 +85,14 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
   const [requestId] = useState(visibleRequest);
   const [invitation] = useState(visibleInvite);
   const [initialId, setInitialId] = useState(requestedWorkspace);
+  const [arrival, setArrival] = useState(null);
+  const arrivalRef = useRef(null);
   const selectionVersion = useRef(0);
   const refresh = () => setRevision(value => value + 1);
+  const updateArrival = useCallback(next => {
+    arrivalRef.current = next;
+    setArrival(next);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -122,6 +129,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
 
   useEffect(() => {
     function restore() {
+      updateArrival(null);
       selectionVersion.current += 1;
       const requested = requestedWorkspace();
       const id = requested === "founding" ? identity?.foundingCommunityId : requested;
@@ -132,7 +140,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [communities, identity?.foundingCommunityId, syncTheme]);
+  }, [communities, identity?.foundingCommunityId, syncTheme, updateArrival]);
 
   useEffect(() => {
     if (selected) return;
@@ -142,7 +150,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     return () => setBallersTitle();
   }, [panel, selected]);
 
-  function select(community) {
+  const select = useCallback((community, push = false) => {
     if (!community) syncTheme();
     selectionVersion.current += 1;
     invalidateResources();
@@ -153,12 +161,46 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     if (url.hash.startsWith("#invite=")) url.hash = "";
     if (community) url.searchParams.set("community", community.id);
     else url.searchParams.delete("community");
-    window.history.replaceState(null, "", url);
-    window.scrollTo(0, 0);
+    window.history[push ? "pushState" : "replaceState"](null, "", url);
+    window.scrollTo({ top: 0, behavior: "instant" });
     setInitialId(null);
     setPanel(null);
     setSelected(community);
+  }, [syncTheme]);
+
+  function openPlate(community, layout) {
+    if (arrivalRef.current) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return select(community, true);
+    updateArrival({ ...layout, community, phase: "approach", ready: false });
   }
+
+  const advanceArrival = useCallback(phase => {
+    const current = arrivalRef.current;
+    if (current?.phase !== phase) return;
+    if (phase === "approach") {
+      updateArrival({ ...current, phase: "cover" });
+      select(current.community, true);
+    } else if (phase === "cover") {
+      updateArrival({ ...current, phase: current.ready ? "exit" : "waiting" });
+    } else if (phase === "exit") updateArrival(null);
+  }, [select, updateArrival]);
+
+  const workspaceReady = useCallback(() => {
+    onReady();
+    const current = arrivalRef.current;
+    if (current && !current.ready && current.phase !== "approach") {
+      updateArrival({ ...current, ready: true, phase: current.phase === "waiting" ? "exit" : current.phase });
+    }
+  }, [onReady, updateArrival]);
+
+  const cancelArrival = useCallback(() => {
+    const current = arrivalRef.current;
+    if (!current || current.phase === "exit") return;
+    if (current.phase === "approach") {
+      updateArrival(null);
+      requestAnimationFrame(() => current.trigger.focus({ preventScroll: true }));
+    } else window.history.back();
+  }, [updateArrival]);
 
   const enteringFounding = initialId === "founding" && selected?.id === identity?.foundingCommunityId;
   const needsProfile = Boolean(identity && !enteringFounding && (!identity.profile.username || !identity.profile.displayName));
@@ -175,23 +217,24 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     <FootballIdentity identity={identity} onSaved={saveProfile} setup />
   </PlatformEntry>;
 
+  const entrance = arrival && <BallersArrival arrival={arrival} advance={advanceArrival} cancel={cancelArrival} />;
   if (selected && identity) {
     const brand = selected.id === identity.foundingCommunityId ? foundingBrand : {
       ...selected.brand, rating: "Matchday Rating", companion: "Companion", founding: false,
     };
     const canManage = ["admin", "owner"].includes(selected.role);
-    return <ActiveWorkspace brand={brand} community={selected}>
+    return <><ActiveWorkspace brand={brand} community={selected} inert={Boolean(arrival) || undefined}>
         <Matchday key={selected.id} onCommunities={() => select(null)} onSignOut={logout}
           onCommunitySettings={canManage ? () => setPanel("membership") : null}
-          identity={identity} onProfileSaved={saveProfile} onWorkspaceReady={onReady} />
+          identity={identity} onProfileSaved={saveProfile} onWorkspaceReady={workspaceReady} />
       {panel === "membership" && <Modal title="Community settings" onClose={() => setPanel(null)}>
         <CommunityAccess community={selected} />
         {!brand.founding && <PreviousSubmissions communityId={selected.id} />}
       </Modal>}
-    </ActiveWorkspace>;
+    </ActiveWorkspace>{entrance}</>;
   }
 
-  return <WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page">
+  return <><WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page" inert={Boolean(arrival) || undefined}>
     <header className="bl-header">
       <div className="bl-header-inner">
         <span className="bl-wordmark">BALLERS<span>.</span></span>
@@ -207,7 +250,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     <div className="bl-picker-scene">
       <BallersArena interactive />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
-      {identity && <CommunityPicker communities={communities} active={active && !panel} onEnter={select}
+      {identity && <CommunityPicker communities={communities} active={active && !panel && !arrival} onEnter={openPlate}
         onAdd={() => setPanel("access")} />}
     </div>
     {identity && <>
@@ -218,7 +261,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
       {panel === "profile" && <CommunityAccountSettings account={account} identity={identity} onProfileSaved={saveProfile}
         onClose={() => { syncTheme(); setPanel(null); }} />}
     </>}
-  </main></WorkspaceBrand.Provider>;
+  </main></WorkspaceBrand.Provider>{entrance}</>;
 }
 
 function needsSignIn() {
