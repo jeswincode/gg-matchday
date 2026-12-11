@@ -6,6 +6,11 @@ async function openGuest(page) {
   await enterSignedInMatchday(page);
 }
 
+function archiveMatch(page, name) {
+  return page.locator('[data-pane="current"] .match-card')
+    .filter({ has: page.getByRole("heading", { name, exact: true }), visible: true });
+}
+
 test("Home loads goal leaders on demand and skips the stadium video on phones", async ({ page }) => {
   const paths = [];
   page.on("request", request => paths.push(new URL(request.url()).pathname));
@@ -56,8 +61,8 @@ test("loading more archived matches keeps earlier pages and skips duplicate read
     Date.now = () => now() + 16_000;
   });
   await more.click();
-  await expect(page.getByText("Archive page 2 match 0", { exact: true })).toBeVisible();
-  await expect(page.getByText("Archive page 1 match 0", { exact: true })).toBeVisible();
+  await expect(archiveMatch(page, "Archive page 2 match 0")).toBeVisible();
+  await expect(archiveMatch(page, "Archive page 1 match 0")).toBeVisible();
   expect(archiveRequests).toEqual([1, 2]);
   expect(overviewReads).toBe(1);
 });
@@ -80,9 +85,9 @@ test("retrying a failed archive read keeps the current list and retries the same
   await matchesTab(page).click();
   await page.getByRole("button", { name: "Load more matches" }).click();
   await expect(page.getByRole("alert")).toContainText("Archive temporarily unavailable.");
-  await expect(page.getByText("Archive match 1", { exact: true })).toBeVisible();
+  await expect(archiveMatch(page, "Archive match 1")).toBeVisible();
   await page.getByRole("button", { name: "Retry loading matches" }).click();
-  await expect(page.getByText("Archive match 2", { exact: true })).toBeVisible();
+  await expect(archiveMatch(page, "Archive match 2")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(reads).toEqual([1, 2, 2]);
 });

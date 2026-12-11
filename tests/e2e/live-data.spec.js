@@ -11,8 +11,8 @@ const auth = (role, player = "unlinked") => ({
 });
 
 function calendarResult(page, name) {
-  return page.locator("article.match-card, article.ballers-match-tile")
-    .filter({ has: page.getByText(name, { exact: true }) });
+  return page.locator('[data-pane="current"] article.match-card, [data-pane="current"] article.ballers-match-tile')
+    .filter({ has: page.getByText(name, { exact: true }), visible: true });
 }
 
 async function enter(page, role = "guest", player = "unlinked") {

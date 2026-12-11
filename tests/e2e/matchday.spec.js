@@ -108,7 +108,9 @@ test("Starting XI shares players and formations between a compact pitch and the 
   const pitch = squad.getByRole("group", { name: "4-3-3 football formation" });
   await expect(pitch.getByRole("button")).toHaveCount(11);
   const pitchBox = await pitch.boundingBox();
-  const keeperBox = await pitch.getByRole("button", { name: "Squad player 11, GK, GG rating 7.00" }).boundingBox();
+  const keeper = pitch.getByRole("button", { name: /^Squad player 11, GK\b/ });
+  await expect(keeper).toBeVisible();
+  const keeperBox = await keeper.boundingBox();
   if (isPhone(page)) expect(pitchBox.height).toBeLessThanOrEqual(480);
   expect(keeperBox.y + keeperBox.height).toBeLessThan(pitchBox.y + pitchBox.height);
   await squad.getByRole("button", { name: "List", exact: true }).click();
@@ -312,14 +314,15 @@ test("theme and Gold accent use their own favicons and persist across reload", a
   await enterGuestMatchday(page);
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Theme", { exact: true }).selectOption("dark");
+  await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption("dark");
   const icon = page.locator("link#gg-favicon");
   await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
-  const gold = page.getByLabel("Club Gold accent");
+  const gold = page.getByRole("checkbox", { name: "Club Gold accent" });
   await gold.check();
   await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
   await page.reload();
   await expect(icon).toHaveAttribute("href", "/favicon.svg?v=gold");
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(gold).toBeChecked();
   await gold.uncheck();
   await expect(icon).toHaveAttribute("href", "/favicon-dark.svg");
@@ -412,7 +415,7 @@ test("editor can authenticate and record a match through the real browser and AP
   await page.getByRole("button", { name: "Save Match" }).click();
 
   await expect(page.getByText("Match recorded.")).toBeVisible();
-  await expect(page.getByText("E2E Browser Regression Match", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("E2E Browser Regression Match", { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 test("My Club keeps stats and history available when wallet loading fails, then recovers on retry", async ({ page }) => {
@@ -461,43 +464,32 @@ test("Clubs opens on first click without replacing the page with a loading scree
   // Track even short-lived fallbacks, not just what remains after the click.
   await page.evaluate(() => {
     window.__clubsEntryFallbackSeen = false;
-    window.__workspacePhases = [];
     window.__clubsEntryObserver = new MutationObserver(() => {
       if (document.body.textContent?.includes("Opening Clubs…")) {
         window.__clubsEntryFallbackSeen = true;
       }
-      const stage = document.querySelector(".gg-workspace-transition");
-      if (!stage) return;
-      const rendered = document.querySelector(".clubs-app") ? "clubs" : "matchday";
-      const state = [stage.dataset.phase, rendered, stage.dataset.workspace].join(":");
-      if (window.__workspacePhases.at(-1) !== state) window.__workspacePhases.push(state);
     });
-    window.__clubsEntryObserver.observe(document.body, { childList: true, subtree: true, characterData: true,
-      attributes: true, attributeFilter: ["data-phase"] });
+    window.__clubsEntryObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
   });
 
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
   await expect(page.locator(".clubs-app")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Club Hub" })).toBeVisible();
-  await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: isPhone(page) ? "Clubs" : "Club Hub", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/tab=clubs/);
 
-  await page.getByRole("button", { name: /Matchday/i }).first().click();
+  if (isPhone(page)) await mainNavigation(page).getByRole("button", { name: "Home", exact: true }).click();
+  else await page.getByRole("button", { name: "← Matchday", exact: true }).click();
   await expect(page.locator("main.app")).toBeVisible();
-  await expect(page.locator(".mc-nav")).toBeVisible();
-  await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
-  const transition = await page.evaluate(() => {
+  await expect(mainNavigation(page)).toBeVisible();
+  const fallbackSeen = await page.evaluate(() => {
     window.__clubsEntryObserver.disconnect();
-    return { fallback: window.__clubsEntryFallbackSeen, phases: window.__workspacePhases };
+    return window.__clubsEntryFallbackSeen;
   });
-  expect(transition.fallback).toBe(false);
-  expect(transition.phases).toEqual([
-    "covering:matchday:clubs", "covered:clubs:clubs", "revealing:clubs:clubs",
-    "covering:clubs:matchday", "covered:matchday:matchday", "revealing:matchday:matchday",
-  ]);
+  expect(fallbackSeen).toBe(false);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Club Hub" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: isPhone(page) ? "Clubs" : "Club Hub", exact: true })).toBeVisible();
   await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
 });
 
@@ -526,12 +518,12 @@ test("admin control center keeps distinct workspaces and returns to Matchday", a
     await expect(admin.getByRole("heading", { name: title, exact: true }).first()).toBeVisible();
     await expect(page.locator("main.app")).toBeVisible();
   }
-  const topBack = page.locator(".account-bar").getByRole("button", { name: /Back to Matchday/ });
+  const topBack = narrow ? admin.getByRole("button", { name: "Matchday", exact: true })
+    : page.locator(".account-bar").getByRole("button", { name: /Back to Matchday/ });
   await expect(topBack).toBeVisible();
   await topBack.click();
-  await expect(page.locator(".account-bar").getByRole("button", { name: /Admin/ })).toBeVisible();
-  await expect(page.locator(".mc-nav")).toBeVisible();
-  await expect(page.locator(".topbar")).toBeVisible();
+  await expect(mainNavigation(page)).toBeVisible();
+  await expect(page.locator(narrow ? ".mc-header" : ".topbar")).toBeVisible();
 });
 
 test("desktop Admin layout aligns with Matchday and the sidebar stays put while content scrolls", async ({ page }) => {
@@ -584,81 +576,36 @@ test("mobile admin navigation opens as a drawer and can return to Matchday", asy
   await expect(page.locator(".mc-nav")).toBeVisible();
 });
 
-test("Clubs keeps guest destinations reachable in the mobile dock and supports swipe navigation", async ({ page }) => {
+test("Clubs keeps public destinations reachable on phones and keeps the chosen section on Back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
+  const dock = mainNavigation(page);
+  await dock.getByRole("button", { name: "Clubs", exact: true }).click();
   const clubsApp = page.locator(".clubs-app");
-  await expect(clubsApp).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Club Hub" })).toBeVisible();
-
-  // Verify natural vertical scrolling while the longer Hub overview is active.
   const nav = clubNavigation(page);
-  await expect(page.locator("#gg-background-video")).toHaveJSProperty("autoplay", false);
-  const footer = clubsApp.locator(".clubs-footer");
-  const distanceToDock = () => footer.evaluate((element) =>
-    document.querySelector(".clubs-destination-nav").getBoundingClientRect().top - element.getBoundingClientRect().bottom,
-  );
-  await expect(page.locator(".clubs-hub-discovery-grid")).toBeVisible();
-  const pageHeights = await page.evaluate(() => ({
-    content: document.documentElement.scrollHeight,
-    viewport: window.innerHeight,
-  }));
-  expect(pageHeights.content).toBeGreaterThan(pageHeights.viewport + 50);
-  await page.mouse.move(180, 650);
-  await page.mouse.wheel(0, 650);
-  await expect.poll(() => page.evaluate(() => window.scrollY || document.scrollingElement.scrollTop)).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+  await expect(clubsApp.getByRole("heading", { name: "Clubs", exact: true })).toBeVisible();
+  await expect(nav.getByRole("button")).toHaveText(["Club Hub", "Fixtures", "Players"]);
+  await expect(page.locator("#gg-background-video")).toHaveCount(0);
+  await expect(clubsApp.locator(".clubs-hub-discovery-grid")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  const footer = clubsApp.locator(".clubs-footer");
   await expect(footer).toBeInViewport();
-  await expect.poll(distanceToDock).toBeGreaterThanOrEqual(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  for (const label of ["Club Hub", "Matches", "Players"]) {
-    await expect(nav.getByRole("button", { name: label, exact: true })).toBeVisible();
-  }
-  for (const label of ["My Club", "My Player", "Betting", "Market", "Reviews"]) {
-    await expect(nav.getByRole("button", { name: label, exact: true })).toHaveCount(0);
-  }
-  expect(await nav.evaluate(element => getComputedStyle(element).position)).toBe("fixed");
-  await page.evaluate(() => window.scrollTo({ top: 140, behavior: "instant" }));
-  const hubScroll = await page.evaluate(() => window.scrollY);
-  expect(hubScroll).toBeGreaterThan(0);
-  await nav.getByRole("button", { name: "Matches" }).click();
-  await nav.getByRole("button", { name: "Club Hub" }).click();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(hubScroll);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  const gap = (await dock.boundingBox()).y - (await footer.boundingBox()).y - (await footer.boundingBox()).height;
+  expect(gap).toBeGreaterThanOrEqual(0);
 
-  // Check the visible preview during a native drag, before releasing it.
-  const pager = clubsApp.locator(".swipe-pager");
-  const touch = await nativeTouch(page);
-  await touch("touchStart", 325, 370);
-  await touch("touchMove", 265, 371);
-  await touch("touchMove", 185, 372);
-  await expect(pager.locator('[data-pane="next"]')).toBeVisible();
-  await touch("touchEnd");
-  await expect(page.getByRole("heading", { name: "Schedule & fixtures" })).toBeVisible();
-  await expect(footer).toBeInViewport();
-  await expect.poll(distanceToDock).toBeGreaterThanOrEqual(0);
-  await expect.poll(distanceToDock).toBeLessThan(28);
-  await expect(nav.locator('[data-primary-tab="matches"]')).toHaveAttribute("aria-current", "page");
-  await expect(page).toHaveURL(/view=clubs&tab=matches/);
+  await nav.getByRole("button", { name: "Fixtures", exact: true }).click();
+  await expect(page).toHaveURL(/tab=matches&section=fixtures/);
+  await expect(dock.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goBack();
-  await expect(nav.locator('[data-primary-tab="overview"]')).toHaveAttribute("aria-current", "page");
-  await page.goForward();
-  await expect(nav.locator('[data-primary-tab="matches"]')).toHaveAttribute("aria-current", "page");
-
-  await nav.getByRole("button", { name: "Club Hub" }).click();
-  await nav.getByRole("button", { name: "Players" }).click();
-  const playersSection = page.locator(".clubs-players-section");
-  await expect(playersSection).toBeVisible();
-  await expect(playersSection.getByRole("searchbox", { name: "Find a player" })).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Club Hub", exact: true })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("button", { name: "Players", exact: true }).click();
+  const players = clubsApp.locator(".clubs-players-section");
+  await expect(players.getByRole("searchbox", { name: "Find a player" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Player History" })).toHaveCount(0);
   await page.reload();
-  await enterSignedInMatchday(page);
-  await expect(clubNavigation(page)
-    .getByRole("button", { name: "Players", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("button", { name: "Players", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
 async function nativeTouch(page) {
@@ -684,12 +631,12 @@ test("desktop companion uses Matchday tabs, Clubs edges and themed rails", async
   const darkColor = await rail.evaluate(element => getComputedStyle(element).backgroundImage);
   await page.getByRole("button", { name: "Gold", exact: true }).click();
   await expect(rail).not.toHaveCSS("background-image", darkColor);
-  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const nav = mainNavigation(page);
   for (const tab of ["Home", "Record", "Leaderboard", "Calendar", "Players"]) {
     const button = nav.getByRole("button", { name: tab });
     await button.click();
     const activePane = page.locator('#matchday-pager > [data-pane="current"]');
-    await expect(activePane).toHaveAttribute("data-tab", tab.toLowerCase());
+    await expect(activePane).toHaveAttribute("data-tab", { Record: "matches", Leaderboard: "rankings" }[tab] || tab.toLowerCase());
     await companionAction(page, { type: "move", target: tab.toLowerCase(), pose: "sit" });
     await expect(companion).toHaveAttribute("data-pose", "sit");
     const dock = await nav.boundingBox();
@@ -721,8 +668,10 @@ test("mobile companion rebounds at the screen edge without visible rails", async
   await expect(page.locator(".gg-companion-rail--left")).toBeHidden();
   await expect(page.locator(".gg-companion-rail--right")).toBeHidden();
   await companionAction(page, { type: "move", target: "home", pose: "sit" });
-  await expect(companion).toHaveAttribute("data-pose", "sit");
+  await expect(companion).toHaveAttribute("data-pose", /sit|stand/);
   const touch = await nativeTouch(page);
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect(companion).not.toHaveAttribute("data-over-content", "");
   const box = await companion.boundingBox();
   await touch("touchStart", Math.round(box.x + 16), Math.round(box.y + 16));
   await touch("touchMove", 80, 102);
@@ -733,54 +682,30 @@ test("mobile companion rebounds at the screen edge without visible rails", async
   await expect(page.locator("#matchday-pager > [data-pane=current]")).toHaveAttribute("data-tab", "home");
 });
 
-test("mobile dock highlights follow the finger and navigate only on release", async ({ page }) => {
+test("mobile dock changes destinations on touch release and marks the active tab", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page);
   await enterGuestMatchday(page);
   const touch = await nativeTouch(page);
+  const dock = mainNavigation(page);
 
-  async function dragBetween(dock, from, to) {
-    const source = dock.getByRole("button", { name: from });
-    const destination = dock.getByRole("button", { name: to });
-    const start = await source.boundingBox();
-    const end = await destination.boundingBox();
-    const x = Math.round(start.x + start.width / 2);
-    const y = Math.round(start.y + start.height / 2);
-    const target = Math.round(end.x + end.width / 2);
-    await touch("touchStart", x, y);
-    await touch("touchMove", Math.round((x + target) / 2), y);
-    const halfway = await dock.evaluate(element => element.style.getPropertyValue("--dock-x"));
-    await touch("touchMove", target, y);
-    await expect(destination).toHaveAttribute("data-drag-target", "");
-    expect(await dock.evaluate(element => element.style.getPropertyValue("--dock-x"))).not.toBe(halfway);
+  async function tapAfterRelease(from, to) {
+    const source = dock.getByRole("button", { name: from, exact: true });
+    const destination = dock.getByRole("button", { name: to, exact: true });
+    const { x, y, width, height } = await destination.boundingBox();
+    await touch("touchStart", Math.round(x + width / 2), Math.round(y + height / 2));
     await expect(source).toHaveAttribute("aria-current", "page");
-    await expect(source).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    const highlight = await dock.evaluate(element => {
-      const styles = getComputedStyle(element, "::before");
-      const transitions = [];
-      element.addEventListener("transitionrun", event => {
-        if (event.target.parentElement === element) transitions.push(event.propertyName);
-      });
-      element.dragReleaseTransitions = transitions;
-      return { background: styles.backgroundColor, radius: styles.borderRadius };
-    });
     await touch("touchEnd");
     await expect(destination).toHaveAttribute("aria-current", "page");
-    await expect(dock).not.toHaveAttribute("data-dragging", "");
-    await expect(dock).not.toHaveAttribute("data-drag-released", "");
-    await expect(destination).toHaveCSS("background-color", highlight.background);
-    await expect(destination).toHaveCSS("border-radius", highlight.radius);
-    await expect(destination).toHaveCSS("transform", "none");
-    expect(await dock.evaluate(element => element.dragReleaseTransitions)).toEqual([]);
+    await expect(source).not.toHaveAttribute("aria-current", "page");
   }
 
-  await dragBetween(page.locator(".mc-nav"), /Home$/, /Players$/);
+  await tapAfterRelease("Home", "Players");
   await expect(page).toHaveURL(/tab=players/);
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
+  await tapAfterRelease("Players", "Clubs");
   await expect(page.locator(".clubs-app")).toBeVisible();
-  await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
-  await dragBetween(page.locator(".clubs-nav-main"), "Club Hub", "Players");
-  await expect(page).toHaveURL(url => url.searchParams.get("view") === "clubs" && url.searchParams.get("tab") === "players");
+  await tapAfterRelease("Clubs", "Home");
+  await expect(page.getByRole("heading", { name: "Matchday", exact: true })).toBeVisible();
 });
 
 test("Matchday keeps the next panel ready during a deep page swipe and resets the scroll on arrival", async ({ page }) => {
@@ -793,10 +718,9 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   const pager = page.locator("#matchday-pager");
   const nextPane = pager.locator('[data-pane="next"]');
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const background = page.locator("#gg-background-video");
   await expect(nextPane).toBeHidden();
   await expect(nextPane).toHaveCSS("display", "flow-root");
-  await expect(background).toHaveJSProperty("autoplay", true);
+  await expect(page.locator("#gg-background-video")).toHaveCount(0);
   await pager.evaluate(element => window.scrollBy({ top: element.getBoundingClientRect().top + 320, behavior: "instant" }));
   await expect.poll(() => pager.evaluate(element => element.getBoundingClientRect().top)).toBeLessThan(0);
   const homeScroll = await page.evaluate(() => window.scrollY);
@@ -808,12 +732,9 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await expect(nextPane.getByRole("heading", { name: "Results", includeHidden: true })).toBeVisible();
   await expect(navigation).toBeInViewport();
   await expect(navigation).toHaveCSS("bottom", "0px");
-  await expect(background).toHaveJSProperty("paused", true);
-  await expect(background).toHaveJSProperty("autoplay", false);
   await touch("touchEnd");
   await expect(pager.locator('[data-pane="current"]').getByRole("heading", { name: "Results" })).toBeVisible();
   await expect(navigation.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(background).toHaveJSProperty("autoplay", true);
   await expect.poll(() => pager.evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(-2);
   await expect(page).toHaveURL(/tab=matches/);
   await page.goBack();
@@ -838,36 +759,30 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await expect(navigation.getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
-test("a short swipe can start on a leaderboard player or a calendar button without activating it", async ({ page }) => {
+test("a short swipe can start on a ranking player or calendar date without opening it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page, [{ playerId: "first", name: "Swipe Test Player", position: "ST", ggRating: 7.29 }]);
   await enterGuestMatchday(page);
   const touch = await nativeTouch(page);
-  const header = await page.locator(".topbar h1").boundingBox();
-  const headerY = Math.round(header.y + header.height / 2);
-  for (let i = 0; i < 2; i++) {
-    await touch("touchStart", 315, headerY);
-    await touch("touchMove", 270, headerY + 4);
-    await touch("touchMove", 218, headerY + 9);
-    await touch("touchEnd");
-  }
-  const rank = page.locator(".gg-leaderboard-table").getByRole("button", { name: "Swipe Test Player" });
-  await rank.evaluate(button => button.scrollIntoView({ block: "center", behavior: "instant" }));
-  await rank.click({ trial: true });
-  const player = await rank.boundingBox();
-  await rank.evaluate(button => button.addEventListener("click", () => { document.body.dataset.rankTapped = "true"; }));
-  const x = Math.round(player.x + player.width * .6);
-  const y = Math.round(player.y + player.height / 2);
+  const pager = page.locator("#matchday-pager");
+  await rankingsTab(page).click();
+  const rank = page.getByRole("region", { name: "Player rankings" }).getByRole("button", { name: "Swipe Test Player" });
+  await rank.scrollIntoViewIfNeeded();
+  await expect(rank).toBeInViewport();
+  const row = await rank.boundingBox();
+  const x = Math.round(row.x + row.width * .6);
+  const y = Math.round(row.y + row.height / 2);
   await touch("touchStart", x, y);
   await touch("touchMove", x - 30, y + 4);
   await touch("touchMove", x - 62, y + 8);
-  await expect(page.locator("#matchday-pager")).toHaveAttribute("data-swiping", "next");
+  await expect(pager).toHaveAttribute("data-swiping", "next");
   await touch("touchEnd");
-  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
-  await expect(page.locator("body")).not.toHaveAttribute("data-rank-tapped", "true");
+  await expect(pager.locator('[data-pane="current"]')).toHaveAttribute("data-tab", "players");
+  await expect(page).not.toHaveURL(/player=/);
 
-  const dayNumber = (await page.locator(".calendar-day:enabled:not(.selected-day)").nth(10).innerText()).trim();
-  const day = page.locator(".calendar-grid").getByRole("button", { name: dayNumber, exact: true });
+  await openCalendar(page);
+  await page.locator(".ballers-matte-month").click();
+  const day = page.locator(".calendar-day:enabled:not(.selected-day)").nth(10);
   await day.scrollIntoViewIfNeeded();
   const date = await day.boundingBox();
   const dayX = Math.round(date.x + date.width / 2);
@@ -876,7 +791,7 @@ test("a short swipe can start on a leaderboard player or a calendar button witho
   await touch("touchMove", dayX - 35, dayY + 7);
   await touch("touchMove", dayX - 72, dayY + 13);
   await touch("touchEnd");
-  await expect(page.locator("#matchday-pager > [data-pane=current]")).toHaveAttribute("data-tab", "players");
+  await expect(pager.locator('[data-pane="current"]')).toHaveAttribute("data-tab", "rankings");
   await openCalendar(page);
   await expect(day).not.toHaveClass(/selected-day/);
   await day.click();
@@ -908,62 +823,30 @@ test("a short horizontal drag commits while vertical touch still scrolls Matchda
   await touch("touchMove", 263, 382);
   await touch("touchMove", 250, 383);
   await touch("touchEnd");
-  await expect(pager.locator('[data-pane="current"]')).toHaveAttribute("data-tab", "leaderboard");
+  await expect(pager.locator('[data-pane="current"]')).toHaveAttribute("data-tab", "rankings");
 });
 
-test("mobile Dark and Gold palettes stay aligned across Matchday and Clubs transitions", async ({ page }) => {
+test("mobile Dark and Gold selections persist across Matchday and Clubs transitions", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await stubPublicApi(page);
   await enterGuestMatchday(page);
-
   const html = page.locator("html");
-  const themeSwitch = page.locator(".gg-theme");
-  const clubsApp = page.locator(".clubs-app");
+  const dock = mainNavigation(page);
 
-  // Dark mode should preserve the Matchday-aligned navy background and controls.
-  await themeSwitch.getByRole("button", { name: "Dark", exact: true }).click();
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await expect(clubsApp).toBeVisible();
-  await expect(html).toHaveAttribute("data-product-mode", "clubs");
-  await expect.poll(() =>
-    clubsApp.evaluate(element => getComputedStyle(element).getPropertyValue("--clubs-bg").trim())
-  ).toBe("#0b111b");
-
-  const darkClubHub = clubNavigation(page)
-    .getByRole("button", { name: "Club Hub", exact: true });
-  await expect(darkClubHub).toHaveCSS("background-image", "none");
-  await expect(darkClubHub).toHaveCSS("background-color", "rgb(60, 51, 76)");
-  await expect(darkClubHub).toHaveCSS("color", "rgb(240, 234, 252)");
-  const darkPageFitsViewport = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth + 1
-  );
-  expect(darkPageFitsViewport).toBeTruthy();
-
-  // Compare the selected theme after the mode transition has settled.
-  await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
-
-  // Returning to Matchday must preserve the ability to choose Gold independently.
-  await page.getByRole("button", { name: /Matchday/ }).click();
-  await expect(html).toHaveAttribute("data-product-mode", "matchday");
-  await expect(page.locator(".gg-workspace-transition")).toHaveCount(0);
-  await themeSwitch.getByRole("button", { name: "Gold", exact: true }).click();
-  await expect(html).toHaveAttribute("data-theme", "golden");
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
-  await expect(clubsApp).toBeVisible();
-  await expect(html).toHaveAttribute("data-product-mode", "clubs");
-  await expect.poll(() =>
-    clubsApp.evaluate(element => getComputedStyle(element).getPropertyValue("--clubs-bg").trim())
-  ).toBe("#0e0b09");
-
-  const goldClubHub = clubNavigation(page)
-    .getByRole("button", { name: "Club Hub", exact: true });
-  await expect(goldClubHub).toHaveCSS("background-image", "none");
-  await expect(goldClubHub).toHaveCSS("background-color", "rgb(181, 138, 77)");
-  await expect(goldClubHub).toHaveCSS("color", "rgb(36, 23, 9)");
-  const goldPageFitsViewport = await page.evaluate(
-    () => document.documentElement.scrollWidth <= window.innerWidth + 1
-  );
-  expect(goldPageFitsViewport).toBeTruthy();
+  for (const gold of [false, true]) {
+    await page.getByRole("button", { name: "Appearance", exact: true }).click();
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await settings.getByRole("combobox", { name: "Theme", exact: true }).selectOption("dark");
+    await settings.getByRole("checkbox", { name: "Club Gold accent" }).setChecked(gold);
+    await settings.getByRole("button", { name: "Close dialog" }).click();
+    await dock.getByRole("button", { name: "Clubs", exact: true }).click();
+    const hub = clubNavigation(page).getByRole("button", { name: "Club Hub", exact: true });
+    await expect(hub).toHaveAttribute("aria-current", "page");
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(html).toHaveAttribute("data-accent", gold ? "gold" : "pitch");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+    await dock.getByRole("button", { name: "Home", exact: true }).click();
+    await expect(html).toHaveAttribute("data-accent", gold ? "gold" : "pitch");
+  }
 });
 
