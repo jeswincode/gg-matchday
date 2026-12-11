@@ -23,7 +23,7 @@ router.get("/", async (req, res) => {
   try {
     const requestedLimit = Number(req.query.limit || 12);
     const limit = Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : 12, 1), 50);
-    const news = await populateNews(News.find()).sort({ createdAt: -1 }).limit(limit);
+    const news = await populateNews(News.find()).sort({ createdAt: -1, _id: -1 }).limit(limit);
     res.json(news.map(normalizeArticle));
   } catch (error) { console.error("News fetch error:", error); res.status(500).json({ message: "Failed to fetch news." }); }
 });

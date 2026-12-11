@@ -33,6 +33,9 @@ import PlayerComparisons from "./components/PlayerComparisons";
 import Squad from "./components/Squad";
 import { scrollMatchdaySection } from "./features/matchday/scrollMatchdaySection";
 import MatchdayVotes from "./features/matchday/MatchdayVotes";
+import { matchPlayerId } from "../shared/matchPerformers.js";
+import HomeAnalyticsHub from "./components/HomeAnalyticsHub";
+import HomeNextKickoff from "./features/home/HomeNextKickoff";
 import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
 import MatchRecordForm from './features/matches/MatchRecordForm';
@@ -127,6 +130,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [preferences, changeAppearance, desktopTheme, setDesktopTheme] = useAppearance(ballersMobile);
   const [clubsVisited, setClubsVisited] = useState(() => route.tab === "clubs");
   const [newsError, setNewsError] = useState("");
+  const [newsLimit, setNewsLimit] = useState(12);
+  const [newsRetry, setNewsRetry] = useState(0);
   const mobileHeader = useRef(null);
   const dockViews = useRef(new Map());
   const [clubsAdminEntry, setClubsAdminEntry] = useState(false);
@@ -714,7 +719,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   useEffect(() => {
     if (!primaryTabsActive) return undefined;
     let active = true;
-    api("/news?limit=6", { publicRead: true }).then(data => {
+    api(`/news?limit=${platform ? newsLimit : 6}`, { publicRead: true }).then(data => {
       if (active) {
         setNews(Array.isArray(data) ? data : []);
         setNewsError("");
@@ -722,7 +727,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     }).catch(error => { if (active) setNewsError(error.message); })
       .finally(() => { if (active) setNewsLoading(false); });
     return () => { active = false; };
-  }, [primaryTabsActive, newsRevision]);
+  }, [primaryTabsActive, platform, newsLimit, newsRevision, newsRetry]);
 
   useEffect(() => {
     if (!primaryTabsActive) return undefined;
@@ -2144,6 +2149,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     );
 
   const currentVoteConfirmation = voteConfirmation?.accountId === accountId ? voteConfirmation : null;
+  const retryMatches = () => { setArchiveRetry(value => value + 1); refreshLiveTopics(["matchday", "news"]); };
   function updateBallot(matchId, result, closeAfterVote = false) {
     refreshLiveTopics(["matchday"]);
     if (!result.voted) return;
@@ -2287,7 +2293,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           matches={matches}
           loadingMatches={loadingMatches}
           archiveError={archiveError}
-          onRetryArchive={() => { setArchiveRetry(value => value + 1); refreshLiveTopics(["matchday", "news"]); }}
+          onRetryArchive={retryMatches}
           overview={overview}
           totalAllTimeGoals={totalAllTimeGoals}
           news={news}
@@ -2555,19 +2561,34 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       </FocusedWorkspace> : focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
         onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : journal ? <MatchdayJournal
           brand={brand} theme={theme} jump={homeJump} onHome={openJournal}
-          home={<MatchdayPane tab={TABS.HOME} render={renderPane} />}
           organizer={isEditor} onRecord={startRecord} onCompare={startComparison}
-          results={<section className="bl-journal-archive" aria-labelledby="journal-recent-results">
-            <div className="section-heading"><h3 id="journal-recent-results" tabIndex={-1}>Recent results</h3></div>
-            <div className="match-list" data-journal-reveal="">{matches.slice(0, 4).map(match => <MatchHistoryCard key={match._id} match={match}
-              canEdit={isEditor} onOpen={() => openMatchDetail(match._id)} onEdit={() => startEditingMatch(match)}
-              onDelete={() => deleteMatch(match._id)} />)}</div>
-            {!matches.length && !loadingMatches && !archiveError && <p>No matches recorded yet.</p>}
-            <div className="bl-journal-match-links">
-              <button type="button" className="secondary-button" onClick={browseResults}>Open match archive</button>
-              <button type="button" className="secondary-button" onClick={() => browseMatches("calendar")}>Open calendar</button>
+          onMatch={openMatchDetail} onArchive={browseResults} onCalendar={() => browseMatches("calendar")}
+          moment={{ match: latestMatch, players, loading: loadingMatches, error: archiveError, onRetry: retryMatches,
+            story: latestMatch && news.find(story => matchPlayerId(story.match) === latestMatch._id) }}
+          results={{ matches, loading: loadingMatches, error: archiveError, onRetry: retryMatches }}
+          news={{ stories: news, loading: newsLoading, error: newsError,
+            onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); },
+            onMore: news.length === newsLimit && newsLimit < 50 ? () => {
+              setNewsLoading(true);
+              setNewsLimit(value => Math.min(value + 12, 50));
+            } : undefined }}
+          community={<div className="bl-editorial-community" data-journal-reveal="">
+            <div>
+              <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
+                savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
+                onBallot={openBallot} onClubAction={openClubAction} onFixture={openFixture} onFixtures={browseFixtures} />
+              {leaderboard[0] && <section className="bl-editorial-leader" aria-label="Current leader">
+                <h3>Current leader</h3>
+                <button type="button" className="bl-editorial-link" onClick={() => showPlayer(leaderboard[0].playerId)}>
+                  {leaderboard[0].name}<BallersIcon name="right" />
+                </button>
+                <p>{leaderboard[0].goals} goals · {leaderboard[0].assists} assists</p>
+              </section>}
             </div>
-          </section>}
+            <HomeAnalyticsHub mobile={ballersMobile} active={matchdayActive} controlledPanel={analyticsPanel}
+              onPanelChange={setHomeAnalytics} players={overview?.players ?? players.length} matches={overview?.matches ?? "—"}
+              goals={overview?.goals ?? "—"} onPlayers={() => navigateMatchdayTab(TABS.PLAYERS)} onRecord={browseResults} onPlayer={showPlayer} />
+          </div>}
         /> : platform ? <MatchdayPane tab={ballersMobile ? activeTab : desktopPane} render={renderPane} /> :
       <SwipePager id="matchday-pager" tabs={ballersMobile ? TAB_ORDER : DESKTOP_TABS}
         active={ballersMobile ? activeTab : desktopPane} onNavigate={ballersMobile ? navigateMatchdayTab : navigateDesktopTab}

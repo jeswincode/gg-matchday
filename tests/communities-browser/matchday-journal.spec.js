@@ -9,6 +9,80 @@ const headers = {
   "X-E2E-Test-Player-Id": "65a000000000000000000001",
 };
 
+test("the journal shows recorded standouts, newest-first articles and an accessible results loop", async ({ page }, info) => {
+  const theme = info.project.name === "chromium-mobile" ? "gold" : "dark";
+  await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  const id = number => number.toString(16).padStart(24, "0");
+  const alice = { _id: id(10), name: "Alice Forward" };
+  const bea = { _id: id(11), name: "Bea Winger" };
+  const matches = Array.from({ length: 6 }, (_, index) => ({
+    _id: id(20 + index), name: `Journal fixture ${index + 1}`,
+    date: new Date(Date.UTC(2026, 11, 10 - index)).toISOString(),
+    teamA: { label: "Home side", score: 2 }, teamB: { label: "Away side", score: 1 },
+    events: [{ type: "goal", player: alice }, { type: "goal", player: bea }, { type: "assist", player: bea }],
+    participants: [{ player: alice, team: "A" }, { player: bea, team: "B" }],
+    votingClosed: true, motmWinner: alice._id,
+  }));
+  const stories = [
+    { _id: id(100), match: matches[0]._id, headline: "Forwards share the scoring honours", summary: "Two forwards share top scorer.",
+      body: "The home side finished 2–1.\n\nBea added the only recorded assist.", createdAt: matches[0].date, generatedBy: "gemini" },
+    { _id: id(101), headline: "Earlier from the football desk", summary: "An earlier result.", createdAt: matches[1].date },
+  ];
+  await page.route(url => url.pathname.endsWith("/matches") && url.searchParams.has("page"), route => route.fulfill({ json: matches }));
+  await page.route(url => url.pathname.endsWith("/news"), route => route.fulfill({ json: stories }));
+  await page.route(url => url.pathname.endsWith(`/matches/${matches[1]._id}`), route => route.fulfill({
+    json: { match: matches[1], voting: { counts: [], total: 0, closed: true, winner: alice._id } },
+  }));
+  await page.goto("/?e2eRole=editor&tab=home");
+  await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+  const moment = page.getByRole("region", { name: "Matchday Moment", exact: true });
+  await expect(moment.getByText("Joint top scorer")).toBeVisible();
+  await expect(moment.getByText("Alice Forward, Bea Winger")).toBeVisible();
+  await expect(moment.getByText("1 assist", { exact: true })).toBeVisible();
+  await expect(moment.getByText("Alice Forward", { exact: true })).toBeVisible();
+  await expect(moment.getByText("Gemini match report")).toBeVisible();
+  await moment.screenshot({ path: info.outputPath("matchday-moment.png"), animations: "disabled" });
+  const news = page.getByRole("region", { name: "Matchday news" });
+  await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.map(story => story.headline));
+  await news.getByText("Read article", { exact: true }).click();
+  await expect(news.getByText("Bea added the only recorded assist.")).toBeVisible();
+  const results = page.getByRole("region", { name: "Recent results" });
+  await expect(results.getByRole("button", { name: /Journal fixture/ })).toHaveCount(5);
+  await expect(results.getByRole("button", { name: /Journal fixture 6/ })).toHaveCount(0);
+  const rail = results.locator(".bl-editorial-rail-viewport");
+  await rail.scrollIntoViewIfNeeded();
+  if (info.project.name === "chromium-desktop") await page.mouse.move(1, 1);
+  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await rail.evaluate(element => {
+    const [first, next] = element.querySelectorAll(".bl-editorial-track > ul");
+    element.scrollLeft = next.offsetLeft - first.offsetLeft - 2;
+  });
+  await expect.poll(() => rail.evaluate(element => element.scrollLeft)).toBeLessThan(100);
+  await results.getByRole("button", { name: "Pause results" }).click();
+  await expect(results.getByRole("button", { name: "Play results" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(results.getByRole("button", { name: "Play results" })).toHaveCount(0);
+  await expect(results.locator(".bl-editorial-track ul")).toHaveCount(1);
+  await results.getByRole("button", { name: "Next result" }).click();
+  await results.getByRole("button", { name: /Journal fixture 2/ }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("match") === matches[1]._id);
+  await expect(page.getByText("Journal fixture 2", { exact: true }).last()).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeVisible();
+  await expect(page.getByText("Made by Jeswin", { exact: true })).toHaveCount(1);
+  await expect(page.locator(".pr-footer")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  const footer = page.locator("#ballers-app");
+  await expect(footer.getByRole("link", { name: "Ballers home" }).locator("img")).toHaveAttribute("src", `/ballers-mark-${theme}.svg`);
+  await expect(footer.locator(".bl-app-footer-wordmark")).toBeInViewport();
+  await expect.poll(() => footer.evaluate(element => Math.abs(element.getBoundingClientRect().bottom - window.innerHeight))).toBeLessThanOrEqual(2);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await footer.screenshot({ path: info.outputPath("matchday-footer.png"), animations: "disabled" });
+  expect(pageErrors).toEqual([]);
+});
+
 test("the Matchday chapters open a full-page recorder and return the saved result", async ({ page, request }, info) => {
   test.slow();
   const videoRequests = [];
@@ -19,6 +93,9 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const hero = page.locator("[data-ballers-matchday-hero]");
   await expect(hero.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+  const crestButton = page.getByRole("button", { name: "Back to GG Matchday home" });
+  await expect(crestButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(crestButton).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await expect(hero.locator("img.bl-matchday-crest")).toHaveAttribute("src", "/ballers-mark-dark.svg");
   const background = page.locator(".bl-journal-light-field");
   await expect(background).toHaveCSS("position", "fixed");
@@ -28,11 +105,16 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await page.mouse.move(rect.x + rect.width * .29, rect.y + rect.height * .44);
     await expect.poll(() => hero.evaluate(element => parseFloat(element.style.getPropertyValue("--hero-light-x")))).toBeCloseTo(29);
     const wake = liquid.locator("defs path");
+    await expect(wake).toHaveAttribute("d", /a/);
     const initial = await wake.getAttribute("d");
-    await page.mouse.move(rect.x + rect.width * .60, rect.y + rect.height * .51);
+    await page.mouse.move(rect.x + rect.width * .60, rect.y + rect.height * .51, { steps: 12 });
     await expect(wake).not.toHaveAttribute("d", initial);
-    await expect.poll(() => hero.evaluate(element => parseFloat(element.style.getPropertyValue("--hero-light-x")))).toBeCloseTo(60);
-    await expect(liquid).toHaveCSS("opacity", /^(?:0\.99\d*|1)$/);
+    await expect(wake).toHaveAttribute("d", /zM/);
+    await expect(liquid).toHaveCSS("opacity", "1");
+    await hero.screenshot({ path: info.outputPath("matchday-liquid.png") });
+    await expect.poll(() => hero.evaluate(element => parseFloat(element.style.getPropertyValue("--hero-light-x")))).toBeCloseTo(60, 0);
+    await expect(wake).toHaveAttribute("d", "");
+    await expect(liquid).toHaveCSS("opacity", "0");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(liquid).toBeHidden();
     await expect(background.locator(".bl-journal-light-lines").first()).toHaveCSS("animation-name", "none");
@@ -75,7 +157,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await openFeature(page, "Discover", "Matchday news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
   await expect(page.locator("#journal-matchday-news")).toBeInViewport();
-  await expect(page.locator(".bl-journal-results [data-arrived]").first()).toBeAttached();
+  await expect(page.locator('[data-chapter="matchday-news"] [data-arrived]').first()).toBeAttached();
   await openFeature(page, "Discover", "About");
   await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeInViewport();
@@ -116,7 +198,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await expect(form).toHaveCount(0);
     await expect(hero).toBeVisible();
     await expect(page.getByText("Match recorded.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Recent results" }).getByText(name, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Recent results" }).getByRole("button", { name: new RegExp(name) })).toBeVisible();
   } finally {
     if (match._id) await request.delete(api + "/matches/" + match._id, { headers });
   }

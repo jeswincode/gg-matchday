@@ -28,7 +28,7 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <>
       {ballersEnabled ? <CommunityPortal Matchday={App} /> : <App />}
-      <footer className="pr-footer">Made by <strong>Jeswin</strong></footer>
+      {!ballersEnabled && <footer className="pr-footer">Made by <strong>Jeswin</strong></footer>}
     </>
   </StrictMode>,
 )

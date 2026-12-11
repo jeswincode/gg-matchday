@@ -2,54 +2,41 @@ import { useEffect, useId, useRef } from "react";
 import { ballersMark } from "../ballers/entryAppearance";
 
 const motionQuery = "(any-pointer: fine) and (prefers-reduced-motion: no-preference)";
-const lags = [.34, .28, .24, .21, .18, .16, .14, .13, .12, .11, .10, .09];
+const lifetime = 970;
+const markInterval = 24;
 
-function ribbon(points, speed, radius) {
-  const sides = [[], []];
-  const last = points.length - 1;
-  for (const [index, point] of points.entries()) {
-    const head = points[Math.max(0, index - 1)];
-    const tail = points[Math.min(index + 1, last)];
-    const dx = head.x - tail.x;
-    const dy = head.y - tail.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const falloff = 1 - index / last;
-    const wave = Math.sin(index * .92) * speed * .12 * falloff;
-    const swell = Math.sin(Math.PI * index / last);
-    const width = Math.max(1, (radius * (.48 + .28 * swell) + speed * .21 * swell) * falloff ** .73);
-    sides[0].push([point.x - dy / length * (width + wave), point.y + dx / length * (width + wave)]);
-    sides[1].unshift([point.x + dy / length * (width - wave), point.y - dx / length * (width - wave)]);
-  }
-  const edge = [...sides[0], ...sides[1]];
-  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2].map(Math.round).join(" ");
-  return "M " + mid(edge.at(-1), edge[0]) + edge.map((point, index) =>
-    " Q " + point.map(Math.round).join(" ") + " " + mid(point, edge[(index + 1) % edge.length])).join("") + " Z";
+function drop(x, y, radius) {
+  if (radius < 3) return "";
+  const r = Math.round(radius);
+  return `M${Math.round(x - r)} ${Math.round(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 }
 
 export default function LiquidSpotlight({ hero, title, brand, theme }) {
   const id = useId();
   const surface = useRef(null);
-  const trail = useRef(null);
-  const lens = useRef(null);
+  const field = useRef(null);
+  const echo = useRef(null);
   const crest = useRef(null);
 
   useEffect(() => {
     const stage = hero.current;
     const heading = title.current;
     const svg = surface.current;
-    const path = trail.current;
-    const circle = lens.current;
+    const brush = field.current;
+    const afterimage = echo.current;
     const graphic = crest.current;
     const motion = matchMedia(motionQuery);
-    const viewport = { width: 0, height: 0 };
-    let target;
-    let points;
-    let amount = 0;
-    let speed = 0;
-    let over = false;
+    let width = 0;
+    let height = 0;
     let frame = 0;
     let previous = 0;
+    let over = false;
+    let target;
+    let head;
     let titleBounds;
+    let speed = 0;
+    let marks = [];
+
     function measureTitle(bounds) {
       const word = heading.getBoundingClientRect();
       titleBounds = { x: word.left - bounds.left, y: word.top - bounds.top, width: word.width, height: word.height };
@@ -57,9 +44,8 @@ export default function LiquidSpotlight({ hero, title, brand, theme }) {
 
     function resize() {
       const bounds = stage.getBoundingClientRect();
-      const { width, height } = bounds;
-      viewport.width = width;
-      viewport.height = height;
+      width = bounds.width;
+      height = bounds.height;
       measureTitle(bounds);
       svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
       const size = Math.min(550, Math.max(150, width * .41));
@@ -72,54 +58,81 @@ export default function LiquidSpotlight({ hero, title, brand, theme }) {
 
     function paint(time) {
       frame = 0;
-      const step = previous ? Math.min(2, Math.max(.4, (time - previous) / 16.67)) : 1;
+      const elapsed = previous ? Math.min(50, time - previous) : 16;
       previous = time;
-      const head = points[0];
-      const gap = Math.hypot(target.x - head.x, target.y - head.y);
-      const approach = (value, next, lag) => value + (next - value) * (1 - (1 - lag) ** step);
-      for (const [index, point] of points.entries()) {
-        const predecessor = index ? points[index - 1] : target;
-        point.x = approach(point.x, predecessor.x, lags[index]);
-        point.y = approach(point.y, predecessor.y, lags[index]);
+      const x = head.x;
+      const y = head.y;
+      const follow = 1 - Math.exp(-elapsed / 66);
+      head.x += (target.x - x) * follow;
+      head.y += (target.y - y) * follow;
+      const dx = head.x - x;
+      const dy = head.y - y;
+      speed += (Math.min(2, Math.hypot(dx, dy) / Math.max(1, elapsed)) - speed) * follow;
+
+      const size = Math.min(112, Math.max(54, Math.min(width * .083, height * .16)));
+      const latest = marks.at(-1);
+      if (over && (!latest || time - latest.time >= markInterval && Math.hypot(head.x - latest.x, head.y - latest.y) >= size * .19)) {
+        const angle = Math.atan2(dy, dx);
+        const spread = Math.sin(time * .014) * size * .24;
+        marks.push({ ...head, time, sideX: -Math.sin(angle) * spread, sideY: Math.cos(angle) * spread,
+          vx: dx, vy: dy, radius: size * (.86 + speed * .26) });
       }
-      speed = approach(speed, Math.min(gap, 118), .21);
-      amount = approach(amount, over ? 1 : 0, over ? .29 : .16);
-      const radius = Math.min(92, Math.max(42, viewport.width * .051));
-      path.setAttribute("d", ribbon(points, speed, radius));
-      const second = points[1];
-      const angle = Math.atan2(head.y - second.y, head.x - second.x) * 180 / Math.PI;
-      circle.setAttribute("transform", `translate(${head.x} ${head.y}) rotate(${angle})`);
-      circle.setAttribute("rx", radius + speed * .28);
-      circle.setAttribute("ry", radius * .77 - speed * .075);
-      svg.style.opacity = amount.toFixed(3);
-      stage.style.setProperty("--hero-light-x", head.x / viewport.width * 100 + "%");
-      stage.style.setProperty("--hero-light-y", head.y / viewport.height * 100 + "%");
-      heading.style.setProperty("--pixel-x", (head.x - titleBounds.x) / Math.max(1, titleBounds.width) * 100 + "%");
-      heading.style.setProperty("--pixel-y", (head.y - titleBounds.y) / Math.max(1, titleBounds.height) * 100 + "%");
-      const last = points.at(-1);
-      if (Math.abs(amount - Number(over)) > .004 || Math.hypot(target.x - last.x, target.y - last.y) > .45 || speed > .35) {
-        schedule();
-      } else {
+      marks = marks.filter(mark => time - mark.time < lifetime);
+
+      let liquid = "";
+      let reflection = "";
+      for (const mark of marks) {
+        const age = (time - mark.time) / lifetime;
+        const drift = Math.sin(age * Math.PI * .5);
+        const width = Math.sin(Math.PI * Math.min(1, age / .19) * .5) * (1 - age) ** .66;
+        const cx = mark.x + mark.vx * drift * .9;
+        const cy = mark.y + mark.vy * drift * .9;
+        const radius = mark.radius * width;
+        liquid += drop(cx + mark.sideX * drift, cy + mark.sideY * drift, radius);
+        const echoGrowth = Math.min(1, Math.max(0, (age - .14) / .2));
+        reflection += drop(cx + mark.sideX * 2, cy + mark.sideY * 2 + size * .19, radius * 1.28 * echoGrowth);
+      }
+      brush.setAttribute("d", liquid);
+      afterimage.setAttribute("d", reflection);
+      svg.style.opacity = liquid || reflection ? "1" : "0";
+      stage.style.setProperty("--hero-light-x", head.x / Math.max(1, width) * 100 + "%");
+      stage.style.setProperty("--hero-light-y", head.y / Math.max(1, height) * 100 + "%");
+      if (over) {
+        heading.style.setProperty("--pixel-x", (head.x - titleBounds.x) / Math.max(1, titleBounds.width) * 100 + "%");
+        heading.style.setProperty("--pixel-y", (head.y - titleBounds.y) / Math.max(1, titleBounds.height) * 100 + "%");
+      }
+      if (marks.length || Math.hypot(target.x - head.x, target.y - head.y) > .4) schedule();
+      else {
         previous = 0;
-        if (!over) points = null;
+        if (!over) resetLight();
       }
     }
 
     function follow(event) {
-      if (event.pointerType !== "mouse" || !motion.matches) return;
+      if ((event.pointerType !== "mouse" && event.pointerType !== "pen") || !motion.matches) return;
       const bounds = stage.getBoundingClientRect();
       if (!over) measureTitle(bounds);
       target = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-      if (!points) points = lags.map(() => ({ ...target }));
+      if (!over) head = { ...target };
       over = true;
       stage.dataset.spotlight = "";
       schedule();
     }
 
+    function resetLight() {
+      delete stage.dataset.spotlight;
+      stage.style.removeProperty("--hero-light-x");
+      stage.style.removeProperty("--hero-light-y");
+      heading.style.removeProperty("--pixel-x");
+      heading.style.removeProperty("--pixel-y");
+    }
+
     function leave() {
+      if (!over) return;
       over = false;
       delete stage.dataset.spotlight;
-      if (points) schedule();
+      target = { x: width * .5, y: height * .51 };
+      schedule();
     }
 
     function motionChanged() {
@@ -127,14 +140,12 @@ export default function LiquidSpotlight({ hero, title, brand, theme }) {
       cancelAnimationFrame(frame);
       frame = previous = 0;
       over = false;
-      points = null;
-      speed = amount = 0;
-      svg.style.opacity = "";
-      delete stage.dataset.spotlight;
-      stage.style.removeProperty("--hero-light-x");
-      stage.style.removeProperty("--hero-light-y");
-      heading.style.removeProperty("--pixel-x");
-      heading.style.removeProperty("--pixel-y");
+      marks = [];
+      speed = 0;
+      brush.setAttribute("d", "");
+      afterimage.setAttribute("d", "");
+      svg.style.opacity = "0";
+      resetLight();
     }
 
     resize();
@@ -154,27 +165,21 @@ export default function LiquidSpotlight({ hero, title, brand, theme }) {
 
   return <svg ref={surface} className="bl-liquid-spotlight" aria-hidden="true">
     <defs>
-      <path id={id + "-wake"} ref={trail} />
-      <ellipse id={id + "-lens"} ref={lens} />
-      <radialGradient id={id + "-wet"}>
-        <stop stopColor="white" />
-        <stop offset=".72" stopColor="white" />
-        <stop offset="1" stopColor="#777" />
-      </radialGradient>
-      <mask id={id + "-reveal"}>
-        <use href={"#" + id + "-wake"} fill="white" />
-        <use href={"#" + id + "-lens"} fill={`url(#${id}-wet)`} />
+      <path id={id + "-wash"} ref={field} />
+      <filter id={id + "-merge"} x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="12" />
+        <feComponentTransfer><feFuncA type="linear" slope="11" intercept="-4.6" /></feComponentTransfer>
+      </filter>
+      <mask id={id + "-reveal"} style={{ maskType: "alpha" }}>
+        <use href={"#" + id + "-wash"} fill="white" filter={`url(#${id}-merge)`} />
       </mask>
     </defs>
-    <use className="bl-liquid-wake" href={"#" + id + "-wake"} />
+    <path className="bl-liquid-afterimage" ref={echo} filter={`url(#${id}-merge)`} />
     <g mask={`url(#${id}-reveal)`}>
       <rect className="bl-liquid-tint" width="100%" height="100%" />
-      <svg className="bl-liquid-pitch" width="100%" height="100%" viewBox="0 0 1200 740" preserveAspectRatio="xMidYMid slice">
-        <g transform="rotate(-12 600 370)">
-          <path d="M132 160H1068V580H132Z M600 160V580 M132 240H290V500H132 M1068 240H910V500H1068" />
-          <circle cx="600" cy="370" r="94" />
-        </g>
-      </svg>
+      <foreignObject width="100%" height="100%">
+        <div className="bl-matchday-pitch bl-liquid-pitch" />
+      </foreignObject>
       <g className="bl-liquid-crest" ref={crest}>
         {brand.founding ? <image href={ballersMark(theme)} width="420" height="420" /> :
           <text x="210" y="278" textAnchor="middle">{brand.monogram}</text>}

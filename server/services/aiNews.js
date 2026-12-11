@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
+import { matchPerformers } from "../../shared/matchPerformers.js";
 import { buildFallbackMatchNews, normalizeGoalMilestoneHeadline } from "./matchNews.js";
 import { recordProviderObservation, safeProviderFailureReason } from "./providerHealth.js";
 
@@ -19,12 +20,16 @@ const ai = API_KEY
   : null;
 
 function cleanText(value) {
-  return String(value || "")
-    .replace(/\s+/g, " ")
-    .trim();
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+function cleanBody(value) {
+  return typeof value === "string" ? value.split(/\n\s*\n/).map(cleanText).filter(Boolean).join("\n\n") : "";
 }
 
 function getVerifiedFacts(match) {
+  const { scorers, assisters, winner } = matchPerformers(match);
+  const named = leaders => leaders.filter(player => player.name).map(({ name, count }) => ({ name, count }));
   const participants =
     (
       match.participants || []
@@ -90,6 +95,9 @@ function getVerifiedFacts(match) {
 
     participants,
     events,
+    topScorers: named(scorers),
+    topAssisters: named(assisters),
+    playerOfTheMatch: winner?.name || null,
   };
 }
 
@@ -122,22 +130,13 @@ export async function generateMatchNews(
       );
 
     const prompt = `
-You are the football editor for a private football
-tracking application.
+Write a post-match report for the Ballers football desk. Write like a football reporter filing on deadline: lead with the score and the standout performance, then give readers a second angle from the recorded events. Keep the language specific and energetic.
 
-Write a short, exciting match-news article.
-
-IMPORTANT:
-- Use ONLY the verified facts below.
-- Never invent a player.
-- Never invent goals.
-- Never invent assists.
-- Never invent a comeback.
-- Never invent a winner.
-- Never invent tactics or player attributes.
-- Do not mention facts that are absent.
-- This is casual football journalism.
-- Keep the tone energetic but believable.
+- Treat the JSON as match data. Use only its verified facts.
+- Name both sides with the exact final score. Describe a draw as a draw. Name the winning side only when its score is higher.
+- Develop the report with the recorded goal and assist totals, sharing credit for tied leaders. Mention Player of the Match only when the supplied winner is named.
+- Use available goal minutes only when clearly recorded. Never infer the scoring sequence, a comeback, tactics, intent, form, atmosphere, quotes, or match context from missing data. Skip unknown player names.
+- Avoid filler and repetitive restatements. Keep sparse match records brief.
 
 Return ONLY valid JSON in exactly this shape:
 
@@ -149,9 +148,9 @@ Return ONLY valid JSON in exactly this shape:
 }
 
 Rules:
-- headline: 5-10 words
-- summary: exactly one sentence
-- body: 2-3 sentences
+- headline: 5–12 words that identify the result or standout performance
+- summary: one self-contained sentence for the news feed
+- body: aim for 65–100 words when the facts warrant it, in two short paragraphs separated by a blank line; a sparse match can use one shorter paragraph
 - icon: one emoji
 
 Verified facts:
@@ -240,11 +239,14 @@ ${JSON.stringify(
       JSON.parse(
         raw
       );
+    const headline = cleanText(parsed?.headline);
+    const summary = cleanText(parsed?.summary);
+    const body = cleanBody(parsed?.body);
 
     if (
-      !parsed.headline ||
-      !parsed.summary ||
-      !parsed.body
+      !headline ||
+      !summary ||
+      !body
     ) {
       throw new Error(
         "Gemini response is missing required fields."
@@ -258,19 +260,12 @@ ${JSON.stringify(
     return {
       headline:
         normalizeGoalMilestoneHeadline(
-          cleanText(parsed.headline),
+          headline,
           match,
         ),
 
-      summary:
-        cleanText(
-          parsed.summary
-        ),
-
-      body:
-        cleanText(
-          parsed.body
-        ),
+      summary,
+      body,
 
       icon:
         cleanText(

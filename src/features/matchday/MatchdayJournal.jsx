@@ -3,6 +3,7 @@ import { ballersMark } from "../ballers/entryAppearance";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import LiquidSpotlight from "./LiquidSpotlight";
+import { MatchdayMoment, MatchdayNews, RecentMatchRail } from "./MatchdayEditorial";
 import MatchdayFeatureNav from "./MatchdayFeatureNav";
 import PixelTitle from "./PixelTitle";
 import { scrollMatchdaySection } from "./scrollMatchdaySection";
@@ -30,8 +31,8 @@ export function MatchdayHero({ brand, theme, interactive = true }) {
         </h1> : <div ref={title} className="bl-matchday-title"><span className="bl-sr-only">{brand.name}</span><PixelTitle name={brand.name} /></div>}
       </div>
     </div>
-    {interactive && <a className="bl-matchday-scroll" href="#matchday-chapter-results" aria-label="Scroll to Matchday news"
-      onClick={event => { event.preventDefault(); scrollMatchdaySection("matchday-chapter-results"); }}><BallersIcon name="down" /></a>}
+    {interactive && <a className="bl-matchday-scroll" href="#journal-matchday-moment" aria-label="Scroll to Matchday Moment"
+      onClick={event => { event.preventDefault(); scrollMatchdaySection("journal-matchday-moment"); }}><BallersIcon name="down" /></a>}
   </section>;
 }
 
@@ -71,7 +72,7 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
 }
 
 function Chapter({ id, name, children }) {
-  const headingId = "matchday-chapter-" + id;
+  const headingId = "journal-" + id;
   return <section className="bl-matchday-chapter" data-chapter={id} aria-labelledby={headingId}>
     <div className="bl-chapter-body">
       <h2 id={headingId} tabIndex={-1} data-journal-reveal="heading">{name}</h2>
@@ -80,7 +81,8 @@ function Chapter({ id, name, children }) {
   </section>;
 }
 
-export default function MatchdayJournal({ brand, theme, home, results, jump, organizer, onRecord, onCompare, onHome }) {
+export default function MatchdayJournal({ brand, theme, moment, news, results, community, jump,
+  organizer, onRecord, onCompare, onHome, onMatch, onArchive, onCalendar }) {
   const journal = useRef(null);
   useEffect(() => {
     if (!jump) return;
@@ -112,19 +114,30 @@ export default function MatchdayJournal({ brand, theme, home, results, jump, org
   return <div className="bl-matchday-journal" ref={journal}>
     <JournalLightLines />
     <MatchdayHero brand={brand} theme={theme} />
-    <Chapter id="results" name="Matchday news">
-      <div className="bl-journal-results">{home}{results}</div>
+    <Chapter id="matchday-moment" name="Matchday Moment">
+      <MatchdayMoment {...moment} onMatch={onMatch} />
+      {community}
       <div className="bl-journal-tools" data-journal-reveal="">
         {organizer && <button className="bl-journal-action" type="button" onClick={onRecord}>Record Result <BallersIcon name="right" /></button>}
         <button className="bl-journal-action" type="button" onClick={onCompare}>Compare players <BallersIcon name="right" /></button>
       </div>
     </Chapter>
-    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top">
-      <section className="bl-journal-about" aria-labelledby="journal-about" data-journal-reveal="">
-        <h2 id="journal-about" tabIndex={-1}>About {brand.name}</h2>
+    <Chapter id="matchday-news" name="Matchday news">
+      <MatchdayNews {...news} onMatch={onMatch} />
+    </Chapter>
+    <Chapter id="recent-results" name="Recent results">
+      <RecentMatchRail {...results} onMatch={onMatch} />
+      <div className="bl-journal-match-links" data-journal-reveal="">
+        <button type="button" className="secondary-button" onClick={onArchive}>Open match archive</button>
+        <button type="button" className="secondary-button" onClick={onCalendar}>Open calendar</button>
+      </div>
+    </Chapter>
+    <Chapter id="about" name={`About ${brand.name}`}>
+      <div className="bl-journal-about" data-journal-reveal="">
         <p>Follow {brand.name}’s football fixtures, match reports, and player records on Ballers.</p>
-      </section>
-    </BallersAppFooter>
+      </div>
+    </Chapter>
+    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top" />
   </div>;
 }
 
