@@ -18,9 +18,13 @@ export default function PlayersDirectory({
   onOpenPlayer,
   ownPlayer,
   mobile,
+  embedded = false,
+  directory,
+  onCompare,
 }) {
-  const [view, setView] = useState("directory");
-  const [search, setSearch] = useState("");
+  const [localView, setLocalView] = useState("directory");
+  const [localSearch, setLocalSearch] = useState("");
+  const { view, search, setView, setSearch } = directory ?? { view: localView, search: localSearch, setView: setLocalView, setSearch: setLocalSearch };
   const query = search.trim().toLowerCase();
   const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(leaderboard.map(row => [String(row.playerId), row.ggRating]));
@@ -48,12 +52,12 @@ export default function PlayersDirectory({
   return (
     <>
       {mobile ? <>
-        <div className="mc-page-heading"><h1>Players</h1></div>
+        {!embedded && <div className="mc-page-heading"><h1>Players</h1></div>}
         <div className="mc-tabs mc-view-pills" role="group" aria-label="Players views" data-no-tab-swipe>
           {[["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
-            onClick={() => setView(key)}>{label}</button>)}
+            onClick={key === "Compare" && onCompare ? onCompare : () => setView(key)}>{label}</button>)}
         </div>
-      </> : <div className="page-title">
+      </> : !embedded && <div className="page-title">
         <p className="eyebrow">SQUAD</p><h2>Players</h2><p>Profiles, player details and career statistics.</p>
       </div>}
       {isEditor && (mobile ? <details className="card mc-add-player" data-companion-surface="add-player">
@@ -64,7 +68,7 @@ export default function PlayersDirectory({
         <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
       </div>
 
-      {mobile && <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>}
+      {mobile && !onCompare && <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>}
 
       <section className="section-block ballers-roster-directory" hidden={mobile && view !== "directory"}>
         <div className="section-heading">

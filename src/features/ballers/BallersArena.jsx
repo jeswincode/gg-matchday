@@ -1,171 +1,196 @@
 import { useEffect, useRef } from "react";
-import { stadiumWords, wallSize } from "./stadiumWords";
+import { domeTexture, stadiumWords } from "./stadiumWords";
 import { ballersThemes } from "./entryAppearance";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const beams = [[9, 0], [23, -3], [38, -7], [62, -2], [77, -6], [91, -1]];
-const paintWidth = wallSize.width;
-const paintHeight = wallSize.height;
-const vaultHeight = 900;
-const floorHeight = 156;
-
-function paintVault(context, palette) {
-  context.clearRect(0, 0, paintWidth, vaultHeight);
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  for (let band = 0; band < 11; band++) {
-    const depth = (band + 1) / 11;
-    const radius = 40 + 870 * depth ** 1.68;
-    const count = 12 + band * 5;
-    context.globalAlpha = .27 + .53 * depth;
-    for (let slot = 0; slot < count; slot++) {
-      const word = stadiumWords[(band * 38 + slot * 17) % stadiumWords.length];
-      const offset = (word.x % 59) / 59 * .44;
-      const angle = (slot + offset + band * .31) / count * Math.PI * 2;
-      const x = paintWidth / 2 + Math.cos(angle) * radius;
-      const y = vaultHeight * .42 + Math.sin(angle) * radius * .58;
-      const size = (6 + 18 * depth) * (.7 + word.size / 65);
-      context.font = '800 ' + size + 'px "Ballers Display", "Arial Narrow", sans-serif';
-      context.fillStyle = palette[word.shade];
-      context.setTransform(1, Math.cos(angle) * .22, 0, 1, x, y);
-      context.fillText(word.text, 0, 0, radius * 4.7 / count);
-    }
-  }
-  context.resetTransform();
-  context.globalAlpha = 1;
-}
+const unitX = Math.PI * 2 / domeTexture.width;
+const unitY = 1.73 / domeTexture.height;
+const dome = stadiumWords.map(word => {
+  const heading = word.x * unitX - Math.PI;
+  const elevation = 1.53 - word.y * unitY;
+  const cos = Math.cos(elevation);
+  const sin = Math.sin(elevation);
+  return { ...word, heading, cos, sin };
+});
 
 function edgeOffset(ratio) {
-  const edge = Math.sign(ratio) * Math.max(0, (Math.abs(ratio) - .31) / .69);
-  return Math.min(1, Math.max(-1, edge));
+  return Math.sign(ratio) * Math.min(1, Math.max(0, (Math.abs(ratio) - .28) / .72));
 }
 
 export default function BallersArena({ interactive = false }) {
   const arena = useRef(null);
+  const world = useRef(null);
   const wall = useRef(null);
-  const vault = useRef(null);
   const glass = useRef(null);
 
   useEffect(() => {
-    const stage = arena.current.parentElement;
+    const space = arena.current;
+    const camera = world.current;
+    const stage = space.parentElement;
     const canvas = wall.current;
     const mirror = glass.current;
     const face = canvas.getContext("2d");
-    const upper = vault.current.getContext("2d");
     const floor = mirror.getContext("2d");
-    if (!face || !upper || !floor) return;
+    if (!face || !floor) return;
     const motion = matchMedia(desktopMotion);
     let frame = 0;
     let pointer = null;
-    let pendingPoint = null;
-    let faded = false;
-    let disposed = false;
+    let yaw = 0;
+    let tilt = 0;
+    let targetYaw = 0;
+    let targetTilt = 0;
     let palette;
-    const shifts = new Float32Array(stadiumWords.length);
-    const glassFade = floor.createLinearGradient(0, 0, 0, floorHeight);
-    glassFade.addColorStop(0, "#fffd");
-    glassFade.addColorStop(.53, "#fff6");
-    glassFade.addColorStop(1, "#fff0");
+    let glassFade;
+    let disposed = false;
 
     function paint() {
-      face.clearRect(0, 0, paintWidth, paintHeight);
+      frame = 0;
+      const { width, height } = canvas;
+      const glassHeight = mirror.height;
+      if (!width || !height || !glassHeight) return;
+      const style = getComputedStyle(camera);
+      const pitch = Number(style.getPropertyValue("--bl-camera-pitch")) + tilt;
+      const roll = Number(style.getPropertyValue("--bl-camera-roll"));
+      const turning = camera.getAnimations().some(animation => animation.animationName === "bl-camera-land" && animation.playState === "running");
+      const focal = Math.max(height * .74, width * .39);
+      const centerY = height * .49;
+      const sinPitch = Math.sin(pitch);
+      const cosPitch = Math.cos(pitch);
+      const sinRoll = Math.sin(roll);
+      const cosRoll = Math.cos(roll);
+      const updateYaw = targetYaw - yaw;
+      const updateTilt = targetTilt - tilt;
+      yaw += Math.abs(updateYaw) < .0003 ? updateYaw : updateYaw * .14;
+      tilt += Math.abs(updateTilt) < .0003 ? updateTilt : updateTilt * .14;
+
+      function project(x, y, z) {
+        const depth = .22 + z * cosPitch + y * sinPitch;
+        if (depth < .25) return null;
+        const up = y * cosPitch - z * sinPitch;
+        return {
+          x: width / 2 + (x * cosRoll - up * sinRoll) * focal / depth,
+          y: centerY - (up * cosRoll + x * sinRoll) * focal / depth,
+        };
+      }
+
+      face.resetTransform();
+      face.clearRect(0, 0, width, height);
       face.textAlign = "center";
-      for (let i = 0; i < stadiumWords.length; i++) {
-        const word = stadiumWords[i];
-        const edge = Math.abs(word.x / paintWidth * 2 - 1);
-        face.font = '800 ' + word.size + 'px "Ballers Display", "Arial Narrow", sans-serif';
+      face.textBaseline = "middle";
+      for (const word of dome) {
+        const angle = word.heading - yaw;
+        const east = Math.sin(angle);
+        const north = Math.cos(angle);
+        const x = word.cos * east;
+        const z = word.cos * north;
+        const center = project(x, word.sin, z);
+        if (!center || center.x < -width * .22 || center.x > width * 1.22 || center.y < -height * .12 || center.y > height * 1.12) continue;
+
+        // Map the text's baseline and vertical axis onto the same curved surface.
+        const right = project(x + north * word.cos * unitX, word.sin, z - east * word.cos * unitX);
+        const down = project(x + east * word.sin * unitY, word.sin - word.cos * unitY, z + north * word.sin * unitY);
+        if (!right || !down) continue;
+        const dx = right.x - center.x;
+        const dy = right.y - center.y;
+        const downX = down.x - center.x;
+        const downY = down.y - center.y;
+        if (dx * downY - dy * downX < .02) continue;
+
+        const distance = pointer ? Math.hypot((center.x - pointer.x) * .72, center.y - pointer.y) / (width * .052 + 22) : 1;
+        const push = (Math.sign(center.x - pointer?.x) || 1) * Math.max(0, 1 - distance) ** 2 * 20;
+        const floorFade = Math.min(1, Math.max(0, (word.y / domeTexture.height - .999) / -.08));
+        const roofFade = .62 + .38 * Math.min(1, word.y / 560);
+        face.globalAlpha = floorFade * roofFade * Math.min(1, .59 + .39 * north);
         face.fillStyle = palette[word.shade];
-        // Fade complete phrases toward the floor instead of cutting through their letterforms.
-        face.globalAlpha = Math.max(0, Math.min(1, (1 - word.y / paintHeight + edge ** 2 * .055) / .22));
-        face.setTransform(1 - edge ** 2 * .13, word.slope, 0, 1 + edge ** 2 * .15, word.x + shifts[i], word.y);
-        face.fillText(word.text, 0, word.size * .29, word.width);
+        face.font = '800 ' + word.size + 'px "Ballers Display", "Arial Narrow", sans-serif';
+        face.setTransform(dx, dy, downX, downY, center.x + push, center.y);
+        face.fillText(word.text, 0, 0, word.width);
       }
       face.resetTransform();
       face.globalAlpha = 1;
-      floor.clearRect(0, 0, paintWidth, floorHeight);
+
+      floor.clearRect(0, 0, mirror.width, glassHeight);
       floor.save();
-      floor.translate(0, floorHeight);
+      floor.translate(0, glassHeight);
       floor.scale(1, -1);
-      const bandHeight = 8;
-      for (let line = 0; line < floorHeight; line += bandHeight) {
-        const offset = Math.sin(line * .24) * (floorHeight - line) * .074;
-        const height = Math.min(bandHeight, floorHeight - line);
-        floor.drawImage(canvas, 0, line / floorHeight * paintHeight, paintWidth, height / floorHeight * paintHeight,
-          offset, line, paintWidth, height);
+      const horizon = mirror.parentElement.offsetTop * height / Math.max(1, space.clientHeight);
+      const start = Math.max(0, horizon - height * .42);
+      const sample = Math.max(1, horizon - start);
+      for (let row = 0; row < glassHeight; row += 3) {
+        const offset = Math.sin(row * .31 + yaw * 9) * (glassHeight - row) * .115;
+        const rows = Math.min(3, glassHeight - row);
+        floor.drawImage(canvas, 0, start + row / glassHeight * sample, width, rows / glassHeight * sample,
+          offset, row, mirror.width, rows);
       }
       floor.restore();
       floor.save();
       floor.globalCompositeOperation = "destination-in";
       floor.fillStyle = glassFade;
-      floor.fillRect(0, 0, paintWidth, floorHeight);
+      floor.fillRect(0, 0, mirror.width, glassHeight);
       floor.restore();
+      if (turning || yaw !== targetYaw || tilt !== targetTilt) schedule();
+    }
+
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(paint);
+    }
+
+    function resize() {
+      const { clientWidth, clientHeight } = space;
+      // Cap the canvas backing store on large screens without reducing the camera field of view.
+      const resolution = Math.min(1, 1680 / Math.max(1, clientWidth));
+      canvas.width = Math.max(1, Math.round(clientWidth * resolution));
+      canvas.height = Math.max(1, Math.round(clientHeight * resolution));
+      mirror.width = Math.max(1, Math.round(canvas.width * .72));
+      mirror.height = 128;
+      glassFade = floor.createLinearGradient(0, 0, 0, mirror.height);
+      glassFade.addColorStop(0, "#fffd");
+      glassFade.addColorStop(.54, "#fff5");
+      glassFade.addColorStop(1, "#fff0");
+      schedule();
     }
 
     function refresh() {
       palette = (ballersThemes[document.documentElement.dataset.ballersEntryTheme] || ballersThemes.dark).words;
-      paintVault(upper, palette);
-      paint();
-    }
-
-    function bend() {
-      if (pendingPoint) {
-        const { clientX, clientY } = pendingPoint;
-        pendingPoint = null;
-        const bounds = canvas.getBoundingClientRect();
-        const { left, top, width, height } = stage.getBoundingClientRect();
-        pointer = {
-          x: (clientX - bounds.left) / bounds.width * paintWidth,
-          y: (clientY - bounds.top) / bounds.height * paintHeight,
-        };
-        stage.style.setProperty("--bl-look-x", edgeOffset((clientX - left) / width * 2 - 1).toFixed(3));
-        stage.style.setProperty("--bl-look-y", edgeOffset((clientY - top) / height * 2 - 1).toFixed(3));
-      }
-      let moving = 0;
-      let unfinished = false;
-      stadiumWords.forEach((word, index) => {
-        const dx = pointer ? word.x - pointer.x : 1000;
-        const dy = pointer ? word.y - pointer.y : 1000;
-        const distance = Math.hypot(Math.max(0, Math.abs(dx) - word.width / 3), dy * 1.33);
-        const target = distance > 106 ? 0 : (Math.sign(dx) || 1) * Math.pow(1 - distance / 106, 2) * 31;
-        const difference = target - shifts[index];
-        if (Math.abs(difference) > .38) {
-          shifts[index] += difference * .22;
-          unfinished = true;
-        } else shifts[index] = target;
-        if (Math.abs(shifts[index]) > .5) moving++;
-      });
-      canvas.dataset.movingWords = moving;
-      if (moving || !faded) paint();
-      faded = !moving;
-      frame = unfinished ? requestAnimationFrame(bend) : 0;
+      schedule();
     }
 
     function reset() {
-      pendingPoint = null;
       pointer = null;
+      targetYaw = targetTilt = 0;
+      if (!motion.matches) yaw = tilt = 0;
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
-      if (!motion.matches) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-        shifts.fill(0);
-        canvas.dataset.movingWords = "0";
-        paint();
-      } else if (!frame) frame = requestAnimationFrame(bend);
+      schedule();
     }
 
     function look(event) {
       if (event.pointerType !== "mouse" || !motion.matches) return;
-      pendingPoint = event;
-      if (!frame) frame = requestAnimationFrame(bend);
+      const bounds = space.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      const lookX = edgeOffset(x * 2 - 1);
+      const lookY = edgeOffset(y * 2 - 1);
+      pointer = { x: x * canvas.width, y: y * canvas.height };
+      targetYaw = lookX * .29;
+      targetTilt = -lookY * .075;
+      stage.style.setProperty("--bl-look-x", lookX.toFixed(3));
+      stage.style.setProperty("--bl-look-y", lookY.toFixed(3));
+      schedule();
     }
 
     refresh();
+    resize();
     void document.fonts.load('800 24px "Ballers Display"').then(() => {
-      if (!disposed) refresh();
+      if (!disposed) schedule();
     }, () => {});
     const theme = new MutationObserver(refresh);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ballers-entry-theme"] });
+    const observer = new ResizeObserver(resize);
+    observer.observe(space);
+    camera.addEventListener("animationstart", schedule);
+    camera.addEventListener("animationend", schedule);
     if (interactive) {
       stage.addEventListener("pointermove", look, { passive: true });
       stage.addEventListener("pointerleave", reset);
@@ -174,7 +199,10 @@ export default function BallersArena({ interactive = false }) {
     return () => {
       disposed = true;
       theme.disconnect();
+      observer.disconnect();
       cancelAnimationFrame(frame);
+      camera.removeEventListener("animationstart", schedule);
+      camera.removeEventListener("animationend", schedule);
       stage.removeEventListener("pointermove", look);
       stage.removeEventListener("pointerleave", reset);
       motion.removeEventListener("change", reset);
@@ -184,11 +212,10 @@ export default function BallersArena({ interactive = false }) {
   }, [interactive]);
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
-    <div className="bl-arena-world">
-      <canvas ref={vault} className="bl-arena-vault" width={paintWidth} height={vaultHeight} />
-      <canvas ref={wall} className="bl-wall-type" width={paintWidth} height={paintHeight} />
+    <div ref={world} className="bl-arena-world">
+      <canvas ref={wall} className="bl-wall-type" />
       <div className="bl-arena-floor">
-        <canvas ref={glass} className="bl-glass-reflection" width={paintWidth} height={floorHeight} />
+        <canvas ref={glass} className="bl-glass-reflection" />
         <div className="bl-floor-lights">
           {beams.map(([x, delay]) => <span key={x} style={{ "--bl-beam-x": x + "%", "--bl-beam-delay": delay + "s" }} />)}
         </div>

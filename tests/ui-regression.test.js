@@ -9,7 +9,7 @@ const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 
 test('Player Comparisons keeps its player dependency stable and supports the comparison contract',()=>{
   const source=read('src/components/PlayerComparisons.jsx');
-  assert.match(source,/function PlayerComparisons\(\{ players, playersLoading, playersError \}\)/);
+  assert.match(source,/function PlayerComparisons\(\{ players, playersLoading, playersError, guided = false \}\)/);
   assert.match(source,/selectedIds\.length>=2&&selectedIds\.length<=3/);
   assert.match(source,/Promise\.all\(selectedIds\.map\(playerId=>api\(`\/stats\/player\/\$\{playerId\}\?historyLimit=all`\)\)\)/);
   assert.match(source,/Goals/);

@@ -31,7 +31,8 @@ export function readMatchdayRoute(input = window.location.href) {
     section: tab === "clubs" ? (legacyClubs ? requested : section) || "overview"
       : matchViews.has(section) ? section : legacyFixtureList || fixture ? "fixtures"
         : requested === "calendar" && !match ? "calendar" : "results",
-    action: tab === "matches" && params.get("action") === "record" ? "record" : null,
+    action: tab === "matches" && params.get("action") === "record" ? "record"
+      : tab === "players" && !player && params.get("action") === "compare" ? "compare" : null,
     panel: ["account", "settings"].includes(params.get("panel")) || (tab === "home" && /^(goals|seasons|season-\d{4})$/.test(params.get("panel") || ""))
       ? params.get("panel") : null,
   };

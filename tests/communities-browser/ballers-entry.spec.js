@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { stadiumWords, wallSize } from "../../src/features/ballers/stadiumWords.js";
+import { stadiumWords } from "../../src/features/ballers/stadiumWords.js";
 
 test("Ballers shows its saved theme and pixel cursor before the application script loads", async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem("gg-theme", "golden"));
@@ -142,7 +142,7 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
       lightPeak: frames(element.querySelector(".bl-launch-light")).find(frame => Number(frame.opacity) >= .9).offset,
       wallStarts: frames(element.querySelector(".bl-launch-blackout")).filter(frame => frame.opacity === "1").at(-1).offset,
       wordStarts: frames(element.querySelector(".bl-launch-word")).filter(frame => frame.transform.includes("scale(1)")).at(-1).offset,
-      cameraStarts: frames(document.querySelector(".bl-hero .bl-arena-world"))[1].offset,
+      cameraStarts: frames(document.querySelector(".bl-hero .bl-arena-world")).find(frame => frame.offset > 0).offset,
       floorStarts: frames(document.querySelector(".bl-hero .bl-arena-floor")).filter(frame => frame.opacity === "0").at(-1).offset,
       contentStarts: frames(document.querySelector(".bl-hero-inner")).filter(frame => frame.opacity === "0").at(-1).offset,
     };
@@ -162,7 +162,7 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
   await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the jumbled word wall reflects into the floor and parts around a desktop pointer", async ({ page }, info) => {
+test("one continuous word dome stays painted at both edges while panning and reflects into the floor", async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/?e2eRole=guest");
   await expect(page.locator(".bl-launch")).toHaveCount(0);
@@ -174,10 +174,9 @@ test("the jumbled word wall reflects into the floor and parts around a desktop p
   expect(spanish.length).toBeLessThan(stadiumWords.length / 12);
   expect(spanish.length).toBeGreaterThan(1);
   const wall = hero.locator("canvas.bl-wall-type");
-  const vault = hero.locator("canvas.bl-arena-vault");
+  await expect(hero.locator(".bl-arena-vault")).toHaveCount(0);
   const floor = hero.locator(".bl-arena-floor");
-  const [wallSpace, vaultSpace, floorSpace] = await Promise.all([wall.boundingBox(), vault.boundingBox(), floor.boundingBox()]);
-  expect(vaultSpace.y).toBeLessThan(wallSpace.y);
+  const [wallSpace, floorSpace] = await Promise.all([wall.boundingBox(), floor.boundingBox()]);
   expect(wallSpace.y + wallSpace.height).toBeGreaterThan(floorSpace.y);
   await expect(floor).toHaveCSS("border-top-width", "0px");
   const reflection = hero.locator("canvas.bl-glass-reflection");
@@ -185,14 +184,26 @@ test("the jumbled word wall reflects into the floor and parts around a desktop p
   await expect(hero.locator(".bl-floor-lights span")).toHaveCount(6);
   if (info.project.name === "chromium-mobile") return;
   const world = hero.locator(".bl-arena-world");
-  const before = await world.evaluate(element => getComputedStyle(element).transform);
+  const before = await wall.evaluate(canvas => canvas.toDataURL());
   const scene = await hero.boundingBox();
-  await page.mouse.move(scene.x + scene.width - 5, scene.y + scene.height / 2);
-  await expect.poll(() => world.evaluate(element => getComputedStyle(element).transform)).not.toBe(before);
-  const phrase = stadiumWords.find(word => word.text === "MATCHDAY");
-  const target = await wall.boundingBox();
-  await page.mouse.move(target.x + target.width * phrase.x / wallSize.width, target.y + target.height * phrase.y / wallSize.height);
-  await expect.poll(async () => Number(await wall.getAttribute("data-moving-words"))).toBeGreaterThan(0);
+  async function edgeInk() {
+    return wall.evaluate(canvas => {
+      const width = Math.ceil(canvas.width * .055);
+      const top = Math.floor(canvas.height * .1);
+      const height = Math.floor(canvas.height * .44);
+      return [0, canvas.width - width].map(left => {
+        const pixels = canvas.getContext("2d").getImageData(left, top, width, height).data;
+        let visible = 0;
+        for (let index = 3; index < pixels.length; index += 4) visible += Number(pixels[index] > 24);
+        return visible;
+      });
+    });
+  }
+  await page.mouse.move(scene.x + scene.width - 4, scene.y + scene.height / 2);
+  await expect.poll(() => wall.evaluate(canvas => canvas.toDataURL())).not.toBe(before);
+  await expect.poll(async () => Math.min(...await edgeInk())).toBeGreaterThan(25);
+  await page.mouse.move(scene.x + 4, scene.y + scene.height / 2);
+  await expect.poll(async () => Math.min(...await edgeInk())).toBeGreaterThan(25);
   await expect.poll(() => reflection.evaluate(canvas => canvas.toDataURL())).not.toBe(mirrorBefore);
   await expect(hero).toHaveCSS("cursor", /dark-pixel\.svg.*2 2/);
   const dark = page.getByRole("button", { name: "Dark", exact: true });

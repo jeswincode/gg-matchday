@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import localTestConfig from "../../playwright.config.js";
-import { isPhone, mainNavigation, openAccount, openCalendar } from "../e2e/entry-helpers.js";
+import { isPhone, mainNavigation } from "../e2e/entry-helpers.js";
 
 const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 
@@ -39,8 +39,9 @@ async function mobileHome(page) {
 }
 
 async function openAccountAction(page, action) {
-  if (isPhone(page)) await page.getByRole("button", { name: "Account menu", exact: true }).click();
-  await page.getByRole("button", { name: action, exact: true }).click();
+  const account = page.getByRole("dialog", { name: "Account", exact: true });
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await account.getByRole("button", { name: action, exact: true }).click();
 }
 
 async function switchCommunity(page) {
@@ -48,8 +49,10 @@ async function switchCommunity(page) {
 }
 
 function rivalsBrand(page) {
-  if (isPhone(page)) return page.getByRole("button", { name: "Rivals United Ballers", exact: true });
-  return page.locator(".topbar,.clubs-topbar").getByText("RIVALS UNITED", { exact: true });
+  const hero = page.locator("[data-ballers-matchday-hero]").getByRole("heading", { name: "Rivals United", exact: true });
+  const clubs = isPhone(page) ? page.getByRole("button", { name: "Rivals United Ballers", exact: true })
+    : page.locator(".clubs-topbar").getByText("RIVALS UNITED", { exact: true });
+  return hero.or(clubs).filter({ visible: true });
 }
 
 test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }, info) => {
@@ -198,6 +201,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await expect(page.locator("[data-lifted] .bl-card-face")).toHaveCSS("visibility", "hidden");
     await expect(page.locator("[data-lifted] .bl-card-reflection")).toHaveCSS("animation-name", "bl-reflection-depart");
     await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
+    await expect(entrance).toHaveAttribute("data-phase", "cover");
+    await expect(entrance.locator(".bl-arrival-mosaic")).toHaveCSS("filter", /^url/);
     await expect(entrance).toHaveAttribute("data-phase", "waiting");
     await expect(entrance.locator(".bl-arrival-hero .bl-matchday-title")).toHaveText("GG Matchday");
     await expect(page.locator(".community-app-brand")).toHaveAttribute("inert", "");
@@ -209,18 +214,15 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.goBack();
   await expect(founding).toBeVisible();
   await page.goForward();
-  await expect(dock).toBeVisible();
+  await expect(dock).toHaveCount(0);
   await expect(entrance).toHaveCount(0);
-  await dock.getByRole("button", { name: mobile ? "Rankings" : "Leaderboard", exact: true }).click();
-  await expect(page).toHaveTitle("GG Matchday · Rankings");
-  await openAccountAction(page, mobile ? "Messages" : "Chat");
+  await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toBeVisible();
+  await openAccountAction(page, "Messages");
   await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
   await expect(page).toHaveTitle("GG Matchday · Messages");
   await page.keyboard.press("Escape");
-  if (mobile) {
-    await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "My account", exact: true }).click();
-  } else await openAccount(page);
+  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "My account", exact: true }).click();
   const profile = page.getByRole("dialog", { name: "Account profile settings" });
   await expect(profile.getByText("@player_two").first()).toBeVisible();
   await profile.getByRole("button", { name: "Show email" }).click();
@@ -272,8 +274,7 @@ test("private communities use shared football workflows and isolate access and d
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   expect((await creation).status()).toBe(201);
   await expect(rivalsBrand(page)).toBeVisible();
-  const tabs = mainNavigation(page);
-  await expect(tabs).toBeVisible();
+  await expect(mainNavigation(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Companion", exact: true })).toBeVisible();
   await openAccountAction(page, "Community settings");
   await page.getByRole("button", { name: "Generate invitation code" }).click();
@@ -393,9 +394,9 @@ test("private communities use shared football workflows and isolate access and d
 
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await tabs.getByRole("button", { name: mobile ? "Matches" : "Record", exact: true }).click();
+  await page.getByRole("button", { name: "Open match archive", exact: true }).click();
   await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Recent Matches", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Clubs", exact: true }).click();
+  await openAccountAction(page, "Clubs");
   await expect(page.getByRole("heading", { name: mobile ? "Clubs" : /^Club (Hub|Admin)$/, exact: true, level: 1 })).toBeVisible();
   await expect(rivalsBrand(page)).toBeVisible();
   expect(await (await request.get(workspace + "/clubs", { headers: linked })).json()).toEqual([]);
@@ -432,9 +433,8 @@ test("community pages use desktop Companion rails and keep them hidden on phones
   expect(profile.ok()).toBeTruthy();
   const desktop = info.project.name === "chromium-desktop";
   const rails = page.locator(".gg-companion-rail");
-  const tabs = mainNavigation(page);
 
-  async function checkRails(companionName, gapSide) {
+  async function checkRails(companionName) {
     const companion = page.getByRole("button", { name: companionName, exact: true });
     await expect(companion).toBeVisible({ timeout: 25_000 });
     await expect(rails).toHaveCount(2);
@@ -443,92 +443,19 @@ test("community pages use desktop Companion rails and keep them hidden on phones
       else await expect(rail).toBeHidden();
     }
     if (!desktop) return;
-
-    await companion.click();
-    await openCalendar(page);
-    const calendar = tabs.getByRole("button", { name: "Calendar", exact: true });
-    const dockTab = await calendar.boundingBox();
-    await calendar.evaluate(element => window.dispatchEvent(new CustomEvent("gg:companion", {
-      detail: { type: "move", target: element, pose: "stand" },
-    })));
-    const dock = await tabs.boundingBox();
-    const footing = dock.y;
-    await expect.poll(async () => {
-      const box = await companion.boundingBox();
-      return Math.abs(box.x + box.width / 2 - dockTab.x - dockTab.width / 2) +
-        Math.abs(box.y + box.height - footing);
-    }).toBeLessThan(3);
-    const actor = await companion.boundingBox();
-    const wall = await rails.first().boundingBox();
-    const panel = await page.locator('[data-companion-surface="calendar-panel"]').boundingBox();
-    await companion.evaluate(token => {
-      const observer = new MutationObserver(records => {
-        if (token.dataset.pose !== "slide" && !records.some(record => record.oldValue === "slide")) return;
-        token.dataset.sawRailSlide = "true";
-        observer.disconnect();
-      });
-      observer.observe(token, { attributes: true, attributeFilter: ["data-pose"], attributeOldValue: true });
-    });
-    await page.mouse.move(actor.x + actor.width / 2, actor.y + actor.height / 2);
-    await page.mouse.down();
-    await expect(companion).toHaveAttribute("data-pose", "held");
-    await page.mouse.move(dock.x / 2, panel.y - 30, { steps: 12 });
-    await page.mouse.move(wall.x + wall.width + 5, panel.y - 30, { steps: 8 });
-    await page.mouse.up();
-    await expect(companion).toHaveAttribute("data-saw-rail-slide", "true");
-    await expect(companion).toHaveAttribute("data-skill", "volley");
-    await expect(page.locator(".gg-companion-ball")).toBeVisible();
-    await expect(companion).toHaveAttribute("data-pose", "stand");
-    await expect.poll(async () => {
-      const landed = await companion.boundingBox();
-      return landed.x > dock.x && Math.abs(landed.y + landed.height - footing) < 3;
-    }).toBe(true);
-
-    const afterRail = await companion.boundingBox();
-    const middle = await tabs.getByRole("button", { name: "Leaderboard", exact: true }).boundingBox();
-    const viewport = page.viewportSize();
-    await page.mouse.move(afterRail.x + afterRail.width / 2, afterRail.y + afterRail.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(middle.x + middle.width / 2, Math.min(viewport.height - 3, dock.y + dock.height + 4), { steps: 12 });
-    await page.waitForTimeout(125);
-    await page.mouse.up();
-    await expect(companion).toHaveAttribute("data-skill", "volley");
-    await expect(page.locator(".gg-companion-ball")).toBeVisible();
-    await expect(companion).toHaveAttribute("data-pose", "stand");
-    await expect.poll(async () => {
-      const landed = await companion.boundingBox();
-      const center = landed.x + landed.width / 2;
-      return center >= middle.x && center <= middle.x + middle.width && Math.abs(landed.y + landed.height - footing) < 3;
-    }).toBe(true);
-
-    const rail = await page.locator(".gg-companion-rail--" + gapSide).boundingBox();
-    const dockEdge = gapSide === "left" ? dock.x : dock.x + dock.width;
-    const gapX = (rail.x + dockEdge) / 2;
-    const settled = await companion.boundingBox();
-    await page.mouse.move(settled.x + settled.width / 2, settled.y + settled.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(gapX, footing - 92, { steps: 12 });
-    // Hold the final point long enough that this gesture is a drop rather than a throw.
-    await page.waitForTimeout(125);
-    await page.mouse.up();
-    await expect(companion).toHaveAttribute("data-skill", "volley");
-    await expect(page.locator(".gg-companion-ball")).toBeVisible();
-    await expect(companion).toHaveAttribute("data-pose", "stand");
-    await expect.poll(async () => {
-      const landed = await companion.boundingBox();
-      const center = landed.x + landed.width / 2;
-      const distance = Math.abs(center - dockEdge);
-      return distance < dock.width / 4 && Math.abs(landed.y + landed.height - footing) < 3;
-    }).toBe(true);
+    await expect(page.locator(".bl-launch, .bl-arrival")).toHaveCount(0);
+    await companion.press("ArrowDown");
+    await expect(page.getByRole("group", { name: "Companion actions" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(companion).toBeVisible();
   }
-
   await signIn(page, editor, { tab: "home" });
   await mobileHome(page);
-  await checkRails("GG Companion", "left");
+  await checkRails("GG Companion");
   await switchCommunity(page);
   await page.getByRole("button", { name: "Create or join a community", exact: true }).click();
   await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   if (!desktop) await mobileHome(page);
-  await checkRails("Companion", "right");
+  await checkRails("Companion");
 });

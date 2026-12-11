@@ -129,11 +129,11 @@ export default function HomePage({
       {analytics}
       {newsFeed}
 
-      <PlayerComparisons
+      {!embedded && <PlayerComparisons
         players={players}
         playersLoading={loadingPlayers}
         playersError={playersError}
-      />
+      />}
 
       {leader && (
         <section className="home-section">
