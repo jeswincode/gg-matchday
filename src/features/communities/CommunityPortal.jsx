@@ -20,6 +20,7 @@ import BallersLaunch from "../ballers/BallersLaunch";
 import BallersLanding from "../ballers/BallersLanding";
 import BallersArena from "../ballers/BallersArena";
 import BallersEntryTheme from "../ballers/BallersEntryTheme";
+import BallersIcon from "../ballers/BallersIcon";
 import CommunityPicker from "../ballers/CommunityPicker";
 import { readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
 import { useBallersBoot, useBallersPreview } from "../ballers/useBallersBoot";
@@ -77,12 +78,11 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
   const [selected, setSelected] = useState(null);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
-  const [panel, setPanel] = useState(null);
+  const [panel, setPanel] = useState(() => visibleRequest() || visibleInvite() ? "access" : null);
   const [requestId] = useState(visibleRequest);
   const [invitation] = useState(visibleInvite);
   const [initialId, setInitialId] = useState(requestedWorkspace);
   const selectionVersion = useRef(0);
-  const access = useRef(null);
   const refresh = () => setRevision(value => value + 1);
 
   useEffect(() => {
@@ -194,25 +194,26 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
       <div className="bl-header-inner">
         <span className="bl-wordmark">BALLERS<span>.</span></span>
         <BallersEntryTheme theme={theme} onTheme={onTheme} />
-        {identity && <button className="bl-header-action" type="button" onClick={() => setPanel("profile")}>Account profile settings</button>}
-        <button className="bl-header-action" type="button" onClick={logout}>Sign out</button>
+        {identity && <>
+          <button className="bl-round-action" type="button" aria-label="Create or join a community"
+            title="Create or join a community" aria-haspopup="dialog" onClick={() => setPanel("access")}><BallersIcon name="record" /></button>
+          <button className="bl-round-action" type="button" aria-label="Account profile settings"
+            title="Account profile settings" aria-haspopup="dialog" onClick={() => setPanel("profile")}><BallersIcon name="profile" /></button>
+        </>}
+        <button className="bl-round-action" type="button" aria-label="Sign out" title="Sign out" onClick={logout}><BallersIcon name="signOut" /></button>
       </div>
     </header>
     <div className="bl-picker-scene">
-      <BallersArena />
+      <BallersArena interactive />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
-      {identity && <>
-        <CommunityPicker communities={communities} active={active && !panel} onEnter={select} />
-        <button type="button" className="bl-header-action bl-membership-link" onClick={() => {
-          access.current?.focus({ preventScroll: true });
-          access.current?.scrollIntoView({ block: "start" });
-        }}>{requestId || invitation ? "View invitation" : "Create or join a community"} <span aria-hidden="true">↓</span></button>
-      </>}
+      {identity && <CommunityPicker communities={communities} active={active && !panel} onEnter={select}
+        onAdd={() => setPanel("access")} />}
     </div>
     {identity && <>
-      <div className="bl-membership-area" ref={access} tabIndex={-1}>
+      {active && panel === "access" && <Modal title="Create or join a community" showBrand={false}
+        className="bl-access-dialog" onClose={() => setPanel(null)}>
         <CommunityMembership identity={identity} requestId={requestId} invitation={invitation} refresh={refresh} enter={select} />
-      </div>
+      </Modal>}
       {panel === "profile" && <CommunityAccountSettings account={account} identity={identity} onProfileSaved={saveProfile}
         onClose={() => { syncTheme(); setPanel(null); }} />}
     </>}

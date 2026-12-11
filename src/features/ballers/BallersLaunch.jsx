@@ -20,7 +20,7 @@ const wordMask = `url("data:image/svg+xml,${encodeURIComponent(
 export default function BallersLaunch({ ready, warm, status, progress, error, onRetry, onComplete }) {
   const [minimumElapsed, setMinimumElapsed] = useState(false);
   const revealed = Boolean(ready && minimumElapsed && !error);
-  const transitionTime = warm ? 2350 : 3220;
+  const transitionTime = warm ? 2450 : 3560;
 
   useLayoutEffect(() => {
     const overflow = document.body.style.overflow;
@@ -29,7 +29,7 @@ export default function BallersLaunch({ ready, warm, status, progress, error, on
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setMinimumElapsed(true), matchMedia(reduceMotion).matches ? 0 : warm ? 440 : 1480);
+    const timer = window.setTimeout(() => setMinimumElapsed(true), matchMedia(reduceMotion).matches ? 0 : warm ? 520 : 1480);
     return () => window.clearTimeout(timer);
   }, [warm]);
 

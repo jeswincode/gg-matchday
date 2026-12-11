@@ -143,14 +143,15 @@ export default function BallersLanding({ preview, onOpen, openButtonRef, theme, 
     <header className="bl-header">
       <div className="bl-header-inner">
         <a className="bl-wordmark" href="#ballers-top" onClick={scrollToSection} aria-label="Ballers landing page">BALLERS<span>.</span></a>
-        <a className="bl-header-link" href="#ballers-features" onClick={scrollToSection}>Inside Ballers</a>
+        <a className="bl-header-link bl-round-action" href="#ballers-features" onClick={scrollToSection}
+          aria-label="Inside Ballers" title="Inside Ballers"><BallersIcon name="recap" /></a>
         <BallersEntryTheme theme={theme} onTheme={onTheme} />
         <button type="button" className="bl-button bl-open" ref={openButtonRef} onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
       </div>
     </header>
     <main id="ballers-top" tabIndex={-1}>
       <section className="bl-hero" aria-labelledby="ballers-title">
-        <BallersArena />
+        <BallersArena interactive />
         <div className="bl-hero-inner">
           <div className="bl-hero-copy">
             <h1 id="ballers-title">YOUR FOOTBALL.<br /><em>ON THE RECORD.</em></h1>

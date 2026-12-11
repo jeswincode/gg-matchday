@@ -18,8 +18,7 @@ export default function CommunityMembership({ identity, requestId, invitation, r
     }[result.status];
   }
 
-  return <section className="card community-panel ballers-membership" aria-labelledby="ballers-membership-heading">
-    <h2 id="ballers-membership-heading">Create or join</h2>
+  return <div className="ballers-membership">
     <section className="ballers-membership-section">
       <h3>Create a community</h3>
       <CommunityForm label="Create community" save={async (data, key) => {
@@ -51,5 +50,5 @@ export default function CommunityMembership({ identity, requestId, invitation, r
       </CommunityForm>
       {!identity.foundingAccess && <CommunityForm label="Request to join GG Matchday" save={() => requestAccess(identity.foundingCommunityId)} />}
     </section>
-  </section>;
+  </div>;
 }

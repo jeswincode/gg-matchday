@@ -9,6 +9,12 @@ const paths = {
   clubs: "M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM8.5 12l2.4 2.4 4.6-4.6",
   trophy: "M7 3h10v7a5 5 0 0 1-10 0zM7 6H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-4 1h8",
   recap: "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5",
+  left: "m14 5-7 7 7 7",
+  right: "m10 5 7 7-7 7",
+  moon: "M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11z",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19",
+  profile: "M15.5 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2",
+  signOut: "M11 4H5v16h6m-1-8h11m-4-4 4 4-4 4",
 };
 
 export default function BallersIcon({ name }) {

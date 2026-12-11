@@ -19,7 +19,7 @@
   font-display: swap;
 }
 
-:is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog) {
+:is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog, .bl-access-dialog) {
   --bl-bg: #060409;
   --bl-ink: #f5eeff;
   --bl-muted: #d0c2dd;
@@ -39,12 +39,12 @@
   color-scheme: dark;
 }
 
-:is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog) :focus-visible {
+:is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog, .bl-access-dialog) :focus-visible {
   outline: 2px solid var(--bl-accent);
   outline-offset: 4px;
 }
 
-html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog) {
+html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog, .bl-access-dialog) {
   --bl-bg: #100905;
   --bl-ink: #fff2da;
   --bl-muted: #dbc7a7;
