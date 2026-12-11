@@ -2,14 +2,17 @@ import { expect } from "@playwright/test";
 
 export async function openFeature(page, category, label) {
   const nav = page.getByRole("navigation", { name: "Matchday features" });
+  await nav.evaluate(element => {
+    element.scrollIntoView({ block: "nearest", behavior: "instant" });
+  });
   const trigger = nav.getByRole("button", { name: category, exact: true });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     if (isPhone(page)) await trigger.tap();
     else await trigger.click();
   }
   const link = nav.getByRole("link", { name: label, exact: true });
-  if (isPhone(page)) await link.tap();
-  else await link.click();
+  if (isPhone(page)) await link.tap({ timeout: 8000 });
+  else await link.click({ timeout: 8000 });
 }
 
 export const isPhone = page => page.viewportSize().width < 768;

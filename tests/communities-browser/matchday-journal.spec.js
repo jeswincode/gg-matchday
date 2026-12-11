@@ -44,11 +44,14 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   }
   await openFeature(page, "Matchday", "Recent matches");
   await expect(page.getByRole("heading", { name: "Recent results" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Recent results" })).toBeInViewport();
   await expect(features).not.toBeInViewport();
   await openFeature(page, "Matchday", "Matchday moment");
   await expect(page.locator("#journal-matchday-moment")).toBeFocused();
+  await expect(page.locator("#journal-matchday-moment")).toBeInViewport();
   await openFeature(page, "Matchday", "Matchday news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
+  await expect(page.locator("#journal-matchday-news")).toBeInViewport();
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
   await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);
