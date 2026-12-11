@@ -259,8 +259,17 @@ async function openActions(character, project, gesture) {
   }
 }
 
-test("signed-in Companion perches, guides, saves a kit and performs the chosen celebration", async ({ page }, info) => {
+test("signed-in Companion perches, guides, saves a kit and performs the chosen celebration", async ({ page, request }, info) => {
   test.slow();
+  const look = await request.put("http://127.0.0.1:5000/api/world/appearance", {
+    headers: {
+      "X-E2E-Test-Token": "gg-matchday-e2e-only-secret",
+      "X-E2E-Test-Role": "editor",
+      "X-E2E-Test-Player-Id": "65a000000000000000000001",
+    },
+    data: { kit: "signature", character: "original", style: "striker", complexion: "sand" },
+  });
+  expect(look.ok(), await look.text()).toBe(true);
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const character = page.getByRole("button", { name: "GG Companion", exact: true });
@@ -353,6 +362,11 @@ test("signed-in Companion perches, guides, saves a kit and performs the chosen c
   await closeAccountSettings(page);
   await expect(footballer).toHaveAttribute("data-kit", "away");
   await expect(footballer).toHaveAttribute("data-character", "captain");
+  if (isPhone(page)) {
+    const home = tabs.getByRole("button", { name: "Home", exact: true });
+    await home.click();
+    await standAt(character, home);
+  }
   await footballer.evaluate(node => {
     const watch = new MutationObserver(() => {
       if (node.dataset.action === "kiss" &&
