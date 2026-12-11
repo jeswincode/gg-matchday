@@ -112,8 +112,7 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   min-height: min(760px, 88svh);
   display: grid;
   align-items: center;
-  background:
-    radial-gradient(ellipse at 49% 37%, var(--bl-soft), transparent 65%), var(--bl-bg);
+  background: var(--bl-bg);
 }
 
 .bl-hero-inner {

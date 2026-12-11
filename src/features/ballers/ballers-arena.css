@@ -80,6 +80,7 @@
 .bl-presence-details strong { color: var(--bl-signal); font: 800 3.2rem/1 var(--bl-display); }
 
 .bl-arena {
+  --bl-horizon: 55%;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -87,14 +88,20 @@
   overflow: hidden;
   pointer-events: none;
 }
+.bl-hero > .bl-arena, .bl-picker-scene > .bl-arena {
+  --bl-arena-headroom: var(--bl-picker-header-height, 73px);
+  --bl-horizon: calc(55% + var(--bl-arena-headroom) * .45);
+  top: calc(0px - var(--bl-arena-headroom));
+  background: radial-gradient(ellipse at 50% 48%, var(--bl-soft), transparent 70%), var(--bl-bg);
+}
 .bl-arena::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
     linear-gradient(90deg, var(--bl-bg) 0, transparent 7% 93%, var(--bl-bg) 100%),
-    radial-gradient(ellipse at 50% 47%, transparent 40%, color-mix(in srgb, var(--bl-bg) 86%, transparent) 99%),
-    linear-gradient(0deg, var(--bl-bg) 0, transparent 15% 86%, var(--bl-bg) 100%);
+    radial-gradient(ellipse at 50% 49%, transparent 54%, color-mix(in srgb, var(--bl-bg) 77%, transparent) 100%),
+    linear-gradient(0deg, var(--bl-bg) 0, transparent 16% 96%, color-mix(in srgb, var(--bl-bg) 42%, transparent) 100%);
 }
 .bl-arena-world {
   position: absolute;
@@ -111,42 +118,55 @@
   translate: calc(var(--bl-look-x, 0) * -7px) calc(var(--bl-look-y, 0) * -4px);
   transition: translate 650ms cubic-bezier(.19,.65,.23,1);
 }
-.bl-wall-type, .bl-glass-reflection {
+.bl-arena-vault, .bl-wall-type, .bl-glass-reflection {
   position: absolute;
   left: 50%;
   width: max(104%, 695px);
   translate: -50% 0;
 }
-.bl-wall-type { top: 1%; height: 59%; }
+.bl-arena-vault {
+  top: -128%;
+  width: max(158%, 920px);
+  height: 151%;
+  mask-image: radial-gradient(ellipse 52% 53% at 50% 38%, #000 51%, #0007 75%, transparent 100%);
+}
+.bl-wall-type {
+  top: -8%;
+  height: calc(var(--bl-horizon) + 19%);
+  mask-image: linear-gradient(transparent, #000a 9%, #000 20% 77%, #000c 86%, transparent);
+}
 
 .bl-arena-floor {
   position: absolute;
-  inset: 55% -2% -2%;
-  background:
-    linear-gradient(0deg, var(--bl-bg), transparent 48%),
-    radial-gradient(ellipse 64% 66% at 50% 0, color-mix(in srgb, var(--bl-glow) 34%, transparent), transparent 96%),
-    linear-gradient(160deg, var(--bl-surface), color-mix(in srgb, var(--bl-soft) 38%, var(--bl-bg)) 47%, var(--bl-bg));
-  border-top: 1px solid color-mix(in srgb, var(--bl-accent) 36%, transparent);
-  border-radius: 42% 42% 0 0 / 6% 6% 0 0;
+  inset: var(--bl-horizon) -2% -7%;
+  isolation: isolate;
 }
-.bl-arena-floor::before {
+.bl-arena-floor::before, .bl-arena-floor::after {
   content: "";
   position: absolute;
-  inset: 0 -5% -9%;
+  z-index: -1;
+  inset: 0;
+}
+.bl-arena-floor::before {
   background:
-    radial-gradient(ellipse 43% 36% at 50% 46%, transparent 95%, color-mix(in srgb, var(--bl-signal) 18%, transparent) 98%, transparent 100%),
-    repeating-radial-gradient(ellipse 92% 114% at 50% -30%, transparent 0 12%,
-      color-mix(in srgb, var(--bl-accent) 15%, transparent) 12.5%, transparent 13.15% 16%),
-    repeating-linear-gradient(5deg, transparent 0 8px, color-mix(in srgb, var(--bl-muted) 8%, transparent) 9px, transparent 10px 17px);
-  mask-image: linear-gradient(#000 0 57%, transparent 93%);
+    radial-gradient(ellipse 65% 42% at 50% 22%, color-mix(in srgb, var(--bl-glow) 27%, transparent), transparent 100%),
+    linear-gradient(180deg, transparent, color-mix(in srgb, var(--bl-soft) 62%, var(--bl-bg)) 49%, var(--bl-bg) 98%);
+  mask-image: radial-gradient(ellipse 117% 108% at 50% 105%, #000 78%, #0007 92%, transparent 100%);
+}
+.bl-arena-floor::after {
+  background:
+    radial-gradient(ellipse 38% 28% at 50% 53%, transparent 96%, color-mix(in srgb, var(--bl-signal) 18%, transparent) 98%, transparent 100%),
+    radial-gradient(ellipse 12% 9% at 50% 53%, transparent 93%, color-mix(in srgb, var(--bl-accent) 19%, transparent) 97%, transparent 100%),
+    repeating-radial-gradient(ellipse 89% 64% at 50% 57%, transparent 0 14%,
+      color-mix(in srgb, var(--bl-accent) 10%, transparent) 14.4%, transparent 15% 19%);
+  mask-image: radial-gradient(ellipse 78% 47% at 50% 51%, #000 29%, transparent 100%);
 }
 .bl-glass-reflection {
-  top: 2%;
-  height: 93%;
-  opacity: .6;
-  transform: skewX(calc(var(--bl-look-x, 0) * 5deg));
-  transform-origin: center top;
-  transition: transform 650ms cubic-bezier(.19,.65,.23,1);
+  top: 7%;
+  width: max(100%, 695px);
+  height: 86%;
+  opacity: .47;
+  mask-image: radial-gradient(ellipse 115% 96% at 50% 99%, #000 85%, transparent 100%);
 }
 .bl-floor-lights { position: absolute; inset: 0; }
 .bl-floor-lights span {
@@ -154,6 +174,7 @@
   top: 14%;
   left: var(--bl-beam-x);
   width: 1px;
+  opacity: 0;
   height: clamp(35px, 10vh, 84px);
   transform-origin: bottom;
   background: linear-gradient(0deg, var(--bl-signal), color-mix(in srgb, var(--bl-glow) 60%, transparent) 62%, transparent);
@@ -171,8 +192,8 @@
 .bl-auth-visual { position: relative; isolation: isolate; overflow: hidden; }
 .bl-auth-visual .bl-arena { opacity: .72; }
 
-#root { --bl-transition: 3100ms; }
-#root:has(> .bl-launch[data-warm]) { --bl-transition: 2250ms; }
+#root { --bl-transition: 4650ms; }
+#root:has(> .bl-launch[data-warm]) { --bl-transition: 3200ms; }
 .bl-launch {
   position: fixed;
   z-index: 1100;
@@ -248,6 +269,12 @@
   animation: bl-camera-land var(--bl-transition) both;
   will-change: transform;
 }
+:is(.bl-launch[data-reveal], #root:has(> .bl-launch[data-reveal]) :is(.bl-hero, .bl-picker-scene)) .bl-arena-floor {
+  animation: bl-floor-arrive var(--bl-transition) both;
+}
+:is(.bl-launch[data-reveal], #root:has(> .bl-launch[data-reveal]) :is(.bl-hero, .bl-picker-scene)) .bl-arena-vault {
+  animation: bl-vault-emerge var(--bl-transition) both;
+}
 #root:has(> .bl-launch[data-reveal]) :is(.bl-page, .bl-community-page) > .bl-header,
 #root:has(> .bl-launch[data-reveal]) :is(.bl-hero-inner, .bl-community-picker) {
   animation: bl-ground-reveal var(--bl-transition) both;
@@ -255,27 +282,29 @@
 #root:has(> .bl-launch) .bl-floor-lights span { animation-play-state: paused; }
 
 @keyframes bl-floodlight {
-  0% { opacity: 0; transform: scale(.46); }
-  20% { opacity: .95; transform: scale(1.24); }
-  42% { opacity: .6; transform: translate3d(0,-8vh,0) scale(1.8); }
-  68% { opacity: .16; transform: translate3d(-7vw,-27vh,0) scale(1.52); }
-  96%, 100% { opacity: 0; transform: translate3d(-13vw,-42vh,0) scale(1.12); }
+  0%, 5% { opacity: 0; transform: scale(.46); }
+  18% { opacity: .96; transform: scale(1.14); }
+  41% { opacity: .62; transform: translate3d(0,-2vh,0) scale(1.54); }
+  61% { opacity: .32; transform: translate3d(-3vw,-9vh,0) scale(1.44); }
+  93%, 100% { opacity: 0; transform: translate3d(-10vw,-54vh,0) scale(1.08); }
 }
-@keyframes bl-uncover { 0%, 21% { opacity: 1; } 55%, 100% { opacity: 0; } }
+@keyframes bl-uncover { 0%, 22% { opacity: 1; } 40%, 100% { opacity: 0; } }
 @keyframes bl-word-out {
-  0%, 26% { transform: translate3d(0,0,0) scale(1); animation-timing-function: cubic-bezier(.48,.03,.48,1); }
-  46% { transform: translate3d(-23vw,-5vh,0) scale(4.8); animation-timing-function: cubic-bezier(.32,.19,.56,1); }
-  70%, 100% { transform: translate3d(-248vw,-28vh,0) scale(5.6); }
+  0%, 43% { transform: translate3d(0,0,0) scale(1); animation-timing-function: cubic-bezier(.45,.03,.52,1); }
+  53% { transform: translate3d(-28vw,-3vh,0) scale(4.5); animation-timing-function: cubic-bezier(.24,.20,.56,1); }
+  62%, 100% { transform: translate3d(-248vw,-28vh,0) scale(5.6); }
 }
 @keyframes bl-camera-land {
-  0%, 35% { transform: translate3d(0,-27%,112px) rotateX(-43deg) rotateZ(-6deg) scale(1.25); animation-timing-function: cubic-bezier(.23,.36,.34,1); }
-  66% { transform: translate3d(0,-12%,40px) rotateX(-20deg) rotateZ(-2deg) scale(1.08); animation-timing-function: cubic-bezier(.20,.68,.25,1); }
-  97%, 100% { transform: translate3d(0,0,0) rotateX(0deg) rotateZ(0deg) scale(1); }
+  0%, 62% { transform: translate3d(2%,88%,-158px) rotateX(27deg) rotateZ(-10deg) scale(1.12); animation-timing-function: cubic-bezier(.36,.04,.30,1); }
+  81% { transform: translate3d(-2%,29%,32px) rotateX(18deg) rotateZ(-6deg) scale(1.07); animation-timing-function: cubic-bezier(.14,.57,.27,1); }
+  100% { transform: translate3d(0,0,0) rotateX(0deg) rotateZ(0deg) scale(1); }
 }
-@keyframes bl-hand-off { 0%, 79% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bl-floor-arrive { 0%, 68% { opacity: 0; } 92%, 100% { opacity: 1; } }
+@keyframes bl-vault-emerge { 0%, 21% { scale: .88; } 48%, 100% { scale: 1; } }
+@keyframes bl-hand-off { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bl-ground-reveal {
-  0%, 56% { opacity: 0; translate: 0 12px; }
-  97%, 100% { opacity: 1; translate: 0 0; }
+  0%, 82% { opacity: 0; translate: 0 16px; }
+  100% { opacity: 1; translate: 0 0; }
 }
 
 html:has(.bl-community-page #ballers-credits) {
@@ -292,8 +321,8 @@ html:has(.bl-community-page #ballers-credits) {
   isolation: isolate;
   display: grid;
   grid-template-rows: 1fr;
-  padding: clamp(16px, 3vh, 42px) 0 max(16px, env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse at 50% 49%, var(--bl-surface), transparent 72%), var(--bl-bg);
+  padding: clamp(18px, 7svh, 88px) 0 max(16px, env(safe-area-inset-bottom));
+  background: var(--bl-bg);
 }
 .bl-picker-scene .bl-arena { opacity: .96; }
 .bl-picker-scene:has(> .bl-picker-error) { grid-template-rows: auto 1fr; }
@@ -309,10 +338,11 @@ html:has(.bl-community-page #ballers-credits) {
   font: 800 clamp(1.22rem, 2.05vw, 1.8rem)/1.13 var(--bl-display);
   letter-spacing: .11em;
   text-transform: uppercase;
+  text-shadow: 0 1px 5px var(--bl-bg), 0 0 15px var(--bl-bg);
 }
 .bl-picker-highlight {
   position: relative;
-  width: min(57%, 820px);
+  width: min(49%, 710px);
   margin: 0 auto;
   transform: perspective(1050px)
     translate3d(calc(var(--bl-look-x, 0) * -13px + var(--bl-card-x, 0) * 6px),
@@ -334,8 +364,8 @@ html:has(.bl-community-page #ballers-credits) {
   display: grid;
   place-items: center;
   overflow: hidden;
-  min-height: clamp(187px, 28svh, 286px);
-  padding: clamp(17px, 3svh, 32px) clamp(13px, 3vw, 48px);
+  min-height: clamp(173px, 25svh, 245px);
+  padding: clamp(15px, 2.6svh, 27px) clamp(13px, 3vw, 40px);
   border: 1px solid var(--bl-line);
   border-radius: 17px;
   background:
@@ -373,7 +403,7 @@ html:has(.bl-community-page #ballers-credits) {
 .bl-picker-highlight h2 {
   max-width: min(100%, 23ch);
   margin: 0;
-  font: 800 clamp(1.75rem, 4.3vw, 4.8rem)/1 var(--bl-display);
+  font: 800 clamp(1.75rem, 3.85vw, 4.3rem)/1 var(--bl-display);
   text-wrap: balance;
   text-transform: uppercase;
   overflow-wrap: anywhere;
@@ -408,14 +438,14 @@ html:has(.bl-community-page #ballers-credits) {
 .bl-picker-totals > div:last-child dt { grid-area: 1 / 2; }
 .bl-picker-totals > div:last-child dd { grid-area: 1 / 1; font-size: clamp(1.04rem, 1.8vw, 1.5rem); }
 .bl-picker-track {
-  --bl-plate-height: clamp(188px, 34svh, 350px);
+  --bl-plate-height: clamp(175px, 31svh, 296px);
   --bl-plate-width: 17.8%;
   --bl-plate-step: 19.9%;
   --bl-window-focus: var(--bl-wide-active);
   position: relative;
-  width: min(95%, 1510px);
+  width: min(84%, 1320px);
   height: calc(var(--bl-plate-height) + 50px);
-  margin: clamp(14px, 2.4svh, 25px) auto 0;
+  margin: clamp(15px, 3svh, 31px) auto 0;
   pointer-events: none;
 }
 .bl-community-plate {
@@ -428,6 +458,7 @@ html:has(.bl-community-page #ballers-credits) {
   width: var(--bl-plate-width);
   height: var(--bl-plate-height);
   padding: 0;
+  appearance: none;
   border: 0;
   border-radius: 0;
   color: var(--bl-ink);
@@ -447,12 +478,13 @@ html:has(.bl-community-page #ballers-credits) {
     rotateY(calc(var(--bl-plate-slot) * -19deg + var(--bl-local-x, 0) * 8deg))
     rotateX(calc(var(--bl-local-y, 0) * -8deg)) rotateZ(calc(var(--bl-plate-slot) * 2.2deg))
     scale(var(--bl-plate-scale, .98));
-  transition: transform 620ms cubic-bezier(.19,.90,.28,1.075), filter 240ms;
+  transition: transform 620ms cubic-bezier(.19,.90,.28,1.075);
 }
 .bl-card-surface {
   position: absolute;
   inset: 0;
   isolation: isolate;
+  clip-path: var(--bl-card-shape);
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   place-items: center;
@@ -481,7 +513,6 @@ html:has(.bl-community-page #ballers-credits) {
   position: absolute;
   z-index: -1;
   inset: 0;
-  clip-path: var(--bl-card-shape);
 }
 .bl-card-surface::before {
   background: linear-gradient(146deg, var(--bl-edge, var(--bl-line)), var(--bl-signal) 44%,
@@ -489,6 +520,7 @@ html:has(.bl-community-page #ballers-credits) {
 }
 .bl-card-surface::after {
   inset: 2px 3px 3px;
+  clip-path: var(--bl-card-shape);
   background:
     radial-gradient(ellipse at 50% 28%, transparent 31%, color-mix(in srgb, var(--bl-signal) 19%, transparent) 31.5% 32%, transparent 32.5%),
     linear-gradient(154deg, transparent 30%, color-mix(in srgb, var(--bl-accent) 23%, transparent) 31% 35%, transparent 36% 55%, color-mix(in srgb, var(--bl-signal) 12%, transparent) 56% 61%, transparent 62%),
@@ -502,7 +534,6 @@ html:has(.bl-community-page #ballers-credits) {
   opacity: 0;
   transition: opacity 220ms;
 }
-.bl-card-sweep { clip-path: var(--bl-card-shape); }
 .bl-card-sweep::after, .bl-feature-sweep::after {
   content: "";
   position: absolute;
@@ -522,7 +553,8 @@ html:has(.bl-community-page #ballers-credits) {
 .bl-community-plate:is(:focus-visible, [aria-current="true"]) .bl-card-sweep::after,
 .bl-picker-highlight:not([data-empty]) .bl-feature-sweep::after { animation-play-state: running; }
 .bl-community-plate:not([data-wide]) { visibility: hidden; }
-.bl-community-plate:focus-visible { outline: none; }
+.bl-community-page .bl-community-plate:focus-visible { outline: none; }
+.bl-community-page button.bl-community-plate:hover:not(:disabled) { filter: none; }
 .bl-community-plate[aria-current="true"], .bl-community-plate:focus-visible {
   --bl-edge: var(--bl-accent);
   --bl-plate-lift: -6px;
@@ -535,9 +567,7 @@ html:has(.bl-community-page #ballers-credits) {
   --bl-local-y: var(--bl-card-y, 0);
   z-index: 2;
 }
-.bl-community-plate:is([aria-current="true"], :focus-visible) .bl-card-face {
-  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--bl-glow) 65%, transparent));
-}
+.bl-community-plate:focus-visible { --bl-edge: var(--bl-ink); }
 .bl-community-plate[data-lifted] .bl-card-face { visibility: hidden; }
 .bl-community-plate[data-lifted] .bl-card-reflection {
   visibility: visible;
@@ -764,13 +794,18 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
     pointer-events: none;
   }
   .bl-picker-highlight { width: min(84%, 520px); }
-  .bl-picker-track { --bl-plate-width: 27.5%; --bl-plate-step: 31.1%; --bl-window-focus: var(--bl-compact-active); }
+  .bl-picker-track {
+    --bl-plate-width: 27.5%;
+    --bl-plate-step: 31.1%;
+    --bl-window-focus: var(--bl-compact-active);
+    width: 95%;
+  }
   .bl-community-plate { --bl-plate-slot: var(--bl-compact-slot); --bl-depth: var(--bl-compact-depth); }
   .bl-card-surface { gap: 7px; padding-inline: 8%; }
   .bl-community-plate[data-compact] { visibility: visible; }
   .bl-community-plate:not([data-compact]) { visibility: hidden; }
   .bl-community-plate strong { font-size: clamp(1rem, 3.6vw, 1.7rem); }
-  .bl-wall-type { top: 5%; height: 55%; }
+  .bl-picker-scene { padding-top: clamp(16px, 4.3svh, 38px); }
 }
 @media (max-width: 590px) {
   .bl-header-inner { width: calc(100% - 24px); }
@@ -819,7 +854,7 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bl-community-picker *, .bl-community-picker, .bl-hero-inner, .bl-arena-world, .bl-pixel-mask,
+  .bl-community-picker *, .bl-community-picker, .bl-hero-inner, .bl-arena-world, .bl-arena-floor, .bl-arena-vault, .bl-pixel-mask,
   .bl-action-preview, .bl-feature-sweep::after, .bl-card-sweep::after, .bl-floor-lights span,
   .bl-glass-reflection, .bl-arrival, .bl-arrival *, .bl-arrival::before { animation: none !important; transition: none !important; }
   .bl-picker-highlight { transform: none; }

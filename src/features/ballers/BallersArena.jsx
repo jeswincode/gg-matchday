@@ -5,7 +5,34 @@ const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-r
 const beams = [[9, 0], [23, -3], [38, -7], [62, -2], [77, -6], [91, -1]];
 const paintWidth = wallSize.width;
 const paintHeight = wallSize.height;
+const vaultHeight = 900;
 const floorHeight = 156;
+
+function paintVault(context, palette) {
+  context.clearRect(0, 0, paintWidth, vaultHeight);
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (let band = 0; band < 11; band++) {
+    const depth = (band + 1) / 11;
+    const radius = 40 + 870 * depth ** 1.68;
+    const count = 12 + band * 5;
+    context.globalAlpha = .27 + .53 * depth;
+    for (let slot = 0; slot < count; slot++) {
+      const word = stadiumWords[(band * 38 + slot * 17) % stadiumWords.length];
+      const offset = (word.x % 59) / 59 * .44;
+      const angle = (slot + offset + band * .31) / count * Math.PI * 2;
+      const x = paintWidth / 2 + Math.cos(angle) * radius;
+      const y = vaultHeight * .42 + Math.sin(angle) * radius * .58;
+      const size = (6 + 18 * depth) * (.7 + word.size / 65);
+      context.font = '800 ' + size + 'px "Ballers Display", "Arial Narrow", sans-serif';
+      context.fillStyle = palette[word.shade];
+      context.setTransform(1, Math.cos(angle) * .22, 0, 1, x, y);
+      context.fillText(word.text, 0, 0, radius * 4.7 / count);
+    }
+  }
+  context.resetTransform();
+  context.globalAlpha = 1;
+}
 
 function edgeOffset(ratio) {
   const edge = Math.sign(ratio) * Math.max(0, (Math.abs(ratio) - .31) / .69);
@@ -15,6 +42,7 @@ function edgeOffset(ratio) {
 export default function BallersArena({ interactive = false }) {
   const arena = useRef(null);
   const wall = useRef(null);
+  const vault = useRef(null);
   const glass = useRef(null);
 
   useEffect(() => {
@@ -22,8 +50,9 @@ export default function BallersArena({ interactive = false }) {
     const canvas = wall.current;
     const mirror = glass.current;
     const face = canvas.getContext("2d");
+    const upper = vault.current.getContext("2d");
     const floor = mirror.getContext("2d");
-    if (!face || !floor) return;
+    if (!face || !upper || !floor) return;
     const motion = matchMedia(desktopMotion);
     let frame = 0;
     let pointer = null;
@@ -42,12 +71,16 @@ export default function BallersArena({ interactive = false }) {
       face.textAlign = "center";
       for (let i = 0; i < stadiumWords.length; i++) {
         const word = stadiumWords[i];
+        const edge = Math.abs(word.x / paintWidth * 2 - 1);
         face.font = '800 ' + word.size + 'px "Ballers Display", "Arial Narrow", sans-serif';
         face.fillStyle = palette[word.shade];
-        face.setTransform(1, word.slope, 0, 1, word.x + shifts[i], word.y);
+        // Fade complete phrases toward the floor instead of cutting through their letterforms.
+        face.globalAlpha = Math.max(0, Math.min(1, (1 - word.y / paintHeight + edge ** 2 * .055) / .22));
+        face.setTransform(1 - edge ** 2 * .13, word.slope, 0, 1 + edge ** 2 * .15, word.x + shifts[i], word.y);
         face.fillText(word.text, 0, word.size * .29, word.width);
       }
       face.resetTransform();
+      face.globalAlpha = 1;
       floor.clearRect(0, 0, paintWidth, floorHeight);
       floor.save();
       floor.translate(0, floorHeight);
@@ -70,6 +103,7 @@ export default function BallersArena({ interactive = false }) {
     function refresh() {
       const gold = document.documentElement.dataset.ballersEntryTheme === "gold";
       palette = gold ? ["#513d21", "#846037", "#968053", "#b8a961"] : ["#392450", "#654486", "#847096", "#ab79db"];
+      paintVault(upper, palette);
       paint();
     }
 
@@ -128,7 +162,7 @@ export default function BallersArena({ interactive = false }) {
 
     refresh();
     void document.fonts.load('800 24px "Ballers Display"').then(() => {
-      if (!disposed) paint();
+      if (!disposed) refresh();
     }, () => {});
     const theme = new MutationObserver(refresh);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-ballers-entry-theme"] });
@@ -151,6 +185,7 @@ export default function BallersArena({ interactive = false }) {
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div className="bl-arena-world">
+      <canvas ref={vault} className="bl-arena-vault" width={paintWidth} height={vaultHeight} />
       <canvas ref={wall} className="bl-wall-type" width={paintWidth} height={paintHeight} />
       <div className="bl-arena-floor">
         <canvas ref={glass} className="bl-glass-reflection" width={paintWidth} height={floorHeight} />

@@ -141,11 +141,15 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
       wallStarts: frames(element.querySelector(".bl-launch-blackout")).filter(frame => frame.opacity === "1").at(-1).offset,
       wordStarts: frames(element.querySelector(".bl-launch-word")).filter(frame => frame.transform.includes("scale(1)")).at(-1).offset,
       cameraStarts: frames(document.querySelector(".bl-hero .bl-arena-world"))[1].offset,
+      floorStarts: frames(document.querySelector(".bl-hero .bl-arena-floor")).filter(frame => frame.opacity === "0").at(-1).offset,
+      contentStarts: frames(document.querySelector(".bl-hero-inner")).filter(frame => frame.opacity === "0").at(-1).offset,
     };
   });
   expect(phases.lightPeak).toBeLessThanOrEqual(phases.wallStarts);
   expect(phases.wallStarts).toBeLessThan(phases.wordStarts);
   expect(phases.wordStarts).toBeLessThan(phases.cameraStarts);
+  expect(phases.cameraStarts).toBeLessThan(phases.floorStarts);
+  expect(phases.floorStarts).toBeLessThan(phases.contentStarts);
   await expect(splash).toHaveCount(0);
   expect(await revealedWall.evaluate(element => element === document.querySelector(".bl-hero .bl-arena-world"))).toBe(true);
   const themes = page.getByRole("group", { name: "Ballers theme" });
@@ -168,6 +172,12 @@ test("the jumbled word wall reflects into the floor and parts around a desktop p
   expect(spanish.length).toBeLessThan(stadiumWords.length / 12);
   expect(spanish.length).toBeGreaterThan(1);
   const wall = hero.locator("canvas.bl-wall-type");
+  const vault = hero.locator("canvas.bl-arena-vault");
+  const floor = hero.locator(".bl-arena-floor");
+  const [wallSpace, vaultSpace, floorSpace] = await Promise.all([wall.boundingBox(), vault.boundingBox(), floor.boundingBox()]);
+  expect(vaultSpace.y).toBeLessThan(wallSpace.y);
+  expect(wallSpace.y + wallSpace.height).toBeGreaterThan(floorSpace.y);
+  await expect(floor).toHaveCSS("border-top-width", "0px");
   const reflection = hero.locator("canvas.bl-glass-reflection");
   const mirrorBefore = await reflection.evaluate(canvas => canvas.toDataURL());
   await expect(hero.locator(".bl-floor-lights span")).toHaveCount(6);
@@ -189,5 +199,6 @@ test("the jumbled word wall reflects into the floor and parts around a desktop p
   await expect(dark.locator(".bl-action-preview")).toHaveCSS("opacity", "1");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(world).toHaveCSS("transition-property", "none");
+  await expect(floor).toHaveCSS("animation-name", "none");
   await expect(hero.locator(".bl-floor-lights span").first()).toHaveCSS("animation-name", "none");
 });

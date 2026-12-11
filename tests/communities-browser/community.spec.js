@@ -91,6 +91,15 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   const highlight = page.locator(".bl-picker-highlight");
   const crest = picker.getByRole("button", { name: "Open GG Matchday" });
   const mark = page.getByRole("link", { name: "Ballers home" });
+  await expect(crest).toHaveCSS("outline-style", "none");
+  await expect(crest).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(crest.locator(".bl-card-face > .bl-card-surface")).toHaveCSS("clip-path", /^polygon/);
+  if (!mobile) {
+    const track = await picker.boundingBox();
+    const feature = await highlight.boundingBox();
+    expect(track.width / page.viewportSize().width).toBeLessThan(.86);
+    expect(feature.width / page.viewportSize().width).toBeLessThan(.52);
+  }
   await expect(mark).toHaveAttribute("href", "/");
   await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-mark-dark.svg");
   await expect(highlight.locator("dd")).toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
