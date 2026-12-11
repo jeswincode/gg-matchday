@@ -1,12 +1,55 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { api } from "../../lib/api";
+import { foundingCommunityId } from "../../../shared/foundingCommunity";
 import BallersIcon from "./BallersIcon";
+
+const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
+const motionQuery = "(prefers-reduced-motion: no-preference)";
+const formatTotal = new Intl.NumberFormat();
 
 function visibleStart(current, length, width) {
   return Math.max(0, Math.min(current - Math.floor(width / 2), length - width));
 }
 
+function useCommunityTotals(visibleIds) {
+  const [totals, setTotals] = useState({});
+  useEffect(() => {
+    if (!visibleIds) return;
+    let disposed = false;
+    function refresh() {
+      if (document.hidden) return;
+      for (const id of visibleIds.split(",")) {
+        const path = id === foundingCommunityId ? "/stats/overview" : "/workspaces/" + id + "/stats/overview";
+        // The workspace overview already scopes the roster and canonical match scores.
+        void api(path).then(data => {
+          if (!disposed) setTotals(current => current[id] === data ? current : { ...current, [id]: data });
+        }, () => {
+          if (!disposed) setTotals(current => current[id] ? current : { ...current, [id]: null });
+        });
+      }
+    }
+    refresh();
+    const timer = window.setInterval(refresh, 45_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [visibleIds]);
+  return totals;
+}
+
+function CommunityTotals({ totals }) {
+  return <dl className="bl-picker-totals" aria-label="Community totals">
+    {[["matches", "Games played"], ["goals", "Total goals"], ["players", "Total players"]].map(([key, label]) =>
+      <div key={key}><dt>{label}</dt><dd>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</dd></div>)}
+  </dl>;
+}
+
 export default function CommunityPicker({ communities, onEnter, onAdd, active }) {
   const [currentKey, setCurrentKey] = useState(null);
+  const [hoverKey, setHoverKey] = useState(null);
   const count = Math.max(5, communities.length + 1);
   const leading = Math.max(0, Math.floor((5 - communities.length) / 2));
   const slots = Array.from({ length: count }, (_, index) => {
@@ -15,11 +58,17 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
   });
   const remembered = slots.findIndex(slot => slot.key === currentKey);
   const current = remembered < 0 ? leading : remembered;
-  const selected = slots[current].community;
   const selectedKey = slots[current].key;
   const wideStart = visibleStart(current, count, 5);
   const compactStart = visibleStart(current, count, 3);
+  const visible = slots.slice(wideStart, wideStart + 5);
+  const hovered = visible.findIndex(slot => slot.key === hoverKey);
+  const preview = hovered === -1 ? slots[current] : visible[hovered];
+  const selected = preview.community;
+  const totals = useCommunityTotals(visible.map(slot => slot.community?.id).filter(Boolean).join(","));
+  const deck = useRef(null);
   const cards = useRef(new Map());
+  const pointer = useRef({ frame: 0, card: null, fine: null, motion: null });
   const hasFocused = useRef(false);
   const focusRequested = useRef(false);
   const heading = useId();
@@ -33,6 +82,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
   }, [active, selectedKey]);
 
   function move(index) {
+    resetHover();
     if (index === current || index < 0 || index >= count) return;
     focusRequested.current = true;
     setCurrentKey(slots[index].key);
@@ -45,39 +95,95 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
     move(index);
   }
 
-  return <section className="bl-community-picker" aria-labelledby={heading}>
+  useEffect(() => {
+    const state = pointer.current;
+    state.fine = matchMedia(pointerQuery);
+    state.motion = matchMedia(motionQuery);
+    return () => cancelAnimationFrame(state.frame);
+  }, []);
+
+  function followCard(event, key) {
+    const state = pointer.current;
+    if (!active || event.pointerType !== "mouse" || !state.fine?.matches) return;
+    const card = event.currentTarget;
+    const { clientX, clientY } = event;
+    if (state.card !== card) {
+      setHoverKey(key);
+      state.card = card;
+    }
+    if (!state.motion.matches) return;
+    cancelAnimationFrame(state.frame);
+    state.frame = requestAnimationFrame(() => {
+      const bounds = card.getBoundingClientRect();
+      const normalized = (value, origin, length) => Math.max(-1, Math.min(1, 2 * (value - origin) / length - 1)).toFixed(3);
+      deck.current?.style.setProperty("--bl-card-x", normalized(clientX, bounds.left, bounds.width));
+      deck.current?.style.setProperty("--bl-card-y", normalized(clientY, bounds.top, bounds.height));
+    });
+  }
+
+  function resetHover() {
+    const state = pointer.current;
+    cancelAnimationFrame(state.frame);
+    state.card = null;
+    deck.current?.style.removeProperty("--bl-card-x");
+    deck.current?.style.removeProperty("--bl-card-y");
+    setHoverKey(null);
+  }
+
+  return <section className="bl-community-picker" aria-labelledby={heading} ref={deck}
+    style={{ "--bl-hover-slot": hovered === -1 ? 0 : hovered - (current - wideStart) }}>
     <div className="bl-picker-feature">
       <h1 id={heading}>{communities.length ? "Choose your community" : "Start with your community"}</h1>
-      <div className="bl-picker-highlight" key={selectedKey} data-empty={selected ? undefined : ""}>
-        <div className="bl-picker-large-crest" aria-hidden="true">
-          {selected ? selected.brand.monogram : <BallersIcon name="record" />}
+      <div className="bl-picker-highlight" data-empty={selected ? undefined : ""}>
+        <div className="bl-feature-glass">
+          <span className="bl-feature-sweep" aria-hidden="true" />
+          <div className="bl-picker-large-crest" aria-hidden="true">
+            {selected ? selected.brand.monogram : <BallersIcon name="record" />}
+          </div>
+          <div className="bl-feature-content" key={preview.key}>
+            <h2>{selected ? selected.brand.name : "Create or join a community"}</h2>
+            {selected && <CommunityTotals totals={totals[selected.id]} />}
+          </div>
         </div>
-        <h2>{selected ? selected.brand.name : "Create or join a community"}</h2>
       </div>
     </div>
     <p className="sr-only" id={instructions}>Use Left and Right to browse. Press Enter to open the current panel.</p>
-    <div className="bl-picker-track" aria-label="Your communities" role="group" onKeyDown={moveWithKey}
+    <div className="bl-picker-track" aria-label="Your communities" role="group" onKeyDown={moveWithKey} onPointerLeave={resetHover}
       style={{ "--bl-wide-active": current - wideStart - 2, "--bl-compact-active": current - compactStart - 1 }}>
       {slots.map(({ key, community }, index) => {
         const wide = index - wideStart;
         const compact = index - compactStart;
+        const metadata = community && instructions + "-" + key;
+        const description = [index === current && instructions, metadata].filter(Boolean).join(" ") || undefined;
         return <button key={key} type="button" className="bl-community-plate"
           ref={node => { if (node) cards.current.set(key, node); else cards.current.delete(key); }}
           tabIndex={index === current ? 0 : -1} aria-current={index === current || undefined}
+          data-preview={hoverKey === key || undefined}
           data-wide={wide >= 0 && wide < 5 ? "" : undefined}
           data-compact={compact >= 0 && compact < 3 ? "" : undefined}
           data-empty={community ? undefined : ""}
-          aria-describedby={index === current ? instructions : undefined}
+          aria-describedby={description}
           aria-label={community ? "Open " + community.brand.name : "Create or join a community, panel " + (index + 1)}
           aria-haspopup={community ? undefined : "dialog"}
+          onPointerEnter={event => followCard(event, key)}
+          onPointerMove={event => followCard(event, key)}
           onFocus={() => { if (index === current && currentKey !== key) setCurrentKey(key); }}
           onClick={() => community ? onEnter(community) : onAdd()}
           style={{ "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
+            <span className="bl-card-sweep" aria-hidden="true" />
             {community ? <>
               <span className="bl-plate-crest" aria-hidden="true">{community.brand.monogram}</span>
-              <span className="bl-plate-caption"><strong>{community.brand.name}</strong><small>{community.role}</small></span>
+              <span className="bl-plate-caption">
+                <strong>{community.brand.name}</strong>
+                <span className="bl-plate-meta" id={metadata}>
+                  <small>{community.role}</small>
+                  {Number.isFinite(totals[community.id]?.players) && <small>
+                    <BallersIcon name="players" />{formatTotal.format(totals[community.id].players)}<span className="sr-only"> players</span>
+                  </small>}
+                </span>
+              </span>
             </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>}
           </span>
         </button>;

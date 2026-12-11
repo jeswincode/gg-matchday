@@ -163,7 +163,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
   const enteringFounding = initialId === "founding" && selected?.id === identity?.foundingCommunityId;
   const needsProfile = Boolean(identity && !enteringFounding && (!identity.profile.username || !identity.profile.displayName));
   useEffect(() => {
-    if (error || (identity && (!selected || needsProfile))) onReady();
+    if (error || (identity && (!selected || needsProfile))) onReady(!needsProfile);
   }, [selected, identity, error, needsProfile, onReady]);
 
   if (!identity && !error) return null;
@@ -322,10 +322,11 @@ export default function CommunityPortal({ Matchday }) {
   const accountKey = user?.uid || (testIdentity ? "test-account" : null);
   const presence = useBallersPresence(Boolean(backend?.ready && sessionReady), accountKey);
   const showHub = Boolean(backend?.ready && sessionReady && accountKey);
-  const onHubReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
+  const onHubReady = useCallback((arena = false) => setReadyAccount(current =>
+    current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
   const preview = useBallersPreview(Boolean(backend?.ready && sessionReady && !accountKey));
   const scene = accountKey ? "account:" + accountKey : "landing";
-  const ready = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount === accountKey : preview));
+  const ready = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : preview));
   const progress = ready ? 100 : !backend?.ready ? 24 : !sessionReady ? 58 : 82;
   const showLaunch = shown !== scene;
   const launchError = backend?.error || (session?.attempt === attempt && session.error) ||
@@ -359,6 +360,7 @@ export default function CommunityPortal({ Matchday }) {
       {error && <p role="alert">{error}</p>}
     </div>}
     {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} onComplete={finishLaunch}
+      fallbackArena={Boolean(accountKey && !readyAccount?.arena)}
       status={!backend?.ready ? "Connecting to Matchday…" : !sessionReady ? "Checking your Ballers session…"
         : accountKey ? "Loading your Matchday access…" : "Preparing your Matchday preview…"}
       error={launchError} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />}

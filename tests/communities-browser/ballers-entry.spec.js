@@ -111,22 +111,25 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
   });
   expect(exit?.length).toBeGreaterThan(2);
   expect(exit.every(frame => frame.moving && !frame.fades)).toBe(true);
-  await expect(splash.locator(".bl-arena-world")).toHaveCSS("animation-name", "bl-camera-land");
+  const wall = page.locator(".bl-hero .bl-arena-world");
+  await expect(wall).toHaveCSS("animation-name", "bl-camera-land");
+  const revealedWall = await wall.elementHandle();
   const phases = await splash.evaluate(element => {
-    function frames(selector) {
-      return element.querySelector(selector).getAnimations()[0].effect.getKeyframes();
+    function frames(target) {
+      return target.getAnimations()[0].effect.getKeyframes();
     }
     return {
-      lightPeak: frames(".bl-launch-light").find(frame => Number(frame.opacity) >= .9).offset,
-      wallStarts: frames(".bl-launch-blackout").filter(frame => frame.opacity === "1").at(-1).offset,
-      wordStarts: frames(".bl-launch-word").filter(frame => frame.transform.includes("scale(1)")).at(-1).offset,
-      cameraStarts: frames(".bl-arena-world")[1].offset,
+      lightPeak: frames(element.querySelector(".bl-launch-light")).find(frame => Number(frame.opacity) >= .9).offset,
+      wallStarts: frames(element.querySelector(".bl-launch-blackout")).filter(frame => frame.opacity === "1").at(-1).offset,
+      wordStarts: frames(element.querySelector(".bl-launch-word")).filter(frame => frame.transform.includes("scale(1)")).at(-1).offset,
+      cameraStarts: frames(document.querySelector(".bl-hero .bl-arena-world"))[1].offset,
     };
   });
   expect(phases.lightPeak).toBeLessThanOrEqual(phases.wallStarts);
   expect(phases.wallStarts).toBeLessThan(phases.wordStarts);
   expect(phases.wordStarts).toBeLessThan(phases.cameraStarts);
   await expect(splash).toHaveCount(0);
+  expect(await revealedWall.evaluate(element => element === document.querySelector(".bl-hero .bl-arena-world"))).toBe(true);
   const themes = page.getByRole("group", { name: "Ballers theme" });
   await expect(themes.getByRole("button", { name: "Gold" })).toHaveAttribute("aria-pressed", "true");
   await themes.getByRole("button", { name: "Dark" }).click();
@@ -141,9 +144,11 @@ test("the arena keeps phrases inside their columns and responds to a desktop poi
   await expect(page.locator(".bl-launch")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   const hero = page.locator(".bl-hero");
-  const fits = await hero.locator(".bl-word-row").evaluateAll(rows =>
+  const fits = await hero.locator(".bl-wall-type .bl-word-row").evaluateAll(rows =>
     rows.length > 200 && rows.every(row => row.children.length >= 2 && row.scrollWidth <= row.clientWidth + 1));
   expect(fits).toBe(true);
+  await expect(hero.locator(".bl-wall-type").filter({ hasText: /TIQUI-TACA|FUERA DE JUEGO|TIRO LIBRE/ }).first()).toHaveCount(1);
+  await expect(hero.locator(".bl-glass-reflection")).toHaveCount(11);
   if (info.project.name === "chromium-mobile") return;
   const world = hero.locator(".bl-arena-world");
   const before = await world.evaluate(element => getComputedStyle(element).transform);

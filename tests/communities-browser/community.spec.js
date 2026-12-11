@@ -84,6 +84,10 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   const cards = picker.getByRole("button");
   await expect(cards).toHaveCount(mobile ? 3 : 5);
   await expect(page.getByRole("status", { name: "Community panel position" })).toHaveText("3 / 5");
+  const stats = await (await request.get(apiUrl + "/stats/overview", { headers: linked })).json();
+  const highlight = page.locator(".bl-picker-highlight");
+  await expect(highlight.locator("dd")).toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
+  await expect(picker.getByRole("button", { name: "Open GG Matchday" }).locator(".bl-plate-meta")).toContainText(String(stats.players));
   if (!mobile) {
     const crest = picker.getByRole("button", { name: "Open GG Matchday" });
     await expect(crest).toHaveCSS("cursor", /dark-ball\.svg.*2 2, pointer/);
@@ -91,6 +95,16 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await themes.getByRole("button", { name: "Gold" }).click();
     await expect(crest).toHaveCSS("cursor", /gold-ball\.svg/);
     await themes.getByRole("button", { name: "Dark" }).click();
+    const empty = picker.getByRole("button", { name: "Create or join a community, panel 2" });
+    const beforeHover = await highlight.evaluate(node => getComputedStyle(node).transform);
+    await empty.hover();
+    await expect(highlight.getByRole("heading", { name: "Create or join a community" })).toBeVisible();
+    await expect.poll(() => highlight.evaluate(node => getComputedStyle(node).transform)).not.toBe(beforeHover);
+    await expect(crest).toHaveAttribute("aria-current", "true");
+    await expect(empty).toHaveAttribute("data-preview", "true");
+    await expect(empty.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
+    await page.getByRole("heading", { name: "Choose your community" }).hover();
+    await expect(highlight.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
   }
   const bounds = await Promise.all((await cards.all()).map(card => card.boundingBox()));
   expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
@@ -198,6 +212,7 @@ test("private communities use shared football workflows and isolate access and d
   const path = apiUrl + "/communities/" + communityId;
   const workspace = apiUrl + "/workspaces/" + communityId;
   expect((await request.get(workspace + "/matches", { headers: unlinked })).status()).toBe(404);
+  expect((await request.get(workspace + "/stats/overview", { headers: unlinked })).status()).toBe(404);
   expect((await request.get(workspace + "/clubs", { headers: admin })).status()).toBe(404);
 
   const member = await browser.newPage({ viewport: page.viewportSize(), reducedMotion: "reduce" });
@@ -275,6 +290,15 @@ test("private communities use shared football workflows and isolate access and d
   expect(foundingMatches.some(entry => entry.name === "Rivals friendly")).toBe(false);
   expect((await request.get(workspace + "/SYSTEM/database-health", { headers: editor })).status()).toBe(404);
 
+  await switchCommunity(applicant);
+  const rivalPlayers = await (await request.get(workspace + "/stats/overview", { headers: linked })).json();
+  await expect(rivalsPlate.locator(".bl-plate-meta")).toContainText(String(rivalPlayers.players));
+  if (await rivalsPlate.getAttribute("aria-current") !== "true") {
+    await applicant.keyboard.press("ArrowRight");
+  }
+  await expect(applicant.locator(".bl-picker-highlight").getByRole("heading", { name: name, exact: true })).toBeVisible();
+  await expect(applicant.locator(".bl-picker-totals dd")).toHaveText(["1", "1", String(rivalPlayers.players)]);
+
   const linkParams = { community: communityId, tab: "calendar", match: matches[0]._id };
   await signIn(applicant, linked, linkParams);
   const matchDetail = applicant.getByRole(mobile ? "article" : "dialog", { name: "Rivals friendly" });
@@ -339,12 +363,20 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     if (!desktop) return;
 
     await companion.click();
-    await expect(companion).toHaveAttribute("data-pose", "stand");
     await openCalendar(page);
-    await expect(companion).not.toHaveAttribute("data-travel", "walk");
+    const calendar = tabs.getByRole("button", { name: "Calendar", exact: true });
+    const dockTab = await calendar.boundingBox();
+    await calendar.evaluate(element => window.dispatchEvent(new CustomEvent("gg:companion", {
+      detail: { type: "move", target: element, pose: "stand" },
+    })));
     const dock = await tabs.boundingBox();
-    const actor = await companion.boundingBox();
     const footing = dock.y;
+    await expect.poll(async () => {
+      const box = await companion.boundingBox();
+      return Math.abs(box.x + box.width / 2 - dockTab.x - dockTab.width / 2) +
+        Math.abs(box.y + box.height - footing);
+    }).toBeLessThan(3);
+    const actor = await companion.boundingBox();
     const wall = await rails.first().boundingBox();
     const panel = await page.locator('[data-companion-surface="calendar-panel"]').boundingBox();
     await companion.evaluate(token => {
@@ -357,6 +389,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     });
     await page.mouse.move(actor.x + actor.width / 2, actor.y + actor.height / 2);
     await page.mouse.down();
+    await expect(companion).toHaveAttribute("data-pose", "held");
     await page.mouse.move(dock.x / 2, panel.y - 30, { steps: 12 });
     await page.mouse.move(wall.x + wall.width + 5, panel.y - 30, { steps: 8 });
     await page.mouse.up();

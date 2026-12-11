@@ -22,7 +22,7 @@ export function inPrivateWorkspace() {
 }
 
 function apiUrl(path) {
-  return (/^\/(?:communities|health|presence)(?:\/|\?|$)/.test(path) ? API_URL : matchdayApiBase()) + path;
+  return (/^\/(?:communities|workspaces|health|presence)(?:\/|\?|$)/.test(path) ? API_URL : matchdayApiBase()) + path;
 }
 const cache = new Map();
 const pending = new Map();

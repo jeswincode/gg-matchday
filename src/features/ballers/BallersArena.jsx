@@ -14,15 +14,18 @@ const lines = [
   "HALF SPACE", "SWITCH PLAY", "BOX TO BOX", "FIRST-TIME FINISH", "DUMMY RUN", "PRESSING TRIGGER",
   "INVERTED WINGER", "CHIP SHOT", "OPEN PLAY", "HIGH LINE", "QUICK THROW", "GOAL KICK", "PASSING LANE",
   "FINESSE SHOT", "THROUGH BALL", "MAN ON", "DROP DEEP", "STAY WIDE", "PENALTY SHOOTOUT", "FIVE-A-SIDE",
+  "¡GOLAZO!", "LA CANCHA", "TIQUI-TACA", "FUERA DE JUEGO", "TIRO LIBRE", "A LA ESCUADRA", "DOBLETE",
+  "EL CLÁSICO", "PASE FILTRADO", "PORTERÍA A CERO", "EL DERBI", "CONTRAGOLPE", "FÚTBOL TOTAL",
+  "JUEGO DE POSICIÓN", "SOMBRERO", "LA AFICIÓN", "TIEMPO AÑADIDO", "CAÑO", "ZURDA", "PARED",
 ];
 
 const shorts = lines.filter(phrase => phrase.length <= 11);
+const weights = [1.42, .8, .94, 1.16, .88, 1.04];
 const columns = Array.from({ length: 11 }, (_, column) =>
   Array.from({ length: 25 }, (_, row) => {
-    const phrase = lines[(column * 23 + row * 7) % lines.length];
+    const phrase = lines[(column * 23 + row * 11) % lines.length];
     const pairs = [phrase, shorts[(column * 7 + row * 3 + 8) % shorts.length]];
-    if (row % 3 === 0 && phrase.length < 15) pairs.push(shorts[(column * 3 + row + 5) % shorts.length]);
-    const weights = [1.2, .9, 1, 1.46, .83];
+    if (row % 4 !== 1 && phrase.length < 15) pairs.push(shorts[(column * 3 + row + 5) % shorts.length]);
     const words = pairs.map((text, index) => ({ text, weight: weights[(row + column + index * 2) % weights.length] }));
     return { words, width: words.reduce((sum, word) => sum + word.text.length * word.weight, 0) };
   }));
@@ -34,16 +37,26 @@ function edgeOffset(ratio) {
   return Math.min(1, Math.max(-1, edge));
 }
 
+function WordRows({ rows }) {
+  return rows.map(({ words, width }, row) => <div className="bl-word-row" key={row} style={{ "--bl-word-width": width }}>
+    {words.map(({ text, weight }, index) => <span key={index} style={{ "--bl-word-weight": weight }}>{text}</span>)}
+  </div>);
+}
+
 export default function BallersArena({ interactive = false }) {
   const arena = useRef(null);
   useEffect(() => {
     if (!interactive) return;
     const stage = arena.current.parentElement;
     const motion = matchMedia(desktopMotion);
-    let frame;
+    let frame = 0;
+    let priorX;
+    let priorY;
 
     function reset() {
       cancelAnimationFrame(frame);
+      frame = 0;
+      priorX = priorY = undefined;
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
     }
@@ -54,8 +67,10 @@ export default function BallersArena({ interactive = false }) {
       const { clientX, clientY } = event;
       frame = requestAnimationFrame(() => {
         const { left, top, width, height } = stage.getBoundingClientRect();
-        stage.style.setProperty("--bl-look-x", edgeOffset((clientX - left) / width * 2 - 1).toFixed(3));
-        stage.style.setProperty("--bl-look-y", edgeOffset((clientY - top) / height * 2 - 1).toFixed(3));
+        const x = edgeOffset((clientX - left) / width * 2 - 1).toFixed(3);
+        const y = edgeOffset((clientY - top) / height * 2 - 1).toFixed(3);
+        if (x !== priorX) stage.style.setProperty("--bl-look-x", priorX = x);
+        if (y !== priorY) stage.style.setProperty("--bl-look-y", priorY = y);
       });
     }
 
@@ -73,9 +88,8 @@ export default function BallersArena({ interactive = false }) {
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div className="bl-arena-world">
       {columns.map((rows, column) => <div className="bl-word-column" key={column} style={{ "--column": column - 5 }}>
-        {rows.map(({ words, width }, row) => <div className="bl-word-row" key={row} style={{ "--bl-word-width": width }}>
-          {words.map(({ text, weight }, index) => <span key={index} style={{ "--bl-word-weight": weight }}>{text}</span>)}
-        </div>)}
+        <div className="bl-wall-type"><WordRows rows={rows} /></div>
+        <div className="bl-glass-reflection"><WordRows rows={rows.slice(-10).reverse()} /></div>
       </div>)}
       <div className="bl-arena-floor" />
     </div>
