@@ -90,7 +90,6 @@
   initial-value: 0;
 }
 .bl-arena {
-  --bl-horizon: 56%;
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -100,7 +99,6 @@
 }
 .bl-hero > .bl-arena, .bl-picker-scene > .bl-arena {
   --bl-arena-headroom: var(--bl-picker-header-height, 73px);
-  --bl-horizon: calc(55% + var(--bl-arena-headroom) * .12);
   top: calc(0px - var(--bl-arena-headroom));
   background: radial-gradient(ellipse at 50% 48%, var(--bl-soft), transparent 70%), var(--bl-bg);
 }
@@ -125,61 +123,58 @@
   display: block;
   width: 100%;
   height: 100%;
-  clip-path: inset(0 0 calc(100% - var(--bl-horizon)));
 }
 
 .bl-arena-floor {
   position: absolute;
-  inset: var(--bl-horizon) 0 -7%;
-  isolation: isolate;
-  overflow: hidden;
-}
-.bl-arena-floor::before, .bl-arena-floor::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
   inset: 0;
-}
-.bl-arena-floor::before {
-  background: linear-gradient(0deg, var(--bl-bg), transparent 88%),
-    radial-gradient(ellipse 60% 95% at 50% 64%, color-mix(in srgb, var(--bl-glow) 34%, var(--bl-surface)), var(--bl-surface) 92%);
-  box-shadow: inset 0 1px color-mix(in srgb, var(--bl-accent) 65%, var(--bl-bg)),
-    inset 0 7px 10px -6px color-mix(in srgb, var(--bl-glow) 80%, transparent);
-}
-.bl-arena-floor::after {
-  background:
-    radial-gradient(ellipse 38% 28% at 50% 53%, transparent 96%, color-mix(in srgb, var(--bl-signal) 18%, transparent) 98%, transparent 100%),
-    radial-gradient(ellipse 12% 9% at 50% 53%, transparent 93%, color-mix(in srgb, var(--bl-accent) 19%, transparent) 97%, transparent 100%),
-    repeating-radial-gradient(ellipse 89% 64% at 50% 57%, transparent 0 14%,
-      color-mix(in srgb, var(--bl-accent) 10%, transparent) 14.4%, transparent 15% 19%);
-  mask-image: radial-gradient(ellipse 78% 47% at 50% 51%, #000 29%, transparent 100%);
 }
 .bl-glass-reflection {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 93%;
-  opacity: .27;
+  height: 100%;
 }
 .bl-floor-lights { position: absolute; inset: 0; }
 .bl-floor-lights span {
   position: absolute;
-  top: 14%;
-  left: var(--bl-beam-x);
-  width: 1px;
-  opacity: 0;
-  height: clamp(35px, 10vh, 84px);
-  transform-origin: bottom;
-  background: linear-gradient(0deg, var(--bl-signal), color-mix(in srgb, var(--bl-glow) 60%, transparent) 62%, transparent);
-  box-shadow: 0 0 9px var(--bl-glow);
-  animation: bl-floor-pulse 9s var(--bl-beam-delay) linear infinite both;
+  width: clamp(25px, 4vw, 74px);
+  height: clamp(8px, 1.15vw, 16px);
+  translate: -50% -50%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--bl-signal) 26%, transparent), transparent 72%);
+  animation: bl-floor-glow 8s var(--bl-beam-delay) ease-in-out infinite both;
 }
-.bl-floor-lights span:nth-child(even) { top: 37%; }
-@keyframes bl-floor-pulse {
-  0%, 63%, 100% { opacity: 0; transform: translateY(-60%) scaleY(.1); }
-  68% { opacity: .76; transform: translateY(-100%) scaleY(.8); }
-  75% { opacity: .13; transform: translateY(-142%) scaleY(1.32); }
-  83% { opacity: 0; transform: translateY(-165%) scaleY(.68); }
+.bl-floor-lights span::before, .bl-floor-lights span::after {
+  content: "";
+  position: absolute;
+  bottom: 36%;
+  left: 48%;
+  width: 18%;
+  height: clamp(43px, 10svh, 94px);
+  border-radius: 60% 25% 52% 20%;
+  border-inline-start: 1px solid var(--bl-signal);
+  background: linear-gradient(0deg, color-mix(in srgb, var(--bl-signal) 64%, transparent), transparent 70%);
+  filter: drop-shadow(0 0 7px var(--bl-signal));
+  mask-image: linear-gradient(0deg, #000 3%, #000b 50%, transparent 89%);
+  transform-origin: bottom;
+  animation: bl-floor-wisp 8s var(--bl-beam-delay) ease-out infinite both;
+  --bl-wisp-lean: -19deg;
+}
+.bl-floor-lights span::after {
+  left: 37%;
+  height: clamp(25px, 5.5svh, 61px);
+  transform-origin: 80% bottom;
+  --bl-wisp-lean: 26deg;
+}
+@keyframes bl-floor-glow {
+  0%, 24%, 82%, 100% { opacity: .12; }
+  43%, 56% { opacity: .84; }
+}
+@keyframes bl-floor-wisp {
+  0%, 25%, 83%, 100% { opacity: 0; transform: skewX(0deg) scaleY(.2); }
+  44% { opacity: .94; transform: skewX(var(--bl-wisp-lean)) scaleY(.84); }
+  60% { opacity: .66; transform: skewX(calc(var(--bl-wisp-lean) * -.75)) scaleY(1.07); }
+  73% { opacity: 0; transform: translateY(-21%) skewX(var(--bl-wisp-lean)) scaleY(1.16); }
 }
 .bl-hero .bl-arena { mask-image: linear-gradient(90deg, #0004 10%, #0007 38%, #000d 62%, #000 100%); }
 .bl-auth-visual { position: relative; isolation: isolate; overflow: hidden; }
@@ -268,9 +263,6 @@
 :is(.bl-launch[data-reveal], #root:has(> .bl-launch[data-reveal]) :is(.bl-hero, .bl-picker-scene)) .bl-arena-floor {
   animation: bl-floor-arrive var(--bl-transition) both;
 }
-:is(.bl-launch[data-reveal], #root:has(> .bl-launch[data-reveal]) :is(.bl-hero, .bl-picker-scene)) .bl-wall-type {
-  animation: bl-wall-contact var(--bl-transition) both;
-}
 #root:has(> .bl-launch[data-reveal]) :is(.bl-page, .bl-community-page) > .bl-header,
 #root:has(> .bl-launch[data-reveal]) :is(.bl-hero-inner, .bl-picker-feature) {
   animation: bl-ground-reveal var(--bl-transition) both;
@@ -281,7 +273,9 @@
 #root:has(> .bl-launch[data-reveal]) .bl-picker-toolbar {
   animation: bl-controls-reveal var(--bl-transition) both;
 }
-#root:has(> .bl-launch) .bl-floor-lights span { animation-play-state: paused; }
+#root:has(> .bl-launch) .bl-floor-lights span,
+#root:has(> .bl-launch) .bl-floor-lights span::before,
+#root:has(> .bl-launch) .bl-floor-lights span::after { animation-play-state: paused; }
 
 @keyframes bl-floodlight {
   0%, 5% { opacity: 0; transform: scale(.46); }
@@ -300,10 +294,6 @@
 @keyframes bl-camera-land {
   0%, 44% { --bl-camera-pitch: .86; --bl-camera-roll: -.16; animation-timing-function: cubic-bezier(.32,0,.42,1); }
   100% { --bl-camera-pitch: 0; --bl-camera-roll: 0; }
-}
-@keyframes bl-wall-contact {
-  0%, 70% { clip-path: inset(0); }
-  90%, 100% { clip-path: inset(0 0 calc(100% - var(--bl-horizon))); }
 }
 @keyframes bl-floor-arrive { 0%, 71% { opacity: 0; } 93%, 100% { opacity: 1; } }
 @keyframes bl-hand-off { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
@@ -329,7 +319,7 @@ html:has(.bl-community-page #ballers-app) {
   isolation: isolate;
   display: grid;
   grid-template-rows: 1fr;
-  padding: clamp(18px, 7svh, 88px) 0 max(16px, env(safe-area-inset-bottom));
+  padding: clamp(16px, 6.4svh, 80px) 0 max(16px, env(safe-area-inset-bottom));
   background: var(--bl-bg);
 }
 .bl-picker-scene .bl-arena { opacity: .96; }
@@ -353,7 +343,7 @@ html:has(.bl-community-page #ballers-app) {
 }
 .bl-picker-highlight {
   position: relative;
-  width: min(46%, 680px);
+  width: min(49%, 710px);
   margin: 0 auto;
   transform: perspective(1050px)
     translate3d(calc(var(--bl-look-x, 0) * -13px + var(--bl-card-x, 0) * 6px),
@@ -413,7 +403,7 @@ html:has(.bl-community-page #ballers-app) {
 @keyframes bl-highlight-in { from { opacity: .48; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .bl-picker-large-crest {
   position: absolute;
-  top: -5%;
+  top: 4%;
   color: color-mix(in srgb, var(--bl-accent) 13%, transparent);
   font: 800 clamp(4rem, min(15vw, 21svh), 13rem)/1 var(--bl-display);
   letter-spacing: .015em;
@@ -457,12 +447,13 @@ html:has(.bl-community-page #ballers-app) {
 .bl-picker-totals > div:last-child dt { grid-area: 1 / 2; }
 .bl-picker-totals > div:last-child dd { grid-area: 1 / 1; font-size: clamp(1.04rem, 1.8vw, 1.5rem); }
 .bl-picker-track {
-  --bl-plate-height: clamp(175px, 29svh, 280px);
-  --bl-plate-width: 17.8%;
-  --bl-plate-step: 18.55%;
+  --bl-plate-height: clamp(175px, 31svh, 296px);
+  --bl-plate-width: 18.5%;
+  --bl-plate-step: 18.7%;
   --bl-window-focus: var(--bl-wide-active);
   position: relative;
-  width: min(79%, 1220px);
+  isolation: isolate;
+  width: min(82%, 1300px);
   height: calc(var(--bl-plate-height) + 50px);
   margin: clamp(15px, 3svh, 31px) auto 0;
   pointer-events: none;
@@ -482,6 +473,7 @@ html:has(.bl-community-page #ballers-app) {
   border-radius: 0;
   color: var(--bl-ink);
   background: transparent;
+  z-index: calc(3 - var(--bl-depth));
   pointer-events: auto;
   touch-action: manipulation;
   transition: left 610ms cubic-bezier(.19,.90,.24,1.055), top 610ms cubic-bezier(.19,.90,.24,1.055);
@@ -508,7 +500,7 @@ html:has(.bl-community-page #ballers-app) {
   grid-template-rows: minmax(0, 1fr) auto;
   place-items: center;
   gap: 10px;
-  padding: 14% 10% max(24px, 14%);
+  padding: calc(var(--bl-plate-height) * .137) 10% calc(var(--bl-plate-height) * .135);
   text-align: center;
 }
 .bl-card-reflection {
@@ -575,6 +567,7 @@ html:has(.bl-community-page #ballers-app) {
 .bl-community-page .bl-community-plate:focus-visible { outline: none; }
 .bl-community-page button.bl-community-plate:hover:not(:disabled) { filter: none; }
 .bl-community-plate[aria-current="true"], .bl-community-plate:focus-visible {
+  z-index: 4;
   --bl-edge: var(--bl-accent);
   --bl-plate-lift: -6px;
   --bl-plate-scale: 1.02;
@@ -584,7 +577,7 @@ html:has(.bl-community-page #ballers-app) {
   --bl-plate-scale: 1.025;
   --bl-local-x: var(--bl-card-x, 0);
   --bl-local-y: var(--bl-card-y, 0);
-  z-index: 2;
+  z-index: 5;
 }
 .bl-community-plate:focus-visible { --bl-edge: var(--bl-ink); }
 .bl-community-plate[data-lifted] .bl-card-face { visibility: hidden; }
@@ -607,6 +600,18 @@ html:has(.bl-community-page #ballers-app) {
   font: 800 clamp(1.22rem, 3.2vw, 3.1rem)/1 var(--bl-display);
   letter-spacing: .02em;
 }
+.bl-plate-crest-slot {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 0;
+  width: 100%;
+  container-type: size;
+}
+.bl-plate-crest-slot .bl-plate-crest {
+  width: min(100%, 100cqh, clamp(48px, 7vw, 105px));
+  font-size: min(47cqh, clamp(1.22rem, 3.2vw, 3.1rem));
+}
 .bl-plate-caption { display: grid; justify-items: center; gap: 6px; width: 100%; }
 .bl-community-plate strong {
   display: -webkit-box;
@@ -614,7 +619,7 @@ html:has(.bl-community-page #ballers-app) {
   -webkit-line-clamp: 3;
   width: 100%;
   overflow: hidden;
-  font: 800 clamp(1.08rem, 2.4vw, 2.5rem)/1.13 var(--bl-display);
+  font: 800 min(clamp(1.08rem, 2.4vw, 2.5rem), calc(var(--bl-plate-height) * .105))/1.1 var(--bl-display);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -869,7 +874,7 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-picker-highlight { width: min(84%, 520px); }
   .bl-picker-track {
     --bl-plate-width: 27.5%;
-    --bl-plate-step: 29%;
+    --bl-plate-step: 28%;
     --bl-window-focus: var(--bl-compact-active);
     width: 95%;
   }
@@ -877,7 +882,7 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-card-surface { gap: 7px; padding-inline: 8%; }
   .bl-community-plate[data-compact] { visibility: visible; }
   .bl-community-plate:not([data-compact]) { visibility: hidden; }
-  .bl-community-plate strong { font-size: clamp(1rem, 3.6vw, 1.7rem); }
+  .bl-community-plate strong { font-size: min(clamp(1rem, 3.6vw, 1.7rem), calc(var(--bl-plate-height) * .105)); }
   .bl-picker-scene { padding-top: clamp(16px, 4.3svh, 38px); }
 }
 @media (max-width: 590px) {
@@ -885,7 +890,7 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-header-inner .bl-wordmark { font-size: 1.4rem; }
   .bl-community-page .bl-header-inner { min-height: calc(62px + env(safe-area-inset-top)); }
   html:has(.bl-community-page #ballers-app) { --bl-picker-header-height: calc(63px + env(safe-area-inset-top)); }
-  .bl-community-plate:not([data-empty]) .bl-card-surface { padding-bottom: max(32px, 14%); }
+  .bl-community-plate:not([data-empty]) .bl-card-surface { padding-bottom: calc(var(--bl-plate-height) * .135); }
   .bl-community-plate small { font-size: clamp(.58rem, 2.65vw, .73rem); }
   .bl-page .bl-header-inner a.bl-header-control { display: none; }
   .bl-page .bl-header-inner .bl-round-action { width: 40px; height: 40px; }
@@ -931,8 +936,10 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
 
 @media (prefers-reduced-motion: reduce) {
   .bl-community-picker *, .bl-community-picker, .bl-hero-inner, .bl-arena-world, .bl-arena-floor, .bl-wall-type, .bl-pixel-mask, .bl-pixel-fill,
-  .bl-action-preview, .bl-feature-sweep::after, .bl-card-sweep::after, .bl-floor-lights span,
+  .bl-action-preview, .bl-feature-sweep::after, .bl-card-sweep::after,
+  .bl-floor-lights span, .bl-floor-lights span::before, .bl-floor-lights span::after,
   .bl-glass-reflection, .bl-arrival, .bl-arrival *, .bl-arrival::before { animation: none !important; transition: none !important; }
+  .bl-floor-lights { visibility: hidden; }
   .bl-picker-highlight { transform: none; }
   .bl-card-face {
     transform: perspective(800px) rotateY(calc(var(--bl-plate-slot) * -19deg)) rotateZ(calc(var(--bl-plate-slot) * 2.2deg));

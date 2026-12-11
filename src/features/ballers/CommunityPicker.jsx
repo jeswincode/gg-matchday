@@ -50,7 +50,9 @@ export function CommunityTotals({ totals }) {
 
 function PlateArtwork({ community, players, metadata }) {
   return community ? <>
-    <span className="bl-plate-crest" aria-hidden="true">{community.brand.monogram}</span>
+    <span className="bl-plate-crest-slot" aria-hidden="true">
+      <span className="bl-plate-crest">{community.brand.monogram}</span>
+    </span>
     <span className="bl-plate-caption">
       <strong>{community.brand.name}</strong>
       <span className="bl-plate-meta" id={metadata}>

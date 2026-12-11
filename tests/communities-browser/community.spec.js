@@ -97,7 +97,21 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   const mark = page.locator(".bl-picker-toolbar").getByRole("link", { name: "Ballers home" });
   await expect(crest).toHaveCSS("outline-style", "none");
   await expect(crest).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(crest.locator(".bl-card-face > .bl-card-surface")).toHaveCSS("clip-path", /^polygon/);
+  const shield = crest.locator(".bl-card-face > .bl-card-surface");
+  await expect(shield).toHaveCSS("clip-path", /^polygon/);
+  const crestFit = await shield.evaluate(element => {
+    const title = element.querySelector("strong");
+    const original = title.textContent;
+    try {
+      title.textContent = "North London Sunday Football League";
+      const crest = element.querySelector(".bl-plate-crest");
+      return { height: crest.offsetHeight, gap: title.getBoundingClientRect().top - crest.getBoundingClientRect().bottom };
+    } finally {
+      title.textContent = original;
+    }
+  });
+  expect(crestFit.height).toBeGreaterThan(16);
+  expect(crestFit.gap).toBeGreaterThanOrEqual(0);
   if (!mobile) {
     const track = await picker.boundingBox();
     const feature = await highlight.boundingBox();

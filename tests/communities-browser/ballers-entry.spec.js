@@ -179,8 +179,19 @@ test("one continuous word dome stays painted at both edges while panning and ref
   const [wallSpace, floorSpace] = await Promise.all([wall.boundingBox(), floor.boundingBox()]);
   expect(wallSpace.y + wallSpace.height).toBeGreaterThan(floorSpace.y);
   await expect(floor).toHaveCSS("border-top-width", "0px");
-  await expect(wall).toHaveCSS("clip-path", /^inset/);
   const reflection = hero.locator("canvas.bl-glass-reflection");
+  const [left, center, right] = await reflection.evaluate(canvas => {
+    const context = canvas.getContext("2d");
+    return [.05, .50, .95].map(fraction => {
+      const pixels = context.getImageData(Math.round(canvas.width * fraction), 0, 1, canvas.height).data;
+      for (let offset = 3; offset < pixels.length; offset += 4) {
+        if (pixels[offset] > 32) return Math.floor(offset / 4);
+      }
+      return -1;
+    });
+  });
+  expect(center).toBeGreaterThan(0);
+  expect(Math.min(left, right) - center).toBeGreaterThan(1);
   const mirrorBefore = await reflection.evaluate(canvas => canvas.toDataURL());
   await expect(hero.locator(".bl-floor-lights span")).toHaveCount(6);
   if (info.project.name === "chromium-mobile") return;
