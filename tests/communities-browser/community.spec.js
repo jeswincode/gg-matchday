@@ -412,7 +412,7 @@ test("private communities use shared football workflows and isolate access and d
   await page.getByRole("button", { name: "Open match archive", exact: true }).click();
   await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Recent Matches", exact: true })).toBeVisible();
   await openAccountAction(page, "Clubs");
-  await expect(page.getByRole("heading", { name: mobile ? "Clubs" : /^Club (Hub|Admin)$/, exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Clubs", exact: true, level: 1 })).toBeVisible();
   await expect(rivalsBrand(page)).toBeVisible();
   expect(await (await request.get(workspace + "/clubs", { headers: linked })).json()).toEqual([]);
   await member.close();

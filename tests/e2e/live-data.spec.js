@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { enterSignedInMatchday, isPhone, openCalendar, rankingsTab } from "./entry-helpers.js";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 const api = "http://127.0.0.1:5000/api";
 const playerOne = "65a000000000000000000001";
@@ -41,7 +42,7 @@ test("open calendar and leaderboard follow a saved match and recover after recon
     for (const viewer of [page, calendar]) {
       viewer.on("framenavigated", frame => { if (frame === viewer.mainFrame()) navigations++; });
     }
-    const date = await page.evaluate(() => {
+    const date = isMobile ? clubDateKey() : await calendar.evaluate(() => {
       const now = new Date();
       return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(value => String(value).padStart(2, "0")).join("-");
     });

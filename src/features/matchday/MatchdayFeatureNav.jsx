@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 import BallersIcon from "../ballers/BallersIcon";
+import { clubSections, rankingsSections, squadSections } from "./groupedSections";
 
 const hoverQuery = "(any-hover: hover) and (min-width: 691px)";
 const account = { tab: "home", panel: "account" };
+const sectionLinks = (tab, sections) => sections.map(({ key, label }) => [label, { tab, section: key }]);
 const groups = [
   { name: "Discover", entries: [
     ["Matchday news", "#journal-matchday-news"],
@@ -11,25 +13,10 @@ const groups = [
     ["Matchday moment", "#journal-matchday-moment"],
     ["About", "#journal-about"],
   ] },
-  { name: "Rankings", entries: [
-    ["Top player", { tab: "rankings" }],
-    ["Best offensive", { tab: "rankings", section: "offensive" }],
-    ["Best defensive", { tab: "rankings", section: "defensive" }],
-    ["POTM voting", { tab: "matches", section: "votes" }],
-  ] },
+  { name: "Rankings", entries: sectionLinks("rankings", rankingsSections) },
   { name: "Hall of Fame", destination: { tab: "rankings", section: "honours" } },
-  { name: "Squad", entries: [
-    ["Players archive", { tab: "players" }],
-    ["Player ratings", { tab: "players", section: "ratings" }],
-    ["Compare players", { tab: "players", action: "compare" }],
-  ] },
-  { name: "Club", entries: [
-    ["My Club", { tab: "clubs", section: "myClub" }, true],
-    ["Earnings", { tab: "clubs", section: "playerDesk" }, true],
-    ["Betting", { tab: "clubs", section: "betting" }, true],
-    ["Club matches", { tab: "clubs", section: "bookings" }],
-    ["Overview", { tab: "clubs" }],
-  ] },
+  { name: "Squad", entries: sectionLinks("players", squadSections) },
+  { name: "Club", entries: sectionLinks("clubs", clubSections) },
   { name: "Career" },
 ];
 
@@ -126,8 +113,8 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
                 }
               }}>{name}<BallersIcon name="down" /></button>
             {open === index && <ul className="bl-feature-dropdown" id={panelId} aria-label={name + " links"}>
-              {entries.map(([label, target, needsPlayer]) =>
-                <li key={label}>{link(label, needsPlayer && !playerId ? account : target, "bl-feature-item", index)}</li>)}
+              {entries.map(([label, target]) =>
+                <li key={label}>{link(label, target, "bl-feature-item", index)}</li>)}
             </ul>}
           </> : link(name, destination || career, "bl-feature-trigger")}
         </div>)}

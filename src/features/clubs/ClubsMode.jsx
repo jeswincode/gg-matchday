@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import SwipePager from "../../components/SwipePager";
+import Modal from "../../components/Modal";
 import { pushTab, readTab, useTabHistory } from "../../lib/tabHistory";
 import { api, invalidateResources } from "../../lib/api";
 import { useLiveRevision } from "../../lib/liveData";
@@ -189,14 +190,16 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
-  sharedShell, activeClubId, onClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
-  touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange,
+  sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
+  touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange, renderGrouped, platform,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
   const [localPredictionFixture, setLocalPredictionFixture] = useState("");
   const [adminWorkspace, setAdminWorkspace] = useState(Boolean(adminEntry));
-  const adminOnlyView = Boolean(isAdmin && (adminWorkspace || (!sharedShell && !authUser?.playerProfile)));
+  const adminOnlyView = Boolean(isAdmin && (adminWorkspace || (!renderGrouped && !sharedShell && !authUser?.playerProfile)));
+  const grouped = Boolean(renderGrouped && !adminOnlyView);
+  const predictionFixture = initialPredictionFixture || localPredictionFixture;
   const [clubs, setClubs] = useState([]);
   const [players, setPlayers] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -966,7 +969,7 @@ export default function ClubsMode({
     } else {
       setActiveSection(key);
     }
-    if (activePrimaryTabKey !== key && !fromHistory) {
+    if ((grouped || activePrimaryTabKey !== key) && !fromHistory) {
       if (onNavigateSection) onNavigateSection(key);
       else pushTab("clubs", key);
     }
@@ -1240,7 +1243,7 @@ export default function ClubsMode({
   }, [authUser, activeSection, clubsRevision]);
 
   useEffect(() => {
-    if (!currentPlayerId || !captainClubKey || activeSection !== "myClub" || myClubSubsection !== "squad" || !currentClub?._id) return undefined;
+    if (!currentPlayerId || !captainClubKey || (!grouped && activeSection !== "myClub") || myClubSubsection !== "squad" || !currentClub?._id) return undefined;
     let active = true;
     api("/clubs/" + currentClub._id + "/renewal")
       .then(data => {
@@ -1257,7 +1260,7 @@ export default function ClubsMode({
     return () => {
       active = false;
     };
-  }, [currentPlayerId, captainClubKey, activeSection, myClubSubsection, currentClub?._id, renewalDraftClubId, clubsRevision]);
+  }, [currentPlayerId, captainClubKey, activeSection, grouped, myClubSubsection, currentClub?._id, renewalDraftClubId, clubsRevision]);
 
   const clubOvrValues = (currentClub?.memberIds || [])
     .map(id => Number(playerAttributes[String(id)]?.currentOvr ?? playerAttributes[String(id)]?.ovr))
@@ -1574,62 +1577,7 @@ export default function ClubsMode({
   </>;
 
 
-  return (
-    <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
-      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
-      {sharedShell ? <header className="mc-club-heading"><h1>{adminOnlyView ? "Clubs admin" : touchline && activeSection === "myClub" ? "My Club" : "Clubs"}</h1></header> : <header className="clubs-topbar clubs-compact-header">
-        <div className="clubs-header-identity">
-          <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>
-          <div><span>{brand.name.toUpperCase()}</span><h1>{adminOnlyView ? "Clubs Admin" : "Club Hub"}</h1></div>
-        </div>
-        <div className="clubs-header-actions">
-          {onCommunities && <button type="button" className="clubs-secondary-button" onClick={onCommunities}>Communities</button>}
-          {onCommunitySettings && <button type="button" className="clubs-secondary-button" onClick={onCommunitySettings}>Community settings</button>}
-          {onOpenOwnProfile && <button className="clubs-secondary-button" type="button" disabled={openingOwnProfile}
-            onClick={onOpenOwnProfile}>{openingOwnProfile ? "Opening…" : "Player Profile"}</button>}
-          <button type="button" className="clubs-return-button" onClick={onReturnToMatchday}>← Matchday</button>
-        </div>
-      </header>}
-      <div className="clubs-workspace-layout">
-        {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
-          : sharedShell ? <div className="mc-clubs-nav mc-view-pills" role="group" aria-label="Club sections" data-no-tab-swipe>
-            {navigationItems.map(item => <button type="button" className="secondary-button" key={item.key} data-primary-tab={item.key}
-              aria-current={activePrimaryTabKey === item.key ? "page" : undefined}
-              onClick={() => touchline && item.key === "matches" && !currentPlayerId ? onPublicFixtures() : navigatePrimaryTab(item.key)}>
-              {item.key === "matches" ? touchline && !currentPlayerId ? "Fixtures" : "Bookings" : item.label}{item.badge ? ` (${item.badge})` : ""}
-            </button>)}
-          </div> : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
-        <div className="clubs-workspace-content" ref={adminContent} tabIndex={adminOnlyView ? 0 : undefined}
-          role={adminOnlyView ? "region" : undefined} aria-label={adminOnlyView ? "Clubs admin workspace" : undefined}>
-          {adminOnlyView && <p className="clubs-admin-location">
-            <span>Clubs Admin</span><span aria-hidden="true">›</span><strong>{navigationItems.find(item => item.key === activeSection)?.label}</strong>
-          </p>}
-
-      {ownProfileError && <p className="clubs-error" role="alert">{ownProfileError}</p>}
-      {(error || (activeSection === "myClub" && myClubError)) && (
-        <div className="clubs-error" role="alert">
-          <span>{error || myClubError}</span>
-          {activeSection === "myClub" && myClubError && (
-            <button
-              type="button"
-              className="clubs-error-retry"
-              onClick={() => {
-                setError("");
-                setMyClubError("");
-                setMyClubLoadKey(key => key + 1);
-              }}
-            >
-              Retry Club data
-            </button>
-          )}
-        </div>
-      )}
-      <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
-
-      <SwipePager id={adminOnlyView ? undefined : "clubs-pager"} routeScroll={touchline}
-        immersive={mobile && !adminOnlyView && !touchline}
-        tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
-        active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={pane => <>
+  const renderPane = pane => <>
       {pane === "overview" ? (
         <>
       <section className="clubs-hub-spotlight" aria-label="Club and fixtures">
@@ -1691,21 +1639,26 @@ export default function ClubsMode({
             const isMember = club.memberIds?.some(id => String(id) === currentPlayerId);
             const full = (club.memberIds?.length || 0) >= 6;
             const requested = joinRequests.some(request => String(request.clubId) === String(club._id) && String(request.playerId) === currentPlayerId && request.status === "pending");
+            const opened = String(club._id) === activeClubId;
+            const detail = opened && <section className="mc-club-detail">
+              <h4>Squad</h4>
+              <ul>{(club.memberIds || []).map(id => <li key={id}><button className="text-button" type="button" onClick={() => onPublicPlayer(id)}>
+                {players.find(player => String(player._id) === String(id))?.name || "Player profile"}
+              </button>{club.captainIds?.some(captain => String(captain) === String(id)) && <span> · Captain</span>}</li>)}</ul>
+              <button type="button" className="secondary-button" onClick={() => onPublicFixtures(club._id)}>Club fixtures</button>
+              <button type="button" className="secondary-button" onClick={() => onPublicResults(club._id)}>Club results</button>
+            </section>;
             return <article className="club-card clubs-hub-club-card" key={club._id}>
               <ClubCrest club={club} name={club.name} />
               <div className="clubs-hub-club-card-main"><p className="clubs-eyebrow">OFFICIAL CLUB</p><h3>{club.name}</h3><p>{club.description || `A ${brand.name} club with a permanent squad, match history and shared budget.`}</p><span>{club.memberIds?.length || 0}/6 players · {full ? "Squad full" : "Open roster"}</span></div>
               <div className="clubs-hub-club-card-action">{onClub && <button type="button" className="clubs-secondary-button"
-                onClick={() => onClub(String(club._id) === activeClubId ? null : club._id)} aria-expanded={String(club._id) === activeClubId}>Club details</button>}{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
+                onClick={() => onClub(opened ? null : club._id)} aria-expanded={grouped ? undefined : opened}
+                aria-haspopup={grouped ? "dialog" : undefined}>Club details</button>}{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
                 !full && currentPlayerId && !currentClub && (requested ? <span className="clubs-hub-membership-state">Request pending</span> :
                   <button type="button" className="clubs-primary-button" disabled={busyId === club._id} onClick={() => sendJoinRequest(club._id)}>{busyId === club._id ? "Sending…" : "Request to Join"}</button>)}</div>
-              {String(club._id) === activeClubId && <section className="mc-club-detail">
-                <h4>Squad</h4>
-                <ul>{(club.memberIds || []).map(id => <li key={id}><button className="text-button" type="button" onClick={() => onPublicPlayer(id)}>
-                  {players.find(player => String(player._id) === String(id))?.name || "Player profile"}
-                </button>{club.captainIds?.some(captain => String(captain) === String(id)) && <span> · Captain</span>}</li>)}</ul>
-                <button type="button" className="secondary-button" onClick={() => onPublicFixtures(club._id)}>Club fixtures</button>
-                <button type="button" className="secondary-button" onClick={() => onPublicResults(club._id)}>Club results</button>
-              </section>}
+              {opened && (grouped ? <Modal title={club.name} onClose={onCloseClub} showBrand={false} bottomSheet={mobile} className="bl-club-detail-dialog">
+                {detail}
+              </Modal> : detail)}
             </article>;
           })}</div>
         )}
@@ -1723,8 +1676,8 @@ export default function ClubsMode({
           onPrediction={currentPlayerId ? id => { setLocalPredictionFixture(id); navigatePrimaryTab("betting"); } : undefined}
           onBetting={currentPlayerId ? () => { setLocalPredictionFixture(""); navigatePrimaryTab("betting"); } : undefined} />
       ) : pane === "betting" && currentPlayerId ? (
-        <ClubBetting key={currentPlayerId + (requestedSection === "betHistory" ? ":history" : "")}
-          initialView={requestedSection === "betHistory" ? "settled" : "available"} clubs={clubMap} fixtures={clubMatches} initialFixtureId={localPredictionFixture || initialPredictionFixture}
+        <ClubBetting key={`${currentPlayerId}:${requestedSection === "betHistory" ? "history" : "current"}:${predictionFixture}`}
+          initialView={requestedSection === "betHistory" ? "settled" : "available"} clubs={clubMap} fixtures={clubMatches} initialFixtureId={predictionFixture}
           limits={meta?.betting} revision={clubsRevision} onWallet={() => navigatePrimaryTab("playerDesk")} />
       ) : pane === "playerDesk" && currentPlayerId ? (
         <ClubsPlayerDesk key={currentPlayerId} player={players.find(player => String(player._id) === currentPlayerId)}
@@ -2689,13 +2642,9 @@ export default function ClubsMode({
         </section>
         </>
       ) : null}
-        </>} />
-      <footer className="clubs-footer">
-        <span>Made by</span>
-        <strong>Jeswin</strong>
-      </footer>
-        </div>
-      </div>
+  </>;
+
+  const playerAnalytics = <>
       {selectedAnalyticsPlayerId && (
         <ClubPlayerAnalytics
           playerId={selectedAnalyticsPlayerId}
@@ -2703,6 +2652,89 @@ export default function ClubsMode({
           onClose={() => setSelectedAnalyticsPlayerId(null)}
         />
       )}
+  </>;
+
+  if (grouped) return <main className="clubs-app bl-grouped-clubs" data-companion-world>
+    {(error || myClubError) && <div className="clubs-error" role="alert">
+      {error || myClubError}
+      {myClubError && <button className="clubs-error-retry" type="button" onClick={() => {
+        setError("");
+        setMyClubError("");
+        setMyClubLoadKey(key => key + 1);
+      }}>Retry Club data</button>}
+    </div>}
+    <div className="clubs-screen-reader-status" aria-live="polite">{announcement}</div>
+    {renderGrouped(renderPane, <div className="bl-grouped-club-tools" role="group" aria-label="Club sections">
+      {navigationItems.filter(item => ["market", "players", "reviews", "admin"].includes(item.key)).map(item =>
+        <button key={item.key} className="secondary-button" type="button" data-primary-tab={item.key}
+          onClick={() => navigatePrimaryTab(item.key)}>{item.label}</button>)}
+    </div>)}
+    {playerAnalytics}
+  </main>;
+
+  return (
+    <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
+      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
+      {sharedShell ? <header className="mc-club-heading"><h1>{adminOnlyView ? "Clubs admin" : touchline && activeSection === "myClub" ? "My Club" : "Clubs"}</h1></header> : <header className="clubs-topbar clubs-compact-header">
+        <div className="clubs-header-identity">
+          <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>
+          <div><span>{brand.name.toUpperCase()}</span><h1>{adminOnlyView ? "Clubs Admin" : "Club Hub"}</h1></div>
+        </div>
+        <div className="clubs-header-actions">
+          {onCommunities && <button type="button" className="clubs-secondary-button" onClick={onCommunities}>Communities</button>}
+          {onCommunitySettings && <button type="button" className="clubs-secondary-button" onClick={onCommunitySettings}>Community settings</button>}
+          {onOpenOwnProfile && <button className="clubs-secondary-button" type="button" disabled={openingOwnProfile}
+            onClick={onOpenOwnProfile}>{openingOwnProfile ? "Opening…" : "Player Profile"}</button>}
+          <button type="button" className="clubs-return-button" onClick={onReturnToMatchday}>← Matchday</button>
+        </div>
+      </header>}
+      <div className="clubs-workspace-layout">
+        {adminOnlyView ? <ClubsAdminNavigation items={navigationItems} active={activeSection} onNavigate={navigatePrimaryTab} />
+          : sharedShell ? <div className="mc-clubs-nav mc-view-pills" role="group" aria-label="Club sections" data-no-tab-swipe>
+            {navigationItems.map(item => <button type="button" className="secondary-button" key={item.key} data-primary-tab={item.key}
+              aria-current={activePrimaryTabKey === item.key ? "page" : undefined}
+              onClick={() => touchline && item.key === "matches" && !currentPlayerId ? onPublicFixtures() : navigatePrimaryTab(item.key)}>
+              {item.key === "matches" ? touchline && !currentPlayerId ? "Fixtures" : "Bookings" : item.label}{item.badge ? ` (${item.badge})` : ""}
+            </button>)}
+          </div> : <ClubsNavigation items={navigationItems} active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} mobile={mobile} />}
+        <div className="clubs-workspace-content" ref={adminContent} tabIndex={adminOnlyView ? 0 : undefined}
+          role={adminOnlyView ? "region" : undefined} aria-label={adminOnlyView ? "Clubs admin workspace" : undefined}>
+          {adminOnlyView && <p className="clubs-admin-location">
+            <span>Clubs Admin</span><span aria-hidden="true">›</span><strong>{navigationItems.find(item => item.key === activeSection)?.label}</strong>
+          </p>}
+
+      {ownProfileError && <p className="clubs-error" role="alert">{ownProfileError}</p>}
+      {(error || ((grouped || activeSection === "myClub") && myClubError)) && (
+        <div className="clubs-error" role="alert">
+          <span>{error || myClubError}</span>
+          {(grouped || activeSection === "myClub") && myClubError && (
+            <button
+              type="button"
+              className="clubs-error-retry"
+              onClick={() => {
+                setError("");
+                setMyClubError("");
+                setMyClubLoadKey(key => key + 1);
+              }}
+            >
+              Retry Club data
+            </button>
+          )}
+        </div>
+      )}
+      <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
+
+      <SwipePager id={adminOnlyView ? undefined : "clubs-pager"} routeScroll={touchline}
+        immersive={mobile && !adminOnlyView && !touchline}
+        tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
+        active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={renderPane} />
+      {!platform && <footer className="clubs-footer">
+        <span>Made by</span>
+        <strong>Jeswin</strong>
+      </footer>}
+        </div>
+      </div>
+      {playerAnalytics}
     </main>
   );
 }

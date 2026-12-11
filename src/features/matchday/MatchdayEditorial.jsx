@@ -5,6 +5,7 @@ import { matchDateKey } from "../../lib/date";
 import { date } from "../../lib/format";
 import BallersIcon from "../ballers/BallersIcon";
 import { Scoreboard } from "../matches/Scoreboard";
+import ScrollGallery from "./ScrollGallery";
 import "./matchday-editorial.css";
 
 function MatchDate({ value }) {
@@ -62,63 +63,11 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
 
 export function MatchdayNews({ stories, loading, error, onRetry, onMatch }) {
   const [selectedId, setSelectedId] = useState(null);
-  const stage = useRef(null);
-  const pin = useRef(null);
-  const viewport = useRef(null);
   const featured = stories.slice(0, 5);
   const selected = stories.find(story => story._id === selectedId);
-  const hasRunway = featured.length > 3;
-
-  useEffect(() => {
-    if (!hasRunway) return;
-    const scene = stage.current;
-    const sticky = pin.current;
-    const gallery = viewport.current;
-    let frame = 0;
-    let stickyTop = null;
-    let vertical = 0;
-    let horizontal = 0;
-
-    function paint() {
-      frame = 0;
-      if (stickyTop === null || !vertical || !horizontal) return;
-      const progress = (stickyTop - scene.getBoundingClientRect().top) / vertical;
-      gallery.scrollLeft = Math.round(Math.min(1, Math.max(0, progress)) * horizontal);
-    }
-
-    function move() {
-      if (stickyTop !== null && !frame) frame = requestAnimationFrame(paint);
-    }
-
-    function measure() {
-      const style = getComputedStyle(sticky);
-      stickyTop = style.position === "sticky" ? parseFloat(style.top) : null;
-      vertical = scene.offsetHeight - sticky.offsetHeight;
-      horizontal = gallery.scrollWidth - gallery.clientWidth;
-      move();
-    }
-
-    const resize = new ResizeObserver(measure);
-    resize.observe(scene);
-    resize.observe(gallery.firstElementChild);
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", move, { passive: true });
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    motion.addEventListener("change", measure);
-    measure();
-    return () => {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      motion.removeEventListener("change", measure);
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", move);
-    };
-  }, [hasRunway]);
 
   return <div className="bl-editorial-desk">
-    {!!featured.length && <div className="bl-editorial-news-scene" ref={stage} data-scroll-gallery={hasRunway || undefined}>
-      <div className="bl-editorial-news-pin" ref={pin}>
-        <div className="bl-editorial-news-viewport" ref={viewport}>
+    {!!featured.length && <ScrollGallery active={featured.length > 3}>
           <ol className="bl-editorial-stories">
             {featured.map(story => <li key={story._id}>
               <article className="bl-editorial-story" data-journal-reveal="">
@@ -140,9 +89,7 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch }) {
               </article>
             </li>)}
           </ol>
-        </div>
-      </div>
-    </div>}
+    </ScrollGallery>}
     {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog" onClose={() => setSelectedId(null)}>
       <article>
         <MatchDate value={selected.createdAt} />

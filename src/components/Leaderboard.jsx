@@ -46,7 +46,7 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
   </section>;
 }
 
-export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlayer, refreshKey, enabled = true }) {
+export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlayer, refreshKey, enabled = true, embedded = false }) {
   const brand = useWorkspaceBrand();
   const [selectedPeriod, setPeriod] = useState(null);
   const [position, setPosition] = useState("");
@@ -66,8 +66,8 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
 
   const path = query.size ? `/stats/leaderboard?${query}` : "/stats/leaderboard";
   const { data, error, loading } = useResource(enabled ? path : null, refreshKey, { keepPreviousData: true });
-  const monthly = useResource(mobile || !enabled ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
-  const yearly = useResource(mobile || !enabled ? null : `/stats/awards?year=${year}`, refreshKey);
+  const monthly = useResource(mobile || !enabled || embedded ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
+  const yearly = useResource(mobile || !enabled || embedded ? null : `/stats/awards?year=${year}`, refreshKey);
   const rows = data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
@@ -151,22 +151,22 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
   }
 
   return <section className="tab-content gg-leaderboard-view">
-    <div className="page-title">
+    {!embedded && <div className="page-title">
       <p className="eyebrow">{brand.monogram} RANKINGS</p>
       <h2>Leaderboard</h2>
       <p>Performance. Contribution. Results.</p>
-    </div>
+    </div>}
     {filters}
 
     {data ? <div className="gg-leaderboard-results" aria-busy={updating}>
-      {podium.length > 0 ? <div className="gg-podium">
+      {!embedded && (podium.length > 0 ? <div className="gg-podium">
         {podium.map((player, index) => <article key={player.playerId} className={`card gg-place place-${index + 1}`}>
           <span>{["🥇", "🥈", "🥉"][index]} #{index + 1}</span>
           <PlayerButton player={player} onPlayer={onPlayer} />
           <strong className="gg-rating">{rating(player.ggRating)} <small>★</small></strong>
         </article>)}
-      </div> : <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />}
-      {rankingTable}<div className="gg-two-column">
+      </div> : <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />)}
+      {rankingTable}{!embedded && <div className="gg-two-column">
         {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
           <section className="card" key={key}><h3>{title}</h3>
             {list?.slice(0, 10).map(player => <div className="gg-ranking" key={player.playerId}>
@@ -177,10 +177,10 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
             </div>)}
             {!list?.length && <p className="muted">No eligible players yet.</p>}
           </section>)}
-      </div>
+      </div>}
     </div> : <Status loading={loading} error={error} />}
 
-    <div className="gg-two-column">{[["Player of the Month", monthly], ["Player of the Year", yearly]].map(([title, resource]) =>
+    {!embedded && <><div className="gg-two-column">{[["Player of the Month", monthly], ["Player of the Year", yearly]].map(([title, resource]) =>
       <section className="card" key={title}>
         <p className="eyebrow">CURRENT LEADER · {year} SEASON</p><h3>{title}</h3>
         {resource.data?.winner ? <>
@@ -192,7 +192,7 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
     <section className="card gg-awards-entry">
       <div><p className="eyebrow">AWARDS</p><h3>The GG honours</h3><p className="muted">Monthly recognition and historic seasons.</p></div>
       <button className="secondary-button" onClick={onAwards}>View Awards →</button>
-    </section>
+    </section></>}
     <details className="card"><summary>How {brand.rating} works</summary>
       <p>40% average recorded match rating + 20% offensive rating + 20% defensive rating + 20% result score. Position does not add points. Votes never affect this rating.</p>
       <p>Defensive rating: 70% individual defensive performance + 25% clean-sheet score + 5% own-goal discipline. Win rate is not part of defensive rating. Three defensive-performance records are required before the defensive component becomes active.</p>

@@ -1,0 +1,80 @@
+import { useRef } from "react";
+import BallersAppFooter from "../ballers/BallersAppFooter";
+import BallersIcon from "../ballers/BallersIcon";
+import { matchdayUrl } from "../../lib/matchdayRoutes";
+import { Chapter, JournalLightLines } from "./MatchdayJournal";
+import useJournalReveal from "./useJournalReveal";
+import { workspaceSectionId } from "./groupedSections";
+import ScrollGallery from "./ScrollGallery";
+import "./grouped-journal.css";
+
+export function GroupedChapters({ tab, sections, renderSection }) {
+  return sections.map(({ key, title, label }) => <Chapter key={key} id={key} headingId={workspaceSectionId(tab, key)} name={title || label}>
+    <div className="bl-grouped-chapter-content" data-journal-reveal="">{renderSection(key)}</div>
+  </Chapter>);
+}
+
+export function GroupedPlayerRatings({ ratings, ratingName, onPlayer }) {
+  return <div className="gg-table-scroll bl-grouped-ratings">
+    {ratings.length ? <table className="gg-table">
+      <caption className="bl-sr-only">Recorded player ratings</caption>
+      <thead><tr><th scope="col">Player</th><th scope="col">{ratingName}</th><th scope="col">Attack</th><th scope="col">Defense</th></tr></thead>
+      <tbody>{ratings.map(player => <tr key={player.playerId}>
+        <th scope="row"><button className="bl-editorial-link" type="button" aria-label={`View ratings for ${player.name}`}
+          onClick={() => onPlayer(player.playerId)}>{player.name}</button></th>
+        {[player.ggRating, player.offensiveRating, player.defensiveRating].map((value, index) =>
+          <td key={index}>{Number.isFinite(value) ? value.toFixed(2) : "—"}</td>)}
+      </tr>)}</tbody>
+    </table> : <p>No player ratings to show yet.</p>}
+  </div>;
+}
+
+export function GroupedRankingHighlights({ ratings, onPlayer }) {
+  const players = ratings.filter(player => player.rank && Number.isFinite(player.ggRating)).slice(0, 5);
+  if (!players.length) return null;
+  return <ScrollGallery active={players.length > 3}>
+    <ol className="bl-grouped-ranking-strip" aria-label="Leading rated players">
+      {players.map(player => <li key={player.playerId}>
+        <button type="button" aria-label={`Open profile for ${player.name}`} onClick={() => onPlayer(player.playerId)}>
+          <span className="bl-grouped-rank-number">#{player.rank}</span>
+          {player.profileImage ? <img src={player.profileImage} width="78" height="78" alt="" loading="lazy" />
+            : <span className="bl-grouped-rank-avatar" aria-hidden="true">{player.name.slice(0, 1)}</span>}
+          <strong>{player.name}</strong><span>{player.ggRating.toFixed(2)}</span>
+        </button>
+      </li>)}
+    </ol>
+  </ScrollGallery>;
+}
+
+export default function GroupedJournal({ title, tab, brand, theme, sections = [], onNavigate, children }) {
+  const journal = useRef(null);
+  useJournalReveal(journal);
+
+  return <div className="bl-matchday-journal bl-grouped-journal" ref={journal} data-grouped-page={tab}>
+    <JournalLightLines />
+    <div className="bl-grouped-intro">
+      <p>{brand.name}</p>
+      <h1 id={`${tab}-group-top`} tabIndex={-1}>{title}</h1>
+      {!!sections.length && <nav className="bl-grouped-index" aria-label={`${title} section links`}>
+        {sections.map(({ key, label }) => {
+          const destination = { tab, section: key };
+          return <a key={key} href={matchdayUrl(destination).href} onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            onNavigate(destination);
+          }} onPointerMove={event => {
+            if (event.pointerType !== "mouse") return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            event.currentTarget.style.setProperty("--group-card-x", `${event.clientX - bounds.left}px`);
+            event.currentTarget.style.setProperty("--group-card-y", `${event.clientY - bounds.top}px`);
+          }}>{label}<BallersIcon name="down" /></a>;
+        })}
+      </nav>}
+    </div>
+    {children}
+    <BallersAppFooter theme={theme} onArena={() => {
+      document.getElementById(`${tab}-group-top`)?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }} backLabel={`Back to ${title} top`} />
+  </div>;
+}

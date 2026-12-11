@@ -7,6 +7,7 @@ import { MatchdayMoment, MatchdayNews, RecentMatchRail } from "./MatchdayEditori
 import MatchdayFeatureNav from "./MatchdayFeatureNav";
 import PixelTitle from "./PixelTitle";
 import { scrollMatchdaySection } from "./scrollMatchdaySection";
+import useJournalReveal from "./useJournalReveal";
 import "./matchday-journal.css";
 
 export function MatchdayHero({ brand, theme, interactive = true }) {
@@ -36,7 +37,7 @@ export function MatchdayHero({ brand, theme, interactive = true }) {
   </section>;
 }
 
-function JournalLightLines() {
+export function JournalLightLines() {
   return <div className="bl-journal-light-field" aria-hidden="true">
     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
       <g className="bl-journal-light-lines">
@@ -60,7 +61,7 @@ function JournalLightLines() {
 export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump }) {
   return <header className="bl-matchday-corners" data-journal-top={home || undefined}>
     <button className="bl-home-brand" aria-label={"Back to " + brand.name + " home"} type="button" onClick={onHome}>
-      {home ? <img src={ballersMark(theme)} alt="" width="32" height="32" /> : <PixelTitle name={brand.name} />}
+      <img src={ballersMark(theme)} alt="" width="35" height="35" />
     </button>
     <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
     <button className="bl-matchday-account mc-avatar" type="button" aria-label="Account menu" aria-haspopup="dialog"
@@ -71,8 +72,7 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
   </header>;
 }
 
-function Chapter({ id, name, children }) {
-  const headingId = "journal-" + id;
+export function Chapter({ id, name, headingId = "journal-" + id, children }) {
   return <section className="bl-matchday-chapter" data-chapter={id} aria-labelledby={headingId}>
     <div className="bl-chapter-body">
       <h2 id={headingId} tabIndex={-1} data-journal-reveal="heading">{name}</h2>
@@ -84,32 +84,15 @@ function Chapter({ id, name, children }) {
 export default function MatchdayJournal({ brand, theme, moment, news, results, community, jump,
   organizer, onRecord, onCompare, onHome, onMatch, onArchive, onCalendar }) {
   const journal = useRef(null);
+  useJournalReveal(journal);
   useEffect(() => {
     if (!jump) return;
     const observer = new MutationObserver(move);
     function move() { if (scrollMatchdaySection(jump, true)) observer.disconnect(); }
-    observer.observe(journal.current, { childList: true, subtree: true });
+    observer.observe(document.getElementById("root"), { childList: true, subtree: true, attributes: true, attributeFilter: ["inert", "hidden"] });
     const frame = requestAnimationFrame(move);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [jump]);
-  useEffect(() => {
-    if (!matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-    const root = journal.current;
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.dataset.arrived = "";
-        observer.unobserve(entry.target);
-      }
-    }, { rootMargin: "0px 0px -12% 0px" });
-    function observeSections() {
-      for (const section of root.querySelectorAll("[data-journal-reveal]:not([data-arrived])")) observer.observe(section);
-    }
-    observeSections();
-    const mountedSections = new MutationObserver(observeSections);
-    mountedSections.observe(root, { childList: true, subtree: true });
-    return () => { observer.disconnect(); mountedSections.disconnect(); };
-  }, []);
 
   return <div className="bl-matchday-journal" ref={journal}>
     <JournalLightLines />

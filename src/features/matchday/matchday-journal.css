@@ -360,18 +360,15 @@
   border: 1px solid var(--bl-line);
 }
 .bl-matchday-corners .bl-home-brand {
-  width: min(100%, 152px);
   justify-self: start;
   border-radius: 7px;
-}
-.bl-matchday-corners[data-journal-top] .bl-home-brand {
   width: 44px;
   padding: 5px;
   background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
-.bl-matchday-corners[data-journal-top] .bl-home-brand img { width: 35px; height: 35px; }
+.bl-matchday-corners .bl-home-brand img { width: 35px; height: 35px; }
 .bl-matchday-corners .bl-matchday-account {
   justify-self: end;
   width: 44px;

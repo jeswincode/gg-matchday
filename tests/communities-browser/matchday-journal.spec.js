@@ -9,6 +9,57 @@ const headers = {
   "X-E2E-Test-Player-Id": "65a000000000000000000001",
 };
 
+test("feature dropdowns scroll to ordered chapters while preserving the workspace", async ({ page }, info) => {
+  test.slow();
+  const mobile = info.project.name === "chromium-mobile";
+  await page.addInitScript(theme => localStorage.setItem("gg-ballers-theme", theme), mobile ? "gold" : "dark");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const renderedErrors = [];
+  page.on("pageerror", error => renderedErrors.push(error.message));
+  const clubId = "65a000000000000000000098";
+  await page.route(url => url.pathname.endsWith("/clubs"), route => route.fulfill({ json: [{
+    _id: clubId, name: "Journal Athletic", description: "Fixture for the grouped club page.", memberIds: [], captainIds: [],
+  }] }));
+  await page.goto("/?e2eRole=editor&tab=home");
+  await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+  const menus = [
+    ["Rankings", "rankings", [["Top player", "overall"], ["Best offensive", "offensive"], ["Best defensive", "defensive"], ["POTM voting", "votes"]]],
+    ["Squad", "players", [["Players archive", "roster"], ["Player ratings", "ratings"], ["Compare players", "comparison"]]],
+    ["Club", "clubs", [["My Club", "myClub"], ["Earnings", "playerDesk"], ["Betting", "betting"], ["Club matches", "bookings"], ["Overview", "overview"]]],
+  ];
+  for (const [menu, tab, entries] of menus) {
+    const workspace = page.locator(`[data-grouped-page="${tab}"]`);
+    for (const [label, section] of entries) {
+      await openFeature(page, menu, label);
+      await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === section);
+      const target = workspace.locator(`#${tab}-${section}`);
+      await expect(target).toBeFocused();
+      await expect(target).toBeInViewport();
+    }
+    await expect(workspace.locator("[data-chapter]")).toHaveCount(entries.length);
+    const chapterOrder = await workspace.locator("[data-chapter]").evaluateAll(sections => sections.map(section => section.dataset.chapter));
+    expect(chapterOrder).toEqual(entries.map(([, section]) => section));
+    await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
+    await expect.poll(() => workspace.evaluate(element => element.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
+  }
+  const clubs = page.locator('[data-grouped-page="clubs"]');
+  const clubCard = clubs.getByRole("heading", { name: "Journal Athletic" }).locator("../..");
+  const clubDetails = clubCard.getByRole("button", { name: "Club details" });
+  await clubDetails.click();
+  const detail = page.getByRole("dialog", { name: "Journal Athletic" });
+  await expect(detail.getByRole("button", { name: "Club fixtures" })).toBeVisible();
+  await detail.getByRole("button", { name: "Close dialog" }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(clubDetails).toBeInViewport();
+  await expect(page).toHaveURL(url => !url.searchParams.has("club"));
+  await page.goto("/?e2eRole=editor&tab=rankings&section=defensive");
+  await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator("#rankings-defensive")).toBeFocused();
+  await expect(page.locator("#rankings-defensive")).toBeInViewport();
+  expect(renderedErrors).toEqual([]);
+});
+
 test("the journal centers the score, moves the latest news across, and loops wide result cards", async ({ page }, info) => {
   const mobile = info.project.name === "chromium-mobile";
   const theme = info.project.name === "chromium-mobile" ? "gold" : "dark";

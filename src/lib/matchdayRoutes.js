@@ -2,8 +2,8 @@ import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 
 const identifiers = /^[a-f0-9]{24}$/i;
 const matchViews = new Set(["results", "fixtures", "calendar", "clasico", "votes"]);
-const rankingViews = new Set(["offensive", "defensive", "honours", "awards"]);
-const playerViews = new Set(["squad", "ratings"]);
+const rankingViews = new Set(["overall", "offensive", "defensive", "honours", "awards", "votes"]);
+const playerViews = new Set(["squad", "roster", "ratings", "comparison"]);
 const homeViews = new Set(["journal-recent-results", "journal-matchday-moment", "journal-matchday-news", "journal-about"]);
 const matchDetailViews = new Set(["stats", "lineups", "recap"]);
 const destinationKeys = ["section", "match", "detail", "player", "fixture", "action", "season", "club", "panel", "ballot", "highlight"];
@@ -51,7 +51,7 @@ export function matchdayUrl(route, { share = false, base = window.location.href 
   url.searchParams.set("tab", route.tab);
   for (const key of destinationKeys) {
     const value = route[key];
-    if (value && !(key === "section" && ["results", "overview"].includes(value))) url.searchParams.set(key, value);
+    if (value && !(key === "section" && (value === "results" || value === "overview" && route.tab !== "clubs"))) url.searchParams.set(key, value);
   }
   return url;
 }
