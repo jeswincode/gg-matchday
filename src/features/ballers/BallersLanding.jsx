@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { date, rating } from "../../lib/format";
 import { fixtureDateLabel } from "../clubs/clubPresentation";
 import BallersIcon from "./BallersIcon";
-import { BallersArena } from "./BallersLaunch";
+import BallersArena from "./BallersArena";
+import BallersEntryTheme from "./BallersEntryTheme";
 
 const screens = [
   { label: "Scores", title: "Latest result", icon: "recap" },
@@ -116,7 +117,7 @@ const chapters = [
   },
 ];
 
-export default function BallersLanding({ preview, onOpen, openButtonRef }) {
+export default function BallersLanding({ preview, onOpen, openButtonRef, theme, onTheme }) {
   const page = useRef(null);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -143,6 +144,7 @@ export default function BallersLanding({ preview, onOpen, openButtonRef }) {
       <div className="bl-header-inner">
         <a className="bl-wordmark" href="#ballers-top" onClick={scrollToSection} aria-label="Ballers landing page">BALLERS<span>.</span></a>
         <a className="bl-header-link" href="#ballers-features" onClick={scrollToSection}>Inside Ballers</a>
+        <BallersEntryTheme theme={theme} onTheme={onTheme} />
         <button type="button" className="bl-button bl-open" ref={openButtonRef} onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
       </div>
     </header>

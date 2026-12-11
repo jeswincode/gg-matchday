@@ -76,8 +76,11 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await signIn(page, linked, { communities: "1" });
   const before = await (await request.get(apiUrl + "/communities/me", { headers: linked })).json();
   await setupPlayer(page, "E2E Player Two", "player_two");
+  await signIn(page, linked);
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open GG Matchday" })).toBeFocused();
+  await page.getByRole("button", { name: "Open GG Matchday" }).click();
   if (mobile) await mobileHome(page);
-  else await page.getByRole("button", { name: "Open GG Matchday" }).click();
   await expect(page).toHaveTitle("GG Matchday · Match centre");
   await dock.getByRole("button", { name: mobile ? "Rankings" : "Leaderboard", exact: true }).click();
   await expect(page).toHaveTitle("GG Matchday · Rankings");
@@ -129,10 +132,6 @@ test("private communities use shared football workflows and isolate access and d
   await setup.getByRole("button", { name: "Continue to communities" }).click();
   await expect(setup.getByText("That Player ID is already taken. Choose another one.")).toBeVisible();
   await setupPlayer(page, "E2E Player One", "rivals_owner");
-  if (mobile) {
-    await mobileHome(page);
-    await switchCommunity(page);
-  }
   const communityName = page.getByLabel("Community name", { exact: true });
   await communityName.click();
   await expect(communityName).toBeFocused();
@@ -177,7 +176,25 @@ test("private communities use shared football workflows and isolate access and d
   await decision.selectOption("approve");
   await page.getByRole("button", { name: "Save decision" }).click();
   await applicant.bringToFront();
-  await expect(applicant.getByRole("button", { name: "Open Rivals United" })).toBeVisible({ timeout: 26_000 });
+  const rivalsPlate = applicant.getByRole("button", { name: "Open Rivals United" });
+  await expect(rivalsPlate).toBeVisible({ timeout: 26_000 });
+  const picker = applicant.getByRole("group", { name: "Your communities" });
+  const standings = picker.locator('[aria-current="true"]');
+  const original = await standings.getAttribute("aria-label");
+  await applicant.screenshot({ path: info.outputPath("community-picker.png") });
+  await standings.focus();
+  await applicant.keyboard.press("ArrowRight");
+  await expect(standings).not.toHaveAttribute("aria-label", original);
+  await applicant.keyboard.press("ArrowLeft");
+  await expect(standings).toHaveAttribute("aria-label", original);
+  const nextCommunity = applicant.getByRole("button", { name: "Next community" });
+  if (mobile) await nextCommunity.tap();
+  else await nextCommunity.click();
+  if (await rivalsPlate.getAttribute("aria-current") !== "true") await applicant.keyboard.press("ArrowRight");
+  await expect(rivalsPlate).toBeFocused();
+  await applicant.keyboard.press("Enter");
+  await expect(rivalsBrand(applicant)).toBeVisible();
+  await expect(applicant).toHaveURL(new RegExp("community=" + communityId));
 
   const [ownerAccount, memberAccount] = await Promise.all([editor, unlinked].map(async headers =>
     (await (await request.get(workspace + "/auth/me", { headers })).json()).user));
@@ -342,7 +359,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
     }).toBe(true);
   }
 
-  await signIn(page, editor);
+  await signIn(page, editor, { tab: "home" });
   await mobileHome(page);
   await checkRails("GG Companion", "left");
   await switchCommunity(page);

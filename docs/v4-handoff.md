@@ -36,6 +36,8 @@ Take the next user-selected feature through local implementation, focused tests,
 
 - The public landing page shows a guided preview of match scores, fixtures and the current season’s rankings. **Open Ballers** offers login and signup through the configured Firebase providers. The Matchday and Clubs workspaces open for signed-in members. Legacy match, player, and invitation URLs keep their destination through sign-in.
 - The loader checks the Render health response for both database connections and waits for Firebase session restoration. Its retry state appears when a required connection stays down. The signed-out reveal waits for the public preview reads to settle. Returning members wait for the community and workspace to be ready.
+- The loading progress fills the pixels of the Ballers wordmark as the connection checks finish. The reveal carries the full-opacity wordmark through the viewport and straightens the view over a curved wall of football commentary and feature names. Dark and Gold use the saved Matchday appearance choices. Reduced-motion settings skip the camera move.
+- A signed-in visit to the root opens a curved picker of the user’s memberships on desktop and mobile. Arrow keys, the on-screen arrows, and touch can move between plates. Enter or a plate click opens that membership. Explicit workspace links still open the requested destination after sign-in and membership checks.
 - Verify the entry against an isolated platform fixture with `npm run test:e2e -- --config playwright.communities.config.js ballers-entry.spec.js --workers=1`. The fixture simulates the signed-in leg of a shared URL. Hosted provider redirects require the existing authorized Firebase domain.
 
 ### Touchline Home and navigation on phones

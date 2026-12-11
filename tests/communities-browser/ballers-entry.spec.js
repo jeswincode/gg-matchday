@@ -35,8 +35,8 @@ test("the launch waits for both databases and the public showcase leads to login
   await top.click();
   const login = page.getByRole("dialog", { name: "Sign in to Ballers" });
   await expect(login).toBeVisible();
-  await expect(login.locator(".gg-modal-head")).toHaveCSS("background-color", "rgb(16, 24, 18)");
-  await expect(login.getByRole("heading")).toHaveCSS("color", "rgb(241, 244, 233)");
+  await expect(login.locator(".gg-modal-head")).toHaveCSS("background-color", "rgb(18, 12, 27)");
+  await expect(login.getByRole("heading")).toHaveCSS("color", "rgb(245, 238, 255)");
   await page.screenshot({ path: test.info().outputPath("login.png") });
   await login.getByRole("button", { name: "Sign up" }).click();
   await expect(page.getByRole("dialog", { name: "Create your account" })).toBeVisible();
@@ -72,4 +72,44 @@ test("a service that stays down can be retried from the loader", async ({ page }
   restored = true;
   await retry.click();
   await expect(page.getByRole("banner").getByRole("button", { name: "Open Ballers" })).toBeVisible();
+});
+
+test("the masked wordmark fills in Gold and leaves through the frame without fading", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("gg-theme")) {
+      localStorage.setItem("gg-theme", "golden");
+      localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: true }));
+    }
+  });
+  let release;
+  const holding = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/health", async route => {
+    await holding;
+    await route.continue();
+  });
+  await page.goto("/?e2eRole=guest");
+  const splash = page.locator(".bl-launch");
+  try {
+    await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
+    await expect(splash.locator(".bl-pixel-fill")).toHaveCSS("--bl-progress", "24%");
+    await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("mask-image", /data:image\/svg/);
+    await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("clip-path", /^inset\(0px(?: 0% 0px 0px)?\)$/);
+    await page.screenshot({ path: test.info().outputPath("gold-loader.png") });
+  } finally { release(); }
+  await expect(splash).toHaveAttribute("data-reveal", "true");
+  await expect(splash.locator(".bl-pixel-fill")).toHaveCSS("--bl-progress", "100%");
+  const exit = await splash.locator(".bl-launch-word").evaluate(element => {
+    const animation = element.getAnimations().find(value => value.animationName === "bl-word-out");
+    return animation?.effect.getKeyframes().map(frame => ({ moving: Boolean(frame.transform), fades: "opacity" in frame }));
+  });
+  expect(exit?.length).toBeGreaterThan(2);
+  expect(exit.every(frame => frame.moving && !frame.fades)).toBe(true);
+  await expect(splash.locator(".bl-arena-world")).toHaveCSS("animation-name", "bl-camera-land");
+  await expect(splash).toHaveCount(0);
+  const themes = page.getByRole("group", { name: "Ballers theme" });
+  await expect(themes.getByRole("button", { name: "Gold" })).toHaveAttribute("aria-pressed", "true");
+  await themes.getByRole("button", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "dark");
+  await page.reload();
+  await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
 });

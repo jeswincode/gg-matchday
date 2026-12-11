@@ -4,6 +4,7 @@ import { auth } from "../../firebase";
 import Modal from "../../components/Modal";
 import { WelcomeScreen } from "../../components/StartupExperience";
 import { platformBrand, WorkspaceBrand } from "./WorkspaceBrand";
+import BallersArena from "../ballers/BallersArena";
 
 const emailStorageKey = "ballers-sign-in-email";
 const emailEnabled = import.meta.env.VITE_BALLERS_EMAIL_LINK === "true";
@@ -95,6 +96,7 @@ export default function CommunitySignIn({ busy, error, onGoogle, onClose, invite
   const title = confirmation ? "Confirm your email" : creating ? "Create your account" : "Sign in to Ballers";
   return <Modal title={title} onClose={onClose} closeLabel="Close sign-in" closeIcon="×" showBrand={false} className="bl-auth-dialog">
     <div className="bl-auth-visual" aria-hidden="true">
+      <BallersArena />
       <span className="bl-auth-mark">BALLERS<span>.</span></span>
       <p>Your football.<br />On the record.</p>
     </div>
