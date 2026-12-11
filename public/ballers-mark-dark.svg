@@ -1,8 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" shape-rendering="crispEdges">
-  <path fill="#c396ff" d="M12 1h8v2h4v2h3v3h2v4h2v8h-2v4h-2v3h-3v2h-4v2h-8v-2H8v-2H5v-3H3v-4H1v-8h2V8h2V5h3V3h4z"/>
-  <path fill="#171026" d="M12 4h8v2h4v2h3v5h2v6h-2v5h-3v2h-4v2h-8v-2H8v-2H5v-5H3v-6h2V8h3V6h4z"/>
-  <path fill="#9a65ed" d="M13 10h6v2h2v6h-2v3h-6v-3h-2v-6h2z"/>
-  <path id="panels" fill="#9a65ed" d="M12 4h3v3h-3v3h-2V7h2zM4 12h3v1h2v2H6v-1H4zM4 17h3v2H4zM7 20h3v2h2v2h1v3h-2v-2H9v-2H7z"/>
-  <use href="#panels" transform="translate(32) scale(-1 1)"/>
-  <path fill="#f5eeff" d="M13 11h6v2h-6zm1 15h4v2h-4z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 420 420">
+  <defs>
+    <linearGradient id="crest" x1="0" y1="20" x2="0" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f1dcff"/>
+      <stop offset=".48" stop-color="#c396ff"/>
+      <stop offset="1" stop-color="#9150e9"/>
+    </linearGradient>
+    <path id="wing" fill-rule="evenodd" d="M211 111C182 96 145 87 116 80
+      C107 78 109 69 111 58L116 34V24h4V15h-5v3h-6v4h-6
+      C82 33 60 53 47 75l46 3c10 1 13 5 13 14-1 40 0 64 9 94l-39 55c-5 7-8 9-17 5
+      C37 237 20 225 5 214c0 33 18 76 38 104l18-47c4-10 10-15 21-12l59 17
+      c16 23 41 58 63 76l7 5v-20c-7-13-13-33-18-51l-16-53c-4-14-10-19-24-25l-25-13
+      c-9-5-9-10-3-17l20-18c19-16 43-32 66-40z
+      M115 108c-3-3-4 0-3 6l5 29c2 13 7 19 15 24l11-7z
+      M126 222c16 6 30 12 39 26l32 79-42-55c-7 1-15-5-17-12z"/>
+  </defs>
+  <g fill="url(#crest)">
+    <use href="#wing"/>
+    <use href="#wing" transform="translate(420) scale(-1 1)"/>
+    <path d="M210 330c4 12 5 22 9 27 10 12 28 25 43 35v5c-17 4-33 6-52 6s-35-2-52-6v-5c15-10 33-23 43-35 4-5 5-15 9-27z"/>
+  </g>
+  <path fill="#fff0ff" d="M104 34h6v6h-6zm206 0h6v6h-6zM21 240h5v5h-5zm373 0h5v5h-5zM207 389h6v6h-6z"/>
 </svg>

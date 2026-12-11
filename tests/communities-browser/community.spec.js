@@ -90,7 +90,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   const stats = await (await request.get(apiUrl + "/stats/overview", { headers: linked })).json();
   const highlight = page.locator(".bl-picker-highlight");
   const crest = picker.getByRole("button", { name: "Open GG Matchday" });
-  const mark = page.getByRole("link", { name: "Ballers home" });
+  const mark = page.locator(".bl-picker-toolbar").getByRole("link", { name: "Ballers home" });
   await expect(crest).toHaveCSS("outline-style", "none");
   await expect(crest).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(crest.locator(".bl-card-face > .bl-card-surface")).toHaveCSS("clip-path", /^polygon/);
@@ -127,20 +127,25 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await expect(empty.locator(".bl-card-sweep")).toHaveCSS("opacity", "0");
     await page.getByRole("heading", { name: "Choose your community" }).hover();
   }
-  const credits = page.getByRole("heading", { name: "Ballers credits" });
+  const downloadPanel = page.getByRole("heading", { name: "Get the Ballers app" });
+  const download = page.getByRole("button", { name: "Download Ballers" });
   await crest.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(credits).toBeInViewport();
+  await expect(downloadPanel).toBeInViewport();
+  await expect(themes).not.toBeInViewport();
+  await expect(download).toBeDisabled();
+  await expect(download).toHaveAccessibleDescription("Coming soon");
   await page.keyboard.press("ArrowUp");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(crest).toBeFocused();
-  await page.getByRole("button", { name: "View Ballers credits" }).click();
-  await expect(credits).toBeInViewport();
+  await expect(themes).toBeInViewport();
+  await page.getByRole("button", { name: "View Ballers app download" }).click();
+  await expect(downloadPanel).toBeInViewport();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(3);
-  await page.screenshot({ path: info.outputPath("picker-credits.png") });
+  await page.screenshot({ path: info.outputPath("picker-app-footer.png") });
   if (mobile) await page.getByRole("button", { name: "Back to community picker" }).tap();
   else {
-    const box = await credits.boundingBox();
+    const box = await downloadPanel.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.wheel(0, -1400);
   }

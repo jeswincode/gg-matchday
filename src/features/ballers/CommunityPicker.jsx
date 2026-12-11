@@ -63,7 +63,7 @@ function PlateArtwork({ community, players, metadata }) {
   </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>;
 }
 
-export default function CommunityPicker({ communities, onEnter, onAdd, onCredits, theme, active, arrival }) {
+export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival }) {
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
   const count = Math.max(5, communities.length + 1);
@@ -224,7 +224,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onCredits
         <button type="button" className="bl-round-action" aria-label="Next community" title="Next community"
           disabled={current === count - 1} onClick={() => move(current + 1)}><BallersIcon name="right" /></button>
       </div>
-      <button type="button" className="bl-round-action bl-picker-credits-link" aria-label="View Ballers credits" onClick={onCredits}>
+      <button type="button" className="bl-round-action bl-picker-footer-link" aria-label="View Ballers app download" onClick={onFooter}>
         <BallersIcon name="down" />
       </button>
     </div>
