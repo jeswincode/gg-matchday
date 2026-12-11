@@ -5,6 +5,12 @@ export async function openFeature(page, category, label) {
   await nav.evaluate(element => {
     element.scrollIntoView({ block: "nearest", behavior: "instant" });
   });
+  if (!label) {
+    const direct = nav.getByRole("link", { name: category, exact: true });
+    if (isPhone(page)) await direct.tap();
+    else await direct.click();
+    return;
+  }
   const trigger = nav.getByRole("button", { name: category, exact: true });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     if (isPhone(page)) await trigger.tap();

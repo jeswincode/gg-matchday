@@ -51,12 +51,12 @@ export function MatchdayHero({ brand, theme, interactive = true }) {
   </section>;
 }
 
-export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, organizer, linked, onNavigate, onJump }) {
+export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump }) {
   return <header className="bl-matchday-corners" data-journal-top={home || undefined}>
     <button className="bl-home-brand" aria-label={"Back to " + brand.name + " home"} type="button" onClick={onHome}>
       {home ? <img src={ballersMark(theme)} alt="" width="32" height="32" /> : <PixelTitle name={brand.name} />}
     </button>
-    <MatchdayFeatureNav organizer={organizer} linked={linked} onNavigate={onNavigate} onJump={onJump} />
+    <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
     <button className="bl-matchday-account mc-avatar" type="button" aria-label="Account menu" aria-haspopup="dialog"
       data-companion-surface="companion-seat" onClick={onAccount}>
       {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> :
@@ -107,7 +107,12 @@ export default function MatchdayJournal({ brand, theme, home, results, jump, org
         <button className="bl-journal-action" type="button" onClick={onCompare}>Compare players <BallersIcon name="right" /></button>
       </div>
     </Chapter>
-    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top" />
+    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top">
+      <section className="bl-journal-about" aria-labelledby="journal-about">
+        <h2 id="journal-about" tabIndex={-1}>About {brand.name}</h2>
+        <p>Follow {brand.name}’s football fixtures, match reports, and player records on Ballers.</p>
+      </section>
+    </BallersAppFooter>
   </div>;
 }
 

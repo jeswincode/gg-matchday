@@ -1,7 +1,7 @@
 import BallersIcon from "./BallersIcon";
 import { ballersMark } from "./entryAppearance";
 
-export default function BallersAppFooter({ theme, onArena, backLabel = "Back to community picker" }) {
+export default function BallersAppFooter({ theme, onArena, backLabel = "Back to community picker", children }) {
   return <footer id="ballers-app" className="bl-app-footer" aria-labelledby="ballers-app-title" tabIndex={-1}>
     <div className="bl-app-footer-inner">
       <div className="bl-app-footer-top">
@@ -10,6 +10,7 @@ export default function BallersAppFooter({ theme, onArena, backLabel = "Back to 
             <img src={ballersMark(theme)} alt="" width="52" height="52" />
           </a>
           <p>Made by Jeswin</p>
+          {children}
         </div>
         <div className="bl-app-footer-download">
           <h2 id="ballers-app-title">Get the Ballers app</h2>

@@ -3,7 +3,7 @@ import HallOfFame from './HallOfFame';
 import {awardName} from '../lib/awards';
 export default function Awards({onClose,onPlayer,refreshKey}){const [year,setYear]=useState(new Date().getUTCFullYear()),{data,error,loading}=useResource(`/stats/award-history?year=${year}`,refreshKey);return <Modal title="Awards" onClose={onClose}><label>Season <select value={year} onChange={e=>setYear(Number(e.target.value))}>{[...new Set([new Date().getUTCFullYear(),...(data?.years||[])])].map(y=><option key={y}>{y}</option>)}</select></label>{loading||error?<Status loading={loading} error={error}/>:!data?.awards.length?<Status empty="No finalized awards for this season yet."/>:<div className="gg-award-grid">{data.awards.map(a=><article key={a._id} className="card gg-award"><span className="gg-medal">★</span><p className="eyebrow">{a.month?new Date(Date.UTC(a.year,a.month-1,1)).toLocaleString(undefined,{month:'long',timeZone:'UTC'}):`${a.year} Season`}</p><h3>{awardName(a.type,a.month)}</h3><PlayerButton player={{playerId:a.player,name:a.playerName}} onPlayer={onPlayer}/><strong>{rating(a.value)} <small>{a.metric}</small></strong></article>)}</div>}</Modal>;}
 
-export function SquadAwards({onPlayer, refreshKey, active, mobile}) {
+export function SquadAwards({onPlayer, refreshKey, active, mobile, showHall = true}) {
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
@@ -53,9 +53,11 @@ export function SquadAwards({onPlayer, refreshKey, active, mobile}) {
         </div>
       </article>)}
     </div> : <Status loading={history.loading} error={history.error} empty="No finalized awards for this season yet." />}
-    <h3>Hall of Fame</h3>
-    <button type="button" className="secondary-button" aria-expanded={hall}
-      onClick={() => setHall(value => !value)}>{hall ? "Hide all-time records" : "View all-time records"}</button>
-    <div hidden={!hall}>{hall && <HallOfFame embedded enabled={active} onPlayer={onPlayer} refreshKey={refreshKey} />}</div>
+    {showHall && <>
+      <h3>Hall of Fame</h3>
+      <button type="button" className="secondary-button" aria-expanded={hall}
+        onClick={() => setHall(value => !value)}>{hall ? "Hide all-time records" : "View all-time records"}</button>
+      <div hidden={!hall}>{hall && <HallOfFame embedded enabled={active} onPlayer={onPlayer} refreshKey={refreshKey} />}</div>
+    </>}
   </section>;
 }

@@ -2170,10 +2170,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     : <DesktopTheme theme={desktopTheme} onTheme={setDesktopTheme} />;
   const closeRecord = () => leaveDetail({ ...route, action: null });
   const backToJournal = () => leaveDetail({ tab: "home" });
-  const openFeature = destination => {
-    if (destination.action === "record") startRecord();
-    else go(destination, { returnable: true });
-  };
+  const openFeature = destination => go(destination, { returnable: true });
   const jumpToHome = anchor => {
     const section = anchor.slice(1);
     if (!journal || !scrollMatchdaySection(section)) go({ tab: "home", section }, { returnable: true });
@@ -2487,16 +2484,19 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const theme = readEntryTheme(ballersMobile);
   const featureChrome = platform && !route.match && !route.player && <MatchdayChrome brand={brand} home={journal} theme={theme}
     signedIn={authUser ? authUser.displayName || authUser.email || "U" : null} avatar={authUser?.photoURL}
-    onAccount={openPublicAccount} onHome={openJournal} organizer={isEditor} linked={Boolean(linkedPlayerId)}
+    onAccount={openPublicAccount} onHome={openJournal} playerId={linkedPlayerId}
     onNavigate={openFeature} onJump={jumpToHome} />;
-  const homeJump = /^journal-(recent-results|matchday-moment|matchday-news)$/.test(route.section) ? route.section
-    : /^#journal-(recent-results|matchday-moment|matchday-news)$/.test(window.location.hash) ? window.location.hash.slice(1) : null;
+  const homeJump = /^journal-(recent-results|matchday-moment|matchday-news|about)$/.test(route.section) ? route.section
+    : /^#journal-(recent-results|matchday-moment|matchday-news|about)$/.test(window.location.hash) ? window.location.hash.slice(1) : null;
   const rankingTitles = { offensive: "Best offensive rankings", defensive: "Best defensive rankings", honours: "Hall of Fame", awards: "Awards" };
   const focusedFeature = platform && !adminOpen && (route.tab === "matches" && !route.match && route.section === "votes"
     ? { title: "Player of the Match voting", content: <MatchdayVotes linked={Boolean(linkedPlayerId)} revision={refreshKey} onVote={openBallot} onArchive={browseResults} /> }
     : route.tab === "rankings" && rankingTitles[route.section]
       ? { title: rankingTitles[route.section], content: <Suspense fallback={<p role="status">Loading rankings…</p>}>
-        {route.section === "honours" ? <HallOfFame embedded onPlayer={showPlayer} refreshKey={refreshKey} />
+        {route.section === "honours" ? <div className="bl-honours-content">
+          <HallOfFame embedded onPlayer={showPlayer} refreshKey={refreshKey} />
+          <RankingsAwards mobile={ballersMobile} active showHall={false} onPlayer={showPlayer} refreshKey={refreshKey} />
+        </div>
           : route.section === "awards" ? <RankingsAwards mobile={ballersMobile} active onPlayer={showPlayer} refreshKey={refreshKey} />
             : <LeaderboardView mobile={ballersMobile} view={route.section} onPlayer={showPlayer} ownPlayer={linkedPlayerId} refreshKey={refreshKey} />}
       </Suspense> }
@@ -2563,7 +2563,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               canEdit={isEditor} onOpen={() => openMatchDetail(match._id)} onEdit={() => startEditingMatch(match)}
               onDelete={() => deleteMatch(match._id)} />)}</div>
             {!matches.length && !loadingMatches && !archiveError && <p>No matches recorded yet.</p>}
-            <button type="button" className="secondary-button" onClick={browseResults}>Open match archive</button>
+            <div className="bl-journal-match-links">
+              <button type="button" className="secondary-button" onClick={browseResults}>Open match archive</button>
+              <button type="button" className="secondary-button" onClick={() => browseMatches("calendar")}>Open calendar</button>
+            </div>
           </section>}
         /> : platform ? <MatchdayPane tab={ballersMobile ? activeTab : desktopPane} render={renderPane} /> :
       <SwipePager id="matchday-pager" tabs={ballersMobile ? TAB_ORDER : DESKTOP_TABS}

@@ -30,28 +30,40 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await expect(page.locator("#gg-background-video")).toHaveCount(0);
   const features = page.getByRole("navigation", { name: "Matchday features" });
   await expect(features).toBeInViewport();
-  const matchday = features.getByRole("button", { name: "Matchday", exact: true });
+  const discover = features.getByRole("button", { name: "Discover", exact: true });
+  await expect(features.getByRole("link", { name: "Hall of Fame" })).toBeVisible();
+  await expect(features.getByRole("link", { name: "Career" })).toBeVisible();
   if (info.project.name === "chromium-desktop") {
-    await matchday.hover();
+    await discover.hover();
     const recent = features.getByRole("link", { name: "Recent matches", exact: true });
     await recent.hover({ timeout: 5000 });
-    await expect(matchday).toHaveAttribute("aria-expanded", "true");
-    const calendar = features.getByRole("link", { name: "Calendar", exact: true });
-    await calendar.hover({ timeout: 5000 });
-    await expect(features.locator(".bl-feature-preview")).toContainText("Browse fixtures and results by date.");
+    await expect(discover).toHaveAttribute("aria-expanded", "true");
+    await expect(discover).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(features.getByRole("list", { name: "Discover links" }).getByRole("link")).toHaveText([
+      "Matchday news", "Recent matches", "Matchday moment", "About",
+    ]);
+    await expect(features.locator(".bl-feature-preview")).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(matchday).toHaveAttribute("aria-expanded", "false");
+    await expect(discover).toHaveAttribute("aria-expanded", "false");
+    await discover.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(features.getByRole("link", { name: "Matchday news" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(discover).toBeFocused();
   }
-  await openFeature(page, "Matchday", "Recent matches");
+  await openFeature(page, "Discover", "Recent matches");
   await expect(page.getByRole("heading", { name: "Recent results" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "Recent results" })).toBeInViewport();
   await expect(features).not.toBeInViewport();
-  await openFeature(page, "Matchday", "Matchday moment");
+  await openFeature(page, "Discover", "Matchday moment");
   await expect(page.locator("#journal-matchday-moment")).toBeFocused();
   await expect(page.locator("#journal-matchday-moment")).toBeInViewport();
-  await openFeature(page, "Matchday", "Matchday news");
+  await openFeature(page, "Discover", "Matchday news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
   await expect(page.locator("#journal-matchday-news")).toBeInViewport();
+  await openFeature(page, "Discover", "About");
+  await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeInViewport();
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
   await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);
@@ -92,13 +104,13 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   } finally {
     if (match._id) await request.delete(api + "/matches/" + match._id, { headers });
   }
-  await openFeature(page, "Matchday", "Calendar");
+  await page.getByRole("button", { name: "Open calendar", exact: true }).click();
   const calendar = info.project.name === "chromium-mobile"
     ? page.getByRole("group", { name: "Quick calendar dates" })
     : page.locator('[data-companion-surface="calendar-panel"]');
   await expect(calendar).toBeVisible();
   await page.goBack();
-  await openFeature(page, "Clubs", "Club Hub");
+  await openFeature(page, "Club", "Overview");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "clubs");
   await expect(page.locator(".clubs-app")).toBeVisible();
   const viewer = "/?e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
