@@ -114,6 +114,8 @@ test("the masked wordmark fills in Gold and leaves through the frame without fad
   await page.goto("/?e2eRole=guest");
   const splash = page.locator(".bl-launch");
   try {
+    // The production CSS optimizer expresses this duration in seconds.
+    await page.addStyleTag({ content: ".bl-launch { --bl-transition: 4.65s; }" });
     await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
     await expect(splash.locator(".bl-pixel-fill")).toHaveCSS("--bl-progress", "24%");
     await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("mask-image", /ballers-wordmark-mask\.svg/);

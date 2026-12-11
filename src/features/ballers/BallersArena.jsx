@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { stadiumWords, wallSize } from "./stadiumWords";
+import { ballersThemes } from "./entryAppearance";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const beams = [[9, 0], [23, -3], [38, -7], [62, -2], [77, -6], [91, -1]];
@@ -101,8 +102,7 @@ export default function BallersArena({ interactive = false }) {
     }
 
     function refresh() {
-      const gold = document.documentElement.dataset.ballersEntryTheme === "gold";
-      palette = gold ? ["#513d21", "#846037", "#968053", "#b8a961"] : ["#392450", "#654486", "#847096", "#ab79db"];
+      palette = (ballersThemes[document.documentElement.dataset.ballersEntryTheme] || ballersThemes.dark).words;
       paintVault(upper, palette);
       paint();
     }

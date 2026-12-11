@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { setBallersFavicon } from "../ballers/entryAppearance";
+import { applyEntryTheme, readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
 
 const media = "(prefers-color-scheme: light)";
 
 export function useAppearance(mobile) {
+  const ballers = document.documentElement.hasAttribute("data-ballers");
   const [preferences, setPreferences] = useState(() => {
     let gold = document.documentElement.dataset.accent === "gold";
     try {
@@ -23,9 +24,9 @@ export function useAppearance(mobile) {
     document.documentElement.dataset.theme = desktopTheme;
     delete document.documentElement.dataset.accent;
     const icon = document.getElementById("gg-favicon");
-    if (document.documentElement.hasAttribute("data-ballers")) setBallersFavicon(desktopTheme);
+    if (ballers) applyEntryTheme(readEntryTheme(false));
     else if (icon) icon.href = desktopTheme === "golden" ? icon.dataset.gold : icon.dataset.dark;
-  }, [desktopTheme, mobile]);
+  }, [ballers, desktopTheme, mobile]);
 
   useEffect(() => {
     try { localStorage.setItem("gg-appearance", JSON.stringify(preferences)); } catch { /* Session preference still works. */ }
@@ -36,16 +37,28 @@ export function useAppearance(mobile) {
       document.documentElement.dataset.theme = light ? "golden" : "dark";
       document.documentElement.dataset.accent = preferences.gold ? "gold" : "pitch";
       const icon = document.getElementById("gg-favicon");
-      if (document.documentElement.hasAttribute("data-ballers")) setBallersFavicon(preferences.gold ? "gold" : "dark");
+      if (ballers) applyEntryTheme(readEntryTheme(true));
       else if (icon) icon.href = preferences.gold ? icon.dataset.gold : icon.dataset.dark;
     };
     apply();
     scheme.addEventListener("change", apply);
     return () => scheme.removeEventListener("change", apply);
-  }, [mobile, preferences]);
+  }, [ballers, mobile, preferences]);
   function changeDesktopTheme(theme) {
     setDesktopTheme(theme);
+    if (ballers) {
+      saveEntryTheme(theme);
+      setPreferences(current => ({ ...current, gold: theme === "golden" }));
+      return;
+    }
     try { localStorage.setItem("gg-theme", theme); } catch { /* Session preference still works. */ }
   }
-  return [preferences, (key, value) => setPreferences(current => ({ ...current, [key]: value })), desktopTheme, changeDesktopTheme];
+  function changePreference(key, value) {
+    if (ballers && key === "gold") {
+      saveEntryTheme(value ? "gold" : "dark");
+      setDesktopTheme(value ? "golden" : "dark");
+    }
+    setPreferences(current => ({ ...current, [key]: value }));
+  }
+  return [preferences, changePreference, desktopTheme, changeDesktopTheme];
 }

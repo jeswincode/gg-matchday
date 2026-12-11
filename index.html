@@ -56,7 +56,10 @@
         }
       } catch {}
       const root = document.documentElement.dataset;
-      const gold = root.accent === 'gold' || (!root.accent && root.theme === 'golden');
+      let savedBallersTheme;
+      try { savedBallersTheme = localStorage.getItem('gg-ballers-theme'); } catch {}
+      const gold = savedBallersTheme === 'gold' || (savedBallersTheme !== 'dark' &&
+        (root.accent === 'gold' || (!root.accent && root.theme === 'golden')));
       document.getElementById('gg-favicon').href = '/ballers-mark-' + (gold ? 'gold' : 'dark') + '.svg';
       if (matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) {
         const cursor = document.createElement('link');

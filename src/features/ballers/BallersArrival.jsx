@@ -1,10 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { CommunityTotals } from "./CommunityPicker";
+import { MatchdayHero } from "../matchday/MatchdayJournal";
 
-const durations = { approach: 680, cover: 540, exit: 420 };
+const durations = { approach: 630, cover: 760, exit: 300 };
 
-export default function BallersArrival({ arrival, advance, cancel }) {
+export default function BallersArrival({ arrival, advance, cancel, theme, brand }) {
   const { community, source, destination, totals, phase } = arrival;
+  const stage = useRef(null);
+  useLayoutEffect(() => {
+    if (phase === "approach") return;
+    const hero = document.querySelector("[data-ballers-matchday-hero]");
+    if (!hero) return;
+    const update = () => {
+      const rect = hero.getBoundingClientRect();
+      for (const key of ["top", "left", "width", "height"]) {
+        stage.current?.style.setProperty("--arrival-hero-" + key, rect[key] + "px");
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(hero);
+    observer.observe(hero.closest(".bl-matchday-shell"));
+    return () => observer.disconnect();
+  }, [phase]);
   useEffect(() => {
     if (!durations[phase]) return;
     const timeout = window.setTimeout(() => advance(phase), durations[phase] + 80);
@@ -21,7 +39,6 @@ export default function BallersArrival({ arrival, advance, cancel }) {
 
   const x = destination.x;
   const y = Math.max(4, Math.min(destination.y, innerHeight - destination.height - 4));
-  const scale = Math.max(innerWidth / destination.width, innerHeight / destination.height) * 1.15;
   const variables = {
     "--arrival-duration": (durations[phase] || 0) + "ms",
     "--arrival-left": x + "px",
@@ -32,12 +49,9 @@ export default function BallersArrival({ arrival, advance, cancel }) {
     "--arrival-dy": source.y - y + "px",
     "--arrival-sx": source.width / destination.width,
     "--arrival-sy": source.height / destination.height,
-    "--arrival-zoom": scale,
-    "--arrival-cx": innerWidth / 2 - x - destination.width / 2 + "px",
-    "--arrival-cy": innerHeight / 2 - y - destination.height / 2 + "px",
   };
 
-  return <div className="bl-arrival" data-phase={phase} style={variables}
+  return <div className="bl-arrival" ref={stage} data-phase={phase} style={variables}
     onAnimationEnd={event => {
       const name = { approach: "bl-arrival-rise", cover: "bl-arrival-zoom", exit: "bl-arrival-exit" }[phase];
       if (event.animationName === name) advance(phase);
@@ -48,6 +62,9 @@ export default function BallersArrival({ arrival, advance, cancel }) {
         <strong>{community.brand.name}</strong>
         <CommunityTotals totals={totals} />
       </div>
+      {phase !== "approach" && <section className="bl-arrival-hero">
+        <MatchdayHero brand={brand} theme={theme} interactive={false} />
+      </section>}
     </div>
     <div className="bl-arrival-status">
       <p role="status">Opening {community.brand.name}…</p>

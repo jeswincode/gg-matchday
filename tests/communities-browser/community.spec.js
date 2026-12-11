@@ -34,7 +34,7 @@ async function setupPlayer(page, expectedName, id) {
 }
 
 async function mobileHome(page) {
-  await expect(page.getByRole("heading", { name: isPhone(page) ? "Matchday" : /^Welcome to/, exact: true })).toBeVisible();
+  await expect(page.locator("[data-ballers-matchday-hero]").getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close highlights" })).toHaveCount(0);
 }
 
@@ -199,6 +199,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await expect(page.locator("[data-lifted] .bl-card-reflection")).toHaveCSS("animation-name", "bl-reflection-depart");
     await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
     await expect(entrance).toHaveAttribute("data-phase", "waiting");
+    await expect(entrance.locator(".bl-arrival-hero .bl-matchday-title")).toHaveText("GG Matchday");
     await expect(page.locator(".community-app-brand")).toHaveAttribute("inert", "");
   } finally { releaseWorkspace(); }
   await expect(entrance).toHaveCount(0);

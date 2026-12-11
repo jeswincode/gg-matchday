@@ -24,6 +24,7 @@ export default function HomePage({
   onPlayers,
   onRecord,
   onOpenPlayer,
+  embedded = false,
 }) {
   const brand = useWorkspaceBrand();
   const leader = leaderboard[0];
@@ -72,7 +73,7 @@ export default function HomePage({
   );
   return (
     <section className="tab-content home-page">
-      <section className="home-hero">
+      {!embedded && <section className="home-hero">
         <p className="eyebrow">YOUR FOOTBALL JOURNAL</p>
         <h2 className="home-hero-title">Welcome to<br />{brand.name}</h2>
         <p className="home-intro">
@@ -83,7 +84,7 @@ export default function HomePage({
         <button className="gg-hall-entry secondary-button" onClick={onHallOfFame}>
           ★ Hall of Fame →
         </button>
-      </section>
+      </section>}
 
       <section className="home-feature-card">
         <div className="feature-label">⚡ MATCHDAY MOMENT</div>

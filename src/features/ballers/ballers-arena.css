@@ -276,8 +276,14 @@
   animation: bl-vault-emerge var(--bl-transition) both;
 }
 #root:has(> .bl-launch[data-reveal]) :is(.bl-page, .bl-community-page) > .bl-header,
-#root:has(> .bl-launch[data-reveal]) :is(.bl-hero-inner, .bl-community-picker) {
+#root:has(> .bl-launch[data-reveal]) :is(.bl-hero-inner, .bl-picker-feature) {
   animation: bl-ground-reveal var(--bl-transition) both;
+}
+#root:has(> .bl-launch[data-reveal]) .bl-picker-track {
+  animation: bl-deck-reveal var(--bl-transition) both;
+}
+#root:has(> .bl-launch[data-reveal]) .bl-picker-toolbar {
+  animation: bl-controls-reveal var(--bl-transition) both;
 }
 #root:has(> .bl-launch) .bl-floor-lights span { animation-play-state: paused; }
 
@@ -303,9 +309,14 @@
 @keyframes bl-vault-emerge { 0%, 21% { scale: .88; } 48%, 100% { scale: 1; } }
 @keyframes bl-hand-off { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes bl-ground-reveal {
-  0%, 82% { opacity: 0; translate: 0 16px; }
+  0%, 77% { opacity: 0; translate: 0 16px; }
+  96%, 100% { opacity: 1; translate: 0 0; }
+}
+@keyframes bl-deck-reveal {
+  0%, 85% { opacity: 0; translate: 0 25px; }
   100% { opacity: 1; translate: 0 0; }
 }
+@keyframes bl-controls-reveal { 0%, 93% { opacity: 0; } 100% { opacity: 1; } }
 
 html:has(.bl-community-page #ballers-app) {
   --bl-picker-header-height: 73px;
@@ -337,6 +348,9 @@ html:has(.bl-community-page #ballers-app) {
   letter-spacing: .11em;
   text-transform: uppercase;
   text-shadow: 0 1px 5px var(--bl-bg), 0 0 15px var(--bl-bg);
+}
+.bl-picker-feature {
+  background: radial-gradient(ellipse 48% 68% at 50% 23%, color-mix(in srgb, var(--bl-bg) 72%, transparent), transparent);
 }
 .bl-picker-highlight {
   position: relative;
@@ -382,6 +396,14 @@ html:has(.bl-community-page #ballers-app) {
     repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--bl-bg) 23%, transparent) 3px 4px),
     radial-gradient(ellipse at 50% 18%, var(--bl-soft), var(--bl-surface) 76%);
 }
+.bl-feature-open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.bl-feature-open:focus-visible { outline-offset: -4px; }
 .bl-feature-content {
   display: grid;
   justify-items: center;
@@ -438,7 +460,7 @@ html:has(.bl-community-page #ballers-app) {
 .bl-picker-track {
   --bl-plate-height: clamp(175px, 31svh, 296px);
   --bl-plate-width: 17.8%;
-  --bl-plate-step: 19.9%;
+  --bl-plate-step: 19.15%;
   --bl-window-focus: var(--bl-wide-active);
   position: relative;
   width: min(84%, 1320px);
@@ -694,7 +716,6 @@ html:has(.bl-community-page #ballers-app) {
 .bl-arrival {
   --arrival-shield: polygon(50% 0, 64% 4%, 86% 7%, 98% 13%, 98% 78%, 93% 87%, 82% 93%, 50% 100%, 18% 93%, 7% 87%, 2% 78%, 2% 13%, 14% 7%, 36% 4%);
   --arrival-screen: polygon(50% 0, 64% 0, 86% 0, 100% 0, 100% 78%, 100% 100%, 82% 100%, 50% 100%, 18% 100%, 0 100%, 0 78%, 0 0, 14% 0, 36% 0);
-  --arrival-final: translate(var(--arrival-cx), var(--arrival-cy)) scale(var(--arrival-zoom));
   position: fixed;
   z-index: 1095;
   inset: 0;
@@ -745,6 +766,10 @@ body:has(.bl-arrival) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .bl-arrival-status {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  margin-bottom: max(30px, env(safe-area-inset-bottom));
   display: grid;
   justify-items: center;
   gap: 12px;
@@ -758,7 +783,29 @@ body:has(.bl-arrival) { overflow: hidden; }
 }
 .bl-arrival[data-phase="approach"] .bl-picker-totals { animation: bl-arrival-details var(--arrival-duration) ease both; }
 .bl-arrival[data-phase="cover"] .bl-arrival-card { animation: bl-arrival-zoom var(--arrival-duration) cubic-bezier(.55,.02,.72,.38) both; }
-.bl-arrival[data-phase="waiting"] .bl-arrival-card, .bl-arrival[data-phase="exit"] .bl-arrival-card { opacity: 0; }
+.bl-arrival[data-phase="cover"] .bl-arrival-card > div { animation: bl-arrival-totals-out var(--arrival-duration) both; }
+.bl-arrival-hero {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bl-bg);
+  text-align: start;
+}
+.bl-arrival-hero .bl-matchday-hero {
+  position: absolute;
+  top: var(--arrival-hero-top, 0px);
+  left: var(--arrival-hero-left, 0px);
+  width: var(--arrival-hero-width, 100vw);
+  height: var(--arrival-hero-height, 100svh);
+}
+.bl-arrival[data-phase="cover"] .bl-arrival-hero { animation: bl-arrival-hero-in var(--arrival-duration) both; }
+.bl-arrival:is([data-phase="waiting"], [data-phase="exit"]) .bl-arrival-card {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
 .bl-arrival[data-phase="waiting"] .bl-arrival-status {
   animation: bl-arrival-wait .25s .45s ease both;
   pointer-events: auto;
@@ -775,10 +822,10 @@ body:has(.bl-arrival) { overflow: hidden; }
 @keyframes bl-arrival-curtain { from { opacity: .72; } to { opacity: 1; } }
 @keyframes bl-arrival-details { 0%, 36% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes bl-arrival-zoom {
-  0% { transform: none; opacity: 1; }
-  58% { opacity: 1; }
-  100% { transform: var(--arrival-final); opacity: 0; }
+  to { inset: 0; width: 100%; height: 100%; border-color: transparent; border-radius: 0; }
 }
+@keyframes bl-arrival-totals-out { 0%, 13% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@keyframes bl-arrival-hero-in { 0%, 16% { opacity: 0; } 77%, 100% { opacity: 1; } }
 @keyframes bl-arrival-wait { to { opacity: 1; } }
 @keyframes bl-arrival-exit { to { opacity: 0; } }
 
@@ -814,7 +861,7 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-picker-highlight { width: min(84%, 520px); }
   .bl-picker-track {
     --bl-plate-width: 27.5%;
-    --bl-plate-step: 31.1%;
+    --bl-plate-step: 30%;
     --bl-window-focus: var(--bl-compact-active);
     width: 95%;
   }

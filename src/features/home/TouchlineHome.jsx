@@ -24,7 +24,7 @@ export default function TouchlineHome({
   latestMatch, players, loadingPlayers, playersError, matches, loadingMatches, archiveError,
   onRetryArchive, overview, news, newsLoading, newsError, onPlayer, onPlayers, onRecord, onMatch, onHighlight, analyticsPanel, onAnalyticsPanel,
   onFixtures, onFixture, onClubAction, onBallot, linkedPlayerId, refreshKey, fixtureData, showIllustration,
-  savedVotes, voteNotice, active,
+  savedVotes, voteNotice, active, embedded = false,
 }) {
   const brand = useWorkspaceBrand();
   const [allNews, setAllNews] = useState(false);
@@ -42,10 +42,10 @@ export default function TouchlineHome({
   const stories = news.filter(article => !isLatestStory(article));
 
   return <section className="mc-home" data-home-current={active || undefined}>
-    <div className="mc-home-heading">
+    {!embedded && <div className="mc-home-heading">
       <p>{brand.founding ? "Club home" : brand.name}</p>
       <h1>Matchday</h1>
-    </div>
+    </div>}
     <div className="mc-home-hero">
       {showIllustration && brand.founding && <img className="mc-home-pitch" src={nightPitch} width="898" height="345" alt="" />}
       <section className="mc-home-result" aria-label="Latest result">

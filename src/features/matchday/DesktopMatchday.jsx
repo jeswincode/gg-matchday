@@ -1,4 +1,5 @@
 import MatchHistoryCard from "../../components/ui/MatchHistoryCard";
+import BallersIcon from "../ballers/BallersIcon";
 import { ballersMark } from "../ballers/entryAppearance";
 
 export function DesktopTheme({ theme, onTheme }) {
@@ -73,17 +74,19 @@ const desktopTabs = [
   ["calendar", "Calendar", "📅"], ["players", "Players", "👥"],
 ];
 
-export function DesktopNavigation({ active, onNavigate }) {
+const ballersNavIcons = { home: "home", record: "record", leaderboard: "leaderboard", calendar: "calendar", players: "players" };
+
+export function DesktopNavigation({ active, onNavigate, platform }) {
   return <nav className="bottom-nav" aria-label="Matchday tabs">
     {desktopTabs.map(([tab, label, icon]) => <button type="button" key={tab} data-primary-tab={tab}
       aria-current={active === tab ? "page" : undefined} className={active === tab ? "active" : ""}
-      onClick={() => onNavigate(tab)}><span aria-hidden="true">{icon}</span><small>{label}</small></button>)}
+      onClick={() => onNavigate(tab)}><span aria-hidden="true">{platform ? <BallersIcon name={ballersNavIcons[tab]} /> : icon}</span><small>{label}</small></button>)}
   </nav>;
 }
 
 export function DesktopRecord({
   brand, isEditor, editingMatchId, recordForm, recordAction, onCloseRecord, clasico, onRecord, onClasico, archive, total, hasMore, loading, error,
-  onOpenMatch, onEditMatch, onDeleteMatch, onMore, children,
+  onOpenMatch, onEditMatch, onDeleteMatch, onMore, onStartRecord, children,
 }) {
   return <section className="tab-content">
     <div className="gg-secondary-tabs" role="tablist" aria-label="Record sections">
@@ -95,6 +98,7 @@ export function DesktopRecord({
         <p className="eyebrow">MATCH DAY</p>
         <h2>{isEditor ? editingMatchId ? "Edit Match" : "Record a Match" : "Match Record"}</h2>
         <p>{isEditor ? "Assign sides, record performances, and let the match tell the story." : `Explore the ${brand.name} archive.`}</p>
+        {isEditor && onStartRecord && <button type="button" className="secondary-button" onClick={onStartRecord}>Record Result</button>}
       </div>
       {recordAction ? <div>
         <button type="button" className="secondary-button" onClick={onCloseRecord}>Back to matches</button>

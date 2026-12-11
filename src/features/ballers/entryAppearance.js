@@ -1,3 +1,13 @@
+export const ballersThemes = {
+  dark: { label: "Dark", icon: "moon", mark: "/ballers-mark-dark.svg", words: ["#392450", "#654486", "#847096", "#ab79db"] },
+  gold: { label: "Gold", icon: "sun", mark: "/ballers-mark-gold.svg", words: ["#513d21", "#846037", "#968053", "#b8a961"] },
+};
+
+function themeId(theme) {
+  if (theme === "golden") return "gold";
+  return Object.hasOwn(ballersThemes, theme) ? theme : "dark";
+}
+
 function storedAppearance() {
   try {
     const preferences = JSON.parse(localStorage.getItem("gg-appearance"));
@@ -8,16 +18,19 @@ function storedAppearance() {
 }
 
 export function ballersMark(theme) {
-  return theme === "gold" || theme === "golden" ? "/ballers-mark-gold.svg" : "/ballers-mark-dark.svg";
+  return ballersThemes[themeId(theme)].mark;
 }
 
-export function setBallersFavicon(theme) {
+export function applyEntryTheme(theme) {
+  document.documentElement.dataset.ballersEntryTheme = themeId(theme);
   const icon = document.getElementById("gg-favicon");
   if (icon) icon.href = ballersMark(theme);
 }
 
 export function readEntryTheme(mobile) {
   try {
+    const saved = localStorage.getItem("gg-ballers-theme");
+    if (Object.hasOwn(ballersThemes, saved)) return saved;
     if (mobile) {
       const preferences = storedAppearance();
       if (typeof preferences.gold === "boolean") return preferences.gold ? "gold" : "dark";
@@ -30,9 +43,12 @@ export function readEntryTheme(mobile) {
 
 export function saveEntryTheme(theme) {
   try {
+    theme = themeId(theme);
     const gold = theme === "gold";
+    localStorage.setItem("gg-ballers-theme", theme);
     localStorage.setItem("gg-theme", gold ? "golden" : "dark");
-    localStorage.setItem("gg-appearance", JSON.stringify({ ...storedAppearance(), mode: "dark", gold }));
+    const appearance = storedAppearance();
+    localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", ...appearance, gold }));
   } catch {
     // The current entry screen can still use the selected palette.
   }

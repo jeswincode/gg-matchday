@@ -172,6 +172,9 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
             <h2>{selected ? selected.brand.name : "Create or join a community"}</h2>
             {selected && <CommunityTotals totals={totals[selected.id]} />}
           </div>
+          <button type="button" className="bl-feature-open" disabled={!active}
+            aria-label={selected ? "Enter " + selected.brand.name : "Create or join a community from the featured card"}
+            onClick={() => cards.current.get(selectedKey)?.click()} />
         </div>
       </div>
     </div>

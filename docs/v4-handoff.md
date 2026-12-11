@@ -41,6 +41,13 @@ Take the next user-selected feature through local implementation, focused tests,
 - Ballers presence reports an aggregate of signed-in accounts seen in the last 75 seconds. Visible tabs send a heartbeat every 20 seconds, and multiple tabs or devices using one account count once. The public count is read-only. Heartbeats require a verified account and store a hashed account key and expiration in a dedicated TTL collection. Presence works across workspaces and API instances, and an unavailable count leaves the entrance usable.
 - Verify the entry against an isolated platform fixture with `npm run test:e2e -- --config playwright.communities.config.js ballers-entry.spec.js --workers=1`. The fixture simulates the signed-in leg of a shared URL. Hosted provider redirects require the existing authorized Firebase domain.
 
+### Production Ballers Matchday
+
+- Community entry expands the featured card into the same floodlit hero used on Matchday. The pointer moves the light over the community crest and pitch markings on desktop. Touch and reduced-motion users see the scene without requiring a hover interaction.
+- Matchday Home is a scroll page with results, recording, rankings and season totals, and the squad. The page uses the same archive, player, and rankings workflows as their existing routes. The hero links to Clubs, Calendar, and Hall of Fame. Existing direct match, fixture and player links keep their destinations.
+- Record Result opens a dedicated route with match details, player performances, and review. The organizer permission check and existing match and Club fixture save APIs still apply. A result started from the journal returns to the journal after saving; bookings and shared record routes keep their usual return path.
+- Dark and Gold are the first entries in the Ballers theme catalog. The loader, picker, Matchday and browser mark read the selected theme. Existing appearance settings supply the default until a Ballers theme is chosen.
+
 ### Touchline Home and navigation on phones
 
 - Below 768 CSS pixels, the founding community Home uses the supplied night-pitch artwork, with the result, one member action, next kickoff and a recap above the news. Fixture dates come from the existing date-only booking records. The Home illustration uses the saved appearance setting and can be turned off.

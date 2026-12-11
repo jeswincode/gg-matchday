@@ -25,7 +25,7 @@ import BallersEntryTheme from "../ballers/BallersEntryTheme";
 import BallersHeaderAction from "../ballers/BallersHeaderAction";
 import BallersPresence from "../ballers/BallersPresence";
 import CommunityPicker from "../ballers/CommunityPicker";
-import { readEntryTheme, saveEntryTheme, setBallersFavicon } from "../ballers/entryAppearance";
+import { applyEntryTheme, readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
 import { useBallersBoot, useBallersPreview } from "../ballers/useBallersBoot";
 import useBallersPresence from "../ballers/useBallersPresence";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
@@ -191,7 +191,10 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
       select(current.community, true);
     } else if (phase === "cover") {
       updateArrival({ ...current, phase: current.ready ? "exit" : "waiting" });
-    } else if (phase === "exit") updateArrival(null);
+    } else if (phase === "exit") {
+      updateArrival(null);
+      requestAnimationFrame(() => document.querySelector("[data-ballers-matchday-hero] h1")?.focus({ preventScroll: true }));
+    }
   }, [select, updateArrival]);
 
   const workspaceReady = useCallback(() => {
@@ -242,7 +245,8 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     <FootballIdentity identity={identity} onSaved={saveProfile} setup />
   </PlatformEntry>;
 
-  const entrance = arrival && <BallersArrival arrival={arrival} advance={advanceArrival} cancel={cancelArrival} />;
+  const entrance = arrival && <BallersArrival arrival={arrival} advance={advanceArrival} cancel={cancelArrival} theme={theme}
+    brand={arrival.community.id === identity?.foundingCommunityId ? foundingBrand : arrival.community.brand} />;
   if (selected && identity) {
     const brand = selected.id === identity.foundingCommunityId ? foundingBrand : {
       ...selected.brand, rating: "Matchday Rating", companion: "Companion", founding: false,
@@ -303,8 +307,7 @@ export default function CommunityPortal({ Matchday }) {
   const [theme, setTheme] = useState(() => readEntryTheme(mobile));
   const syncTheme = useCallback(() => setTheme(readEntryTheme(mobile)), [mobile]);
   useLayoutEffect(() => {
-    document.documentElement.dataset.ballersEntryTheme = theme;
-    setBallersFavicon(theme);
+    applyEntryTheme(theme);
     return () => { delete document.documentElement.dataset.ballersEntryTheme; };
   }, [theme]);
 

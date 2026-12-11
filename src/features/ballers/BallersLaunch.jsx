@@ -35,8 +35,10 @@ export default function BallersLaunch({ ready, warm, fallbackArena, status, prog
 
   useEffect(() => {
     if (!revealed) return;
-    const transitionTime = Number.parseFloat(getComputedStyle(launch.current).getPropertyValue("--bl-transition"));
-    const timer = window.setTimeout(onComplete, matchMedia(reduceMotion).matches ? 0 : transitionTime + 150);
+    const duration = getComputedStyle(launch.current).getPropertyValue("--bl-transition").trim();
+    const milliseconds = Number.parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
+    const fallback = Number.isFinite(milliseconds) ? milliseconds + 150 : 5000;
+    const timer = window.setTimeout(onComplete, matchMedia(reduceMotion).matches ? 0 : fallback);
     return () => window.clearTimeout(timer);
   }, [revealed, onComplete]);
 

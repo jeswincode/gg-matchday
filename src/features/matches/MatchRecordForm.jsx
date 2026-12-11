@@ -37,7 +37,7 @@ export default function MatchRecordForm({
   performanceCodes, setPerformanceCodes, assignedPlayers, totalGoals, totalAssists,
   savingMatch, editingMatchId, resetMatchForm, changeCount,
   bookedFixture, onChooseFixture, fixtureRevision,
-  mobile,
+  mobile, wizard = mobile, onCancelEdit = resetMatchForm,
 }) {
   const [step, setStep] = useState(0);
   const stepTitle = useRef(null);
@@ -61,18 +61,18 @@ export default function MatchRecordForm({
   return (
     <section className="card gg-match-form-card">
       <form onSubmit={async event => {
-        if (!mobile || step === 2) {
+        if (!wizard || step === 2) {
           if (await onSubmit(event)) setStep(0);
           return;
         }
         event.preventDefault();
         goToStep(step + 1);
       }}>
-        {mobile && <div className="ballers-record-step">
+        {wizard && <div className="ballers-record-step">
           <small>Step {step + 1} of {stepNames.length}</small>
           <h3 ref={stepTitle} tabIndex={-1}>{stepNames[step]}</h3>
         </div>}
-        <div hidden={mobile && step !== 0}>
+        <div hidden={wizard && step !== 0}>
         {!editingMatchId && <>
           <button type="button" className="secondary-button" aria-expanded={chooseFixture}
             onClick={() => setChooseFixture(value => !value)}>
@@ -98,9 +98,9 @@ export default function MatchRecordForm({
 
 
 
-        <div className="subsection" hidden={mobile && step !== 1}>
+        <div className="subsection" hidden={wizard && step !== 1}>
           <div className="section-heading">
-            {!mobile && <h3>Player performances</h3>}
+            {!wizard && <h3>Player performances</h3>}
             <span className="muted">{assignedPlayers.length} participating</span>
           </div>
 
@@ -164,20 +164,20 @@ export default function MatchRecordForm({
           })}
         </div>
 
-        {mobile && step === 2 && <div className="ballers-record-review">
+        {wizard && step === 2 && <div className="ballers-record-review">
           <p>{matchName || "Football match"} <time dateTime={date}>{date}</time></p>
           <div className="ballers-score-line"><span>{teamALabel}</span><strong>{teamAScore}–{teamBScore}</strong><span>{teamBLabel}</span></div>
           <p>{teamACount} players on Side 1 · {teamBCount} players on Side 2</p>
         </div>}
-        {(!mobile || step > 0) && <div className="match-total"><span>{totalGoals} goals</span><span>{totalAssists} assists</span></div>}
-        {mobile && <div className="ballers-record-controls">
+        {(!wizard || step > 0) && <div className="match-total"><span>{totalGoals} goals</span><span>{totalAssists} assists</span></div>}
+        {wizard && <div className="ballers-record-controls">
           {step > 0 && <button type="button" className="secondary-button" onClick={() => goToStep(step - 1)} disabled={savingMatch}>Back</button>}
           {step < 2 && <button type="button" className="save-button" onClick={() => goToStep(step + 1)}>
             {step === 0 ? "Continue to players" : "Review match"}
           </button>}
         </div>}
-        {(!mobile || step === 2) && <button type="submit" className="save-button" disabled={savingMatch}>{savingMatch ? 'Saving…' : editingMatchId ? 'Update Match' : 'Save Match'}</button>}
-        {editingMatchId && <button type="button" className="secondary-button" onClick={resetMatchForm}>Cancel edit</button>}
+        {(!wizard || step === 2) && <button type="submit" className="save-button" disabled={savingMatch}>{savingMatch ? 'Saving…' : editingMatchId ? 'Update Match' : 'Save Match'}</button>}
+        {editingMatchId && <button type="button" className="secondary-button" onClick={onCancelEdit}>Cancel edit</button>}
       </form>
     </section>
   );
