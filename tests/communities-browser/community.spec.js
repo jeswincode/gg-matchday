@@ -164,6 +164,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
 
 test("private communities use shared football workflows and isolate access and data", async ({ browser, page, request }, info) => {
   test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const mobile = info.project.name === "chromium-mobile";
   const name = "Rivals United";
   for (const [headers, username] of [[linked, "reserved_player_id"], [unlinked, "friendly_viewer"]]) {
@@ -199,7 +200,7 @@ test("private communities use shared football workflows and isolate access and d
   expect((await request.get(workspace + "/matches", { headers: unlinked })).status()).toBe(404);
   expect((await request.get(workspace + "/clubs", { headers: admin })).status()).toBe(404);
 
-  const member = await browser.newPage({ viewport: page.viewportSize() });
+  const member = await browser.newPage({ viewport: page.viewportSize(), reducedMotion: "reduce" });
   expect(code).toBeTruthy();
   await signIn(member, unlinked, {}, "#invite=" + code);
   await expect(member.getByLabel("Invitation code")).toHaveValue(code);
@@ -210,7 +211,7 @@ test("private communities use shared football workflows and isolate access and d
   expect((await request.get(path + "/join-requests", { headers: unlinked })).status()).toBe(404);
 
   const requestLink = await page.getByLabel("Request link").inputValue();
-  const applicant = await browser.newPage({ viewport: page.viewportSize() });
+  const applicant = await browser.newPage({ viewport: page.viewportSize(), reducedMotion: "reduce" });
   await signIn(applicant, linked, { joinCommunity: new URL(requestLink).searchParams.get("joinCommunity") });
   await applicant.getByRole("button", { name: "Send join request", exact: true }).click();
   await expect(applicant.getByText("Request sent to Rivals United.")).toBeVisible();

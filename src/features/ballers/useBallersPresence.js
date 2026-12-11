@@ -23,7 +23,10 @@ export default function useBallersPresence(enabled, accountKey) {
         if (!Number.isSafeInteger(next.count) || next.count < 0 || !Number.isSafeInteger(next.windowSeconds)) {
           throw new Error("Invalid presence response");
         }
-        if (!lifetime.signal.aborted) setPresence(next);
+        if (!lifetime.signal.aborted) {
+          setPresence(previous => previous?.count === next.count && previous.windowSeconds === next.windowSeconds
+            ? previous : next);
+        }
       } catch {
         if (!lifetime.signal.aborted) setPresence(null);
       } finally {
