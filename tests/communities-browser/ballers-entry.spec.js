@@ -22,6 +22,12 @@ test("the launch waits for both databases and the public showcase leads to login
   const top = page.getByRole("banner").getByRole("button", { name: "Open Ballers" });
   await expect(top).toBeVisible();
   const showcase = page.getByRole("region", { name: "Matchday showcase" });
+  const live = page.getByRole("button", { name: "Live Ballers" });
+  await expect(live.locator(".bl-action-badge")).toHaveText(/^\d+$/);
+  await live.click();
+  await expect(page.getByRole("dialog", { name: "Live Ballers" })).toContainText("Signed-in accounts active across Ballers");
+  await page.keyboard.press("Escape");
+  await expect(live).toBeFocused();
   await expect(showcase.getByRole("heading", { name: "Latest result" })).toBeVisible();
   await expect(showcase.getByText("E2E Rating Explanation Match")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("landing.png") });
@@ -135,9 +141,8 @@ test("the arena keeps phrases inside their columns and responds to a desktop poi
   await expect(page.locator(".bl-launch")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   const hero = page.locator(".bl-hero");
-  const fits = await hero.locator(".bl-word-column").evaluateAll(columns => columns.every(column =>
-    Array.from(column.children).every(word => word.offsetLeft >= 0 &&
-      word.offsetLeft + word.offsetWidth <= column.clientWidth)));
+  const fits = await hero.locator(".bl-word-row").evaluateAll(rows =>
+    rows.length > 200 && rows.every(row => row.children.length >= 2 && row.scrollWidth <= row.clientWidth + 1));
   expect(fits).toBe(true);
   if (info.project.name === "chromium-mobile") return;
   const world = hero.locator(".bl-arena-world");
@@ -145,7 +150,11 @@ test("the arena keeps phrases inside their columns and responds to a desktop poi
   const scene = await hero.boundingBox();
   await page.mouse.move(scene.x + scene.width - 5, scene.y + scene.height / 2);
   await expect.poll(() => world.evaluate(element => getComputedStyle(element).transform)).not.toBe(before);
-  await expect(hero).toHaveCSS("cursor", /data:image\/svg/);
+  await expect(hero).toHaveCSS("cursor", /dark-pixel\.svg.*2 2/);
+  const dark = page.getByRole("button", { name: "Dark", exact: true });
+  await dark.hover();
+  await expect(dark.locator(".bl-action-preview")).toBeVisible();
+  await expect(dark.locator(".bl-action-preview")).toHaveCSS("opacity", "1");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(world).toHaveCSS("transition-property", "none");
 });

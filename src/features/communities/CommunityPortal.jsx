@@ -20,10 +20,12 @@ import BallersLaunch from "../ballers/BallersLaunch";
 import BallersLanding from "../ballers/BallersLanding";
 import BallersArena from "../ballers/BallersArena";
 import BallersEntryTheme from "../ballers/BallersEntryTheme";
-import BallersIcon from "../ballers/BallersIcon";
+import BallersHeaderAction from "../ballers/BallersHeaderAction";
+import BallersPresence from "../ballers/BallersPresence";
 import CommunityPicker from "../ballers/CommunityPicker";
 import { readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
 import { useBallersBoot, useBallersPreview } from "../ballers/useBallersBoot";
+import useBallersPresence from "../ballers/useBallersPresence";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
 import { communityPages, communityRequest, invitationFromUrl, validCommunityCode } from "./communityApi";
 import "./communities.css";
@@ -72,7 +74,7 @@ function CommunityAccountSettings(props) {
   return <AccountProfileSettings {...props} appearance={<AppearanceSettings preferences={preferences} change={change} />} />;
 }
 
-function CommunityHub({ logout, Matchday, account, onReady, active, theme, onTheme, syncTheme }) {
+function CommunityHub({ logout, Matchday, account, onReady, active, theme, onTheme, syncTheme, presence }) {
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -194,13 +196,12 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
       <div className="bl-header-inner">
         <span className="bl-wordmark">BALLERS<span>.</span></span>
         <BallersEntryTheme theme={theme} onTheme={onTheme} />
+        <BallersPresence presence={presence} />
         {identity && <>
-          <button className="bl-round-action" type="button" aria-label="Create or join a community"
-            title="Create or join a community" aria-haspopup="dialog" onClick={() => setPanel("access")}><BallersIcon name="record" /></button>
-          <button className="bl-round-action" type="button" aria-label="Account profile settings"
-            title="Account profile settings" aria-haspopup="dialog" onClick={() => setPanel("profile")}><BallersIcon name="profile" /></button>
+          <BallersHeaderAction icon="record" label="Create or join a community" dialog onClick={() => setPanel("access")} />
+          <BallersHeaderAction icon="profile" label="Account profile settings" dialog onClick={() => setPanel("profile")} />
         </>}
-        <button className="bl-round-action" type="button" aria-label="Sign out" title="Sign out" onClick={logout}><BallersIcon name="signOut" /></button>
+        <BallersHeaderAction icon="signOut" label="Sign out" onClick={logout} />
       </div>
     </header>
     <div className="bl-picker-scene">
@@ -319,6 +320,7 @@ export default function CommunityPortal({ Matchday }) {
   const sessionReady = testMode || (session?.attempt === attempt && !session.error);
   const user = sessionReady ? session?.user : null;
   const accountKey = user?.uid || (testIdentity ? "test-account" : null);
+  const presence = useBallersPresence(Boolean(backend?.ready && sessionReady), accountKey);
   const showHub = Boolean(backend?.ready && sessionReady && accountKey);
   const onHubReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
   const preview = useBallersPreview(Boolean(backend?.ready && sessionReady && !accountKey));
@@ -348,12 +350,12 @@ export default function CommunityPortal({ Matchday }) {
 
   return <>
     {!accountKey && preview && <div inert={showLaunch || signInOpen || undefined}>
-      <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} />
+      <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} presence={presence} />
     </div>}
     {showHub && <div inert={showLaunch || undefined}>
       {!showLaunch && <BallersAtmosphere />}
       <CommunityHub key={accountKey} logout={logout} active={!showLaunch}
-        Matchday={Matchday} account={user} onReady={onHubReady} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} />
+        Matchday={Matchday} account={user} onReady={onHubReady} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
       {error && <p role="alert">{error}</p>}
     </div>}
     {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} onComplete={finishLaunch}

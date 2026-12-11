@@ -4,6 +4,8 @@ import { fixtureDateLabel } from "../clubs/clubPresentation";
 import BallersIcon from "./BallersIcon";
 import BallersArena from "./BallersArena";
 import BallersEntryTheme from "./BallersEntryTheme";
+import BallersHeaderAction from "./BallersHeaderAction";
+import BallersPresence from "./BallersPresence";
 
 const screens = [
   { label: "Scores", title: "Latest result", icon: "recap" },
@@ -117,7 +119,7 @@ const chapters = [
   },
 ];
 
-export default function BallersLanding({ preview, onOpen, openButtonRef, theme, onTheme }) {
+export default function BallersLanding({ preview, onOpen, openButtonRef, theme, onTheme, presence }) {
   const page = useRef(null);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -143,9 +145,9 @@ export default function BallersLanding({ preview, onOpen, openButtonRef, theme, 
     <header className="bl-header">
       <div className="bl-header-inner">
         <a className="bl-wordmark" href="#ballers-top" onClick={scrollToSection} aria-label="Ballers landing page">BALLERS<span>.</span></a>
-        <a className="bl-header-link bl-round-action" href="#ballers-features" onClick={scrollToSection}
-          aria-label="Inside Ballers" title="Inside Ballers"><BallersIcon name="recap" /></a>
+        <BallersHeaderAction icon="recap" label="Inside Ballers" href="#ballers-features" onClick={scrollToSection} />
         <BallersEntryTheme theme={theme} onTheme={onTheme} />
+        <BallersPresence presence={presence} />
         <button type="button" className="bl-button bl-open" ref={openButtonRef} onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
       </div>
     </header>

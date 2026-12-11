@@ -69,14 +69,17 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
           data-empty={community ? undefined : ""}
           aria-describedby={index === current ? instructions : undefined}
           aria-label={community ? "Open " + community.brand.name : "Create or join a community, panel " + (index + 1)}
+          aria-haspopup={community ? undefined : "dialog"}
           onFocus={() => { if (index === current && currentKey !== key) setCurrentKey(key); }}
           onClick={() => community ? onEnter(community) : onAdd()}
           style={{ "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
-          {community ? <>
-            <span className="bl-plate-crest" aria-hidden="true">{community.brand.monogram}</span>
-            <span className="bl-plate-caption"><strong>{community.brand.name}</strong><small>{community.role}</small></span>
-          </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>}
+          <span className="bl-card-face">
+            {community ? <>
+              <span className="bl-plate-crest" aria-hidden="true">{community.brand.monogram}</span>
+              <span className="bl-plate-caption"><strong>{community.brand.name}</strong><small>{community.role}</small></span>
+            </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>}
+          </span>
         </button>;
       })}
     </div>

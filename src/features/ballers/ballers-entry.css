@@ -89,8 +89,6 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   letter-spacing: .035em;
 }
 .bl-wordmark span, .bl-auth-mark span { color: var(--bl-accent); }
-.bl-page .bl-header-link { color: var(--bl-muted); font-size: .88rem; }
-.bl-page .bl-header-link:hover { color: var(--bl-ink); }
 
 :is(.bl-page, .bl-community-page, .bl-launch, .bl-auth-dialog) .bl-button {
   min-height: 46px;
@@ -338,7 +336,6 @@ body:has(.bl-page, .bl-community-page, .bl-launch) .pr-footer { display: none; }
 
 @media (max-width: 590px) {
   .bl-header-inner { min-height: calc(60px + env(safe-area-inset-top)); }
-  .bl-page .bl-header-link { display: none; }
   .bl-page .bl-wordmark { font-size: 1.65rem; }
   .bl-hero-inner { padding-block: 42px; }
   .bl-hero h1 { font-size: clamp(3rem, 12.2vw, 5rem); }

@@ -86,16 +86,21 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("status", { name: "Community panel position" })).toHaveText("3 / 5");
   if (!mobile) {
     const crest = picker.getByRole("button", { name: "Open GG Matchday" });
-    await expect(crest).toHaveCSS("cursor", /13 13, pointer/);
+    await expect(crest).toHaveCSS("cursor", /dark-ball\.svg.*2 2, pointer/);
     const themes = page.getByRole("group", { name: "Ballers theme" });
     await themes.getByRole("button", { name: "Gold" }).click();
-    await expect(crest).toHaveCSS("cursor", /b8ef88/);
+    await expect(crest).toHaveCSS("cursor", /gold-ball\.svg/);
     await themes.getByRole("button", { name: "Dark" }).click();
   }
   const bounds = await Promise.all((await cards.all()).map(card => card.boundingBox()));
   expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
   const add = picker.getByRole("button", { name: "Create or join a community, panel 2" });
-  await add.click();
+  if (mobile) await add.tap();
+  else {
+    const box = await add.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * .6, { steps: 8 });
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * .6);
+  }
   const membership = page.getByRole("dialog", { name: "Create or join a community" });
   await expect(membership.getByLabel("Community name")).toBeVisible();
   await expect(membership.getByLabel("Invitation code")).toBeVisible();
@@ -112,7 +117,12 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("status", { name: "Community panel position" })).toHaveText("5 / 5");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
-  await page.getByRole("button", { name: "Open GG Matchday" }).click();
+  const founding = page.getByRole("button", { name: "Open GG Matchday" });
+  if (mobile) await founding.tap();
+  else {
+    const box = await founding.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * .7);
+  }
   if (mobile) await mobileHome(page);
   await expect(page).toHaveTitle("GG Matchday · Match centre");
   await dock.getByRole("button", { name: mobile ? "Rankings" : "Leaderboard", exact: true }).click();

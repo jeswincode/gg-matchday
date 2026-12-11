@@ -32,6 +32,7 @@ import ratingExplanationRoutes from "./routes/ratingExplanations.js";
 import ratingDisputeRoutes from "./routes/ratingDisputes.js";
 import { observeRequestMiddleware } from "./services/requestHealth.js";
 import communityRoutes from "./routes/communities.js";
+import ballersPresenceRoutes from "./routes/ballersPresence.js";
 import { canEnterFounding, communitiesEnabled } from "./services/communityPlatform.js";
 import { withCommunityWorkspace } from "./services/workspaceAccounts.js";
 
@@ -67,13 +68,14 @@ app.get("/api/platform", (_req, res) => res.set("Cache-Control", "no-store").jso
   communities: communitiesEnabled(),
 }));
 app.use("/api/communities", communityRoutes);
+app.use("/api/presence", ballersPresenceRoutes);
 app.use("/api/workspaces/:workspaceId", (req, res, next) => {
   if (!communitiesEnabled()) return res.sendStatus(404);
   res.set("Cache-Control", "private, no-store");
   next();
 }, requireAuth, withCommunityWorkspace, (req, res, next) => {
   // Reuse the existing route tree only after selecting and authorizing storage.
-  if (/^\/(?:system|communities|workspaces|health)(?:\/|\?|$)/i.test(req.url)) return res.sendStatus(404);
+  if (/^\/(?:system|communities|workspaces|health|presence)(?:\/|\?|$)/i.test(req.url)) return res.sendStatus(404);
   req.url = "/api" + req.url;
   // Express restores a removed mount prefix before exiting a mounted handler.
   // Route within the same tree without allowing the original prefix to re-enter.
