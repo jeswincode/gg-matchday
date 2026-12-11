@@ -308,21 +308,21 @@
 .bl-picker-highlight[data-empty] h2 { font-size: clamp(1.65rem, 3.4vw, 3.6rem); }
 .bl-picker-track {
   --bl-plate-width: 18%;
-  --bl-plate-step: 20cqw;
+  --bl-plate-step: 20%;
   --bl-window-focus: var(--bl-wide-active);
-  container-type: inline-size;
   position: relative;
   width: min(94%, 1510px);
   height: calc(clamp(194px, 35svh, 370px) + 62px);
   margin: 15px auto 0;
+  pointer-events: none;
 }
 .bl-community-plate {
   --bl-plate-slot: var(--bl-wide-slot);
   --bl-depth: var(--bl-wide-depth);
   --bl-card-shape: polygon(50% 0, 63% 3%, 83% 5%, 98% 11%, 98% 78%, 92% 88%, 79% 93%, 50% 100%, 21% 93%, 8% 88%, 2% 78%, 2% 11%, 17% 5%, 37% 3%);
   position: absolute;
-  top: 6px;
-  left: calc(50% - var(--bl-plate-width) / 2);
+  top: calc(6px + var(--bl-depth) * var(--bl-depth) * 12px);
+  left: calc(50% - var(--bl-plate-width) / 2 + var(--bl-plate-slot) * var(--bl-plate-step) - var(--bl-window-focus) * 1%);
   width: var(--bl-plate-width);
   height: clamp(194px, 35svh, 370px);
   padding: 0;
@@ -330,9 +330,8 @@
   border-radius: 0;
   color: var(--bl-ink);
   background: transparent;
-  transform: translate(calc(var(--bl-plate-slot) * var(--bl-plate-step) - var(--bl-window-focus) * 1cqw),
-    calc(var(--bl-depth) * var(--bl-depth) * 12px));
-  transition: transform 560ms cubic-bezier(.18,.74,.2,1);
+  pointer-events: auto;
+  transition: left 560ms cubic-bezier(.18,.74,.2,1), top 560ms cubic-bezier(.18,.74,.2,1);
 }
 .bl-card-face {
   position: absolute;
@@ -442,7 +441,7 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
 
 @media (max-width: 719px) {
   .bl-picker-highlight { width: min(84%, 520px); }
-  .bl-picker-track { --bl-plate-width: 27.5%; --bl-plate-step: 31.1cqw; --bl-window-focus: var(--bl-compact-active); }
+  .bl-picker-track { --bl-plate-width: 27.5%; --bl-plate-step: 31.1%; --bl-window-focus: var(--bl-compact-active); }
   .bl-community-plate { --bl-plate-slot: var(--bl-compact-slot); --bl-depth: var(--bl-compact-depth); }
   .bl-card-face { gap: 7px; }
   .bl-community-plate[data-compact] { visibility: visible; }
