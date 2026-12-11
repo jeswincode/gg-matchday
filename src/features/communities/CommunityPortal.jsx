@@ -251,7 +251,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
       <BallersArena interactive />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
       {identity && <CommunityPicker communities={communities} active={active && !panel && !arrival} onEnter={openPlate}
-        onAdd={() => setPanel("access")} />}
+        entering={arrival?.community.id} onAdd={() => setPanel("access")} />}
     </div>
     {identity && <>
       {active && panel === "access" && <Modal title="Create or join a community" showBrand={false}

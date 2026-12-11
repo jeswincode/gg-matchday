@@ -47,7 +47,7 @@ export function CommunityTotals({ totals }) {
   </dl>;
 }
 
-export default function CommunityPicker({ communities, onEnter, onAdd, active }) {
+export default function CommunityPicker({ communities, onEnter, onAdd, active, entering }) {
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
   const count = Math.max(5, communities.length + 1);
@@ -168,6 +168,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, active })
           ref={node => { if (node) cards.current.set(key, node); else cards.current.delete(key); }}
           tabIndex={index === current ? 0 : -1} aria-current={index === current || undefined}
           data-preview={hoverKey === key || undefined}
+          data-lifted={entering === key || undefined}
           data-wide={wide >= 0 && wide < 5 ? "" : undefined}
           data-compact={compact >= 0 && compact < 3 ? "" : undefined}
           data-empty={community ? undefined : ""}

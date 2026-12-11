@@ -143,6 +143,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   const entrance = page.locator(".bl-arrival");
   try {
     await expect(entrance).toHaveAttribute("data-phase", "approach");
+    await expect(page.locator("[data-lifted] .bl-card-face")).toHaveCSS("visibility", "hidden");
     await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
     await expect(entrance).toHaveAttribute("data-phase", "waiting");
     await expect(page.locator(".community-app-brand")).toHaveAttribute("inert", "");

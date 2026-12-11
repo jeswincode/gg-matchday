@@ -503,6 +503,7 @@
 .bl-community-plate:is([aria-current="true"], :focus-visible, [data-preview]) .bl-card-face {
   filter: drop-shadow(0 0 12px color-mix(in srgb, var(--bl-glow) 65%, transparent));
 }
+.bl-community-plate[data-lifted] .bl-card-face { visibility: hidden; }
 .bl-plate-crest {
   display: grid;
   place-items: center;
