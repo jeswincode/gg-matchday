@@ -6,6 +6,7 @@ import BallersArena from "./BallersArena";
 import BallersEntryTheme from "./BallersEntryTheme";
 import BallersHeaderAction from "./BallersHeaderAction";
 import BallersPresence from "./BallersPresence";
+import useCrestPress from "./useCrestPress";
 
 const screens = [
   { label: "Scores", title: "Latest result", icon: "recap" },
@@ -119,8 +120,15 @@ const chapters = [
   },
 ];
 
+function scrollToLandingSection(id) {
+  const section = document.getElementById(id);
+  section?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: "start" });
+}
+
 export default function BallersLanding({ preview, onOpen, openButtonRef, theme, onTheme, presence }) {
   const page = useRef(null);
+  const crestPress = useCrestPress(() => scrollToLandingSection("ballers-top"));
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const observer = new IntersectionObserver(entries => {
@@ -136,15 +144,13 @@ export default function BallersLanding({ preview, onOpen, openButtonRef, theme, 
 
   function scrollToSection(event) {
     event.preventDefault();
-    const section = document.getElementById(event.currentTarget.hash.slice(1));
-    section?.focus({ preventScroll: true });
-    section?.scrollIntoView({ block: "start" });
+    scrollToLandingSection(event.currentTarget.hash.slice(1));
   }
 
   return <div className="bl-page" ref={page}>
     <header className="bl-header">
       <div className="bl-header-inner">
-        <a className="bl-wordmark" href="#ballers-top" onClick={scrollToSection} aria-label="Ballers landing page">BALLERS<span>.</span></a>
+        <a className="bl-wordmark" href="#ballers-top" {...crestPress} aria-label="Ballers landing page">BALLERS<span>.</span></a>
         <BallersHeaderAction icon="recap" label="Inside Ballers" href="#ballers-features" onClick={scrollToSection} />
         <BallersEntryTheme theme={theme} onTheme={onTheme} />
         <BallersPresence presence={presence} />

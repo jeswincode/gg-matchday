@@ -2,23 +2,30 @@ import { expect } from "@playwright/test";
 
 export async function openFeature(page, category, label) {
   const nav = page.getByRole("navigation", { name: "Matchday features" });
+  if (isPhone(page)) {
+    const crest = page.getByRole("button", { name: /^Open .+ navigation$/ });
+    if (!(await nav.isVisible())) await crest.tap();
+    if (label) {
+      const summary = nav.locator("summary").filter({ hasText: new RegExp("^" + category + "$") });
+      if ((await summary.locator("..").getAttribute("open")) === null) await summary.tap();
+    }
+    await nav.getByRole("link", { name: label || category, exact: true }).tap();
+    return;
+  }
   await nav.evaluate(element => {
     element.scrollIntoView({ block: "nearest", behavior: "instant" });
   });
   if (!label) {
     const direct = nav.getByRole("link", { name: category, exact: true });
-    if (isPhone(page)) await direct.tap();
-    else await direct.click();
+    await direct.click();
     return;
   }
   const trigger = nav.getByRole("button", { name: category, exact: true });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
-    if (isPhone(page)) await trigger.tap();
-    else await trigger.click();
+    await trigger.click();
   }
   const link = nav.getByRole("link", { name: label, exact: true });
-  if (isPhone(page)) await link.tap({ timeout: 8000 });
-  else await link.click({ timeout: 8000 });
+  await link.click({ timeout: 8000 });
 }
 
 export const isPhone = page => page.viewportSize().width < 768;

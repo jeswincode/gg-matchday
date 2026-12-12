@@ -13,6 +13,7 @@ const paths = {
   right: "m10 5 7 7-7 7",
   up: "m5 15 7-7 7 7",
   down: "m5 9 7 7 7-7",
+  close: "m6 6 12 12M18 6 6 18",
   play: "m8 5 11 7-11 7z",
   pause: "M9 5v14m6-14v14",
   download: "M12 3v11m-4-4 4 4 4-4M5 16v4h14v-4",

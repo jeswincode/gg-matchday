@@ -9,7 +9,7 @@ const headers = {
   "X-E2E-Test-Player-Id": "65a000000000000000000001",
 };
 
-test("feature dropdowns scroll to ordered chapters while preserving the workspace", async ({ page }, info) => {
+test("feature navigation scrolls to ordered chapters while preserving the workspace", async ({ page }, info) => {
   test.slow();
   const mobile = info.project.name === "chromium-mobile";
   await page.addInitScript(theme => localStorage.setItem("gg-ballers-theme", theme), mobile ? "gold" : "dark");
@@ -188,7 +188,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const hero = page.locator("[data-ballers-matchday-hero]");
   await expect(hero.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
-  const crestButton = page.getByRole("button", { name: "Back to GG Matchday home" });
+  const mobile = info.project.name === "chromium-mobile";
+  const crestButton = page.getByRole("button", { name: mobile ? "Open GG Matchday navigation" : "Back to GG Matchday home" });
   await expect(crestButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(crestButton).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await expect(hero.locator("img.bl-matchday-crest")).toHaveAttribute("src", "/ballers-mark-dark.svg");
@@ -220,11 +221,18 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await expect(dock).toHaveCount(0);
   await expect(page.locator("#gg-background-video")).toHaveCount(0);
   const features = page.getByRole("navigation", { name: "Matchday features" });
-  await expect(features).toBeInViewport();
   const discover = features.getByRole("button", { name: "Discover", exact: true });
-  await expect(features.getByRole("link", { name: "Hall of Fame" })).toBeVisible();
-  await expect(features.getByRole("link", { name: "Career" })).toBeVisible();
-  if (info.project.name === "chromium-desktop") {
+  if (mobile) {
+    await expect(features).toHaveCount(0);
+    await crestButton.tap();
+    await expect(features.getByRole("link", { name: "Hall of Fame" })).toBeVisible();
+    await expect(features.getByRole("link", { name: "Career" })).toBeVisible();
+    await page.getByRole("button", { name: "Close navigation" }).tap();
+    await expect(crestButton).toBeFocused();
+  } else {
+    await expect(features).toBeInViewport();
+    await expect(features.getByRole("link", { name: "Hall of Fame" })).toBeVisible();
+    await expect(features.getByRole("link", { name: "Career" })).toBeVisible();
     await discover.hover();
     const recent = features.getByRole("link", { name: "Recent matches", exact: true });
     await recent.hover({ timeout: 5000 });

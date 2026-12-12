@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ballersMark } from "../ballers/entryAppearance";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import LiquidSpotlight from "./LiquidSpotlight";
 import { MatchdayMoment, MatchdayNews, RecentMatchRail } from "./MatchdayEditorial";
-import MatchdayFeatureNav from "./MatchdayFeatureNav";
+import MatchdayFeatureNav, { MatchdaySidebar } from "./MatchdayFeatureNav";
+import useBallersMobile from "../ballers/useBallersMobile";
+import useCrestPress from "../ballers/useCrestPress";
 import PixelTitle from "./PixelTitle";
 import { scrollMatchdaySection } from "./scrollMatchdaySection";
 import useJournalReveal from "./useJournalReveal";
@@ -59,11 +61,26 @@ export function JournalLightLines() {
 }
 
 export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump }) {
-  return <header className="bl-matchday-corners" data-journal-top={home || undefined}>
-    <button className="bl-home-brand" aria-label={"Back to " + brand.name + " home"} type="button" onClick={onHome}>
+  const mobile = useBallersMobile();
+  const sidebar = useRef(null);
+  const sidebarId = useId();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const crestPress = useCrestPress(mobile ? () => {
+    if (sidebar.current?.open) return;
+    sidebar.current?.showModal();
+    setSidebarOpen(true);
+  } : onHome);
+
+  return <header className="bl-matchday-corners" data-journal-top={home || undefined} data-mobile={mobile || undefined}>
+    <button className="bl-home-brand" aria-label={mobile ? "Open " + brand.name + " navigation" : "Back to " + brand.name + " home"}
+      aria-haspopup={mobile ? "dialog" : undefined} aria-expanded={mobile ? sidebarOpen : undefined}
+      aria-controls={mobile ? sidebarId : undefined} type="button" {...crestPress}>
       <img src={ballersMark(theme)} alt="" width="35" height="35" />
     </button>
-    <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
+    {mobile
+      ? <MatchdaySidebar panel={sidebar} id={sidebarId} brand={brand} playerId={playerId}
+        onNavigate={onNavigate} onJump={onJump} onClose={() => setSidebarOpen(false)} />
+      : <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />}
     <button className="bl-matchday-account mc-avatar" type="button" aria-label="Account menu" aria-haspopup="dialog"
       data-companion-surface="companion-seat" onClick={onAccount}>
       {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> :

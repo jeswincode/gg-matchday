@@ -19,7 +19,7 @@
   font-display: swap;
 }
 
-:is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell, body:has(.bl-matchday-shell) > .gg-backdrop) {
+:is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell, .bl-fullscreen-notice, body:has(.bl-matchday-shell) > .gg-backdrop) {
   --bl-bg: #060409;
   --bl-ink: #f5eeff;
   --bl-muted: #d0c2dd;
@@ -45,7 +45,7 @@
   outline-offset: 4px;
 }
 
-html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell, body:has(.bl-matchday-shell) > .gg-backdrop) {
+html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog, .bl-matchday-shell, .bl-fullscreen-notice, body:has(.bl-matchday-shell) > .gg-backdrop) {
   --bl-bg: #100905;
   --bl-ink: #fff2da;
   --bl-muted: #dbc7a7;
@@ -91,6 +91,38 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   letter-spacing: .035em;
 }
 .bl-wordmark span, .bl-auth-mark span { color: var(--bl-accent); }
+.bl-header .bl-wordmark { touch-action: manipulation; }
+.bl-header button.bl-wordmark-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.bl-fullscreen-notice {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px;
+  border: 1px solid var(--bl-line);
+  border-radius: 10px;
+  background: var(--bl-surface);
+  font-size: .85rem;
+}
+.bl-fullscreen-notice button {
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--bl-ink);
+  background: var(--bl-panel);
+  border: 1px solid var(--bl-line);
+  border-radius: 6px;
+}
+.bl-fullscreen-notice button:focus-visible { outline: 2px solid var(--bl-accent); outline-offset: 2px; }
 .bl-auth-mark::before, .bl-header .bl-wordmark::before {
   content: "";
   display: inline-block;

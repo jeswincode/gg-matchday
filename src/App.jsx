@@ -34,7 +34,7 @@ import { FixtureCard, FixturePreview } from "./features/ballers/FixtureSchedule"
 import { upcomingFixtures } from "./features/clubs/clubPresentation";
 import PlayerComparisons from "./components/PlayerComparisons";
 import Squad from "./components/Squad";
-import { scrollMatchdaySection } from "./features/matchday/scrollMatchdaySection";
+import { holdGroupedSectionPosition, scrollMatchdaySection } from "./features/matchday/scrollMatchdaySection";
 import MatchdayVotes from "./features/matchday/MatchdayVotes";
 import { matchPlayerId } from "../shared/matchPerformers.js";
 import HomeAnalyticsHub from "./components/HomeAnalyticsHub";
@@ -241,10 +241,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   useEffect(() => {
     const jump = sectionScroll.current;
     if (!jump?.id) return;
+    let releaseSection;
     function move() {
       if (sectionScroll.current === jump && scrollMatchdaySection(jump.id, jump.instant)) {
         sectionScroll.current = null;
         watcher.disconnect();
+        releaseSection = holdGroupedSectionPosition(jump.id);
       }
     }
     const watcher = new MutationObserver(move);
@@ -254,7 +256,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         childList: true, subtree: true, attributes: true, attributeFilter: ["inert", "hidden"],
       });
     });
-    return () => { cancelAnimationFrame(frame); watcher.disconnect(); };
+    return () => { cancelAnimationFrame(frame); watcher.disconnect(); releaseSection?.(); };
   }, [route]);
 
   useEffect(() => {
@@ -2540,7 +2542,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       ===================================================== */}
   </>;
 
-  const featureChrome = platform && !route.match && <MatchdayChrome brand={brand} home={journal} theme={theme}
+  const featureChrome = platform && (!route.match || ballersMobile) && <MatchdayChrome brand={brand} home={journal} theme={theme}
     signedIn={authUser ? authUser.displayName || authUser.email || "U" : null} avatar={authUser?.photoURL}
     onAccount={openPublicAccount} onHome={openJournal} playerId={linkedPlayerId}
     onNavigate={openFeature} onJump={jumpToHome} />;
