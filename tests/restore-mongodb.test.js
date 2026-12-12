@@ -1,12 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const script = resolve("scripts/restore-mongodb.sh");
 const URI = "mongodb+srv://restore-user:never-print-this-password@cluster.example.net/source_core?retryWrites=true";
+const windows = process.platform === "win32";
+
+function restoreShell() {
+  if (!windows) return "bash";
+  const git = spawnSync("git", ["--exec-path"], { encoding: "utf8" });
+  const bash = git.status === 0 && resolve(git.stdout.trim(), "../../..", "bin", "bash.exe");
+  assert.ok(bash && existsSync(bash), "The restore tests on Windows require Git for Windows with Git Bash.");
+  return bash;
+}
+
+const runWithFixtures = `set -e
+bin="$1"
+export RESTORE_TEST_NODE="$2"
+backup="$3"
+shift 3
+${windows ? `bin="$(cygpath -u "$bin")"
+RESTORE_TEST_NODE="$(cygpath -u "$RESTORE_TEST_NODE")"
+backup="$(cygpath -u "$backup")"
+export MOCK_MONGORESTORE_LOG="$(cygpath -u "$MOCK_MONGORESTORE_LOG")"` : ""}
+export PATH="$bin:$PATH"
+node() { "$RESTORE_TEST_NODE" "$@"; }
+export -f node
+exec bash scripts/restore-mongodb.sh "$backup" "$@"`;
 
 function harness(overrides = {}) {
   const dir = mkdtempSync(join(tmpdir(), "gg-restore-tests-"));
@@ -27,7 +49,7 @@ function harness(overrides = {}) {
 set -eu
 if [[ "\${MOCK_GZIP_FAIL:-}" == "1" ]]; then echo "uri=\${MONGODB_URI:-secret}" >&2; exit 8; fi
 [[ "\${1:-}" == "-t" && -s "\${2:-}" ]]
-`);
+`, { mode: 0o700 });
   writeFileSync(join(bin, "mongorestore"), `#!/usr/bin/env bash
 set -eu
 printf '%s\\n' "$@" >> "\${MOCK_MONGORESTORE_LOG}"
@@ -47,18 +69,19 @@ elif [[ "\${MOCK_UNRELATED_METADATA:-}" == "1" ]]; then
 else
   printf 'found collection metadata from \\x60%s.players\\x60 to restore to \\x60%s.players\\x60\\n' "$source" "$destination"
 fi
-`);
-  for (const tool of ["gzip", "mongorestore"]) assert.equal(spawnSync("chmod", ["700", join(bin, tool)]).status, 0);
+`, { mode: 0o700 });
   const env = {
-    ...process.env, PATH: bin + ":" + process.env.PATH, MONGODB_URI: URI,
+    ...process.env, MONGODB_URI: URI,
     MONGODB_DATABASE: "source_core", BACKUP_ENCRYPTION_KEY: "test-only-key",
     MOCK_MONGORESTORE_LOG: join(dir, "mongorestore.args"), MOCK_SOURCE_DATABASE: "source_core",
     ...overrides,
   };
+  const bash = restoreShell();
   return {
-    dir, backup, env,
-    run(args = [], extra = {}) {
-      return spawnSync("bash", [script, backup, ...args], { cwd: process.cwd(), env: { ...env, ...extra }, encoding: "utf8", timeout: 10000 });
+    dir, backup,
+    run(args = [], extra = {}, file = backup) {
+      return spawnSync(bash, ["-c", runWithFixtures, "restore-tests", bin, process.execPath, file, ...args],
+        { cwd: process.cwd(), env: { ...env, ...extra }, encoding: "utf8", timeout: 30_000 });
     },
     calls() { try { return readFileSync(env.MOCK_MONGORESTORE_LOG, "utf8").split("\n").filter(Boolean); } catch { return []; } },
     cleanup() { rmSync(dir, { recursive: true, force: true }); },
@@ -111,7 +134,7 @@ test("default is preflight-only and remaps a source namespace to an explicit des
 test("missing archive, required config, malformed URI, and invalid database names fail closed", () => {
   const h = harness();
   try {
-    const missing = spawnSync("bash", [script, join(h.dir, "missing.enc")], { env: h.env, encoding: "utf8" });
+    const missing = h.run([], {}, join(h.dir, "missing.enc"));
     assert.equal(missing.status, 2); assert.match(missing.stderr, /Backup file is missing/);
     const scenarios = [
       [{ MONGODB_URI: "" }, /MONGODB_URI is required/],

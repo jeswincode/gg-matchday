@@ -28,7 +28,7 @@ function inTempDirectory(callback) {
   }
 }
 
-test("authenticated v2 backup format round-trips binary data and creates private files", () => {
+test("authenticated v2 backup format round-trips binary data and uses private POSIX file modes", () => {
   inTempDirectory(directory => {
     const input = join(directory, "source.archive.gz");
     const encrypted = join(directory, "source.archive.gz.enc");
@@ -42,12 +42,12 @@ test("authenticated v2 backup format round-trips binary data and creates private
     const encryptedResult = runCrypto("encrypt", input, encrypted);
     assert.equal(encryptedResult.status, 0, encryptedResult.stderr);
     assert.equal(readFileSync(encrypted).subarray(0, 8).toString("ascii"), "GGMDBK02");
-    assert.equal(statSync(encrypted).mode & 0o077, 0);
+    if (process.platform !== "win32") assert.equal(statSync(encrypted).mode & 0o077, 0);
 
     const decryptResult = runCrypto("decrypt", encrypted, decrypted);
     assert.equal(decryptResult.status, 0, decryptResult.stderr);
     assert.deepEqual(readFileSync(decrypted), payload);
-    assert.equal(statSync(decrypted).mode & 0o077, 0);
+    if (process.platform !== "win32") assert.equal(statSync(decrypted).mode & 0o077, 0);
   });
 });
 
