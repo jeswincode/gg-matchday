@@ -19,6 +19,46 @@ const groups = [
   { name: "Club", entries: sectionLinks("clubs", clubSections) },
   { name: "Career" },
 ];
+const careerRoute = playerId => playerId ? { tab: "players", player: playerId } : account;
+
+function FeatureLink({ label, target, className, onFollow, onPointerEnter }) {
+  const href = matchdayUrl(typeof target === "string" ? { tab: "home", section: target.slice(1) } : target);
+  href.hash = "";
+  return <a className={className} href={href.href} onPointerEnter={onPointerEnter} onClick={event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    onFollow(target);
+  }}>{label}</a>;
+}
+
+export function MatchdaySidebar({ panel, id, brand, playerId, onNavigate, onJump, onClose }) {
+  const title = useId();
+  function follow(target) {
+    panel.current.close();
+    if (typeof target === "string") onJump(target);
+    else onNavigate(target);
+  }
+  return <dialog className="bl-matchday-sidebar" ref={panel} id={id} aria-labelledby={title} onClose={onClose}
+    onClick={event => { if (event.target === event.currentTarget) panel.current.close(); }}>
+    <div className="bl-sidebar-inner">
+      <header className="bl-sidebar-header">
+        <h2 id={title}>{brand.name}</h2>
+        <button type="button" aria-label="Close navigation" onClick={() => panel.current.close()}><BallersIcon name="close" /></button>
+      </header>
+      <nav aria-label="Matchday features">
+        {groups.map(({ name, entries, destination }) => entries
+          ? <details className="bl-sidebar-group" key={name}>
+            <summary>{name}<BallersIcon name="down" /></summary>
+            <ul aria-label={name + " links"}>
+              {entries.map(([label, target]) => <li key={label}><FeatureLink label={label} target={target} onFollow={follow} /></li>)}
+            </ul>
+          </details>
+          : <FeatureLink key={name} className="bl-sidebar-direct" label={name}
+            target={destination || careerRoute(playerId)} onFollow={follow} />)}
+      </nav>
+    </div>
+  </dialog>;
+}
 
 export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
   const [open, setOpen] = useState(null);
@@ -26,7 +66,7 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
   const leave = useRef(0);
   const triggers = useRef([]);
   const panelId = useId();
-  const career = playerId ? { tab: "players", player: playerId } : account;
+  const career = careerRoute(playerId);
 
   function show(index) {
     window.clearTimeout(leave.current);
@@ -72,19 +112,14 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
   }, [open]);
 
   function link(label, destination, className, trigger) {
-    const onPage = typeof destination === "string";
-    const href = onPage ? matchdayUrl({ tab: "home", section: destination.slice(1) }) : matchdayUrl(destination);
-    href.hash = "";
-    return <a className={className} href={href.href}
+    return <FeatureLink label={label} target={destination} className={className}
       onPointerEnter={trigger == null ? close : undefined}
-      onClick={event => {
-        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-        event.preventDefault();
+      onFollow={target => {
         triggers.current[trigger]?.focus({ preventScroll: true });
         close();
-        if (onPage) onJump(destination);
-        else onNavigate(destination);
-      }}>{label}</a>;
+        if (typeof target === "string") onJump(target);
+        else onNavigate(target);
+      }} />;
   }
 
   return <>

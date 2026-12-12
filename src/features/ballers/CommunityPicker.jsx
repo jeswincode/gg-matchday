@@ -3,10 +3,12 @@ import { api } from "../../lib/api";
 import { foundingCommunityId } from "../../../shared/foundingCommunity";
 import BallersIcon from "./BallersIcon";
 import { ballersMark } from "./entryAppearance";
+import useBallersMobile from "./useBallersMobile";
 
 const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
 const motionQuery = "(prefers-reduced-motion: no-preference)";
 const formatTotal = new Intl.NumberFormat();
+const statLabels = [["matches", "Games played"], ["goals", "Total goals"], ["players", "Total players"]];
 
 function visibleStart(current, length, width) {
   return Math.max(0, Math.min(current - Math.floor(width / 2), length - width));
@@ -43,29 +45,37 @@ function useCommunityTotals(visibleIds) {
 
 export function CommunityTotals({ totals }) {
   return <dl className="bl-picker-totals" aria-label="Community totals">
-    {[["matches", "Games played"], ["goals", "Total goals"], ["players", "Total players"]].map(([key, label]) =>
+    {statLabels.map(([key, label]) =>
       <div key={key}><dt>{label}</dt><dd>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</dd></div>)}
   </dl>;
 }
 
-function PlateArtwork({ community, players, metadata }) {
+function PlateArtwork({ community, totals, metadata, compact }) {
   return community ? <>
     <span className="bl-plate-crest-slot" aria-hidden="true">
       <span className="bl-plate-crest">{community.brand.monogram}</span>
     </span>
     <span className="bl-plate-caption">
       <strong>{community.brand.name}</strong>
+      {compact && <span className="bl-plate-totals" id={metadata && metadata + "-totals"}>
+        {statLabels.map(([key, label]) =>
+          <span key={key}><b>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</b><small>{label}</small></span>)}
+      </span>}
       <span className="bl-plate-meta" id={metadata}>
         <small>{community.role}</small>
-        {Number.isFinite(players) && <small>
-          <BallersIcon name="players" />{formatTotal.format(players)}<span className="sr-only"> players</span>
+        {!compact && Number.isFinite(totals?.players) && <small>
+          <BallersIcon name="players" />{formatTotal.format(totals.players)}<span className="sr-only"> players</span>
         </small>}
       </span>
     </span>
-  </> : <span className="bl-plate-crest" aria-hidden="true"><BallersIcon name="record" /></span>;
+  </> : <span className="bl-plate-add" aria-hidden="true">
+    <span className="bl-plate-crest"><BallersIcon name="record" /></span>
+    {compact && <strong>Create or join a community</strong>}
+  </span>;
 }
 
 export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival }) {
+  const mobile = useBallersMobile();
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
   const count = Math.max(5, communities.length + 1);
@@ -84,6 +94,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const selected = slots[current].community;
   const totals = useCommunityTotals(visible.map(slot => slot.community?.id).filter(Boolean).join(","));
   const deck = useRef(null);
+  const track = useRef(null);
+  const scrollTimer = useRef(0);
   const feature = useRef(null);
   const cards = useRef(new Map());
   const pointer = useRef({ frame: 0, card: null, fine: null, motion: null });
@@ -93,6 +105,39 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const instructions = useId();
   const reflectionShift = arrival && (arrival.destination.x + arrival.destination.width / 2 -
     arrival.source.x - arrival.source.width / 2);
+
+  function centerPlate(card) {
+    const rail = track.current;
+    if (!rail || !card) return;
+    rail.scrollTo({ left: card.offsetLeft + (card.offsetWidth - rail.clientWidth) / 2, behavior: "instant" });
+  }
+
+  useLayoutEffect(() => {
+    if (!mobile) return;
+    const rail = track.current;
+    function centerCurrent() { centerPlate(rail.querySelector('[aria-current="true"]')); }
+    centerCurrent();
+    const observer = new ResizeObserver(centerCurrent);
+    observer.observe(rail);
+    return () => { observer.disconnect(); window.clearTimeout(scrollTimer.current); };
+  }, [mobile]);
+
+  function updateSwipedPlate() {
+    if (!mobile || !active) return;
+    window.clearTimeout(scrollTimer.current);
+    scrollTimer.current = window.setTimeout(() => {
+      const rail = track.current;
+      if (!rail) return;
+      const midpoint = rail.scrollLeft + rail.clientWidth / 2;
+      let distance = Infinity;
+      let closest = selectedKey;
+      for (const [key, card] of cards.current) {
+        const offset = Math.abs(card.offsetLeft + card.offsetWidth / 2 - midpoint);
+        if (offset < distance) { closest = key; distance = offset; }
+      }
+      setCurrentKey(closest);
+    }, 150);
+  }
 
   useLayoutEffect(() => {
     if (!active || (hasFocused.current && !focusRequested.current)) return;
@@ -106,6 +151,10 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     if (index === current || index < 0 || index >= count) return;
     focusRequested.current = true;
     setCurrentKey(slots[index].key);
+    if (mobile) {
+      window.clearTimeout(scrollTimer.current);
+      centerPlate(cards.current.get(slots[index].key));
+    }
   }
 
   function moveWithKey(event) {
@@ -155,8 +204,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     if (!community) return onAdd();
     if (index !== current) return move(index);
     const source = event.currentTarget.querySelector(".bl-card-face").getBoundingClientRect();
-    const destination = feature.current.getBoundingClientRect();
-    onEnter(community, { source, destination, trigger: event.currentTarget, totals: totals[community.id] });
+    const destination = mobile ? source : feature.current.getBoundingClientRect();
+    onEnter(community, { source, destination, mobile, trigger: event.currentTarget, totals: totals[community.id] });
   }
 
   return <section className="bl-community-picker" aria-labelledby={heading} ref={deck}
@@ -164,7 +213,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     style={{ "--bl-hover-slot": hovered === -1 ? 0 : hovered - (current - wideStart), "--bl-panel-focus": hovered === -1 ? 0 : 1 }}>
     <div className="bl-picker-feature">
       <h1 id={heading}>{communities.length ? "Choose your community" : "Start with your community"}</h1>
-      <div className="bl-picker-highlight" ref={feature} data-empty={selected ? undefined : ""}>
+      {!mobile && <div className="bl-picker-highlight" ref={feature} data-empty={selected ? undefined : ""}>
         <div className="bl-feature-glass">
           <span className="bl-feature-sweep" aria-hidden="true" />
           <div className="bl-picker-large-crest" aria-hidden="true">
@@ -178,16 +227,17 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
             aria-label={selected ? "Enter " + selected.brand.name : "Create or join a community from the featured card"}
             onClick={() => cards.current.get(selectedKey)?.click()} />
         </div>
-      </div>
+      </div>}
     </div>
-    <p className="sr-only" id={instructions}>Use Left and Right to select a community. Click the selected panel or press Enter to open it.</p>
-    <div className="bl-picker-track" aria-label="Your communities" role="group" onKeyDown={moveWithKey} onPointerLeave={resetHover}
+    <p className="sr-only" id={instructions}>{mobile ? "Swipe or use Left and Right to select a community. Tap the selected card or press Enter to open it." : "Use Left and Right to select a community. Click the selected panel or press Enter to open it."}</p>
+    <div className="bl-picker-track" ref={track} aria-label="Your communities" role="group" onScroll={updateSwipedPlate}
+      onKeyDown={moveWithKey} onPointerLeave={resetHover}
       style={{ "--bl-wide-active": current - wideStart - 2, "--bl-compact-active": current - compactStart - 1 }}>
       {slots.map(({ key, community }, index) => {
         const wide = index - wideStart;
         const compact = index - compactStart;
         const metadata = community && instructions + "-" + key;
-        const description = [index === current && instructions, metadata].filter(Boolean).join(" ") || undefined;
+        const description = [index === current && instructions, mobile && metadata && metadata + "-totals", metadata].filter(Boolean).join(" ") || undefined;
         return <button key={key} type="button" className="bl-community-plate"
           ref={node => { if (node) cards.current.set(key, node); else cards.current.delete(key); }}
           tabIndex={index === current ? 0 : -1} aria-current={index === current || undefined}
@@ -208,11 +258,11 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           <span className="bl-card-face">
             <span className="bl-card-surface">
               <span className="bl-card-sweep" aria-hidden="true" />
-              <PlateArtwork community={community} players={totals[key]?.players} metadata={metadata} />
+              <PlateArtwork community={community} totals={totals[key]} metadata={metadata} compact={mobile} />
             </span>
             <span className="bl-card-reflection" aria-hidden="true">
               <span className="bl-card-surface">
-                <PlateArtwork community={community} players={totals[key]?.players} />
+                <PlateArtwork community={community} totals={totals[key]} compact={mobile} />
               </span>
             </span>
           </span>

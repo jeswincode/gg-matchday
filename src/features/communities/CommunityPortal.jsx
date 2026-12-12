@@ -18,6 +18,8 @@ import useBallersMobile from "../ballers/useBallersMobile";
 import BallersAtmosphere from "../ballers/BallersAtmosphere";
 import BallersLaunch from "../ballers/BallersLaunch";
 import BallersLanding from "../ballers/BallersLanding";
+import BallersFullscreen from "../ballers/BallersFullscreen";
+import useCrestPress from "../ballers/useCrestPress";
 import BallersArena from "../ballers/BallersArena";
 import BallersArrival from "../ballers/BallersArrival";
 import BallersAppFooter from "../ballers/BallersAppFooter";
@@ -87,6 +89,7 @@ function CommunityAccountSettings(props) {
 }
 
 function CommunityHub({ logout, Matchday, account, onReady, active, theme, onTheme, syncTheme, presence }) {
+  const crestPress = useCrestPress(() => scrollCommunityPage(false));
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -266,7 +269,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
   return <><WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page" inert={Boolean(arrival) || undefined}>
     <header className="bl-header">
       <div className="bl-header-inner">
-        <span className="bl-wordmark">BALLERS<span>.</span></span>
+        <button type="button" className="bl-wordmark bl-wordmark-button" {...crestPress} aria-label="Top of the community picker">BALLERS<span>.</span></button>
         <BallersEntryTheme theme={theme} onTheme={onTheme} />
         <BallersPresence presence={presence} />
         {identity && <>
@@ -423,6 +426,7 @@ export default function CommunityPortal({ Matchday }) {
   }, [accountKey, signInOpen]);
 
   return <>
+    <BallersFullscreen />
     {!accountKey && preview && <div inert={showLaunch || signInOpen || undefined}>
       <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} presence={presence} />
     </div>}

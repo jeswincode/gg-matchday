@@ -54,7 +54,7 @@ export default function BallersArrival({ arrival, advance, cancel, theme, brand 
     "--arrival-pixel-filter": "url(#" + mosaic + ")",
   };
 
-  return <div className="bl-arrival" ref={stage} data-phase={phase} style={variables}
+  return <div className="bl-arrival" ref={stage} data-phase={phase} data-portrait={arrival.mobile || undefined} style={variables}
     onAnimationEnd={event => {
       const name = { approach: "bl-arrival-rise", cover: "bl-arrival-zoom", exit: "bl-arrival-exit" }[phase];
       if (event.animationName === name) advance(phase);

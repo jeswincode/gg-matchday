@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import localTestConfig from "../../playwright.config.js";
-import { mainNavigation } from "../e2e/entry-helpers.js";
+import { isPhone, mainNavigation } from "../e2e/entry-helpers.js";
 
 const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 
@@ -51,7 +51,7 @@ async function switchCommunity(page) {
 function rivalsBrand(page) {
   const hero = page.locator("[data-ballers-matchday-hero]").getByRole("heading", { name: "Rivals United", exact: true });
   const clubs = page.locator('[data-companion-workspace="clubs"]')
-    .getByRole("button", { name: "Back to Rivals United home", exact: true });
+    .getByRole("button", { name: isPhone(page) ? "Open Rivals United navigation" : "Back to Rivals United home", exact: true });
   return hero.or(clubs).filter({ visible: true });
 }
 
@@ -86,7 +86,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("button", { name: "Open GG Matchday" })).toBeFocused();
   const picker = page.getByRole("group", { name: "Your communities" });
   const cards = picker.getByRole("button");
-  await expect(cards).toHaveCount(mobile ? 3 : 5);
+  await expect(cards).toHaveCount(5);
   const navigation = page.getByRole("group", { name: "Community navigation" });
   await expect(navigation.getByRole("button")).toHaveCount(2);
   await expect(navigation).toHaveText("");
@@ -119,8 +119,27 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   }
   await expect(mark).toHaveAttribute("href", "/");
   await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-mark-dark.svg");
-  await expect(highlight.locator("dd")).toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
-  await expect(crest.locator(".bl-card-face > .bl-card-surface .bl-plate-meta")).toContainText(String(stats.players));
+  await expect(mobile ? shield.locator(".bl-plate-totals b") : highlight.locator("dd"))
+    .toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
+  if (mobile) {
+    await expect(highlight).toHaveCount(0);
+    await expect(crest).toBeInViewport({ ratio: .9 });
+    const box = await crest.boundingBox();
+    expect(box.width / page.viewportSize().width).toBeGreaterThan(.55);
+    expect(box.y / page.viewportSize().height).toBeLessThan(.33);
+    const touch = await page.context().newCDPSession(page);
+    const y = Math.round(box.y + box.height / 2);
+    const x = Math.round(page.viewportSize().width * .80);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 12; step++) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - step * 19, y }] });
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(picker.getByRole("button", { name: "Create or join a community, panel 4" })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await navigation.getByRole("button", { name: "Previous community" }).click();
+    await expect(crest).toBeInViewport({ ratio: .9 });
+  } else await expect(shield.locator(".bl-plate-meta")).toContainText(String(stats.players));
   const themes = page.getByRole("group", { name: "Ballers theme" });
   await themes.getByRole("button", { name: "Gold" }).click();
   await expect(favicon).toHaveAttribute("href", "/ballers-mark-gold.svg");
@@ -189,7 +208,6 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(membership.getByLabel("Invitation code")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(add).toBeFocused();
-  await page.getByRole("button", { name: "Open GG Matchday" }).focus();
   await page.keyboard.press("Home");
   await expect(page.getByRole("button", { name: "Previous community" })).toBeDisabled();
   await page.keyboard.press("ArrowLeft");
@@ -230,7 +248,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.goForward();
   await expect(dock).toHaveCount(0);
   await expect(entrance).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Matchday features" })).toBeVisible();
+  if (mobile) await expect(page.getByRole("button", { name: "Open GG Matchday navigation" })).toBeVisible();
+  else await expect(page.getByRole("navigation", { name: "Matchday features" })).toBeVisible();
   await openAccountAction(page, "Messages");
   await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
   await expect(page).toHaveTitle("GG Matchday · Messages");
@@ -389,12 +408,13 @@ test("private communities use shared football workflows and isolate access and d
 
   await switchCommunity(applicant);
   const rivalPlayers = await (await request.get(workspace + "/stats/overview", { headers: linked })).json();
-  await expect(rivalsPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-meta")).toContainText(String(rivalPlayers.players));
+  if (!mobile) await expect(rivalsPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-meta")).toContainText(String(rivalPlayers.players));
   if (await rivalsPlate.getAttribute("aria-current") !== "true") {
     await applicant.keyboard.press("ArrowRight");
   }
-  await expect(applicant.locator(".bl-picker-highlight").getByRole("heading", { name: name, exact: true })).toBeVisible();
-  await expect(applicant.locator(".bl-picker-totals dd")).toHaveText(["1", "1", String(rivalPlayers.players)]);
+  if (!mobile) await expect(applicant.locator(".bl-picker-highlight").getByRole("heading", { name: name, exact: true })).toBeVisible();
+  await expect(mobile ? rivalsPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-totals b") : applicant.locator(".bl-picker-totals dd"))
+    .toHaveText(["1", "1", String(rivalPlayers.players)]);
 
   const linkParams = { community: communityId, tab: "calendar", match: matches[0]._id };
   await signIn(applicant, linked, linkParams);

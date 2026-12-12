@@ -657,6 +657,7 @@ html:has(.bl-community-page #ballers-app) {
   border-radius: 50%;
   color: var(--bl-signal);
 }
+.bl-plate-add { display: grid; justify-items: center; gap: 16px; width: 100%; padding-inline: 12px; }
 .bl-picker-toolbar {
   position: relative;
   z-index: 3;
@@ -917,6 +918,83 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-picker-track { height: calc(var(--bl-plate-height) + 34px); }
   .bl-community-plate { top: calc(2px + var(--bl-depth) * var(--bl-depth) * 6px); }
 }
+
+@media (max-width: 767px) {
+  .bl-picker-scene { padding-top: clamp(18px, 4svh, 38px); }
+  .bl-picker-feature > h1 { margin-bottom: 0; }
+  .bl-picker-track {
+    --bl-plate-height: clamp(250px, 54svh, 460px);
+    --bl-plate-width: min(64vw, 320px);
+    display: flex;
+    align-items: flex-start;
+    gap: clamp(10px, 3vw, 20px);
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: clamp(14px, 4svh, 34px) calc((100% - var(--bl-plate-width)) / 2) clamp(49px, 10svh, 108px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    pointer-events: auto;
+  }
+  .bl-picker-track::-webkit-scrollbar { display: none; }
+  .bl-picker-track .bl-community-plate {
+    position: relative;
+    inset: auto;
+    flex: 0 0 var(--bl-plate-width);
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+    visibility: visible;
+    touch-action: pan-x pan-y pinch-zoom;
+    transition: none;
+  }
+  .bl-picker-track .bl-card-face {
+    transform: translateY(var(--bl-plate-lift, 0px)) scale(var(--bl-plate-scale, .94));
+  }
+  .bl-picker-track .bl-community-plate:not([data-empty]) .bl-card-surface {
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding: calc(var(--bl-plate-height) * .12) 10% calc(var(--bl-plate-height) * .105);
+  }
+  .bl-picker-track .bl-plate-crest-slot {
+    width: min(70%, calc(var(--bl-plate-height) * .26));
+  }
+  .bl-picker-track .bl-plate-crest-slot .bl-plate-crest {
+    width: min(100%, 100cqh, clamp(64px, 19vw, 105px));
+    font-size: min(47cqh, clamp(1.7rem, 6vw, 2.8rem));
+  }
+  .bl-picker-track .bl-community-plate strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    font-size: clamp(1.1rem, 5vw, 2rem);
+  }
+  .bl-plate-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    padding: 9px 0 4px;
+    border-top: 1px solid var(--bl-line);
+  }
+  .bl-plate-totals > span { display: grid; align-content: start; gap: 4px; }
+  .bl-plate-totals b {
+    color: var(--bl-signal);
+    font: 800 clamp(.8rem, 4vw, 1.4rem)/1 var(--bl-score);
+    overflow-wrap: anywhere;
+  }
+  .bl-plate-totals small {
+    color: var(--bl-muted);
+    font-size: clamp(.58rem, 2.35vw, .72rem);
+    line-height: 1.15;
+  }
+  .bl-plate-meta { justify-content: center; }
+  .bl-plate-meta small { white-space: normal; }
+}
+
+.bl-arrival[data-portrait] .bl-arrival-card strong { font-size: clamp(1.2rem, 5vw, 2rem); }
+.bl-arrival[data-portrait] .bl-arrival-card .bl-picker-totals dd { font-size: 1.1rem; }
 
 @media (any-hover: hover) and (any-pointer: fine) {
   :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog) {
