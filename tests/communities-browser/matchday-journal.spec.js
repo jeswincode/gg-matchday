@@ -27,6 +27,12 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     ["Squad", "players", [["Players archive", "roster"], ["Player ratings", "ratings"], ["Compare players", "comparison"]]],
     ["Club", "clubs", [["My Club", "myClub"], ["Earnings", "playerDesk"], ["Betting", "betting"], ["Club matches", "bookings"], ["Overview", "overview"]]],
   ];
+  const shell = page.locator(".bl-matchday-shell");
+  const expectSharedBackdrop = async workspace => {
+    await expect(shell).toHaveCSS("background-image", /radial-gradient/);
+    await expect(workspace.locator(".bl-grouped-intro")).toHaveCSS("background-image", "none");
+    await expect(page.locator(".bl-matchday-corners")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  };
   for (const [menu, tab, entries] of menus) {
     const workspace = page.locator(`[data-grouped-page="${tab}"]`);
     for (const [label, section] of entries) {
@@ -41,9 +47,11 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     expect(chapterOrder).toEqual(entries.map(([, section]) => section));
     await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
     await expect.poll(() => workspace.evaluate(element => element.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    if (!mobile) await expectSharedBackdrop(workspace);
     await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
   }
   const clubs = page.locator('[data-grouped-page="clubs"]');
+  if (!mobile) await expect(shell.locator(".clubs-app")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const clubCard = clubs.getByRole("heading", { name: "Journal Athletic" }).locator("../..");
   const clubDetails = clubCard.getByRole("button", { name: "Club details" });
   await clubDetails.click();
@@ -53,6 +61,12 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
   await expect(detail).toHaveCount(0);
   await expect(clubDetails).toBeInViewport();
   await expect(page).toHaveURL(url => !url.searchParams.has("club"));
+  if (!mobile) {
+    await openFeature(page, "Hall of Fame");
+    const honours = page.locator('[data-grouped-page="honours"]');
+    await expect(honours.getByRole("heading", { level: 1, name: "Hall of Fame" })).toBeVisible();
+    await expectSharedBackdrop(honours);
+  }
   await page.goto("/?e2eRole=editor&tab=rankings&section=defensive");
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator("#rankings-defensive")).toBeFocused();
@@ -170,7 +184,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
   const footer = page.locator("#ballers-app");
   await expect(footer.getByRole("heading", { name: "About GG Matchday" })).toBeVisible();
   await expect.poll(() => footer.evaluate(element => element.getBoundingClientRect().height - window.innerHeight)).toBeGreaterThanOrEqual(-1);
-  await expect(footer.getByRole("link", { name: "Ballers home" }).locator("img")).toHaveAttribute("src", `/ballers-mark-${theme}.svg`);
+  await expect(footer.getByRole("link", { name: "Ballers home" }).locator("img")).toHaveAttribute("src", `/ballers-arcade-crest-${theme}.v1.svg`);
   await expect(footer.locator(".bl-app-footer-wordmark")).toBeInViewport();
   await expect.poll(() => footer.evaluate(element => Math.abs(element.getBoundingClientRect().bottom - window.innerHeight))).toBeLessThanOrEqual(2);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
@@ -192,7 +206,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const crestButton = page.getByRole("button", { name: mobile ? "Open GG Matchday navigation" : "Back to GG Matchday home" });
   await expect(crestButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(crestButton).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-  await expect(hero.locator("img.bl-matchday-crest")).toHaveAttribute("src", "/ballers-mark-dark.svg");
+  await expect(hero.locator("img.bl-matchday-crest")).toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
   const background = page.locator(".bl-journal-light-field");
   await expect(background).toHaveCSS("position", "fixed");
   if (info.project.name === "chromium-desktop") {

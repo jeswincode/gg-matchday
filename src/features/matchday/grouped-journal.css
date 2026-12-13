@@ -1,10 +1,14 @@
+.bl-matchday-shell:has(.bl-grouped-journal) {
+  --bl-grouped-glow: radial-gradient(ellipse 62% 100% at 23% 15%, var(--bl-soft), transparent 88%);
+}
+
 .bl-grouped-intro {
   display: grid;
   align-content: center;
   gap: 24px;
   min-height: min(73svh, 690px);
   padding: clamp(40px, 7vw, 115px) clamp(15px, 5vw, 92px);
-  background: radial-gradient(ellipse 62% 100% at 23% 15%, var(--bl-soft), transparent 88%);
+  background: var(--bl-grouped-glow);
 }
 .bl-grouped-intro > p {
   margin: 0;
@@ -118,6 +122,17 @@ html[data-ballers-entry-theme] .bl-matchday-shell[data-ballers-clubs] .clubs-app
 }
 html[data-ballers-entry-theme] .bl-matchday-shell[data-ballers-clubs] .bl-grouped-clubs { width: 100%; max-width: none; padding: 0; margin: 0; }
 .bl-grouped-clubs::before { display: none; }
+
+@media (min-width: 768px) {
+  .bl-matchday-shell:has(.bl-grouped-journal) {
+    background: var(--bl-grouped-glow) top / 100% min(85svh, 770px) no-repeat var(--bl-bg);
+  }
+  .bl-grouped-intro { background: none; }
+  html[data-ballers-entry-theme] .bl-matchday-shell[data-ballers-clubs] .clubs-app:has(.bl-grouped-journal) {
+    background: transparent;
+  }
+}
+
 html[data-ballers-entry-theme] .bl-matchday-shell[data-ballers-clubs] .clubs-app :is(h1,h2,h3) { font-family: var(--bl-display); }
 html[data-ballers-entry-theme] .bl-matchday-shell[data-ballers-clubs] .clubs-app :is(.clubs-primary-button, .clubs-formation-pills button.active) {
   border-color: var(--bl-accent);

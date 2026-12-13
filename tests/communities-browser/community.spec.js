@@ -59,12 +59,13 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   test.slow();
   const mobile = info.project.name === "chromium-mobile";
   const dock = mainNavigation(page);
+  await page.route(/\/ballers-mark-(?:dark|gold)\.svg$/, route => route.abort());
   await expect.poll(async () => (await request.get(apiUrl + "/matches")).status()).toBe(200);
   expect((await request.get(apiUrl + "/clubs/admin/overview")).status()).toBe(401);
   await page.goto("/?e2eRole=guest");
   await expect(page).toHaveTitle("Ballers · Football communities");
   const favicon = page.locator('#gg-favicon');
-  await expect(favicon).toHaveAttribute("href", "/ballers-mark-dark.svg");
+  await expect(favicon).toHaveAttribute("href", "/ballers-arcade-crest-dark.v1.svg");
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your football. On the record." })).toBeVisible();
   await expect(dock).toHaveCount(0);
@@ -117,8 +118,12 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     expect(track.width / page.viewportSize().width).toBeLessThan(.86);
     expect(feature.width / page.viewportSize().width).toBeLessThan(.52);
   }
+  const headerCrestUrl = () => page.locator(".bl-header .bl-wordmark")
+    .evaluate(element => getComputedStyle(element, "::before").backgroundImage);
   await expect(mark).toHaveAttribute("href", "/");
-  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-mark-dark.svg");
+  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
+  await expect.poll(() => mark.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  if (!mobile) await expect.poll(headerCrestUrl).toContain("/ballers-arcade-crest-dark.v1.svg");
   await expect(mobile ? shield.locator(".bl-plate-totals b") : highlight.locator("dd"))
     .toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
   if (mobile) {
@@ -142,14 +147,16 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   } else await expect(shield.locator(".bl-plate-meta")).toContainText(String(stats.players));
   const themes = page.getByRole("group", { name: "Ballers theme" });
   await themes.getByRole("button", { name: "Gold" }).click();
-  await expect(favicon).toHaveAttribute("href", "/ballers-mark-gold.svg");
-  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-mark-gold.svg");
+  await expect(favicon).toHaveAttribute("href", "/ballers-arcade-crest-gold.v1.svg");
+  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-gold.v1.svg");
+  await expect.poll(() => mark.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  if (!mobile) await expect.poll(headerCrestUrl).toContain("/ballers-arcade-crest-gold.v1.svg");
   await expect(themes.getByRole("button", { name: "Gold" })).toHaveCSS("border-top-color", "rgb(228, 186, 120)");
   await expect(navigation).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("picker-gold.png") });
   if (!mobile) await expect(crest).toHaveCSS("cursor", /gold-ball\.svg/);
   await themes.getByRole("button", { name: "Dark" }).click();
-  await expect(favicon).toHaveAttribute("href", "/ballers-mark-dark.svg");
+  await expect(favicon).toHaveAttribute("href", "/ballers-arcade-crest-dark.v1.svg");
   if (!mobile) {
     await expect(crest).toHaveCSS("cursor", /dark-ball\.svg.*2 2, pointer/);
     const empty = picker.getByRole("button", { name: "Create or join a community, panel 2" });
