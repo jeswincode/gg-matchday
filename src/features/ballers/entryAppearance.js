@@ -1,6 +1,6 @@
 export const ballersThemes = {
-  dark: { label: "Dark", icon: "moon", mark: "/ballers-mark-dark.svg", words: ["#392450", "#654486", "#847096", "#ab79db"] },
-  gold: { label: "Gold", icon: "sun", mark: "/ballers-mark-gold.svg", words: ["#513d21", "#846037", "#968053", "#b8a961"] },
+  dark: { label: "Dark", icon: "moon", mark: "/ballers-arcade-crest-dark.v1.svg", words: ["#392450", "#654486", "#847096", "#ab79db"] },
+  gold: { label: "Gold", icon: "sun", mark: "/ballers-arcade-crest-gold.v1.svg", words: ["#513d21", "#846037", "#968053", "#b8a961"] },
 };
 
 function themeId(theme) {

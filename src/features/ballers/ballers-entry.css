@@ -32,7 +32,7 @@
   --bl-glow: #9451ef;
   --bl-track: #472366;
   --bl-on-accent: #160b23;
-  --bl-mark: url("/ballers-mark-dark.svg");
+  --bl-mark: url("/ballers-arcade-crest-dark.v1.svg");
   --bl-display: "Ballers Display", "Arial Narrow", sans-serif;
   --bl-score: "Ballers Score", ui-monospace, monospace;
   font-family: "Ballers Body", system-ui, sans-serif;
@@ -58,7 +58,7 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   --bl-glow: #ae793f;
   --bl-track: #624226;
   --bl-on-accent: #211306;
-  --bl-mark: url("/ballers-mark-gold.svg");
+  --bl-mark: url("/ballers-arcade-crest-gold.v1.svg");
 }
 
 .bl-page, .bl-community-page { background: var(--bl-bg); overflow: clip; }
