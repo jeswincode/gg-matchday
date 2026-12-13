@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link id="gg-favicon" rel="icon" href="/ballers-arcade-crest-dark.v1.svg" data-gold="/ballers-arcade-crest-gold.v1.svg" />
+    <link id="gg-favicon" rel="icon" href="/ballers-arcade-crest-dark.v1.svg"
+      data-arcade-gold="/ballers-arcade-crest-gold.v1.svg" data-gold="/favicon.svg?v=gold" data-dark="/favicon-dark.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="preload" href="/ballers-wordmark-mask.svg" as="image" type="image/svg+xml" crossorigin="anonymous" />
     <style>
@@ -61,7 +62,7 @@
       const gold = savedBallersTheme === 'gold' || (savedBallersTheme !== 'dark' &&
         (root.accent === 'gold' || (!root.accent && root.theme === 'golden')));
       const favicon = document.getElementById('gg-favicon');
-      if (gold) favicon.href = favicon.dataset.gold;
+      if (gold) favicon.href = favicon.dataset.arcadeGold;
       if (matchMedia('(any-hover: hover) and (any-pointer: fine)').matches) {
         const cursor = document.createElement('link');
         cursor.rel = 'preload';
