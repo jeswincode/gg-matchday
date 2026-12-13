@@ -382,6 +382,20 @@
 .bl-feature-nav { position: relative; z-index: 1; }
 .bl-feature-rail { display: flex; align-items: start; gap: clamp(16px, 2.4vw, 44px); }
 .bl-feature-group { position: relative; }
+.bl-feature-heading, .bl-sidebar-heading { display: flex; align-items: center; }
+.bl-feature-disclosure {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--bl-muted);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.bl-feature-disclosure svg { width: 13px; height: 13px; }
+.bl-feature-disclosure[aria-expanded="true"] svg { rotate: 180deg; }
 .bl-feature-rail .bl-feature-trigger {
   display: inline-flex;
   align-items: center;
@@ -398,9 +412,7 @@
   white-space: nowrap;
   font: 740 clamp(.86rem, 1.1vw, 1.02rem)/1.2 "Ballers Body", system-ui, sans-serif;
 }
-.bl-feature-rail .bl-feature-trigger:hover { filter: none; }
-.bl-feature-trigger svg { width: 13px; height: 13px; flex: none; color: var(--bl-muted); }
-.bl-feature-trigger[aria-expanded="true"] svg { rotate: 180deg; }
+.bl-feature-rail .bl-feature-trigger:hover, .bl-feature-disclosure:hover { filter: none; }
 .bl-feature-shade {
   position: absolute;
   inset: 0 0 auto;
@@ -542,7 +554,7 @@ html:has(.bl-matchday-sidebar[open]) { overflow: hidden; }
   color: var(--bl-ink);
 }
 .bl-sidebar-group, .bl-sidebar-direct { border-bottom: 1px solid var(--bl-line); }
-.bl-matchday-sidebar :is(summary, a) {
+.bl-matchday-sidebar a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -552,13 +564,12 @@ html:has(.bl-matchday-sidebar[open]) { overflow: hidden; }
   font-weight: 720;
   text-decoration: none;
 }
-.bl-sidebar-group summary { cursor: pointer; list-style: none; }
-.bl-sidebar-group summary::-webkit-details-marker { display: none; }
-.bl-sidebar-group summary svg { width: 16px; height: 16px; color: var(--bl-muted); }
-.bl-sidebar-group[open] summary svg { rotate: 180deg; }
+.bl-sidebar-heading a { flex: 1; }
+.bl-sidebar-heading .bl-feature-disclosure { min-width: 44px; min-height: 48px; }
+.bl-sidebar-heading .bl-feature-disclosure svg { width: 16px; height: 16px; }
 .bl-sidebar-group ul { margin: 0 0 8px; padding: 0 0 0 12px; list-style: none; border-inline-start: 1px solid var(--bl-line); }
 .bl-sidebar-group li a { min-height: 44px; font-size: .92rem; font-weight: 620; color: var(--bl-muted); }
-.bl-matchday-sidebar :is(summary, a, button):focus-visible, .bl-home-brand:focus-visible {
+.bl-matchday-sidebar :is(a, button):focus-visible, .bl-home-brand:focus-visible {
   outline: 2px solid var(--bl-accent);
   outline-offset: 2px;
 }

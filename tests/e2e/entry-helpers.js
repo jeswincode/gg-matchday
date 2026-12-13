@@ -2,30 +2,19 @@ import { expect } from "@playwright/test";
 
 export async function openFeature(page, category, label) {
   const nav = page.getByRole("navigation", { name: "Matchday features" });
-  if (isPhone(page)) {
+  const mobile = isPhone(page);
+  const activate = locator => mobile ? locator.tap({ timeout: 8000 }) : locator.click({ timeout: 8000 });
+  if (mobile) {
     const crest = page.getByRole("button", { name: /^Open .+ navigation$/ });
-    if (!(await nav.isVisible())) await crest.tap();
-    if (label) {
-      const summary = nav.locator("summary").filter({ hasText: new RegExp("^" + category + "$") });
-      if ((await summary.locator("..").getAttribute("open")) === null) await summary.tap();
-    }
-    await nav.getByRole("link", { name: label || category, exact: true }).tap();
-    return;
+    if (!(await nav.isVisible())) await activate(crest);
+  } else {
+    await nav.evaluate(element => element.scrollIntoView({ block: "nearest", behavior: "instant" }));
   }
-  await nav.evaluate(element => {
-    element.scrollIntoView({ block: "nearest", behavior: "instant" });
-  });
-  if (!label) {
-    const direct = nav.getByRole("link", { name: category, exact: true });
-    await direct.click();
-    return;
+  if (label) {
+    const trigger = nav.getByRole("button", { name: category + " options", exact: true });
+    if (await trigger.getAttribute("aria-expanded") !== "true") await activate(trigger);
   }
-  const trigger = nav.getByRole("button", { name: category, exact: true });
-  if (await trigger.getAttribute("aria-expanded") !== "true") {
-    await trigger.click();
-  }
-  const link = nav.getByRole("link", { name: label, exact: true });
-  await link.click({ timeout: 8000 });
+  await activate(nav.getByRole("link", { name: label || category, exact: true }));
 }
 
 export const isPhone = page => page.viewportSize().width < 768;

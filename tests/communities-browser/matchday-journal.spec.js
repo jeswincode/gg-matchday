@@ -27,6 +27,9 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     ["Squad", "players", [["Players archive", "roster"], ["Player ratings", "ratings"], ["Compare players", "comparison"]]],
     ["Club", "clubs", [["My Club", "myClub"], ["Earnings", "playerDesk"], ["Betting", "betting"], ["Club matches", "bookings"], ["Overview", "overview"]]],
   ];
+  await openFeature(page, "Discover");
+  await expect(page.locator("#journal-matchday-news")).toBeFocused();
+  await expect(page.locator("#journal-matchday-news")).toBeInViewport();
   const shell = page.locator(".bl-matchday-shell");
   const expectSharedBackdrop = async workspace => {
     await expect(shell).toHaveCSS("background-image", /radial-gradient/);
@@ -35,6 +38,11 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
   };
   for (const [menu, tab, entries] of menus) {
     const workspace = page.locator(`[data-grouped-page="${tab}"]`);
+    const [, firstSection] = entries[0];
+    await openFeature(page, menu);
+    await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === firstSection);
+    await expect(workspace.locator(`#${tab}-${firstSection}`)).toBeFocused();
+    await expect(workspace.locator(`#${tab}-${firstSection}`)).toBeInViewport();
     for (const [label, section] of entries) {
       await openFeature(page, menu, label);
       await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === section);
@@ -235,7 +243,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await expect(dock).toHaveCount(0);
   await expect(page.locator("#gg-background-video")).toHaveCount(0);
   const features = page.getByRole("navigation", { name: "Matchday features" });
-  const discover = features.getByRole("button", { name: "Discover", exact: true });
+  const discover = features.getByRole("link", { name: "Discover", exact: true });
+  const discoverOptions = features.getByRole("button", { name: "Discover options", exact: true });
   if (mobile) {
     await expect(features).toHaveCount(0);
     await crestButton.tap();
@@ -250,19 +259,19 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await discover.hover();
     const recent = features.getByRole("link", { name: "Recent matches", exact: true });
     await recent.hover({ timeout: 5000 });
-    await expect(discover).toHaveAttribute("aria-expanded", "true");
+    await expect(discoverOptions).toHaveAttribute("aria-expanded", "true");
     await expect(discover).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(features.getByRole("list", { name: "Discover links" }).getByRole("link")).toHaveText([
       "Matchday news", "Recent matches", "Matchday moment", "About",
     ]);
     await expect(features.locator(".bl-feature-preview")).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(discover).toHaveAttribute("aria-expanded", "false");
+    await expect(discoverOptions).toHaveAttribute("aria-expanded", "false");
     await discover.focus();
     await page.keyboard.press("ArrowDown");
     await expect(features.getByRole("link", { name: "Matchday news" })).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(discover).toBeFocused();
+    await expect(discoverOptions).toBeFocused();
   }
   await openFeature(page, "Discover", "Recent matches");
   await expect(page.getByRole("heading", { name: "Recent results" })).toBeFocused();

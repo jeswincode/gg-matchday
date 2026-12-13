@@ -21,9 +21,17 @@ export async function forMatchdayWorkspaces(operation) {
   if (!mongoose.connection.db) return;
   const workspaces = mongoose.connection.db.collection("platform_registry_workspaceActivity");
   for await (const { _id } of workspaces.find({}, { projection: { _id: 1 } })) {
-    try { await inWorkspace(_id, operation); }
-    catch (error) { console.error("Community maintenance failed.", { errorName: error?.name || "Error" }); }
+    try { await withActiveWorkspace(_id, operation); }
+    catch (error) {
+      if (!(error instanceof AccessError)) console.error("Community maintenance failed.", { errorName: error?.name || "Error" });
+    }
   }
+}
+
+export async function withActiveWorkspace(id, operation) {
+  const release = await communityStore().acquireWorkspaceLease(id);
+  try { return await inWorkspace(id, operation); }
+  finally { await release(); }
 }
 
 async function memberUser(user, membership, profile) {
@@ -59,13 +67,37 @@ export async function withCommunityWorkspace(req, res, next) {
   if (!membership.playerId) return res.status(403).json({ message: "Your community player is unavailable." });
   const profile = await platform.profile(account);
   if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Player ID first." });
+  // The stream handlers only read after workspace initialization. An open
+  // event stream must not keep a single-member community alive indefinitely.
+  const requestPath = req.path.toLowerCase().replace(/\/+$/, "");
+  const streaming = ["GET", "HEAD"].includes(req.method) &&
+    ["/chat/stream", "/live/account", "/live/profile-updates"].includes(requestPath);
+  let release;
+  try { release = await platform.acquireWorkspaceLease(id); }
+  catch (error) {
+    if (error instanceof AccessError) return res.status(404).json({ message: "This community is unavailable." });
+    throw error;
+  }
   return inWorkspace(id, async () => {
-    const connection = await initializeWorkspace();
-    await importWorkspaceRecords(id, connection);
-    req.platformUser = rootUser;
-    req.community = membership;
-    req.user = await memberUser(rootUser, membership, profile);
-    next();
+    let handedOff = false;
+    try {
+      const connection = await initializeWorkspace();
+      await importWorkspaceRecords(id, connection);
+      req.platformUser = rootUser;
+      req.community = membership;
+      req.user = await memberUser(rootUser, membership, profile);
+
+      if (res.destroyed) return;
+      if (!streaming) {
+        const finish = finished => void release(finished).catch(() => console.error("Community workspace lease release failed."));
+        res.once("finish", () => finish(true));
+        res.once("close", () => { if (!res.writableFinished) finish(false); });
+        handedOff = true;
+      }
+      next();
+    } finally {
+      if (!handedOff) await release();
+    }
   });
 }
 
@@ -86,6 +118,7 @@ export async function updateWorkspaceProfile(account, patch, req) {
     const memberships = db.collection("platform_football_communityPlayers").find({ globalPlayerId: account.globalPlayerId,
       communityId: { $ne: foundingCommunityId } }, { session });
     for await (const membership of memberships) {
+      if (!await platform.lockActiveCommunity(membership.communityId, session)) continue;
       await db.collection(workspaceCollection(membership.communityId, "players")).updateOne(
         { _id: communityPlayerId(membership._id) }, { $set: { name, updatedAt: new Date() } }, { session },
       );

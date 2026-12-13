@@ -33,6 +33,8 @@ function FeatureLink({ label, target, className, onFollow, onPointerEnter }) {
 
 export function MatchdaySidebar({ panel, id, brand, playerId, onNavigate, onJump, onClose }) {
   const title = useId();
+  const listId = useId();
+  const [expanded, setExpanded] = useState(null);
   function follow(target) {
     panel.current.close();
     if (typeof target === "string") onJump(target);
@@ -47,12 +49,17 @@ export function MatchdaySidebar({ panel, id, brand, playerId, onNavigate, onJump
       </header>
       <nav aria-label="Matchday features">
         {groups.map(({ name, entries, destination }) => entries
-          ? <details className="bl-sidebar-group" key={name}>
-            <summary>{name}<BallersIcon name="down" /></summary>
-            <ul aria-label={name + " links"}>
+          ? <div className="bl-sidebar-group" key={name}>
+            <div className="bl-sidebar-heading">
+              <FeatureLink label={name} target={entries[0][1]} onFollow={follow} />
+              <button className="bl-feature-disclosure" type="button" aria-label={name + " options"}
+                aria-expanded={expanded === name} aria-controls={expanded === name ? listId : undefined}
+                onClick={() => setExpanded(current => current === name ? null : name)}><BallersIcon name="down" /></button>
+            </div>
+            {expanded === name && <ul id={listId} aria-label={name + " links"}>
               {entries.map(([label, target]) => <li key={label}><FeatureLink label={label} target={target} onFollow={follow} /></li>)}
-            </ul>
-          </details>
+            </ul>}
+          </div>
           : <FeatureLink key={name} className="bl-sidebar-direct" label={name}
             target={destination || careerRoute(playerId)} onFollow={follow} />)}
       </nav>
@@ -111,15 +118,10 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
     };
   }, [open]);
 
-  function link(label, destination, className, trigger) {
-    return <FeatureLink label={label} target={destination} className={className}
-      onPointerEnter={trigger == null ? close : undefined}
-      onFollow={target => {
-        triggers.current[trigger]?.focus({ preventScroll: true });
-        close();
-        if (typeof target === "string") onJump(target);
-        else onNavigate(target);
-      }} />;
+  function follow(target) {
+    close();
+    if (typeof target === "string") onJump(target);
+    else onNavigate(target);
   }
 
   return <>
@@ -131,27 +133,32 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
       <div className="bl-feature-rail">
         {groups.map(({ name, entries, destination }, index) => <div className="bl-feature-group" key={name}>
           {entries ? <>
-            <button className="bl-feature-trigger" ref={element => { triggers.current[index] = element; }}
-              type="button" aria-expanded={open === index} aria-controls={open === index ? panelId : undefined}
-              onPointerEnter={event => {
-                if (event.pointerType === "mouse" && matchMedia(hoverQuery).matches) show(index);
-              }}
-              onClick={event => {
-                if (open === index && (event.detail === 0 || event.nativeEvent.pointerType === "touch" || !matchMedia(hoverQuery).matches)) close();
-                else show(index);
-              }}
-              onKeyDown={event => {
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  show(index);
-                  requestAnimationFrame(() => menu.current?.querySelector(".bl-feature-item")?.focus());
-                }
-              }}>{name}<BallersIcon name="down" /></button>
+            <div className="bl-feature-heading" onPointerEnter={event => {
+              if (event.pointerType === "mouse" && matchMedia(hoverQuery).matches) show(index);
+            }} onKeyDown={event => {
+              if (event.key !== "ArrowDown") return;
+              event.preventDefault();
+              show(index);
+              requestAnimationFrame(() => menu.current?.querySelector(".bl-feature-item")?.focus());
+            }}>
+              <FeatureLink label={name} target={entries[0][1]} className="bl-feature-trigger" onFollow={follow} />
+              <button className="bl-feature-disclosure" ref={element => { triggers.current[index] = element; }}
+                type="button" aria-label={name + " options"} aria-expanded={open === index}
+                aria-controls={open === index ? panelId : undefined} onClick={event => {
+                  if (open === index && (event.detail === 0 || event.nativeEvent.pointerType === "touch" || !matchMedia(hoverQuery).matches)) close();
+                  else show(index);
+                }}><BallersIcon name="down" /></button>
+            </div>
             {open === index && <ul className="bl-feature-dropdown" id={panelId} aria-label={name + " links"}>
-              {entries.map(([label, target]) =>
-                <li key={label}>{link(label, target, "bl-feature-item", index)}</li>)}
+              {entries.map(([label, target]) => <li key={label}>
+                <FeatureLink label={label} target={target} className="bl-feature-item" onFollow={destination => {
+                  triggers.current[index]?.focus({ preventScroll: true });
+                  follow(destination);
+                }} />
+              </li>)}
             </ul>}
-          </> : link(name, destination || career, "bl-feature-trigger")}
+          </> : <FeatureLink label={name} target={destination || career} className="bl-feature-trigger"
+            onFollow={follow} onPointerEnter={close} />}
         </div>)}
       </div>
     </nav>
