@@ -1,7 +1,9 @@
 import express from "express";
 import ProfileChangeRequest from "../models/ProfileChangeRequest.js";
 import { attachLiveData } from "./liveData.js";
-import { inWorkspace, outsideWorkspace, workspaceId } from "../config/workspaceModels.js";
+import { outsideWorkspace, workspaceId } from "../config/workspaceModels.js";
+import { AccessError } from "../../packages/data/community-store.ts";
+import { withActiveWorkspace } from "./workspaceAccounts.js";
 
 // Only a public player identifier is ever streamed. No account, email, request,
 // before/after field or moderation details may be sent to anonymous viewers.
@@ -44,7 +46,13 @@ async function pollApproved() {
         }).select("_id player reviewedAt").sort({ reviewedAt: 1, _id: 1 }).limit(250).lean();
         for (const row of rows) announce(row.player, row._id, scope);
       };
-      return scope ? inWorkspace(scope, check) : outsideWorkspace(check);
+      if (!scope) return outsideWorkspace(check);
+      return withActiveWorkspace(scope, check).catch(error => {
+        if (!(error instanceof AccessError)) throw error;
+        for (const [response, clientScope] of clients) {
+          if (scope === clientScope) response.end();
+        }
+      });
     }));
     cursor = until.getTime();
   } catch (error) {

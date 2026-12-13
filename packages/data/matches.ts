@@ -116,6 +116,7 @@ export class MatchService {
           );
           return display(match);
         },
+        true,
       );
     try {
       return await save();
@@ -167,6 +168,7 @@ export class MatchService {
         );
         return display({ ...match, status, ratings });
       },
+      true,
     );
   }
 

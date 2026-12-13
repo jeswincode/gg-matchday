@@ -7,7 +7,17 @@ import { foundingCommunityId } from '../../shared/foundingCommunity.js';
 
 export type Account = { _id: string; firebaseUid: string; globalPlayerId: string };
 type Profile = { _id: string; customizedName?: true; seededPlayerId?: string } & ProfilePatch;
-type Community = { _id: string; storageLocation: string; brand: CommunityBrand; visibility: 'private' };
+type Community = {
+  _id: string;
+  storageLocation: string;
+  brand: CommunityBrand;
+  visibility: 'private';
+  soloSince?: Date | null;
+  writeVersion?: number;
+  cleanupStartedAt?: Date;
+  workspaceLeases?: Record<string, Date>;
+};
+type CreationReceipt = { _id: string; originalName: string; communityId?: string };
 type Member = {
   communityId: string;
   accountId: string;
@@ -22,6 +32,12 @@ type Invitation = { _id: string; communityId: string; expiresAt: Date; guestId?:
 type JoinRequest = { _id: string; communityId: string; accountId: string; status: 'pending' | 'approved' | 'declined'; requestedAt: Date; decidedAt?: Date };
 export { foundingCommunityId };
 const managers: Member['role'][] = ['owner', 'admin'];
+const soloLifetimeMs = 24 * 60 * 60 * 1000;
+const workspaceLeaseMs = 5 * 60 * 1000;
+const footballCollections = [
+  'memberships', 'communityPlayers', 'joinRequests', 'invitations', 'settings',
+  'ownershipAudit', 'matches', 'matchAudit', 'motmVotes',
+];
 
 export class AccessError extends Error {}
 export class RequestConflict extends Error {}
@@ -52,6 +68,7 @@ export class CommunityStore {
     await Promise.all([
       db.collection<Account>('accounts').createIndex({ firebaseUid: 1 }, { unique: true }),
       db.collection<Account>('accounts').createIndex({ globalPlayerId: 1 }, { unique: true }),
+      db.collection<CreationReceipt>('communityCreationRequests').createIndex({ communityId: 1 }),
       db.collection<Profile>('globalPlayers').createIndex({ username: 1 }, { unique: true, partialFilterExpression: { username: { $type: 'string' } } }),
       ...Array.from(this.locations.values()).flatMap(({ db: tenantDb }) => [
         tenantDb.collection<Member>('memberships').createIndex({ communityId: 1, accountId: 1 }, { unique: true }),
@@ -165,10 +182,16 @@ export class CommunityStore {
   }
 
   async createCommunity(account: Account, brand: Community['brand'], requestKey: string) {
-    const id = createHash('sha256').update(account._id + '/' + requestKey).digest('hex');
+    const receiptId = createHash('sha256').update(account._id + '/' + requestKey).digest('hex');
+    // The request key is idempotent while its community exists. A replay after
+    // cleanup gets a new namespace, so a retried purge cannot touch it.
+    const id = randomBytes(32).toString('hex');
     const location = this.locations.get(this.initialLocation)!;
     const communities = this.control.db.collection<Community>('communities');
-    const community: Community = { _id: id, storageLocation: this.initialLocation, brand, visibility: 'private' };
+    const community: Community = {
+      _id: id, storageLocation: this.initialLocation, brand, visibility: 'private', soloSince: new Date(),
+    };
+    const receipts = this.control.db.collection<CreationReceipt>('communityCreationRequests');
     const member: Member = { communityId: id, accountId: account._id, role: 'owner' };
     const player: Player = { _id: randomUUID(), communityId: id, globalPlayerId: account.globalPlayerId };
     try {
@@ -176,24 +199,123 @@ export class CommunityStore {
         await communities.insertOne(community, { session });
         await location.db.collection<Member>('memberships').insertOne(member, { session });
         await location.db.collection<Player>('communityPlayers').insertOne(player, { session });
-        await this.control.db.collection<{ _id: string; originalName: string }>('communityCreationRequests')
-          .insertOne({ _id: id, originalName: brand.name }, { session });
+        await receipts.insertOne({ _id: receiptId, communityId: id, originalName: brand.name }, { session });
       }));
     } catch (error) {
       if (!isDuplicateKey(error)) throw error;
-      const receipt = await this.control.db.collection<{ _id: string; originalName: string }>('communityCreationRequests').findOne({ _id: id });
+      const receipt = await receipts.findOne({ _id: receiptId });
       if (!receipt || receipt.originalName !== brand.name) throw new RequestConflict();
-      return this.openCommunity(account, id);
+      return this.openCommunity(account, receipt.communityId ?? receipt._id);
     }
     return { id, brand, visibility: community.visibility, role: member.role, playerId: player._id };
   }
 
   private async locate(communityId: string) {
-    const community = await this.control.db.collection<Community>('communities').findOne({ _id: communityId });
+    const community = await this.control.db.collection<Community>('communities')
+      .findOne({ _id: communityId, cleanupStartedAt: { $exists: false } });
     if (!community) throw new AccessError();
     const location = this.locations.get(community.storageLocation);
     if (!location) throw new Error('Community storage is unavailable.');
     return { community, location };
+  }
+
+  async lockActiveCommunity(communityId: string, session: ClientSession) {
+    if (communityId === foundingCommunityId) return true;
+    const result = await this.control.db.collection<Community>('communities').updateOne(
+      { _id: communityId, cleanupStartedAt: { $exists: false } },
+      { $inc: { writeVersion: 1 } }, { session },
+    );
+    return result.matchedCount === 1;
+  }
+
+  private async requireActiveCommunity(communityId: string, session: ClientSession) {
+    if (!await this.lockActiveCommunity(communityId, session)) throw new AccessError();
+  }
+
+  async acquireWorkspaceLease(communityId: string) {
+    const communities = this.control.db.collection<Community>('communities');
+    const key = randomUUID();
+    const path = 'workspaceLeases.' + key;
+    const now = new Date();
+    const lease = await communities.updateOne({ _id: communityId, cleanupStartedAt: { $exists: false } }, [
+      { $set: { workspaceLeases: { $arrayToObject: { $concatArrays: [
+        { $filter: {
+          input: { $objectToArray: { $ifNull: ['$workspaceLeases', {}] } },
+          as: 'lease', cond: { $gt: ['$$lease.v', now] },
+        } },
+        [{ k: key, v: new Date(now.getTime() + workspaceLeaseMs) }],
+      ] } } } },
+    ]);
+    if (!lease.matchedCount) throw new AccessError();
+
+    const heartbeat = setInterval(() => {
+      const refreshed = new Date();
+      void communities.updateOne(
+        { _id: communityId, [path]: { $gt: refreshed } },
+        { $max: { [path]: new Date(refreshed.getTime() + workspaceLeaseMs) } },
+      ).catch(() => console.error('Community workspace lease could not be renewed.'));
+    }, workspaceLeaseMs / 5);
+    heartbeat.unref();
+    return async (finished = true) => {
+      clearInterval(heartbeat);
+      if (finished) await communities.updateOne({ _id: communityId, [path]: { $exists: true } }, { $unset: { [path]: '' } });
+    };
+  }
+
+  async sweepSoloCommunities(purgeWorkspace: (communityId: string) => Promise<void>, now = new Date()) {
+    const { client, db } = this.control;
+    const communities = db.collection<Community>('communities');
+    const cutoff = new Date(now.getTime() - soloLifetimeMs);
+    let removed = 0;
+    for await (const { _id } of communities.find({ _id: { $ne: foundingCommunityId } }, { projection: { _id: 1 } })) {
+      if (!/^[a-f0-9]{64}$/.test(_id)) continue;
+      try {
+        const ready = await client.withSession(session => session.withTransaction(async () => {
+          const community = await communities.findOne({ _id }, { session });
+          if (!community) return null;
+          const location = this.locations.get(community.storageLocation);
+          if (!location || location.client !== client) throw new Error('Community cleanup storage is unavailable.');
+          if (!community.cleanupStartedAt) {
+            const members = await location.db.collection<Member>('memberships')
+              .find({ communityId: _id }, { session, projection: { _id: 1 } }).limit(2).toArray();
+            if (members.length !== 1) {
+              if (community.soloSince !== null) await communities.updateOne({ _id }, { $set: { soloSince: null } }, { session });
+              return null;
+            }
+            if (!community.soloSince) {
+              // Older memberships have no timestamp. Start from the first verified observation.
+              await communities.updateOne({ _id }, { $set: { soloSince: now } }, { session });
+              return null;
+            }
+            if (community.soloSince > cutoff) return null;
+            await communities.updateOne({ _id }, { $set: { cleanupStartedAt: now } }, { session });
+          }
+          if (Object.values(community.workspaceLeases ?? {}).some(expires => expires > now)) return null;
+          return community.storageLocation;
+        }));
+        if (!ready) continue;
+
+        // Namespace removal spans physical databases. Keep the community hidden
+        // until every deletion succeeds so an interrupted sweep can safely retry.
+        await purgeWorkspace(_id);
+        const location = this.locations.get(ready)!;
+        removed += await client.withSession(session => session.withTransaction(async () => {
+          const outcome = await communities.deleteOne({ _id, cleanupStartedAt: { $exists: true } }, { session });
+          if (!outcome.deletedCount) return 0;
+          for (const name of footballCollections) {
+            await location.db.collection(name).deleteMany({ communityId: _id }, { session });
+          }
+          await db.collection<{ _id: string }>('workspaceActivity').deleteOne({ _id }, { session });
+          await db.collection<CreationReceipt>('communityCreationRequests').deleteMany(
+            { $or: [{ _id }, { communityId: _id }] }, { session },
+          );
+          return 1;
+        }));
+      } catch (error) {
+        console.error('Could not clean up a retired community.', { errorName: error instanceof Error ? error.name : 'Error' });
+      }
+    }
+    return removed;
   }
 
   async openCommunity(account: Account, communityId: string) {
@@ -218,11 +340,12 @@ export class CommunityStore {
   }
 
   async within<T>(account: Account, communityId: string, roles: Member['role'][] | null,
-    operation: (db: Collections, session: ClientSession, member: Member) => Promise<T>): Promise<T> {
+    operation: (db: Collections, session: ClientSession, member: Member) => Promise<T>, writes = false): Promise<T> {
     const { location } = await this.locate(communityId);
     return location.client.withSession(session => session.withTransaction(async () => {
       const member = await location.db.collection<Member>('memberships').findOne({ communityId, accountId: account._id }, { session });
       if (!member || (roles && !roles.includes(member.role))) throw new AccessError();
+      if (writes) await this.requireActiveCommunity(communityId, session);
       return operation(location.db, session, member);
     }, { readConcern: { level: 'snapshot' } }));
   }
@@ -233,6 +356,7 @@ export class CommunityStore {
     return location.client.withSession(session => session.withTransaction(async () => {
       const member = await location.db.collection<Member>('memberships').findOne({ communityId, accountId: account._id }, { session });
       if (member) return { name: community.brand.name, status: 'approved' };
+      await this.requireActiveCommunity(communityId, session);
       const item = await location.db.collection<JoinRequest>('joinRequests').findOneAndUpdate({ _id, communityId }, {
         $setOnInsert: { communityId, accountId: account._id, status: 'pending', requestedAt: new Date() },
       }, { upsert: true, returnDocument: 'after', session });
@@ -269,7 +393,7 @@ export class CommunityStore {
         $set: { status, decidedAt: new Date() },
       }, { session });
       return { status };
-    });
+    }, true);
   }
 
   private async addMember(db: Collections, session: ClientSession, account: Account, communityId: string) {
@@ -277,6 +401,14 @@ export class CommunityStore {
       $setOnInsert: { role: 'member' }, $set: { admitted: true },
     }, { session, upsert: true });
     if (communityId !== foundingCommunityId) {
+      const memberCount = await db.collection<Member>('memberships').find({ communityId }, {
+        session, projection: { _id: 1 },
+      }).limit(2).toArray();
+      if (memberCount.length === 2) {
+        await this.control.db.collection<Community>('communities').updateOne(
+          { _id: communityId }, { $set: { soloSince: null } }, { session },
+        );
+      }
       await db.collection<Player>('communityPlayers').updateOne({ communityId, globalPlayerId: account.globalPlayerId }, {
         $setOnInsert: { _id: randomUUID() },
       }, { session, upsert: true });
@@ -306,6 +438,7 @@ export class CommunityStore {
         communityId, accountId: account._id, role: { $in: ['owner', 'admin', 'staff'] },
       }, { session });
       if (!permitted) throw new AccessError();
+      await this.requireActiveCommunity(communityId, session);
       const players = location.db.collection<Player>('communityPlayers');
       const player = await players.findOneAndUpdate({ communityId, _id: playerId }, {
         $setOnInsert: { localName },
@@ -327,6 +460,7 @@ export class CommunityStore {
         communityId, accountId: account._id, role: { $in: ['owner', 'admin'] },
       }, { session });
       if (!manager) throw new AccessError();
+      await this.requireActiveCommunity(communityId, session);
       if (claim) {
         const guest = await location.db.collection<Player>('communityPlayers').findOne({
           _id: claim.guestId, communityId, globalPlayerId: { $exists: false },
@@ -357,6 +491,7 @@ export class CommunityStore {
         if (invitation.usedBy !== account._id) throw new AccessError();
         return;
       }
+      await this.requireActiveCommunity(communityId, session);
       const players = location.db.collection<Player>('communityPlayers');
       const owned = await players.findOne({ communityId, globalPlayerId: account.globalPlayerId }, { session });
       if (invitation.guestId) {
