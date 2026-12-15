@@ -3,10 +3,10 @@ import BallersArena from "./BallersArena";
 
 const reduceMotion = "(prefers-reduced-motion: reduce)";
 
-export default function BallersLaunch({ ready, warm, fallbackArena, status, progress, error, onRetry, onComplete }) {
+export default function BallersLaunch({ ready, warm, mobile, fallbackArena, status, progress, error, onRetry, onComplete }) {
   const [minimumElapsed, setMinimumElapsed] = useState(false);
   const launch = useRef(null);
-  const revealed = Boolean(ready && minimumElapsed && !error);
+  const revealed = Boolean(ready && (mobile || minimumElapsed) && !error);
 
   useLayoutEffect(() => {
     document.getElementById("bl-first-frame")?.remove();
@@ -16,6 +16,7 @@ export default function BallersLaunch({ ready, warm, fallbackArena, status, prog
   }, []);
 
   useEffect(() => {
+    if (mobile) return;
     let active = true;
     const reduced = matchMedia(reduceMotion).matches;
     let floorTimer;
@@ -31,7 +32,7 @@ export default function BallersLaunch({ ready, warm, fallbackArena, status, prog
       window.clearTimeout(floorTimer);
       window.clearTimeout(fontTimer);
     };
-  }, [warm]);
+  }, [mobile, warm]);
 
   useEffect(() => {
     if (!revealed) return;
@@ -42,8 +43,9 @@ export default function BallersLaunch({ ready, warm, fallbackArena, status, prog
     return () => window.clearTimeout(timer);
   }, [revealed, onComplete]);
 
-  return <div className="bl-launch" ref={launch} data-reveal={revealed || undefined} data-warm={warm || undefined}>
-    {revealed && fallbackArena && <BallersArena />}
+  return <div className="bl-launch" ref={launch} data-reveal={revealed || undefined} data-warm={warm || undefined}
+    data-mobile-launch={mobile || undefined}>
+    {revealed && fallbackArena && !mobile && <BallersArena />}
     <div className="bl-launch-blackout" aria-hidden="true"
       onAnimationEnd={event => { if (event.animationName === "bl-uncover") onComplete(); }} />
     <div className="bl-launch-light" aria-hidden="true" />

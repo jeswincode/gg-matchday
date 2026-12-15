@@ -4,6 +4,34 @@ import { MatchdayHero } from "../matchday/MatchdayJournal";
 
 const durations = { approach: 630, cover: 760, exit: 300 };
 
+function useArrivalEscape(cancel) {
+  useEffect(() => {
+    function keydown(event) {
+      if (event.key === "Escape") cancel();
+    }
+    document.addEventListener("keydown", keydown);
+    return () => document.removeEventListener("keydown", keydown);
+  }, [cancel]);
+}
+
+export function MobileCommunityHandoff({ name, phase, advance, cancel }) {
+  useEffect(() => {
+    if (phase !== "exit") return;
+    const timer = window.setTimeout(() => advance("exit"), 200);
+    return () => window.clearTimeout(timer);
+  }, [phase, advance]);
+
+  useArrivalEscape(cancel);
+
+  return <div className="bl-arrival" data-mobile-handoff="" data-phase={phase}
+    onAnimationEnd={event => { if (event.animationName === "bl-arrival-exit") advance("exit"); }}>
+    <div className="bl-arrival-status">
+      <p role="status">Opening {name}…</p>
+      {phase === "waiting" && <button type="button" className="bl-button" onClick={cancel}>Back to communities</button>}
+    </div>
+  </div>;
+}
+
 export default function BallersArrival({ arrival, advance, cancel, theme, brand }) {
   const { community, source, destination, totals, phase } = arrival;
   const stage = useRef(null);
@@ -30,13 +58,7 @@ export default function BallersArrival({ arrival, advance, cancel, theme, brand 
     return () => window.clearTimeout(timeout);
   }, [phase, advance]);
 
-  useEffect(() => {
-    function keydown(event) {
-      if (event.key === "Escape") cancel();
-    }
-    document.addEventListener("keydown", keydown);
-    return () => document.removeEventListener("keydown", keydown);
-  }, [cancel]);
+  useArrivalEscape(cancel);
 
   const x = destination.x;
   const y = Math.max(4, Math.min(destination.y, innerHeight - destination.height - 4));
@@ -54,7 +76,7 @@ export default function BallersArrival({ arrival, advance, cancel, theme, brand 
     "--arrival-pixel-filter": "url(#" + mosaic + ")",
   };
 
-  return <div className="bl-arrival" ref={stage} data-phase={phase} data-portrait={arrival.mobile || undefined} style={variables}
+  return <div className="bl-arrival" ref={stage} data-phase={phase} style={variables}
     onAnimationEnd={event => {
       const name = { approach: "bl-arrival-rise", cover: "bl-arrival-zoom", exit: "bl-arrival-exit" }[phase];
       if (event.animationName === name) advance(phase);

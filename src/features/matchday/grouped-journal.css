@@ -199,6 +199,8 @@ html[data-ballers-entry-theme] .bl-matchday-shell[data-ballers-clubs] .clubs-app
 @keyframes bl-footer-lift { from { opacity: .58; translate: 0 28%; } }
 @media (max-width: 767px) {
   .bl-grouped-intro { min-height: 54svh; }
+  .bl-grouped-journal .bl-grouped-intro,
+  .bl-journal-page .player-profile { animation-duration: 180ms; }
   .bl-grouped-index a { font-size: .89rem; }
   .bl-grouped-chapter-content .ballers-leaders { height: auto; }
 }

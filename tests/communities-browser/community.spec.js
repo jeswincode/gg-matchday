@@ -242,14 +242,21 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   }
   const entrance = page.locator(".bl-arrival");
   try {
-    await expect(entrance).toHaveAttribute("data-phase", "approach");
-    await expect(page.locator("[data-lifted] .bl-card-face")).toHaveCSS("visibility", "hidden");
-    await expect(page.locator("[data-lifted] .bl-card-reflection")).toHaveCSS("animation-name", "bl-reflection-depart");
-    await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
-    await expect(entrance).toHaveAttribute("data-phase", "cover");
-    await expect(entrance.locator(".bl-arrival-mosaic")).toHaveCSS("filter", /^url/);
+    if (mobile) {
+      await expect(entrance).toHaveAttribute("data-mobile-handoff", "");
+      await expect(entrance.getByRole("status")).toHaveText("Opening GG Matchday…");
+      await expect(entrance.getByRole("button", { name: "Back to communities" })).toBeVisible();
+      await expect(entrance.locator(".bl-arrival-mosaic")).toHaveCount(0);
+    } else {
+      await expect(entrance).toHaveAttribute("data-phase", "approach");
+      await expect(page.locator("[data-lifted] .bl-card-face")).toHaveCSS("visibility", "hidden");
+      await expect(page.locator("[data-lifted] .bl-card-reflection")).toHaveCSS("animation-name", "bl-reflection-depart");
+      await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
+      await expect(entrance).toHaveAttribute("data-phase", "cover");
+      await expect(entrance.locator(".bl-arrival-mosaic")).toHaveCSS("filter", /^url/);
+      await expect(entrance.locator(".bl-arrival-hero .bl-matchday-title")).toHaveText("GG Matchday");
+    }
     await expect(entrance).toHaveAttribute("data-phase", "waiting");
-    await expect(entrance.locator(".bl-arrival-hero .bl-matchday-title")).toHaveText("GG Matchday");
     await expect(page.locator(".community-app-brand")).toHaveAttribute("inert", "");
   } finally { releaseWorkspace(); }
   await expect(entrance).toHaveCount(0);

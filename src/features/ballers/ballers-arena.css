@@ -182,6 +182,8 @@
 
 #root { --bl-transition: 4650ms; }
 #root:has(> .bl-launch[data-warm]) { --bl-transition: 3200ms; }
+#root:has(> .bl-launch[data-mobile-launch]) { --bl-transition: 340ms; }
+#root:has(> .bl-launch[data-mobile-launch][data-warm]) { --bl-transition: 220ms; }
 .bl-launch {
   position: fixed;
   z-index: 1100;
@@ -822,6 +824,19 @@ body:has(.bl-arrival) { overflow: hidden; }
   pointer-events: auto;
 }
 .bl-arrival[data-phase="exit"] { animation: bl-arrival-exit var(--arrival-duration) ease-out both; }
+.bl-arrival[data-mobile-handoff] {
+  --arrival-duration: 160ms;
+  background: var(--bl-bg);
+}
+.bl-arrival[data-mobile-handoff]::before { content: none; }
+.bl-arrival[data-mobile-handoff] .bl-arrival-status {
+  position: static;
+  align-self: center;
+  margin: 0;
+  padding: 16px;
+  opacity: 1;
+  animation: none;
+}
 @keyframes bl-arrival-rise {
   from {
     clip-path: var(--arrival-shield);
@@ -992,9 +1007,6 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-plate-meta { justify-content: center; }
   .bl-plate-meta small { white-space: normal; }
 }
-
-.bl-arrival[data-portrait] .bl-arrival-card strong { font-size: clamp(1.2rem, 5vw, 2rem); }
-.bl-arrival[data-portrait] .bl-arrival-card .bl-picker-totals dd { font-size: 1.1rem; }
 
 @media (any-hover: hover) and (any-pointer: fine) {
   :is(.bl-page, .bl-community-page, .bl-launch, .bl-arrival, .bl-auth-dialog, .bl-access-dialog) {

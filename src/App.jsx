@@ -706,12 +706,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const blockMobilePage = ballersMobile && Boolean(showHighlights || showBallot || showFixture || showPanel || modal || signingInOverlay || profileRequestMode);
 
   useEffect(() => {
-    if (!authLoading && (productMode === "clubs" || !loadingMatches || accountSyncError)) onWorkspaceReady?.();
-  }, [authLoading, loadingMatches, accountSyncError, onWorkspaceReady, productMode]);
+    if (!authLoading && (ballersMobile || productMode === "clubs" || !loadingMatches || accountSyncError)) onWorkspaceReady?.();
+  }, [ballersMobile, authLoading, loadingMatches, accountSyncError, onWorkspaceReady, productMode]);
 
   useEffect(() => {
     archivePages.current.clear();
-  }, [primaryTabsActive, refreshKey]);
+  }, [refreshKey]);
 
   useEffect(() => {
     const changed = event => {
@@ -2328,6 +2328,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   } else if (productMode === "clubs" || (ballersMobile && clubsVisited)) {
     clubsContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")}
       sharedShell={ballersMobile} platform={platform} polishedMobile={polishedClubs}
+      dockGestures={polishedClubs}
       mobileFooter={mobileClubsPage ? <BallersAppFooter theme={theme} onArena={() => {
         window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       }} backLabel="Back to Clubs top" /> : null}
@@ -2616,6 +2617,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         : null);
 
   const signedInMobileDock = ballersMobile && platform && isSignedIn;
+  const swipeAccount = signedInMobileDock && showPanel && route.panel === "account" && !modal && !signingInOverlay;
+  const swipeWorkspace = signedInMobileDock && !blockMobilePage && !fullRecord && !adminOpen && !clubsAdminEntry;
   const mobileRanking = signedInMobileDock && !adminOpen && mobileRankingCategory(route);
   const showMobileDock = signedInMobileDock ||
     (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
@@ -2802,7 +2805,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     data-mobile-matchday-home={mobileHome || undefined}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
-    <div inert={blockMobilePage || showBallot || undefined}>
+    <div inert={blockMobilePage || showBallot || undefined} data-dock-swipe={swipeWorkspace ? "" : undefined}>
       {platform && !matchdayActive && featureChrome}
       {ballersMobile && !platform && <header className="mc-header" ref={mobileHeader} data-companion-surface="matchday-header">
         <div className="mc-header-inner">
@@ -2836,7 +2839,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {showMobileDock && <BallersMobileDock active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
         ? "you" : route.tab === "players" ? "rankings" : route.tab}
         navigate={tab => tab === "matches" && isSignedIn ? navigateMatchdayTab(tab) : openFeature({ tab })}
-        onAccount={openPublicAccount} />}
+        swipe={swipeWorkspace || swipeAccount} onAccount={openPublicAccount} />}
     </div>
     <Suspense fallback={<p role="status">Opening…</p>}>
       {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
@@ -2857,7 +2860,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               onClick={() => refreshLiveTopics(["clubs"])}>Retry fixture</button></p> :
             <p>This confirmed fixture is no longer on the board.</p>}
         </Modal>)}
-      {!signingInOverlay && !modal && showPanel && route.panel === "account" && <Modal title="Account" className="mc-account-sheet mc-account-menu" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
+      {!signingInOverlay && !modal && showPanel && route.panel === "account" && <Modal title="Account" className="mc-account-sheet mc-account-menu"
+        onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile} dockSwipe={swipeAccount}>
         <div className="mc-account-actions">
           {authUser ? <>
             <button type="button" onClick={() => setModal("account")}>My account</button>

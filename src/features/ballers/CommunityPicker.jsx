@@ -203,9 +203,10 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     if (!active) return;
     if (!community) return onAdd();
     if (index !== current) return move(index);
+    if (mobile) return onEnter(community);
     const source = event.currentTarget.querySelector(".bl-card-face").getBoundingClientRect();
-    const destination = mobile ? source : feature.current.getBoundingClientRect();
-    onEnter(community, { source, destination, mobile, trigger: event.currentTarget, totals: totals[community.id] });
+    const destination = feature.current.getBoundingClientRect();
+    onEnter(community, { source, destination, trigger: event.currentTarget, totals: totals[community.id] });
   }
 
   return <section className="bl-community-picker" aria-labelledby={heading} ref={deck}

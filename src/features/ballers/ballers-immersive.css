@@ -78,7 +78,6 @@
     position: absolute;
     inset: -16px;
     background: url("/ballers-grain.png") 16px 16px / var(--ballers-grain-size) repeat;
-    transition: transform 180ms linear;
   }
   html[data-ballers][data-theme="golden"] .ballers-atmosphere > div {
     filter: invert(1);
