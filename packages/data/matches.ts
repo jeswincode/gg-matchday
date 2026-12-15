@@ -81,7 +81,7 @@ export class MatchService {
                 _id: string;
                 communityId: string;
               }>('communityPlayers')
-              .countDocuments({ communityId, _id: { $in: ids } }, { session });
+              .countDocuments({ communityId, globalPlayerId: { $type: 'string' }, _id: { $in: ids } }, { session });
             if (found !== ids.length)
               throw new InputError('Choose players from this community.');
           }

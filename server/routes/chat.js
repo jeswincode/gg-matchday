@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { requireAuth } from '../middleware/auth.js';
 import User from '../models/User.js';
 import ChatMessage from '../models/ChatMessage.js';
+import Player from '../models/Player.js';
 import { chatMonth, messageText } from '../services/validation.js';
 import { workspaceId } from '../config/workspaceModels.js';
+import { communitiesEnabled, initialPlayerName } from '../services/communityPlatform.js';
 
 const router = express.Router();
 const clients = new Map();
@@ -133,6 +135,8 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ message: 'Write a message between 1 and 500 characters without control characters.' });
   }
   try {
+    const player = communitiesEnabled() && req.user.playerProfile
+      ? await Player.findById(req.user.playerProfile).select('name').lean() : null;
     const month = chatMonth();
 
     await User.updateOne(
@@ -158,7 +162,7 @@ router.post('/', async (req, res) => {
 
     const now = new Date();
     const created = await ChatMessage.create({
-      name: req.user.name,
+      name: player?.name || initialPlayerName(req.user) || 'Player',
       photo: req.user.profileImage || '',
       text,
       createdAt: now,

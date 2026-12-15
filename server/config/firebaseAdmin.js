@@ -28,7 +28,16 @@ function credentialsFromFile() {
 }
 
 function getFirebaseAdmin() {
+  const emulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  if (emulatorHost && (process.env.NODE_ENV !== "test" || !/^demo-/.test(process.env.FIREBASE_PROJECT_ID || "") ||
+    !/^(?:127\.0\.0\.1|localhost):\d+$/.test(emulatorHost))) {
+    throw new Error("Firebase Auth Emulator requires a local test environment and demo project.");
+  }
   if (getApps().length > 0) return getAuth();
+  if (emulatorHost) {
+    initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID });
+    return getAuth();
+  }
   const serviceAccount = credentialsFromEnvironment() || credentialsFromFile();
   if (!serviceAccount) {
     throw new Error(

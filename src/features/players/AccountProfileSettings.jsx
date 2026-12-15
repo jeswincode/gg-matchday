@@ -2,9 +2,53 @@ import { useId, useState } from "react";
 import CompanionSettings from "../companion/CompanionSettings";
 import Modal from "../../components/Modal";
 import FootballIdentity from "../communities/FootballIdentity";
+import { addBallersPassword, ballersPasswordMinimum } from "../communities/ballersPassword";
 import "./account-settings.css";
 
 const signInMethods = { "google.com": "Google", "apple.com": "Apple", password: "Email" };
+
+function BallersPasswordSettings({ account }) {
+  const [saving, setSaving] = useState(false);
+  const [complete, setComplete] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(event) {
+    event.preventDefault();
+    if (saving) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const password = String(fields.get("password") || "");
+    if (password !== fields.get("confirmPassword")) {
+      setError("Enter the same Ballers password in both fields.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await addBallersPassword(account, password);
+      form.reset();
+      setComplete(true);
+    } catch {
+      setError("The password couldn’t be added. Confirm your current Google account and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (complete || account.providerData.some(item => item.providerId === "password")) {
+    return <p role="status">Email sign-in is available on this Ballers account.</p>;
+  }
+
+  return <form className="ballers-email-form" onSubmit={save}>
+    <p>Confirm your Google sign-in to add a password to this account and keep your Ballers ID and football history.</p>
+    <label>Create a Ballers password<input name="password" type="password" autoComplete="new-password"
+      minLength={ballersPasswordMinimum} required disabled={saving} /></label>
+    <label>Confirm Ballers password<input name="confirmPassword" type="password" autoComplete="new-password"
+      minLength={ballersPasswordMinimum} required disabled={saving} /></label>
+    <button type="submit" className="secondary-button" disabled={saving}>{saving ? "Adding password…" : "Add Ballers password"}</button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
 
 function AccountOverview({ name, photo, email, role, playerId, providers, onEdit }) {
   const [showEmail, setShowEmail] = useState(false);
@@ -15,9 +59,9 @@ function AccountOverview({ name, photo, email, role, playerId, providers, onEdit
   async function copyId() {
     try {
       await navigator.clipboard.writeText(playerId);
-      setCopyStatus("Player ID copied.");
+      setCopyStatus("Ballers ID copied.");
     } catch {
-      setCopyStatus("Select your Player ID to copy it.");
+      setCopyStatus("Select your Ballers ID to copy it.");
     }
   }
 
@@ -29,7 +73,7 @@ function AccountOverview({ name, photo, email, role, playerId, providers, onEdit
     </div>
     <dl className="ballers-account-rows">
       <div><dt>Display name</dt><dd>{name}{onEdit && <button type="button" className="secondary-button" onClick={onEdit}>Edit profile</button>}</dd></div>
-      {playerId && <div><dt>Player ID</dt><dd><span>@{playerId}</span>
+      {playerId && <div><dt>Ballers ID</dt><dd><span>@{playerId}</span>
         <button type="button" className="secondary-button" onClick={copyId}>Copy ID</button>
       </dd></div>}
       {email && <div><dt>Sign-in email</dt><dd><span>{showEmail ? email : maskedEmail}</span>
@@ -71,6 +115,8 @@ export default function AccountProfileSettings({
         {error && <p className="global-message" role="alert">{error}</p>}
       </> },
     appearance && { id: "appearance", label: "Appearance", content: appearance },
+    identity && account?.emailVerified && account.providerData?.some(item => item.providerId === "google.com") &&
+      { id: "signin", label: "Sign-in", content: <BallersPasswordSettings account={account} /> },
     identity && { id: "pass", label: "Lifetime Pass", content: <>
       <p><strong>{identity.lifetimePass?.active ? "Active" : "Coming soon"}</strong></p>
       <p>One payment. No renewal. Your Ballers Lifetime Pass belongs to your account across communities.</p>

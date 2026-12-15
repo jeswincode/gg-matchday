@@ -944,6 +944,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   ) {
     event.preventDefault();
 
+    if (platform) return;
     if (!isEditor) {
       setMessage(
         "Editor access required."
@@ -1271,7 +1272,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         method: "PUT",
         body: profileForm,
       });
-      setPlayers(current => current.map(player => sameId(player._id, updated._id) ? updated : player));
+      setPlayers(current => current.map(player => sameId(player._id, updated._id) ? { ...player, ...updated } : player));
       setSelectedPlayer(updated);
       setEditingProfile(false);
 
@@ -2245,6 +2246,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     else setArchivePage(page => page + 1);
   }
 
+  const rosterPlayers = platform ? players.filter(player => player.rosterMember !== false) : players;
   const recordForm = (
     <MatchRecordForm
       key={editingMatchId || "new-match"}
@@ -2265,7 +2267,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       setTeamBLabel={setTeamBLabel}
       teamAScore={teamAScore}
       teamBScore={teamBScore}
-      players={players}
+      players={editingMatchId ? players : rosterPlayers}
       teams={teams}
       setPlayerTeam={setPlayerTeam}
       goals={goals}
@@ -2296,7 +2298,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const theme = readEntryTheme(ballersMobile);
   const votesSection = <MatchdayVotes linked={Boolean(linkedPlayerId)} revision={refreshKey} onVote={openBallot} onArchive={browseResults} />;
   const directoryProps = {
-    players, leaderboard, loadingPlayers, playersError, isEditor, newPlayerName, setNewPlayerName, playerActionLoading, addPlayer,
+    players: rosterPlayers, leaderboard, loadingPlayers, playersError, isEditor, newPlayerName, setNewPlayerName, playerActionLoading,
+    addPlayer: platform ? undefined : addPlayer, linkedRoster: platform,
     mobile: ballersMobile, ownPlayer: linkedPlayerId, onPlayer: showPlayer, onOpenPlayer: player => showPlayer(player._id),
     onRetry: () => refreshLiveTopics(["matchday"]),
   };
@@ -2509,6 +2512,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           </div>}
           {route.player && sameId(selectedPlayer?._id, route.player) && (
             <PlayerProfile
+              lockName={platform}
               key={ballersMobile ? selectedPlayer._id + ":" + profileFocusRequest?.version : selectedPlayer._id}
               player={selectedPlayer}
               mobile={ballersMobile}
@@ -2564,7 +2568,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           : <RankingsAwards mobile={ballersMobile} active onPlayer={showPlayer} refreshKey={refreshKey} />}
       </Suspense> }
       : route.tab === "players" && !route.player && route.section === "squad"
-        ? { title: "Squad lineup", content: <Squad players={players} statistics={leaderboard} onPlayer={showPlayer} mobile={ballersMobile} ownPlayer={linkedPlayerId} /> }
+        ? { title: "Squad lineup", content: <Squad players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer} mobile={ballersMobile} ownPlayer={linkedPlayerId} /> }
         : null);
 
   const showMobileDock = ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture;
@@ -2585,7 +2589,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   </GroupedJournal> : groupedSquad && route.section !== "squad" ? <GroupedJournal key="squad" title="Squad" tab="players" brand={brand} theme={theme}
     sections={squadSections} onNavigate={openFeature}>
     <GroupedChapters tab="players" sections={squadSections} renderSection={key => {
-      if (key === "comparison") return <PlayerComparisons guided players={players} playersLoading={loadingPlayers} playersError={playersError} />;
+      if (key === "comparison") return <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />;
       if (key === "ratings") return <GroupedPlayerRatings ratings={leaderboard} ratingName={brand.rating} onPlayer={showPlayer} />;
       return <PlayersDirectory {...directoryProps} embedded
         directory={{ view: directoryView, search: directorySearch, setView: setDirectoryView, setSearch: setDirectorySearch }}
@@ -2645,7 +2649,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {fullRecord ? <FocusedWorkspace title={editingMatchId ? "Edit match" : "Record match"} onBack={closeRecord}
         backLabel={window.history.state?.ggFrom === "Match centre" ? "Back to Matchday" : "Back to matches"}>{recordAccess}</FocusedWorkspace> :
       focusedComparison ? <FocusedWorkspace title="Compare players" onBack={backToJournal} backLabel="Back to Matchday">
-        <PlayerComparisons guided players={players} playersLoading={loadingPlayers} playersError={playersError} />
+        <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />
       </FocusedWorkspace> : groupedContent || (focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
         onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : journal ? <MatchdayJournal
           brand={brand} theme={theme} jump={homeJump} onHome={openJournal}
@@ -2829,7 +2833,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {modal === "hall" && <HallOfFame onClose={closeModal} onPlayer={id => { closeModal(); showPlayer(id); }} refreshKey={refreshKey} />}
       {modal==='chat'&&isSignedIn&&<Chat onClose={closeModal}/>}
       {((profileRequestMode === "admin" && isAdmin) || (profileRequestMode === "edit" && linkedPlayerId)) &&
-        <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode}
+        <ProfileRequests key={`${backendUser?.id}:${linkedPlayerId}:${profileRequestMode}`} mode={profileRequestMode} legacyLinks={!platform}
           playerId={linkedPlayerId} onClose={() => {
             setProfileRequestMode(null);
             const opener = profileRequestOpener.current;

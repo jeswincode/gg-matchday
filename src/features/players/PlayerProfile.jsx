@@ -61,6 +61,7 @@ export default function PlayerProfile({
   isEditor,
   editingProfile,
   profileForm,
+  lockName,
   onProfileFormChange,
   onOpenEditor,
   onCloseEditor,
@@ -235,6 +236,7 @@ export default function PlayerProfile({
                 </span>
     
                 <input
+                  readOnly={lockName}
                   value={
                     profileForm.name
                   }
@@ -252,6 +254,7 @@ export default function PlayerProfile({
                     )
                   }
                 />
+                {lockName && <small>Change your display name in Ballers account settings.</small>}
               </label>
     
               <label>

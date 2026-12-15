@@ -1,8 +1,9 @@
 import express from "express";
 import { requireAuth } from "../middleware/auth.js";
+import User from "../models/User.js";
 import {
   canEnterFounding, communitiesEnabled, communityStore, foundingCommunityId, initialPlayerName,
-  synchronizeCommunityIdentity, verifiedCommunityIdentity,
+  provisionFoundingPlayer, synchronizeCommunityIdentity, verifiedCommunityIdentity,
 } from "../services/communityPlatform.js";
 import { AccessError, RequestConflict, isDuplicateKey } from "../../packages/data/community-store.ts";
 import { InputError, parseProfilePatch, record, textField } from "../../packages/contracts/identity.ts";
@@ -47,7 +48,7 @@ function footballCommunity(req) {
 
 async function requirePlayerId(req, res, next) {
   const profile = await communityStore().profile(req.communityAccount);
-  if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Player ID first." });
+  if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Ballers ID first." });
   next();
 }
 
@@ -121,12 +122,18 @@ router.patch("/:id/join-requests/:request", async (req, res) => {
   if (!["approve", "decline"].includes(decision)) throw new InputError("Choose approve or decline.");
   const id = blueprint(req);
   const result = await communityStore().decideJoinRequest(req.communityAccount, id, req.params.request, decision === "approve");
+  if (id === foundingCommunityId && result.target) {
+    const user = await User.findOne({ firebaseUid: result.target.firebaseUid });
+    await provisionFoundingPlayer(result.target, user);
+  }
   invalidateWorkspaceRecords(id);
-  res.json(result);
+  res.json({ status: result.status });
 });
 
 router.post("/:id/invitation", async (req, res) => {
-  res.status(201).json(await communityStore().invite(req.communityAccount, blueprint(req)));
+  const { recipient } = record(req.body ?? {});
+  const username = recipient === undefined ? undefined : parseProfilePatch({ username: recipient }).username;
+  res.status(201).json(await communityStore().invite(req.communityAccount, blueprint(req), username));
 });
 
 router.post("/:id/redeem", requirePlayerId, async (req, res) => {
@@ -134,6 +141,7 @@ router.post("/:id/redeem", requirePlayerId, async (req, res) => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new InputError("Enter the full invitation code.");
   const id = blueprint(req);
   const result = await communityStore().redeem(req.communityAccount, id, token);
+  if (id === foundingCommunityId) await provisionFoundingPlayer(req.communityAccount, req.user);
   invalidateWorkspaceRecords(id);
   res.json(result);
 });
@@ -148,9 +156,8 @@ router.get("/:id/players", async (req, res) => {
   res.json(await communityStore().roster(req.communityAccount, footballCommunity(req), textField(req.query.after ?? "", 0, 96)));
 });
 
-router.post("/:id/guests", async (req, res) => {
-  const name = textField(record(req.body).name, 1, 80);
-  res.status(201).json(await communityStore().createGuest(req.communityAccount, footballCommunity(req), name, requestKey(req)));
+router.post("/:id/guests", (_req, res) => {
+  res.status(403).json({ message: "Invite the player to join with their Ballers account." });
 });
 
 router.get("/:id/matches", async (req, res) => {
@@ -208,7 +215,7 @@ router.use((error, _req, res, next) => {
   if (error instanceof InputError) return res.status(400).json({ message: error.message });
   if (error instanceof AccessError) return res.status(404).json({ message: "This community, invitation or record is unavailable." });
   if (isDuplicateKey(error) && error.keyPattern?.username) {
-    return res.status(409).json({ message: "That Player ID is already taken. Choose another one." });
+    return res.status(409).json({ message: "That Ballers ID is already taken. Choose another one." });
   }
   if (isDuplicateKey(error) && error.keyPattern?.name) {
     return res.status(409).json({ message: "That player name is already in your GG Matchday roster." });

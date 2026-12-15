@@ -7,7 +7,7 @@ export default function FootballIdentity({ identity, onSaved, setup = false }) {
   const idHelp = useId();
 
   return <section className="gg-account-setting">
-    <p className="muted">Use one player name and Player ID across your communities.</p>
+    <p className="muted">Use one player name and Ballers ID across your communities.</p>
     {setup && email && <p className="ballers-account-email">Signed in as <strong>{email}</strong></p>}
     {linkNeedsReview && <p role="status">An administrator needs to confirm your GG Matchday player link before you can rename that roster profile.</p>}
     <CommunityForm label={setup ? "Continue to communities" : "Save profile"} success="Profile saved." save={async data => {
@@ -28,7 +28,7 @@ export default function FootballIdentity({ identity, onSaved, setup = false }) {
     }}>
       <div className="community-fields">
         <label>Player name<input required name="name" maxLength={80} defaultValue={profile.displayName} /></label>
-        <label>Player ID<input name="username" autoComplete="username" spellCheck={false} required
+        <label>Ballers ID<input name="username" autoComplete="username" spellCheck={false} required
           pattern="[A-Za-z0-9_]{3,30}" maxLength={30} defaultValue={profile.username}
           aria-describedby={idHelp} />
           <small id={idHelp}>Use 3–30 letters, numbers or underscores.</small>

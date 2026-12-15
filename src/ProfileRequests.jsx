@@ -27,7 +27,7 @@ function styles() {
   `;
 }
 
-export default function ProfileRequests({ mode, playerId, onClose }) {
+export default function ProfileRequests({ mode, playerId, onClose, legacyLinks = true }) {
   const isAdmin = mode === "admin";
   const [player, setPlayer] = useState(null);
   const [requests, setRequests] = useState([]);
@@ -48,7 +48,8 @@ export default function ProfileRequests({ mode, playerId, onClose }) {
     try {
       if (isAdmin) {
         const version = ++accountListVersion.current;
-        const [rq, us, ps] = await Promise.all([api("/profile-requests/admin"), api("/profile-requests/admin/users"), api("/players")]);
+        const [rq, us, ps] = await Promise.all([api("/profile-requests/admin"),
+          legacyLinks ? api("/profile-requests/admin/users") : [], legacyLinks ? api("/players") : []]);
         setAdminRequests(rq);
         if (version === accountListVersion.current) setUnlinkedAccounts(us.filter(account => !account.playerProfile));
         setPlayers(Array.isArray(ps) ? ps : (ps.players || []));
@@ -59,7 +60,7 @@ export default function ProfileRequests({ mode, playerId, onClose }) {
         setForm({...Object.fromEntries(FIELDS.map(([k]) => [k, k === "dateOfBirth" && p[k] ? new Date(p[k]).toISOString().slice(0,10) : p[k] ?? ""])), preferredPositions:p.preferredPositions||[],clasicoSide:p.clasicoSide||""});
       }
     } catch (e) { setMessage(e.message); } finally { setLoaded(true); }
-  }, [isAdmin, playerId]);
+  }, [isAdmin, playerId, legacyLinks]);
 
   useEffect(() => {
     const timer = window.setTimeout(refresh, 0);
@@ -176,7 +177,7 @@ export default function ProfileRequests({ mode, playerId, onClose }) {
         </>}
 
         {isAdmin && loaded && <>
-          <div className="pr-card">
+          {legacyLinks && <div className="pr-card">
             <strong>Link account to player</strong>
             {unlinkedAccounts === null ? (
               <div className="pr-actions"><button type="button" className="pr-btn" onClick={refresh}>Retry loading accounts</button></div>
@@ -211,7 +212,7 @@ export default function ProfileRequests({ mode, playerId, onClose }) {
                 </div>
               </form>
             )}
-          </div>
+          </div>}
           <div className="pr-card"><strong>Pending profile requests</strong>{adminRequests.length === 0 && <p className="pr-muted">No pending requests.</p>}{adminRequests.map(r=><div className="pr-card" key={r._id}><strong>{r.requestedBy?.name || r.requestedBy?.email}</strong><div className="pr-muted">{r.player?.name} • {new Date(r.createdAt).toLocaleString()}</div><div className="pr-diff" style={{marginTop:10}}>{Object.keys(r.changes || {}).map(k=><div key={k}><strong>{k}</strong><br/>Before: {String(r.before?.[k] ?? "—")}<br/>After: {String(r.changes?.[k] ?? "—")}</div>)}</div><div className="pr-actions"><button className="pr-btn primary" disabled={busy} onClick={()=>review(r._id,"approve")}>Approve</button><button className="pr-btn danger" disabled={busy} onClick={()=>review(r._id,"reject")}>Reject</button></div></div>)}</div>
         </>}
       </section>

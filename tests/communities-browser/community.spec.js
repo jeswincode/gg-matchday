@@ -28,7 +28,7 @@ async function signIn(page, headers, extra = {}, hash = "") {
 async function setupPlayer(page, expectedName, id) {
   const setup = page.getByRole("dialog", { name: "Set up your player profile" });
   await expect(setup.getByLabel("Player name")).toHaveValue(expectedName);
-  await setup.getByLabel("Player ID").fill(id);
+  await setup.getByLabel("Ballers ID").fill(id);
   await setup.getByRole("button", { name: "Continue to communities" }).click();
   await expect(setup).toHaveCount(0);
 }
@@ -272,12 +272,12 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   expect(id).toMatch(/^[\da-f-]{36}$/);
   await expect(profile.getByLabel("Player name")).toHaveValue("E2E Player Two");
   await profile.getByLabel("Player name").fill("Updated Player Two");
-  await profile.getByLabel("Player ID").fill("updated_player_two");
+  await profile.getByLabel("Ballers ID").fill("updated_player_two");
   await profile.getByRole("button", { name: "Appearance", exact: true }).click();
   await expect(mobile ? profile.getByRole("combobox", { name: "Theme", exact: true })
     : profile.getByRole("button", { name: "Gold", exact: true })).toBeVisible();
   await profile.getByRole("button", { name: "Football profile", exact: true }).click();
-  await expect(profile.getByLabel("Player ID")).toHaveValue("updated_player_two");
+  await expect(profile.getByLabel("Ballers ID")).toHaveValue("updated_player_two");
   await profile.getByRole("button", { name: "Save profile" }).click();
   await expect(profile.getByText("Profile saved.")).toBeVisible();
 
@@ -300,9 +300,9 @@ test("private communities use shared football workflows and isolate access and d
   }
   await signIn(page, editor, { communities: "1" });
   const setup = page.getByRole("dialog", { name: "Set up your player profile" });
-  await setup.getByLabel("Player ID").fill("reserved_player_id");
+  await setup.getByLabel("Ballers ID").fill("reserved_player_id");
   await setup.getByRole("button", { name: "Continue to communities" }).click();
-  await expect(setup.getByText("That Player ID is already taken. Choose another one.")).toBeVisible();
+  await expect(setup.getByText("That Ballers ID is already taken. Choose another one.")).toBeVisible();
   await setupPlayer(page, "E2E Player One", "rivals_owner");
   await page.getByRole("group", { name: "Your communities" }).getByRole("button", { name: "Create or join a community, panel 2" }).click();
   const communityName = page.getByLabel("Community name", { exact: true });
@@ -317,6 +317,7 @@ test("private communities use shared football workflows and isolate access and d
   await expect(mainNavigation(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Companion", exact: true })).toBeVisible();
   await openAccountAction(page, "Community settings");
+  await page.getByLabel("Recipient’s Ballers ID (optional)").fill("friendly_viewer");
   await page.getByRole("button", { name: "Generate invitation code" }).click();
   const codeField = page.getByLabel("Invitation code", { exact: true });
   await expect(codeField).toHaveValue(/^[a-f0-9]{64}\.[\w-]{43}$/);
@@ -324,6 +325,15 @@ test("private communities use shared football workflows and isolate access and d
   const [communityId, token] = code.split(".");
   const path = apiUrl + "/communities/" + communityId;
   const workspace = apiUrl + "/workspaces/" + communityId;
+  expect((await request.post(workspace + "/players", { headers: editor, data: { name: "Manual player" } })).status()).toBe(403);
+  expect((await request.post(path + "/guests", { headers: editor, data: { name: "Manual guest" } })).status()).toBe(403);
+  expect((await request.post(apiUrl + "/players", { headers: admin, data: { name: "Manual founding player" } })).status()).toBe(403);
+  expect((await request.post(workspace + "/profile-requests/admin/link", {
+    headers: editor, data: { userId: playerOne, playerId: playerTwo },
+  })).status()).toBe(403);
+  const beforeInvite = await (await request.get(path + "/players", { headers: editor })).json();
+  expect(beforeInvite.items).toHaveLength(1);
+  expect((await request.post(path + "/redeem", { headers: linked, data: { token } })).status()).toBe(404);
   expect((await request.get(workspace + "/matches", { headers: unlinked })).status()).toBe(404);
   expect((await request.get(workspace + "/stats/overview", { headers: unlinked })).status()).toBe(404);
   expect((await request.get(workspace + "/clubs", { headers: admin })).status()).toBe(404);
@@ -335,6 +345,8 @@ test("private communities use shared football workflows and isolate access and d
   await member.getByRole("button", { name: "Join with code" }).click();
   if (mobile) await mobileHome(member);
   await expect(rivalsBrand(member)).toBeVisible();
+  const invitedRoster = await (await request.get(workspace + "/players", { headers: editor })).json();
+  expect(invitedRoster.filter(player => player.rosterMember)).toHaveLength(2);
   expect((await request.post(path + "/redeem", { headers: linked, data: { token }, maxRetries: 1 })).status()).toBe(404);
   expect((await request.get(path + "/join-requests", { headers: unlinked })).status()).toBe(404);
 
@@ -348,7 +360,11 @@ test("private communities use shared football workflows and isolate access and d
   const decision = page.getByRole("combobox", { name: "Decision", exact: true });
   await expect(decision).toBeVisible({ timeout: 26_000 });
   await decision.selectOption("approve");
+  const approval = page.waitForResponse(response => response.url().includes("/join-requests/") && response.request().method() === "PATCH");
   await page.getByRole("button", { name: "Save decision" }).click();
+  expect((await approval).status()).toBe(200);
+  const approvedRoster = await (await request.get(workspace + "/players", { headers: editor })).json();
+  expect(approvedRoster.filter(player => player.rosterMember)).toHaveLength(3);
   await applicant.bringToFront();
   const rivalsPlate = applicant.getByRole("button", { name: /^(Select|Open) Rivals United$/ });
   await expect(rivalsPlate).toBeVisible({ timeout: 26_000 });
