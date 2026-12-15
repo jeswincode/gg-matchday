@@ -84,6 +84,8 @@ router.get("/me", async (req, res) => {
   res.json({
     profile, foundingAccess, foundingCommunityId,
     email: req.user.email, linkNeedsReview: Boolean(req.communityLinkNeedsReview),
+    lifetimePass: { active: account.lifetimePassGrantedAt instanceof Date &&
+      Number.isFinite(account.lifetimePassGrantedAt.getTime()) },
   });
 });
 

@@ -99,7 +99,7 @@ export function Chapter({ id, name, headingId = "journal-" + id, children }) {
 }
 
 export default function MatchdayJournal({ brand, theme, moment, news, results, community, jump,
-  organizer, onRecord, onCompare, onHome, onMatch, onArchive, onCalendar }) {
+  organizer, onRecord, onCompare, onHome, onMatch, onArchive, onCalendar, onSquad, mobile, kickoff }) {
   const journal = useRef(null);
   useJournalReveal(journal);
   useEffect(() => {
@@ -114,6 +114,14 @@ export default function MatchdayJournal({ brand, theme, moment, news, results, c
   return <div className="bl-matchday-journal" ref={journal}>
     <JournalLightLines />
     <MatchdayHero brand={brand} theme={theme} />
+    {mobile && <div className="bl-phone-priority">
+      {kickoff}
+      <div className="bl-phone-quick-links">
+        <button className="secondary-button" type="button" onClick={onSquad}>Squad</button>
+        <button className="secondary-button" type="button" onClick={onCalendar}>Calendar</button>
+        {organizer && !moment.match && <button className="secondary-button" type="button" onClick={onRecord}>Record first result</button>}
+      </div>
+    </div>}
     <Chapter id="matchday-moment" name="Matchday Moment">
       <MatchdayMoment {...moment} onMatch={onMatch} />
       {community}

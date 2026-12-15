@@ -39,11 +39,14 @@ import { withCommunityWorkspace } from "./services/workspaceAccounts.js";
 dotenv.config();
 
 const app = express();
+app.disable("x-powered-by");
 
 app.use((req, res, next) => {
   const requestId = randomUUID();
   const startedAt = Date.now();
   req.requestId = requestId;
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
   res.setHeader("X-Request-ID", requestId);
   res.on("finish", () => {
     if (res.statusCode < 500) return;

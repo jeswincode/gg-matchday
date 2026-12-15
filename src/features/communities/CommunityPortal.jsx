@@ -43,6 +43,19 @@ const redirectErrors = new Set(["auth/popup-blocked", "auth/popup-timeout",
   "auth/operation-not-supported-in-this-environment", "auth/cancelled-popup-request"]);
 const accountRoutes = ["community", "tab", "view", "match", "player", "fixture", "panel", "action", "ballot", "highlight", "communities"];
 const workspaceRoutes = accountRoutes.slice(1, -1);
+const resumeKey = accountKey => "ballers:last-community:" + accountKey;
+
+function lastCommunity(accountKey) {
+  const url = new URL(window.location.href);
+  if (url.pathname !== "/" || url.hash ||
+      [...accountRoutes, "joinCommunity", "mode", "section", "detail", "season", "club", "oobCode"].some(key => url.searchParams.has(key))) return null;
+  try {
+    const id = localStorage.getItem(resumeKey(accountKey));
+    return id && validCommunityCode(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
 
 function visibleRequest() {
   const id = new URLSearchParams(window.location.search).get("joinCommunity") || "";
@@ -88,7 +101,7 @@ function CommunityAccountSettings(props) {
   return <AccountProfileSettings {...props} appearance={<AppearanceSettings preferences={preferences} change={change} />} />;
 }
 
-function CommunityHub({ logout, Matchday, account, onReady, active, theme, onTheme, syncTheme, presence }) {
+function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, active, theme, onTheme, syncTheme, presence }) {
   const crestPress = useCrestPress(() => scrollCommunityPage(false));
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
@@ -99,9 +112,11 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
   const [requestId] = useState(visibleRequest);
   const [invitation] = useState(visibleInvite);
   const [initialId, setInitialId] = useState(requestedWorkspace);
+  const [resumeId] = useState(() => mobile ? lastCommunity(accountKey) : null);
   const [arrival, setArrival] = useState(null);
   const arrivalRef = useRef(null);
   const selectionVersion = useRef(0);
+  const resumePending = useRef(true);
   const refresh = () => setRevision(value => value + 1);
   const updateArrival = useCallback(next => {
     arrivalRef.current = next;
@@ -123,9 +138,18 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
         setIdentity(me);
         setCommunities(memberships);
         setError("");
+        if (selectionVersion.current !== version) return;
+        const resumed = resumePending.current && !initialId &&
+          memberships.find(community => community.id === resumeId);
+        resumePending.current = false;
+        if (resumed) {
+          const url = new URL(window.location.href);
+          url.searchParams.set("community", resumed.id);
+          window.history.replaceState(window.history.state, "", url);
+        }
         setSelected(current => {
           if (selectionVersion.current !== version) return current;
-          const active = current?.id || (initialId === "founding" ? me.foundingCommunityId : initialId);
+          const active = current?.id || resumed?.id || (initialId === "founding" ? me.foundingCommunityId : initialId);
           return memberships.find(community => community.id === active) || null;
         });
       } catch (failure) {
@@ -139,11 +163,12 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     const timer = window.setInterval(check, 20_000);
     window.addEventListener("focus", check);
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", check); };
-  }, [revision, initialId]);
+  }, [revision, initialId, resumeId]);
 
   useEffect(() => {
     function restore() {
       updateArrival(null);
+      resumePending.current = false;
       selectionVersion.current += 1;
       const requested = requestedWorkspace();
       const id = requested === "founding" ? identity?.foundingCommunityId : requested;
@@ -164,6 +189,7 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
 
   const select = useCallback((community, push = false) => {
     if (!community) syncTheme();
+    resumePending.current = false;
     selectionVersion.current += 1;
     invalidateResources();
     const url = clearMatchdayRoute(new URL(window.location.href));
@@ -217,8 +243,14 @@ function CommunityHub({ logout, Matchday, account, onReady, active, theme, onThe
     } else window.history.back();
   }, [updateArrival]);
 
-  const enteringFounding = initialId === "founding" && selected?.id === identity?.foundingCommunityId;
+  const enteringFounding = (initialId === "founding" || Boolean(resumeId && selected?.id === resumeId)) &&
+    selected?.id === identity?.foundingCommunityId;
   const needsProfile = Boolean(identity && !enteringFounding && (!identity.profile.username || !identity.profile.displayName));
+  useEffect(() => {
+    if (!mobile || !selected || needsProfile) return;
+    try { localStorage.setItem(resumeKey(accountKey), selected.id); }
+    catch { /* Browsing still works when storage is unavailable. */ }
+  }, [accountKey, mobile, needsProfile, selected]);
   useEffect(() => {
     if (error || (identity && (!selected || needsProfile))) onReady(!needsProfile);
   }, [selected, identity, error, needsProfile, onReady]);
@@ -433,7 +465,8 @@ export default function CommunityPortal({ Matchday }) {
     {showHub && <div inert={showLaunch || undefined}>
       {!showLaunch && <BallersAtmosphere />}
       <CommunityHub key={accountKey} logout={logout} active={!showLaunch}
-        Matchday={Matchday} account={user} onReady={onHubReady} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
+        Matchday={Matchday} account={user} accountKey={accountKey} mobile={mobile}
+        onReady={onHubReady} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
       {error && <p role="alert">{error}</p>}
     </div>}
     {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} onComplete={finishLaunch}

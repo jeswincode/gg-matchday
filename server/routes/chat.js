@@ -126,8 +126,13 @@ router.get('/stream', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
+  let text;
   try {
-    const text = messageText(req.body.message);
+    text = messageText(req.body?.message);
+  } catch {
+    return res.status(400).json({ message: 'Write a message between 1 and 500 characters without control characters.' });
+  }
+  try {
     const month = chatMonth();
 
     await User.updateOne(
@@ -173,13 +178,8 @@ router.post('/', async (req, res) => {
       monthKey: month,
       expiresSeconds: lifetime / 1000,
     });
-  } catch (e) {
-    console.error('Chat send error:', e);
-    res.status(400).json({
-      message: e.message === 'Write a message between 1 and 500 characters.'
-        ? e.message
-        : 'Could not send your message.',
-    });
+  } catch {
+    res.status(500).json({ message: 'Could not send your message.' });
   }
 });
 

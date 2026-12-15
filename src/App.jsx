@@ -21,7 +21,7 @@ import PlayersDirectory from './features/players/PlayersDirectory';
 import PlayerProfile from './features/players/PlayerProfile';
 import AccountProfileSettings from './features/players/AccountProfileSettings';
 import Modal from "./components/Modal";
-import { AppearanceSettings, MatchdayNavigation } from "./features/matchday/MatchdayShell";
+import { AppearanceSettings, BallersMobileDock, MatchdayNavigation } from "./features/matchday/MatchdayShell";
 import { DesktopHeader, DesktopNavigation, DesktopRecord, DesktopTheme } from "./features/matchday/DesktopMatchday";
 import MatchdayJournal, { FocusedWorkspace, MatchdayChrome } from "./features/matchday/MatchdayJournal";
 import GroupedJournal, { GroupedChapters, GroupedPlayerRatings, GroupedRankingHighlights } from "./features/matchday/GroupedJournal";
@@ -2567,8 +2567,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         ? { title: "Squad lineup", content: <Squad players={players} statistics={leaderboard} onPlayer={showPlayer} mobile={ballersMobile} ownPlayer={linkedPlayerId} /> }
         : null);
 
+  const showMobileDock = ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture;
+  const kickoff = <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
+    savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
+    onBallot={openBallot} onClubAction={openClubAction} onFixture={openFixture} onFixtures={browseFixtures} />;
   const groupedContent = groupedRankings ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature}>
+    {ballersMobile && <div className="bl-phone-quick-links bl-phone-ranking-links">
+      <button className="secondary-button" type="button" onClick={() => openFeature({ tab: "players" })}>Squad</button>
+      <button className="secondary-button" type="button" onClick={() => openFeature({ tab: "rankings", section: "honours" })}>Hall of Fame</button>
+    </div>}
     <GroupedChapters tab="rankings" sections={rankingsSections} renderSection={key => key === "votes" ? votesSection : <>
       {key === "overall" && <GroupedRankingHighlights ratings={leaderboard} onPlayer={showPlayer} />}
       <LeaderboardView mobile={ballersMobile} embedded view={key} onPlayer={showPlayer} onAwards={() => openFeature({ tab: "rankings", section: "honours" })}
@@ -2597,6 +2605,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {!ballersMobile && <NotificationIndicator accountId={accountId} />}
       {matchdayActive && featureChrome}
       <div className="mobile-tab-stage">
+      {ballersMobile && platform && journal && onCommunities && <button type="button"
+        className="bl-phone-community-switch" onClick={onCommunities}>Switch community <BallersIcon name="down" /></button>}
       {!platform && !ballersMobile && <DesktopHeader brand={brand} platform={Boolean(onCommunities || onGuestSignIn)}
         theme={desktopTheme} onTheme={setDesktopTheme} authUser={authUser} backendUser={backendUser} identity={identity}
         authLoading={authLoading} accountSyncError={accountSyncError} isEditor={isEditor} isAdmin={isAdmin}
@@ -2639,6 +2649,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       </FocusedWorkspace> : groupedContent || (focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
         onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : journal ? <MatchdayJournal
           brand={brand} theme={theme} jump={homeJump} onHome={openJournal}
+          mobile={ballersMobile} kickoff={ballersMobile ? kickoff : undefined} onSquad={() => openFeature({ tab: "players" })}
           organizer={isEditor} onRecord={startRecord} onCompare={startComparison}
           onMatch={openMatchDetail} onArchive={browseResults} onCalendar={() => browseMatches("calendar")}
           moment={{ match: latestMatch, players, loading: loadingMatches, error: archiveError, onRetry: retryMatches,
@@ -2648,9 +2659,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); } }}
           community={<div className="bl-editorial-community" data-journal-reveal="">
             <div>
-              <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
-                savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
-                onBallot={openBallot} onClubAction={openClubAction} onFixture={openFixture} onFixtures={browseFixtures} />
+              {!ballersMobile && kickoff}
               {leaderboard[0] && <section className="bl-editorial-leader" aria-label="Current leader">
                 <h3>Current leader</h3>
                 <button type="button" className="bl-editorial-link" onClick={() => showPlayer(leaderboard[0].playerId)}>
@@ -2708,6 +2717,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   return <div className={[ballersMobile && "mc-shell", platform && "bl-matchday-shell"].filter(Boolean).join(" ") || undefined}
     data-ballers-clubs={platform && productMode === "clubs" || undefined} data-companion-world data-companion-workspace={productMode}
+    data-ballers-phone-dock={showMobileDock || undefined}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
     <div inert={blockMobilePage || showBallot || undefined}>
@@ -2741,6 +2751,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {platform && productMode === "clubs" && !groupedClub && <BallersAppFooter theme={theme} onArena={() => {
         window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       }} backLabel="Back to Clubs top" />}
+      {showMobileDock && <BallersMobileDock active={route.panel === "account" ? "you" : route.tab === "players" ? "rankings" : route.tab}
+        navigate={tab => openFeature({ tab })} onAccount={openPublicAccount} />}
     </div>
     <Suspense fallback={<p role="status">Opening…</p>}>
       {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
@@ -2765,6 +2777,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <div className="mc-account-actions">
           {authUser ? <>
             <button type="button" onClick={() => setModal("account")}>My account</button>
+            {identity && <button type="button" onClick={() => setModal("pass")}>Lifetime Pass</button>}
             {linkedPlayerId && <button type="button" onClick={() => openOwnProfile()} disabled={openingOwnProfile}>My player profile</button>}
           </> : <button type="button" onClick={signInForAction} disabled={signingIn}>Sign in</button>}
           <button type="button" onClick={showSettings}>Settings</button>
@@ -2795,8 +2808,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           : <p>Sign in to manage your account and linked player profile.</p>}
         <h3>Help</h3><p>Contact your club or community organizer for membership and recording access.</p>
       </Modal>}
-      {modal === "account" && authUser && <AccountProfileSettings
+      {(modal === "account" || modal === "pass") && authUser && <AccountProfileSettings
         account={authUser} role={backendUser?.role} linked={Boolean(linkedPlayerId)} clasicoSide={clasicoSide}
+        initialSection={modal === "pass" ? "pass" : "account"}
         identity={identity} onProfileSaved={profile => {
           onProfileSaved?.(profile);
           invalidate("/players");
