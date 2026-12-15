@@ -7,16 +7,16 @@ const hoverQuery = "(any-hover: hover) and (min-width: 691px)";
 const account = { tab: "home", panel: "account" };
 const sectionLinks = (tab, sections) => sections.map(({ key, label }) => [label, { tab, section: key }]);
 const groups = [
-  { name: "Discover", entries: [
+  { name: "Discover", destination: { tab: "home" }, entries: [
     ["Matchday news", "#journal-matchday-news"],
     ["Recent matches", "#journal-recent-results"],
     ["Matchday moment", "#journal-matchday-moment"],
     ["About", "#journal-about"],
   ] },
-  { name: "Rankings", entries: sectionLinks("rankings", rankingsSections) },
+  { name: "Rankings", destination: { tab: "rankings" }, entries: sectionLinks("rankings", rankingsSections) },
   { name: "Hall of Fame", destination: { tab: "rankings", section: "honours" } },
-  { name: "Squad", entries: sectionLinks("players", squadSections) },
-  { name: "Club", entries: sectionLinks("clubs", clubSections) },
+  { name: "Squad", destination: { tab: "players" }, entries: sectionLinks("players", squadSections) },
+  { name: "Club", destination: { tab: "clubs" }, entries: sectionLinks("clubs", clubSections) },
   { name: "Career" },
 ];
 const careerRoute = playerId => playerId ? { tab: "players", player: playerId } : account;
@@ -51,7 +51,7 @@ export function MatchdaySidebar({ panel, id, brand, playerId, onNavigate, onJump
         {groups.map(({ name, entries, destination }) => entries
           ? <div className="bl-sidebar-group" key={name}>
             <div className="bl-sidebar-heading">
-              <FeatureLink label={name} target={entries[0][1]} onFollow={follow} />
+              <FeatureLink label={name} target={destination} onFollow={follow} />
               <button className="bl-feature-disclosure" type="button" aria-label={name + " options"}
                 aria-expanded={expanded === name} aria-controls={expanded === name ? listId : undefined}
                 onClick={() => setExpanded(current => current === name ? null : name)}><BallersIcon name="down" /></button>
@@ -141,7 +141,7 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
               show(index);
               requestAnimationFrame(() => menu.current?.querySelector(".bl-feature-item")?.focus());
             }}>
-              <FeatureLink label={name} target={entries[0][1]} className="bl-feature-trigger" onFollow={follow} />
+              <FeatureLink label={name} target={destination} className="bl-feature-trigger" onFollow={follow} />
               <button className="bl-feature-disclosure" ref={element => { triggers.current[index] = element; }}
                 type="button" aria-label={name + " options"} aria-expanded={open === index}
                 aria-controls={open === index ? panelId : undefined} onClick={event => {

@@ -103,18 +103,26 @@ test("retirement waits for active work, blocks new writes and retries a failed p
   assert.equal(await registry.collection("communities").findOne({ _id: id }), null);
 });
 
-test("the server deletes expired chat from MongoDB even when a collection has no TTL index", async () => {
-  const name = workspaceCollection("b".repeat(64), "chatmessages");
-  const chat = core.collection(name);
-  await chat.createIndex({ expiresAt: 1 });
+test("the server deletes expired chat without TTL indexes or collection discovery", async () => {
+  const db = mongoose.connection.getClient().db("retention_without_ttl");
+  const workspace = "b".repeat(64);
+  await db.collection("platform_registry_workspaceActivity").insertOne({ _id: workspace });
+  const chats = [db.collection("chatmessages"), db.collection(workspaceCollection(workspace, "chatmessages"))];
   const now = new Date();
   const expired = { text: "Expired", expiresAt: new Date(now - day) };
-  await chat.insertMany([expired, { text: "Fresh", expiresAt: new Date(now.getTime() + day) }]);
-  await core.collection("unrelated_chatmessages").insertOne({ ...expired });
-  assert.equal(await pruneExpiredChat(core, now), 1);
-  assert.equal(await chat.countDocuments({ text: "Expired" }), 0);
-  assert.equal(await chat.countDocuments({ text: "Fresh" }), 1);
-  assert.equal(await core.collection("unrelated_chatmessages").countDocuments({ text: "Expired" }), 1);
+  for (const chat of chats) {
+    await chat.createIndex({ expiresAt: 1 });
+    await chat.insertMany([{ ...expired }, { text: "Fresh", expiresAt: new Date(now.getTime() + day) }]);
+  }
+  const unrelated = db.collection("unrelated_chatmessages");
+  await unrelated.insertOne({ ...expired });
+
+  assert.equal(await pruneExpiredChat({ collection: db.collection.bind(db) }, now), 2);
+  for (const chat of chats) {
+    assert.equal(await chat.countDocuments({ text: "Expired" }), 0);
+    assert.equal(await chat.countDocuments({ text: "Fresh" }), 1);
+  }
+  assert.equal(await unrelated.countDocuments({ text: "Expired" }), 1);
 });
 
 test("MongoDB physically removes expired chat documents in founding and community collections", async () => {

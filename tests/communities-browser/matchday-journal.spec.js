@@ -27,9 +27,12 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     ["Squad", "players", [["Players archive", "roster"], ["Player ratings", "ratings"], ["Compare players", "comparison"]]],
     ["Club", "clubs", [["My Club", "myClub"], ["Earnings", "playerDesk"], ["Betting", "betting"], ["Club matches", "bookings"], ["Overview", "overview"]]],
   ];
-  await openFeature(page, "Discover");
+  await openFeature(page, "Discover", "Matchday news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
-  await expect(page.locator("#journal-matchday-news")).toBeInViewport();
+  await openFeature(page, "Discover");
+  await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home" && !url.searchParams.has("section"));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator("[data-ballers-matchday-hero] h1")).toBeInViewport();
   const shell = page.locator(".bl-matchday-shell");
   const expectSharedBackdrop = async workspace => {
     await expect(shell).toHaveCSS("background-image", /radial-gradient/);
@@ -38,11 +41,10 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
   };
   for (const [menu, tab, entries] of menus) {
     const workspace = page.locator(`[data-grouped-page="${tab}"]`);
-    const [, firstSection] = entries[0];
     await openFeature(page, menu);
-    await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === firstSection);
-    await expect(workspace.locator(`#${tab}-${firstSection}`)).toBeFocused();
-    await expect(workspace.locator(`#${tab}-${firstSection}`)).toBeInViewport();
+    await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
+    await expect(workspace.locator(".bl-grouped-intro h1")).toBeInViewport();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     for (const [label, section] of entries) {
       await openFeature(page, menu, label);
       await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === section);
@@ -50,6 +52,9 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       await expect(target).toBeFocused();
       await expect(target).toBeInViewport();
     }
+    await openFeature(page, menu);
+    await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(workspace.locator("[data-chapter]")).toHaveCount(entries.length);
     const chapterOrder = await workspace.locator("[data-chapter]").evaluateAll(sections => sections.map(section => section.dataset.chapter));
     expect(chapterOrder).toEqual(entries.map(([, section]) => section));
@@ -58,6 +63,7 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     if (!mobile) await expectSharedBackdrop(workspace);
     await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
   }
+  await openFeature(page, "Club", "Overview");
   const clubs = page.locator('[data-grouped-page="clubs"]');
   if (!mobile) await expect(shell.locator(".clubs-app")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const clubCard = clubs.getByRole("heading", { name: "Journal Athletic" }).locator("../..");
