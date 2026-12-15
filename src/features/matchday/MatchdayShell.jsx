@@ -1,4 +1,5 @@
 import BallersIcon from "../ballers/BallersIcon";
+import useDockSwipe from "./useDockSwipe";
 
 const destinations = [
   ["home", "Home", "home"], ["matches", "Matches", "calendar"], ["rankings", "Rankings", "leaderboard"],
@@ -19,12 +20,16 @@ const mobileDestinations = [
   ["you", "You", "profile"],
 ];
 
-export function BallersMobileDock({ active, navigate, onAccount }) {
+const dockTabs = mobileDestinations.map(([tab]) => tab);
+
+export function BallersMobileDock({ active, navigate, onAccount, swipe }) {
+  const openTab = tab => tab === "you" ? onAccount() : navigate(tab);
+  useDockSwipe(swipe, dockTabs, active, openTab);
   return <nav className="bl-phone-dock" aria-label="Ballers mobile navigation" data-companion-surface="matchday-dock">
     {mobileDestinations.map(([tab, label, icon]) => <button key={tab} type="button"
       aria-current={active === tab ? "page" : undefined}
       aria-haspopup={tab === "you" ? "dialog" : undefined}
-      onClick={tab === "you" ? onAccount : () => navigate(tab)}>
+      onClick={() => openTab(tab)}>
       <BallersIcon name={icon} /><span>{label}</span>
     </button>)}
   </nav>;

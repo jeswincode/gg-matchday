@@ -51,6 +51,7 @@ test("the crest keeps single-press navigation separate from fullscreen", async (
   }
   await page.evaluate(() => document.exitFullscreen());
   await expect.poll(fullscreen).toBe(false);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("gg-ballers-fullscreen"))).toBeNull();
   await page.reload();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Resume fullscreen" })).toHaveCount(0);
