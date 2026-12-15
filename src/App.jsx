@@ -223,7 +223,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       else if (dockPosition === 0) window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    const from = route.match ? "Match details" : route.tab === "rankings" ? "Rankings" : journal ? "Match centre" : undefined;
+    const from = route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
+      : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined;
     const state = replace ? window.history.state : returnable ? { ggBack: navigationId, ggFrom: from } : null;
     window.history[replace ? "replaceState" : "pushState"](state, "", url);
     applyRoute(readMatchdayRoute(url), false, dockPosition, jump);
@@ -246,7 +247,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         (document.getElementById("mc-home-fixture") || document.getElementById("mobile-home-result"))?.focus({ preventScroll: true });
       } else if (top || (!route.match && !route.player)) {
         const opener = returnFocus.current.get(routeHref.current);
-        const restored = opener?.hasAttribute("data-mobile-home-return") && !opener.isConnected
+        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-club-return]")
           ? document.getElementById(opener.id)
           : opener;
         restored?.focus({ preventScroll: true });
@@ -2319,13 +2320,21 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     mobile: ballersMobile, ownPlayer: linkedPlayerId, onPlayer: showPlayer, onOpenPlayer: player => showPlayer(player._id),
     onRetry: () => refreshLiveTopics(["matchday"]),
   };
+  const polishedClubs = ballersMobile && platform && isSignedIn && !clubsAdminEntry;
+  const mobileClubsPage = polishedClubs && productMode === "clubs" && ["overview", "directory"].includes(route.section);
   let clubsContent;
   if (productMode === "clubs" && authLoading && (groupedClub || route.section !== "overview")) {
     clubsContent = <section className="mc-panel"><p role="status">Checking account…</p></section>;
   } else if (productMode === "clubs" || (ballersMobile && clubsVisited)) {
     clubsContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")}
-      sharedShell={ballersMobile} platform={platform} onCommunities={ballersMobile ? undefined : onCommunities} activeClubId={route.club}
-      onClub={club => go({ tab: "clubs", section: platform ? "overview" : undefined, club }, { returnable: platform, dockPosition: platform ? window.scrollY : undefined })}
+      sharedShell={ballersMobile} platform={platform} polishedMobile={polishedClubs}
+      mobileFooter={mobileClubsPage ? <BallersAppFooter theme={theme} onArena={() => {
+        window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      }} backLabel="Back to Clubs top" /> : null}
+      onCommunities={ballersMobile ? undefined : onCommunities} activeClubId={route.club}
+      onClub={club => go({ tab: "clubs", section: platform ? "overview" : undefined, club }, {
+        returnable: platform, dockPosition: polishedClubs ? 0 : platform ? window.scrollY : undefined,
+      })}
       onCloseClub={() => leaveDetail({ tab: "clubs", section: "overview" })}
       onNavigateSection={section => (platform ? openFeature : go)({ tab: "clubs", section: section === "matches" ? "bookings" : section })}
       onPublicFixtures={club => browseMatches("fixtures", { club })} onPublicResults={club => browseMatches("results", { club })}
@@ -2787,6 +2796,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   return <div className={[ballersMobile && "mc-shell", platform && "bl-matchday-shell"].filter(Boolean).join(" ") || undefined}
     data-ballers-clubs={platform && productMode === "clubs" || undefined} data-companion-world data-companion-workspace={productMode}
+    data-polished-clubs={mobileClubsPage || undefined}
     data-ballers-phone-dock={showMobileDock || undefined}
     data-ballers-signed-in-dock={signedInMobileDock || undefined}
     data-mobile-matchday-home={mobileHome || undefined}

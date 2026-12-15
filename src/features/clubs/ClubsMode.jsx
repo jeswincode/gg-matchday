@@ -10,7 +10,8 @@ import ClubBetting from "./ClubBetting";
 import ClubsPlayerDesk from "./ClubsPlayerDesk";
 import ClubsNavigation, { ClubsAdminNavigation } from "./ClubsNavigation";
 import useBallersMobile from "../ballers/useBallersMobile";
-import { clubDateKey, fixtureDateLabel } from "./clubPresentation";
+import { clubDateKey, fixtureDateLabel, upcomingFixtures as confirmedFixtures } from "./clubPresentation";
+import { MobileClubDetail, MobileClubsLanding } from "./MobileClubs";
 import "./clubs-mode.css";
 import "./clubs-workspace.css";
 import "./clubs-admin-dashboard.css";
@@ -192,6 +193,7 @@ export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
   sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
   touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange, renderGrouped, platform,
+  polishedMobile, mobileFooter,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -229,6 +231,8 @@ export default function ClubsMode({
   const [detailDrafts, setDetailDrafts] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [joinRequests, setJoinRequests] = useState([]);
+  const [joinRequestsAccount, setJoinRequestsAccount] = useState(null);
+  const [mobileDetailView, setMobileDetailView] = useState(null);
   const [offerPlayer, setOfferPlayer] = useState("");
   const [offerAmount, setOfferAmount] = useState("");
   const [offerClub, setOfferClub] = useState("");
@@ -372,7 +376,10 @@ export default function ClubsMode({
 
           if (authUser?.playerProfile) {
             api("/clubs/join-requests/me").then(data => {
-              if (active && Array.isArray(data)) setJoinRequests(data);
+              if (active && Array.isArray(data)) {
+                setJoinRequests(data);
+                setJoinRequestsAccount(String(authUser.playerProfile));
+              }
             }).catch(() => {});
           }
         }
@@ -749,7 +756,8 @@ export default function ClubsMode({
     setError("");
     try {
       setBusyId(clubId);
-      await api("/clubs/join-requests", { method: "POST", body: { clubId } });
+      const request = await api("/clubs/join-requests", { method: "POST", body: { clubId } });
+      if (polishedMobile && request?._id) setJoinRequests(previous => [request, ...previous.filter(item => item._id !== request._id)]);
       const data = await api("/clubs/join-requests/me");
       setJoinRequests(Array.isArray(data) ? data : []);
       announce("Join request sent.");
@@ -989,10 +997,10 @@ export default function ClubsMode({
     if (requestedSection) syncSection(requestedSection);
   }, [requestedSection]);
   useEffect(() => {
-    if (requestedSection !== "directory" || activeSection !== "overview") return;
+    if (polishedMobile && activeClubId || requestedSection !== "directory" || activeSection !== "overview") return;
     const frame = requestAnimationFrame(() => document.getElementById("clubs-official-directory")?.scrollIntoView({ block: "start" }));
     return () => cancelAnimationFrame(frame);
-  }, [requestedSection, activeSection]);
+  }, [requestedSection, activeSection, activeClubId, polishedMobile]);
   const currentClubMemberKey = (currentClub?.memberIds || []).map(String).join(",");
 
   useEffect(() => {
@@ -1577,6 +1585,13 @@ export default function ClubsMode({
   </>;
 
 
+  const clubGuide = <section className="clubs-hub-guide" aria-label="How Ultimate Clubs works">
+    <div><span>01</span><strong>Build your squad</strong><small>Choose 4–6 linked player profiles.</small></div>
+    <div><span>02</span><strong>Agree as a team</strong><small>Every member accepts, then the squad elects captain(s).</small></div>
+    <div><span>03</span><strong>Confirm and approve</strong><small>Captain(s) approve Club details before an administrator creates the official Club.</small></div>
+    <p>A newly approved Club starts with <strong>3,000 shared Club credits</strong>. Those funds belong to the Club and are separate from your personal Player Wallet.</p>
+  </section>;
+
   const renderPane = pane => <>
       {pane === "overview" ? (
         <>
@@ -1619,14 +1634,7 @@ export default function ClubsMode({
           <button type="button" className="clubs-secondary-button" aria-expanded={showClubGuide} onClick={() => setShowClubGuide(open => !open)}>{showClubGuide ? "Hide guide ↑" : "How it works →"}</button>
         </article>}
       </section>
-      {!currentClub && showClubGuide && (
-        <section className="clubs-hub-guide" aria-label="How Ultimate Clubs works">
-          <div><span>01</span><strong>Build your squad</strong><small>Choose 4–6 linked player profiles.</small></div>
-          <div><span>02</span><strong>Agree as a team</strong><small>Every member accepts, then the squad elects captain(s).</small></div>
-          <div><span>03</span><strong>Confirm and approve</strong><small>Captain(s) approve Club details before an administrator creates the official Club.</small></div>
-          <p>A newly approved Club starts with <strong>3,000 shared Club credits</strong>. Those funds belong to the Club and are separate from your personal Player Wallet.</p>
-        </section>
-      )}
+      {!currentClub && showClubGuide && clubGuide}
 
       {!touchline && clubFormationForm}
       <section id="clubs-official-directory" className="clubs-section clubs-hub-directory">
@@ -2653,6 +2661,44 @@ export default function ClubsMode({
         />
       )}
   </>;
+
+  if (polishedMobile && !adminOnlyView && (!requestedSection || ["overview", "directory"].includes(requestedSection))) {
+    const detailClub = activeClubId && clubMap.get(String(activeClubId));
+    const captain = detailClub && myCaptainClubs.includes(detailClub);
+    const member = Boolean(detailClub && detailClub === currentClub);
+    const ownRequests = new Map(joinRequests.filter(request => String(request.playerId) === currentPlayerId)
+      .map(request => [String(request.clubId), request.status]));
+    const canJoin = detailClub && !currentClub && currentPlayerId && joinRequestsAccount === currentPlayerId &&
+      (detailClub.memberIds?.length || 0) < 6 && ownRequests.get(String(detailClub._id)) !== "pending";
+    const pendingRequests = captain ? joinRequests.filter(request => String(request.clubId) === String(detailClub._id)
+      && request.status === "pending").length : 0;
+    return <main className="clubs-app bl-mobile-clubs" data-companion-world>
+      {error && <p className="bl-club-alert" role="alert">{error}</p>}
+      <div className="clubs-screen-reader-status" aria-live="polite">{announcement}</div>
+      {activeClubId ? <MobileClubDetail
+        club={detailClub} loading={loading} players={players} clubs={clubMap}
+        publicFixtures={clubMatches} status={ownRequests.get(String(activeClubId))}
+        member={member} captain={captain} organizer={Boolean(onRecordFixture)} canJoin={canJoin}
+        joining={busyId === activeClubId} pendingRequests={pendingRequests}
+        view={mobileDetailView?.id === activeClubId ? mobileDetailView.view : "squad"}
+        onView={view => setMobileDetailView({ id: activeClubId, view })}
+        onBack={onCloseClub} onJoin={() => sendJoinRequest(activeClubId)}
+        onClubTools={() => { setMyClubSubsection("squad"); navigatePrimaryTab("myClub"); }}
+        onBookings={() => navigatePrimaryTab("matches")}
+        onJoinRequests={() => openCommandAction({ section: "myClub", type: "join-request" })}
+        onPlayer={onPublicPlayer} onFixture={onOpenFixture} onMatch={onOpenMatch}
+        onPublicFixtures={onPublicFixtures} onPublicResults={onPublicResults} /> :
+        <MobileClubsLanding community={brand.name} clubs={clubs} loading={loading} currentClub={currentClub}
+          captain={myCaptainClubs.includes(currentClub)} ownRequests={ownRequests}
+          nextFixture={confirmedFixtures(currentClubMatches)[0]} clubDirectory={clubMap} onFixture={onOpenFixture}
+          onClub={onClub} onNavigate={navigatePrimaryTab} links={navigationItems}
+          form={clubFormationForm} canForm={Boolean(!loading && currentPlayerId && !currentClub && !activeFormationApplication)}
+          onForm={() => setShowFormationForm(open => !open)} formOpen={showFormationForm}
+          showApplications={Boolean(currentPlayerId && !currentClub)} guide={!currentClub && clubGuide}
+        />}
+      {mobileFooter}
+    </main>;
+  }
 
   if (grouped) return <main className="clubs-app bl-grouped-clubs" data-companion-world>
     {(error || myClubError) && <div className="clubs-error" role="alert">

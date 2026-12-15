@@ -9,7 +9,7 @@
     margin-inline: auto;
   }
 
-  :is(.bl-mobile-rankings, [data-mobile-profile-polished]) {
+  :is(.bl-mobile-rankings, [data-mobile-profile-polished], .bl-mobile-clubs) {
     --bl-rank-divider: color-mix(in srgb, var(--bl-line) 75%, var(--bl-bg));
     --bl-rank-highlight: color-mix(in srgb, var(--bl-signal) 13%, var(--bl-bg));
     color: var(--bl-ink);
@@ -34,7 +34,8 @@
 
   .bl-ranking-categories { margin-block-start: 12px; }
 
-  .bl-mobile-rankings :is(.bl-ranking-categories, .bl-ranking-shortcuts, .bl-ranking-list) button,
+  :is(.bl-mobile-rankings, [data-mobile-profile-polished], .bl-mobile-clubs) .bl-ranking-categories button,
+  .bl-mobile-rankings :is(.bl-ranking-shortcuts, .bl-ranking-list) button,
   [data-mobile-profile-polished] :is(.back-button, .bl-profile-recent button) {
     min-height: 44px;
     padding: 8px 2px;
@@ -47,13 +48,13 @@
     text-align: start;
   }
 
-  .bl-mobile-rankings .bl-ranking-categories button {
+  :is(.bl-mobile-rankings, [data-mobile-profile-polished], .bl-mobile-clubs) .bl-ranking-categories button {
     padding-inline: 4px;
     border-block-end: 2px solid transparent;
     color: var(--bl-muted);
     font-size: 1rem;
   }
-  .bl-mobile-rankings .bl-ranking-categories button[aria-pressed="true"] {
+  :is(.bl-mobile-rankings, [data-mobile-profile-polished], .bl-mobile-clubs) .bl-ranking-categories button[aria-pressed="true"] {
     border-color: currentColor;
     color: var(--bl-signal);
   }
@@ -257,4 +258,6 @@
   }
   .bl-profile-actions > .secondary-button { min-height: 44px; }
   .bl-profile-actions details, .bl-profile-actions input { max-width: 100%; }
+  .bl-profile-categories { margin-block: 6px 16px; gap: 0 12px; }
+  [data-mobile-profile-polished] .bl-profile-categories button { font-size: .875rem; }
 }

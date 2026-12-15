@@ -41,10 +41,13 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
   };
   for (const [menu, tab, entries] of menus) {
     const mobileRankings = mobile && tab === "rankings";
-    const workspace = page.locator(mobileRankings ? "#matchday-content[data-mobile-ranking]" : `[data-grouped-page="${tab}"]`);
+    const mobileClubs = mobile && tab === "clubs";
+    const workspace = page.locator(mobileRankings ? "#matchday-content[data-mobile-ranking]" : mobileClubs
+      ? ".bl-mobile-clubs" : `[data-grouped-page="${tab}"]`);
+    const heading = mobileRankings ? ".bl-mobile-rankings h1" : mobileClubs ? ".bl-clubs-heading h1" : ".bl-grouped-intro h1";
     await openFeature(page, menu);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
-    await expect(workspace.locator(mobileRankings ? ".bl-mobile-rankings h1" : ".bl-grouped-intro h1")).toBeInViewport();
+    await expect(workspace.locator(heading)).toBeInViewport();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     for (const [label, section] of entries) {
       await openFeature(page, menu, label);
@@ -61,6 +64,9 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       await expect(categories.getByRole("button")).toHaveText(["Overall", "Attack", "Defence"]);
       await expect(categories.getByRole("button", { name: "Overall" })).toHaveAttribute("aria-pressed", "true");
       await expect(workspace.getByRole("button", { name: "POTM voting", exact: true })).toBeVisible();
+    } else if (mobileClubs) {
+      await expect(workspace.getByRole("heading", { name: "Browse clubs" })).toBeVisible();
+      await expect(workspace.getByRole("button", { name: "Club bookings" })).toBeVisible();
     } else {
       await expect(workspace.locator("[data-chapter]")).toHaveCount(entries.length);
       const chapterOrder = await workspace.locator("[data-chapter]").evaluateAll(sections => sections.map(section => section.dataset.chapter));
@@ -72,15 +78,22 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
   }
   await openFeature(page, "Club", "Overview");
-  const clubs = page.locator('[data-grouped-page="clubs"]');
-  if (!mobile) await expect(shell.locator(".clubs-app")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  const clubCard = clubs.getByRole("heading", { name: "Journal Athletic" }).locator("../..");
-  const clubDetails = clubCard.getByRole("button", { name: "Club details" });
+  const clubs = page.locator(mobile ? ".bl-mobile-clubs" : '[data-grouped-page="clubs"]');
+  const clubDetails = mobile ? clubs.getByRole("button", { name: /Journal Athletic/ })
+    : clubs.getByRole("heading", { name: "Journal Athletic", exact: true }).locator("../..").getByRole("button", { name: "Club details" });
   await clubDetails.click();
-  const detail = page.getByRole("dialog", { name: "Journal Athletic" });
-  await expect(detail.getByRole("button", { name: "Club fixtures" })).toBeVisible();
-  await detail.getByRole("button", { name: "Close dialog" }).click();
-  await expect(detail).toHaveCount(0);
+  if (mobile) {
+    await expect(clubs.getByRole("heading", { name: "Journal Athletic", exact: true })).toBeVisible();
+    await clubs.getByRole("button", { name: "Fixtures", exact: true }).click();
+    await expect(clubs.getByRole("button", { name: "Club fixtures", exact: true })).toBeVisible();
+    await clubs.getByRole("button", { name: "Back to Clubs", exact: true }).click();
+  } else {
+    await expect(shell.locator(".clubs-app")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const detail = page.getByRole("dialog", { name: "Journal Athletic" });
+    await expect(detail.getByRole("button", { name: "Club fixtures" })).toBeVisible();
+    await detail.getByRole("button", { name: "Close dialog" }).click();
+    await expect(detail).toHaveCount(0);
+  }
   await expect(clubDetails).toBeInViewport();
   await expect(page).toHaveURL(url => !url.searchParams.has("club"));
   if (!mobile) {

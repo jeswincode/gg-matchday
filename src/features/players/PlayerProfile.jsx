@@ -245,7 +245,8 @@ export default function PlayerProfile({
         </div></div>}
         {profileLinkMenu}
       </section>}
-      {mobile && <div className="ballers-segments ballers-profile-switch" role="group" aria-label="Player profile views">
+      {mobile && <div className={polished ? "bl-ranking-categories bl-profile-categories" : "ballers-segments ballers-profile-switch"}
+        role="group" aria-label="Player profile views">
         {["Overview", "Stats & history", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}
       </div>}
