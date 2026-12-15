@@ -85,6 +85,7 @@ for (const width of [320, 390]) {
       await list(page).locator(".bl-match-result-row").first().click();
       const score = page.getByRole("region", { name: "Final score" });
       await expect(score).toContainText(`${long.teamA.label} ${long.teamA.score}, ${long.teamB.label} ${long.teamB.score}`);
+      await expect(dock(page).getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("heading", { name: "Scorers", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Sam Patel (2)" })).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -103,6 +104,7 @@ for (const width of [320, 390]) {
       if (width === 390) await shot("fixtures");
       await rows.first().click();
       await expect(page.getByRole("dialog", { name: "Fixture preview" })).toBeVisible();
+      await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
       await page.getByRole("button", { name: "Close dialog" }).click();
       await list(page).getByRole("button", { name: "Calendar", exact: true }).click();
       await expect(page).toHaveURL(/section=calendar/);
@@ -159,9 +161,42 @@ test("organizer controls are available from the list and member controls stay hi
   await expect(actions.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
   await actions.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("region", { name: "Edit match", exact: true })).toBeVisible();
+  await expect(dock(page).getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goto(url("results"));
   await expect(record).toHaveCount(0);
   await expect(manage).toHaveCount(0);
+});
+
+test("the same mobile dock stays fixed across navigation and yields focus to sheets", async ({ page }) => {
+  await appearance(page, 390, "gold");
+  await mockMatchday(page);
+  await page.goto(url().replace("tab=matches", "tab=home"));
+  const navigation = dock(page);
+  await expect(navigation).toBeVisible();
+  const fixedDock = await navigation.elementHandle();
+  const initial = await navigation.boundingBox();
+  for (const tab of ["Matches", "Rankings", "Clubs", "Home"]) {
+    const button = navigation.getByRole("button", { name: tab, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-current", "page");
+    await expect(navigation).toHaveCSS("position", "fixed");
+    expect(await navigation.evaluate((nav, first) => nav === first, fixedDock)).toBe(true);
+    expect(await navigation.boundingBox()).toEqual(initial);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await navigation.boundingBox()).toEqual(initial);
+  }
+  await navigation.getByRole("button", { name: "You", exact: true }).click();
+  const account = page.getByRole("dialog", { name: "Account", exact: true });
+  await expect(account).toBeVisible();
+  await expect(navigation).toHaveCount(0);
+  await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
+  await account.getByRole("button", { name: "Settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(navigation).toHaveCount(0);
+  await settings.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await expect(navigation).toBeVisible();
+  expect(await navigation.evaluate((nav, first) => nav === first, fixedDock)).toBe(true);
 });
 
 test("fixture and result states stay readable and missing scorers are explicit", async ({ page }) => {

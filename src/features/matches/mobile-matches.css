@@ -10,28 +10,6 @@
     margin-inline: auto;
   }
 
-  .bl-matchday-shell:has(.bl-mobile-matches) .bl-phone-dock {
-    inset-inline: max(17px, env(safe-area-inset-left, 0px)) max(17px, env(safe-area-inset-right, 0px));
-    gap: 0;
-    border-color: var(--bl-match-divider);
-    border-radius: 999px;
-    box-shadow: 0 5px 18px rgb(0 0 0 / .17);
-  }
-  .bl-matchday-shell:has(.bl-mobile-matches) .bl-phone-dock > button {
-    min-height: 54px;
-    border-radius: inherit;
-    color: var(--bl-muted);
-    font-size: .6875rem;
-  }
-  .bl-matchday-shell:has(.bl-mobile-matches) .bl-phone-dock > button[aria-current] {
-    color: var(--bl-signal);
-    border-color: transparent;
-    background: var(--bl-match-selected);
-  }
-  #root .bl-matchday-shell[data-ballers-phone-dock] #matchday-content:has(.bl-mobile-matches) {
-    padding-block-end: calc(92px + env(safe-area-inset-bottom, 0px));
-  }
-
   .bl-mobile-matches, .mc-match-detail[data-polished-detail] {
     font-family: "Ballers Body", system-ui, sans-serif;
   }

@@ -2595,7 +2595,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         ? { title: "Squad lineup", content: <Squad players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer} mobile={ballersMobile} ownPlayer={linkedPlayerId} /> }
         : null);
 
-  const showMobileDock = ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture;
+  const signedInMobileDock = ballersMobile && platform && isSignedIn;
+  const showMobileDock = signedInMobileDock ||
+    (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
   const kickoff = <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
     savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
     onBallot={openBallot} onClubAction={openClubAction} onFixture={openFixture} onFixtures={browseFixtures} />;
@@ -2762,6 +2764,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   return <div className={[ballersMobile && "mc-shell", platform && "bl-matchday-shell"].filter(Boolean).join(" ") || undefined}
     data-ballers-clubs={platform && productMode === "clubs" || undefined} data-companion-world data-companion-workspace={productMode}
     data-ballers-phone-dock={showMobileDock || undefined}
+    data-ballers-signed-in-dock={signedInMobileDock || undefined}
     data-mobile-matchday-home={mobileHome || undefined}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
@@ -2796,7 +2799,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {platform && productMode === "clubs" && !groupedClub && <BallersAppFooter theme={theme} onArena={() => {
         window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       }} backLabel="Back to Clubs top" />}
-      {showMobileDock && <BallersMobileDock active={route.panel === "account" ? "you" : route.tab === "players" ? "rankings" : route.tab}
+      {showMobileDock && <BallersMobileDock active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
+        ? "you" : route.tab === "players" ? "rankings" : route.tab}
         navigate={tab => tab === "matches" && isSignedIn ? navigateMatchdayTab(tab) : openFeature({ tab })}
         onAccount={openPublicAccount} />}
     </div>
