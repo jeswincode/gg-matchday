@@ -79,14 +79,20 @@ for (const width of [320, 390]) {
       const shot = part => width === 390 && page.screenshot({ path: info.outputPath(`matches-${part}-${palette}.png`),
         scale: "css", animations: "disabled" });
       if (width === 390) await shot("results");
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const lastResult = list(page).locator(".bl-match-result-row").last();
+      await lastResult.evaluate(row => row.scrollIntoView({ block: "end", behavior: "instant" }));
+      await page.evaluate(() => window.scrollBy({ top: 80, behavior: "instant" }));
+      const lastBox = await lastResult.boundingBox();
+      expect(lastBox.y).toBeGreaterThanOrEqual(0);
+      expect(lastBox.y + lastBox.height).toBeLessThan((await dock(page).boundingBox()).y);
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
       const finalAction = await list(page).getByRole("button", { name: "El Clásico", exact: true }).boundingBox();
       expect(finalAction.y + finalAction.height).toBeLessThan((await dock(page).boundingBox()).y);
       await list(page).locator(".bl-match-result-row").first().click();
       const score = page.getByRole("region", { name: "Final score" });
       await expect(score).toContainText(`${long.teamA.label} ${long.teamA.score}, ${long.teamB.label} ${long.teamB.score}`);
       await expect(dock(page).getByRole("button", { name: "Matches", exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("heading", { name: "Scorers", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Recorded scorers", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Sam Patel (2)" })).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width === 390) await shot("detail");
@@ -221,4 +227,8 @@ test("fixture and result states stay readable and missing scorers are explicit",
   await mockMatchday(page, { matches: [{ ...base, events: [] }] });
   await page.goto(url() + "&match=" + base._id);
   await expect(page.getByText("Scorers not recorded", { exact: true })).toBeVisible();
+  const complete = { ...base, participants: base.participants.map(player => ({ ...player, ownGoals: 1 })) };
+  await mockMatchday(page, { matches: [complete] });
+  await page.goto(url() + "&match=" + base._id);
+  await expect(page.getByRole("heading", { name: "Scorers", exact: true })).toBeVisible();
 });

@@ -5,7 +5,9 @@ import {invalidateResources} from "../../lib/api";
 import useResource from "../../components/useResource";
 import Modal from "../../components/Modal";
 import PlayerStyles from "../../components/PlayerStyles";
-import ProfileInsights from "./ProfileInsights";
+import ProfileInsights, { RecentPlayerMatches } from "./ProfileInsights";
+import BallersAvatar from "../ballers/BallersAvatar";
+import { rating } from "../../lib/format";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
@@ -80,6 +82,7 @@ export default function PlayerProfile({
   onRequestEdit,
   profileFocusRequest,
   mobile,
+  polished,
   visible = true,
 }){
   const profileSection = useRef(null);
@@ -113,6 +116,15 @@ export default function PlayerProfile({
     else if(navigator.clipboard) await navigator.clipboard.writeText(text);
   };
   const editProfile = isEditor ? onOpenEditor : onRequestEdit;
+  const profileEditButton = editProfile && (
+    <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={editProfile}>
+      {isEditor ? "Edit Profile" : "Request profile edit"}
+    </button>
+  );
+  const profileLinkMenu = <details><summary>Profile link</summary>
+    <label className="sr-only" htmlFor="mc-profile-link">Public player profile link</label>
+    <input id="mc-profile-link" value={profileLink.href} readOnly onFocus={event => event.currentTarget.select()} />
+  </details>;
   const portrait = player.profileImage
     ? <img src={player.profileImage} alt={player.name} className="profile-large-photo" />
     : <span className="profile-photo-fallback" aria-hidden="true">{player.name?.charAt(0).toUpperCase()}</span>;
@@ -133,7 +145,8 @@ export default function PlayerProfile({
   </>;
 
   return (
-    <section className={mobile ? "player-profile ballers-player-profile" : "player-profile"} ref={profileSection} data-signature-page-enter>
+    <section className={mobile ? "player-profile ballers-player-profile" : "player-profile"}
+      data-mobile-profile-polished={polished || undefined} ref={profileSection} data-signature-page-enter>
     
       <button
         type="button"
@@ -147,7 +160,13 @@ export default function PlayerProfile({
         ← Back to {backLabel}
       </button>
     
-      <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
+      {polished ? <section className="bl-profile-identity">
+        <BallersAvatar player={player} />
+        <div>
+          <h2 ref={profileHeading} tabIndex={-1}>{player.name}</h2>
+          <p>{player.position || player.preferredPositions?.join(" / ") || "Position not set"}</p>
+        </div>
+      </section> : <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
         <div className="profile-hero-backdrop" aria-hidden="true">
           {!mobile && visible && player.backgroundVideoUrl ? (
             <video
@@ -191,15 +210,31 @@ export default function PlayerProfile({
           </p>
           <PlayerStyles profile={stats.data?.styles} />
         </div>
-        {editProfile && (
-          <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={editProfile}>
-            {isEditor ? "Edit Profile" : "Request profile edit"}
-          </button>
-        )}
+        {profileEditButton}
     
-      </section>
+      </section>}
+
+      {polished && <>
+        <section className="bl-profile-season" aria-labelledby="bl-profile-season-title">
+          <h3 id="bl-profile-season-title">{season ? season.year + " season" : "Season stats"}</h3>
+          {stats.loading && <p role="status">Loading player statistics…</p>}
+          {stats.error && <p role="alert">{stats.error}</p>}
+          <dl>
+            <div><dt>{profileBrand.rating}</dt><dd>{rating(season?.ggRating)}</dd></div>
+            <div><dt>Appearances</dt><dd>{season?.matches ?? "—"}</dd></div>
+            <div><dt>Goals</dt><dd>{season?.goals ?? "—"}</dd></div>
+            <div><dt>Assists</dt><dd>{season?.assists ?? "—"}</dd></div>
+          </dl>
+        </section>
+        {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
+        <div className="bl-profile-actions">
+          <PlayerStyles profile={stats.data?.styles} />
+          {profileEditButton}
+          {profileLinkMenu}
+        </div>
+      </>}
     
-      {mobile && <section className="mc-panel mc-player-season" aria-label="Season numbers and recent form">
+      {mobile && !polished && <section className="mc-panel mc-player-season" aria-label="Season numbers and recent form">
         {season && <><h3>{season.year} season</h3><dl>
           <div><dt>Matches</dt><dd>{season.matches}</dd></div><div><dt>Goals</dt><dd>{season.goals}</dd></div>
           <div><dt>Assists</dt><dd>{season.assists}</dd></div>
@@ -208,11 +243,10 @@ export default function PlayerProfile({
           {recent.map(match => <button type="button" className="secondary-button" key={match.matchId}
             aria-label={`Open ${formatDate(match.date)} result (${match.result})`} onClick={() => onMatch(match.matchId)}>{match.result}</button>)}
         </div></div>}
-        <details><summary>Profile link</summary><label className="sr-only" htmlFor="mc-profile-link">Public player profile link</label>
-          <input id="mc-profile-link" value={profileLink.href} readOnly onFocus={event => event.currentTarget.select()} />
-        </details>
+        {profileLinkMenu}
       </section>}
-      {mobile && <div className="ballers-segments ballers-profile-switch" role="group" aria-label="Player profile views">
+      {mobile && <div className={polished ? "bl-ranking-categories bl-profile-categories" : "ballers-segments ballers-profile-switch"}
+        role="group" aria-label="Player profile views">
         {["Overview", "Stats & history", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}
       </div>}

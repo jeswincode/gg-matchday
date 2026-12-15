@@ -54,11 +54,12 @@ export function MatchResultRows({ matches, clubsForMatch, onOpen, onEdit, onDele
   </div>;
 }
 
-export function MatchFixtureRow({ fixture, teams, onOpen }) {
+export function MatchFixtureRow({ fixture, teams, onOpen, clubReturnId }) {
   // scheduledAt alone represents the booking date and may be midnight with no kickoff time.
   const kickoff = fixture.kickoffAt ? new Date(fixture.kickoffAt) : null;
   const time = kickoff && Number.isFinite(kickoff.getTime()) ? kickoffFormat.format(kickoff) + " IST" : "Time to be agreed";
-  return <button type="button" className="bl-match-row bl-match-fixture-row" onClick={onOpen}>
+  return <button type="button" className="bl-match-row bl-match-fixture-row" onClick={onOpen}
+    id={clubReturnId} data-mobile-club-return={clubReturnId ? "" : undefined}>
     <span className="bl-match-fixture-when">
       <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
       <span>{time}</span>
