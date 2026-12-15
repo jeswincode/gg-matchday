@@ -15,6 +15,10 @@ export function communitiesEnabled() {
   return Boolean(store);
 }
 
+export function membershipRosterRequired() {
+  return communitiesEnabled() || communitiesConfigured();
+}
+
 function communitiesConfigured() {
   if (process.env.RENDER_SERVICE_ID) {
     return process.env.RENDER_SERVICE_ID === previewService ||
@@ -67,6 +71,29 @@ export function initialPlayerName(user) {
   return name.toLowerCase() === String(user.email || "").trim().toLowerCase() ? "" : name.slice(0, 80);
 }
 
+export async function foundingRosterName(displayName, playerId, session) {
+  const duplicate = await Player.exists({ name: displayName, _id: { $ne: playerId } }).session(session);
+  return duplicate ? displayName + " · " + String(playerId) : displayName;
+}
+
+export async function provisionFoundingPlayer(account, user) {
+  if (!user || user.role === "admin" || user.playerProfile) return user?.playerProfile;
+  const platform = communityStore();
+  const profile = await platform.profile(account);
+  if (!profile?.username || !profile.displayName) return null;
+  const playerId = communityPlayerId(account.globalPlayerId);
+  const client = mongoose.connection.getClient();
+  await client.withSession(session => session.withTransaction(async () => {
+    if (!await User.exists({ _id: user._id, playerProfile: null }).session(session)) return;
+    const name = await foundingRosterName(profile.displayName, playerId, session);
+    await Player.updateOne({ _id: playerId }, { $setOnInsert: { name } }, { upsert: true, session });
+    await User.updateOne({ _id: user._id }, { $set: { playerProfile: playerId } }, { session });
+  }));
+  const current = await User.findById(user._id).select("playerProfile").lean();
+  if (String(current?.playerProfile) === String(playerId)) await platform.syncFounding(account, String(playerId), false);
+  return current?.playerProfile;
+}
+
 export async function synchronizeCommunityIdentity(req) {
   const platform = communityStore();
   const { firebaseUser, user } = req;
@@ -96,22 +123,9 @@ export async function synchronizeCommunityIdentity(req) {
   }
   const account = await platform.account(firebaseUser.uid, initial);
   if (!admin && !linkedId && (await platform.foundingMembership(account))?.admitted) {
-    const profile = await platform.profile(account);
-    const newPlayerId = communityPlayerId(account.globalPlayerId);
-    const client = mongoose.connection.getClient();
-    await client.withSession(session => session.withTransaction(async () => {
-      const stillUnlinked = await User.exists({ _id: user._id, playerProfile: null }).session(session);
-      if (!stillUnlinked) return;
-      const displayName = profile?.displayName || user.name;
-      const duplicateName = await Player.exists({ name: displayName, _id: { $ne: newPlayerId } }).session(session);
-      const nameForRoster = duplicateName ? displayName + " · " + String(newPlayerId).slice(-6) : displayName;
-      await Player.updateOne({ _id: newPlayerId }, { $setOnInsert: { name: nameForRoster } }, { upsert: true, session });
-      await User.updateOne({ _id: user._id }, { $set: { playerProfile: newPlayerId } }, { session });
-    }));
-    const current = await User.findById(user._id).select("playerProfile").lean();
-    if (current?.playerProfile) {
-      user.playerProfile = current.playerProfile;
-      if (String(current.playerProfile) === String(newPlayerId)) await platform.syncFounding(account, String(newPlayerId), false);
+    const playerProfile = await provisionFoundingPlayer(account, user);
+    if (playerProfile) {
+      user.playerProfile = playerProfile;
       return { account, linkNeedsReview: false };
     }
   }

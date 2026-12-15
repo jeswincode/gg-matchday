@@ -85,6 +85,9 @@ export async function requireAuth(
       await firebaseAuth.verifyIdToken(
         token
       );
+    if (decoded.firebase?.sign_in_provider === "password" && decoded.email_verified !== true) {
+      return res.status(403).json({ message: "Verify your sign-in email before using Ballers." });
+    }
     verifiedIdentity = true;
 
     const firebaseUid =

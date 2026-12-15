@@ -42,7 +42,7 @@ async function importRecords(id, connection) {
       if (!receipt.upsertedCount) return;
       const profile = entry.globalPlayerId ? await sourceProfiles.findOne({ _id: entry.globalPlayerId }, { session }) : null;
       await players.updateOne({ _id: communityPlayerId(entry._id) }, { $setOnInsert: {
-        name: entry.localName || profile?.displayName || profile?.username || "Player",
+        name: profile?.displayName || profile?.username || entry.localName || "Player",
         createdAt: new Date(), updatedAt: new Date(),
       } }, { upsert: true, session });
     }));

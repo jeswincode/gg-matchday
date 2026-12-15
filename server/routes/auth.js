@@ -6,6 +6,7 @@ import { requireAuth, requireAdmin } from "../middleware/auth.js";
 const router = express.Router();
 
 router.get("/me", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const user = req.user;
     const player = user.role !== "admin" && user.playerProfile

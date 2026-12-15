@@ -2,8 +2,8 @@ import mongoose from "mongoose";
 import User from "../models/User.js";
 import Player from "../models/Player.js";
 import { AccessError } from "../../packages/data/community-store.ts";
-import { communityStore, synchronizeCommunityIdentity, verifiedCommunityIdentity, foundingCommunityId } from "./communityPlatform.js";
-import { inWorkspace, readyWorkspace, workspaceCollection } from "../config/workspaceModels.js";
+import { communityStore, synchronizeCommunityIdentity, verifiedCommunityIdentity, foundingCommunityId, foundingRosterName } from "./communityPlatform.js";
+import { inWorkspace, readyWorkspace, workspaceCollection, workspaceId } from "../config/workspaceModels.js";
 import { getClubsConnection } from "../config/clubsDatabase.js";
 import { communityPlayerId, importWorkspaceRecords } from "./workspaceRecords.js";
 
@@ -32,6 +32,23 @@ export async function withActiveWorkspace(id, operation) {
   const release = await communityStore().acquireWorkspaceLease(id);
   try { return await inWorkspace(id, operation); }
   finally { await release(); }
+}
+
+export async function memberRosterIds() {
+  const id = workspaceId();
+  if (!id) return new Set((await User.distinct("playerProfile", { playerProfile: { $ne: null } })).map(String));
+
+  const db = mongoose.connection.db;
+  const rows = await db.collection("platform_football_memberships").aggregate([
+    { $match: { communityId: id } },
+    { $lookup: { from: "platform_registry_accounts", localField: "accountId", foreignField: "_id", as: "account" } },
+    { $unwind: "$account" },
+    { $lookup: { from: "platform_football_communityPlayers", localField: "account.globalPlayerId",
+      foreignField: "globalPlayerId", pipeline: [{ $match: { communityId: id } }], as: "player" } },
+    { $unwind: "$player" },
+    { $project: { _id: "$player._id" } },
+  ]).toArray();
+  return new Set(rows.map(row => String(communityPlayerId(row._id))));
 }
 
 async function memberUser(user, membership, profile) {
@@ -66,7 +83,7 @@ export async function withCommunityWorkspace(req, res, next) {
   }
   if (!membership.playerId) return res.status(403).json({ message: "Your community player is unavailable." });
   const profile = await platform.profile(account);
-  if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Player ID first." });
+  if (!profile?.username || !profile.displayName) return res.status(409).json({ message: "Choose a player name and Ballers ID first." });
   // The stream handlers only read after workspace initialization. An open
   // event stream must not keep a single-member community alive indefinitely.
   const requestPath = req.path.toLowerCase().replace(/\/+$/, "");
@@ -112,7 +129,7 @@ export async function updateWorkspaceProfile(account, patch, req) {
     if (rootPlayer && founding?.legacyPlayerId === String(rootPlayer)) {
       const links = await User.find({ playerProfile: rootPlayer }).select("_id").limit(2).session(session).lean();
       if (links.length === 1 && String(links[0]._id) === String(req.user._id)) {
-        await Player.updateOne({ _id: rootPlayer }, { $set: { name } }, { session });
+        await Player.updateOne({ _id: rootPlayer }, { $set: { name: await foundingRosterName(name, rootPlayer, session) } }, { session });
       }
     }
     const memberships = db.collection("platform_football_communityPlayers").find({ globalPlayerId: account.globalPlayerId,

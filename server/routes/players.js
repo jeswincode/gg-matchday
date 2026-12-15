@@ -6,6 +6,8 @@ import User from "../models/User.js";
 import ProfileChangeRequest from "../models/ProfileChangeRequest.js";
 import { getClubsWorkspaceConnection } from "../config/clubsDatabase.js";
 import { requireAuth, requireEditor, requireAdmin } from "../middleware/auth.js";
+import { membershipRosterRequired } from "../services/communityPlatform.js";
+import { memberRosterIds } from "../services/workspaceAccounts.js";
 import { positions as approvedPositions, primaryPositionCode, validatePlayerProfileUpdate } from "../services/validation.js";
 import { resolvePlayerAttributesReadOnly, refreshPlayerAttributes } from "../services/playerAttributes.js";
 
@@ -13,7 +15,12 @@ const router = express.Router();
 const invalidId = id => !mongoose.isValidObjectId(id);
 
 router.get("/", async (req, res) => {
-  try { const players = await Player.find().sort({ name: 1 }); res.json(players); }
+  try {
+    const players = await Player.find().sort({ name: 1 }).lean();
+    if (!membershipRosterRequired()) return res.json(players);
+    const members = await memberRosterIds();
+    res.json(players.map(player => ({ ...player, rosterMember: members.has(String(player._id)) })));
+  }
   catch (error) { console.error("Error fetching players:", error); res.status(500).json({ message: "Failed to fetch players." }); }
 });
 
@@ -59,6 +66,9 @@ router.get("/:id", async (req, res) => {
 });
 
 router.post("/", requireAuth, requireEditor, async (req, res) => {
+  if (membershipRosterRequired()) {
+    return res.status(403).json({ message: "Players join the roster through a community invitation or approved join request." });
+  }
   try {
     const { name } = req.body;
     if (!name || !name.trim()) return res.status(400).json({ message: "Player name is required." });
@@ -145,11 +155,17 @@ router.put("/:id", requireAuth, requireEditor, async (req, res) => {
     if (!player) return res.status(404).json({ message: "Player not found." });
     const { name, profileImage, height, weight, position, preferredPositions, preferredFoot, jerseyNumber, dateOfBirth, bio } = req.body;
     const previousOvrInputs = JSON.stringify({ position: player.position || "", preferredPositions: player.preferredPositions || [] });
-    if (!name || !name.trim()) return res.status(400).json({ message: "Player name is required." });
-    const cleanName = name.trim();
-    const duplicate = await Player.findOne({ name: cleanName, _id: { $ne: req.params.id } });
-    if (duplicate) return res.status(409).json({ message: "Another player already has this name." });
-    player.name = cleanName;
+    if (membershipRosterRequired()) {
+      if (name !== undefined && name !== player.name) {
+        return res.status(403).json({ message: "Players change their display name from their Ballers account." });
+      }
+    } else {
+      if (typeof name !== "string" || !name.trim()) return res.status(400).json({ message: "Player name is required." });
+      const cleanName = name.trim();
+      const duplicate = await Player.findOne({ name: cleanName, _id: { $ne: req.params.id } });
+      if (duplicate) return res.status(409).json({ message: "Another player already has this name." });
+      player.name = cleanName;
+    }
     player.profileImage = typeof profileImage === "string" ? profileImage.trim() : "";
     player.height = height === "" || height === null || height === undefined ? null : Number(height);
     player.weight = weight === "" || weight === null || weight === undefined ? null : Number(weight);

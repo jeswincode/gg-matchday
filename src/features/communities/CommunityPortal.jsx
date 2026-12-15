@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { getRedirectResult, isSignInWithEmailLink, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
+import { getIdToken, getRedirectResult, isSignInWithEmailLink, onIdTokenChanged, reload, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import { auth, googleProvider } from "../../firebase";
 import { invalidateResources, setMatchdayWorkspace } from "../../lib/api";
 import { setBallersTitle } from "../../lib/ballersTitle";
 import CommunityAccess from "./CommunityAccess";
 import CommunityMembership from "./CommunityMembership";
-import CommunitySignIn, { PlatformEntry } from "./CommunitySignIn";
+import CommunitySignIn, { PlatformEntry, VerifyBallersEmail } from "./CommunitySignIn";
 import FootballIdentity from "./FootballIdentity";
 import AccountProfileSettings from "../players/AccountProfileSettings";
 import PreviousSubmissions from "./PreviousSubmissions";
@@ -355,6 +355,7 @@ export default function CommunityPortal({ Matchday }) {
   const [readyAccount, setReadyAccount] = useState(null);
   const [signInOpen, setSignInOpen] = useState(needsSignIn);
   const [session, setSession] = useState(null);
+  const [verificationSentTo, setVerificationSentTo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [shown, setShown] = useState(null);
@@ -376,7 +377,7 @@ export default function CommunityPortal({ Matchday }) {
     const timeout = window.setTimeout(() => {
       if (active) setSession({ attempt, error: "Ballers couldn’t verify your session. Check your connection and retry." });
     }, 20000);
-    const unsubscribe = onAuthStateChanged(auth, value => {
+    const unsubscribe = onIdTokenChanged(auth, value => {
       invalidateResources();
       currentUser = value;
       known = true;
@@ -421,20 +422,41 @@ export default function CommunityPortal({ Matchday }) {
       } else {
         await signOut(auth);
         setReadyAccount(null);
+        setVerificationSentTo(null);
       }
     } catch { setError("Sign-out was interrupted. Try again."); }
   }
 
   const sessionReady = testMode || (session?.attempt === attempt && !session.error);
   const user = sessionReady ? session?.user : null;
-  const accountKey = user?.uid || (testIdentity ? "test-account" : null);
+  const unverifiedUser = user && !user.emailVerified ? user : null;
+  const accountKey = (user?.emailVerified ? user.uid : null) || (testIdentity ? "test-account" : null);
+  const completeVerification = useCallback(verified => {
+    if (auth?.currentUser?.uid === verified.uid && verified.emailVerified) {
+      setSession(current => current?.user?.uid === verified.uid ? { ...current, user: verified } : current);
+    }
+  }, []);
+  useEffect(() => {
+    if (!unverifiedUser) return;
+    async function refreshVerification() {
+      try {
+        await reload(unverifiedUser);
+        if (!unverifiedUser.emailVerified) return;
+        await getIdToken(unverifiedUser, true);
+        completeVerification(unverifiedUser);
+      } catch { /* The verification screen still allows retry or sign-out. */ }
+    }
+    void refreshVerification();
+    window.addEventListener("focus", refreshVerification);
+    return () => window.removeEventListener("focus", refreshVerification);
+  }, [unverifiedUser, completeVerification]);
   const presence = useBallersPresence(Boolean(backend?.ready && sessionReady), accountKey);
   const showHub = Boolean(backend?.ready && sessionReady && accountKey);
   const onHubReady = useCallback((arena = false) => setReadyAccount(current =>
     current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
-  const preview = useBallersPreview(Boolean(backend?.ready && sessionReady && !accountKey));
-  const scene = accountKey ? "account:" + accountKey : "landing";
-  const ready = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : preview));
+  const preview = useBallersPreview(Boolean(backend?.ready && sessionReady && !accountKey && !unverifiedUser));
+  const scene = accountKey ? "account:" + accountKey : unverifiedUser ? "verify:" + unverifiedUser.uid : "landing";
+  const ready = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : unverifiedUser || preview));
   const progress = ready ? 100 : !backend?.ready ? 24 : !sessionReady ? 58 : 82;
   const showLaunch = shown !== scene;
   const launchError = backend?.error || (session?.attempt === attempt && session.error) ||
@@ -454,12 +476,12 @@ export default function CommunityPortal({ Matchday }) {
     });
   }
   useEffect(() => {
-    if (!accountKey) setBallersTitle(signInOpen ? "Sign in" : undefined);
-  }, [accountKey, signInOpen]);
+    if (!accountKey) setBallersTitle(unverifiedUser ? "Verify your email" : signInOpen ? "Sign in" : undefined);
+  }, [accountKey, signInOpen, unverifiedUser]);
 
   return <>
     <BallersFullscreen />
-    {!accountKey && preview && <div inert={showLaunch || signInOpen || undefined}>
+    {!accountKey && !unverifiedUser && preview && <div inert={showLaunch || signInOpen || undefined}>
       <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} presence={presence} />
     </div>}
     {showHub && <div inert={showLaunch || undefined}>
@@ -474,7 +496,10 @@ export default function CommunityPortal({ Matchday }) {
       status={!backend?.ready ? "Connecting to Matchday…" : !sessionReady ? "Checking your Ballers session…"
         : accountKey ? "Loading your Matchday access…" : "Preparing your Matchday preview…"}
       error={launchError} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />}
-    {!showLaunch && !accountKey && signInOpen && <CommunitySignIn busy={busy} error={error}
-      invited={Boolean(visibleRequest() || visibleInvite())} onGoogle={login} onClose={closeSignIn} />}
+    {!showLaunch && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
+      sent={verificationSentTo === unverifiedUser.uid} onVerified={completeVerification} onSignOut={logout} />}
+    {!showLaunch && !accountKey && !unverifiedUser && signInOpen && <CommunitySignIn busy={busy} error={error}
+      invited={Boolean(visibleRequest() || visibleInvite())} onGoogle={login} onClose={closeSignIn}
+      onVerificationSent={setVerificationSentTo} />}
   </>;
 }

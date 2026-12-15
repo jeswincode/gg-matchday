@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { ClientSession, Db, MongoClient } from 'mongodb';
 import type { ProfilePatch } from '../contracts/identity.ts';
+import { InputError } from '../contracts/identity.ts';
 import type { CommunityBrand } from '../branding/identity.ts';
 import { foundingBrand } from '../branding/identity.ts';
 import { foundingCommunityId } from '../../shared/foundingCommunity.js';
@@ -385,17 +386,15 @@ export class CommunityStore {
       const request = await requests.findOne({ _id: requestId, communityId }, { session });
       if (!request) throw new AccessError();
       const status = approve ? 'approved' : 'declined';
-      if (request.status === status) return { status };
-      if (request.status !== 'pending') throw new RequestConflict();
-      if (approve) {
-        const target = await this.control.db.collection<Account>('accounts').findOne({ _id: request.accountId }, { session });
-        if (!target) throw new AccessError();
-        await this.addMember(db, session, target, communityId);
-      }
+      if (request.status !== status && request.status !== 'pending') throw new RequestConflict();
+      const target = approve ? await this.control.db.collection<Account>('accounts').findOne({ _id: request.accountId }, { session }) : null;
+      if (approve && !target) throw new AccessError();
+      if (request.status === status) return { status, target };
+      if (target) await this.addMember(db, session, target, communityId);
       await requests.updateOne({ _id: requestId, communityId, status: 'pending' }, {
         $set: { status, decidedAt: new Date() },
       }, { session });
-      return { status };
+      return { status, target };
     }, true);
   }
 
@@ -420,7 +419,9 @@ export class CommunityStore {
 
   async roster(account: Account, communityId: string, after: string) {
     return this.within(account, communityId, null, async (db, session) => {
-      const rows = await db.collection<Player>('communityPlayers').find({ communityId, _id: { $gt: after } }, { session }).sort({ _id: 1 }).limit(51).toArray();
+      const rows = await db.collection<Player>('communityPlayers').find({
+        communityId, globalPlayerId: { $type: 'string' }, _id: { $gt: after },
+      }, { session }).sort({ _id: 1 }).limit(51).toArray();
       const page = rows.slice(0, 50);
       const profiles = await this.control.db.collection<Profile>('globalPlayers').find({ _id: { $in: page.flatMap(p => p.globalPlayerId ? [p.globalPlayerId] : []) } })
         .project<Profile>({ displayName: 1, username: 1 }).toArray();
@@ -429,29 +430,15 @@ export class CommunityStore {
       const members = await db.collection<Member>('memberships').find({ communityId, accountId: { $in: accounts.map(a => a._id) } }, { session }).toArray();
       const roles = new Map(members.map(m => [m.accountId, m.role]));
       const playerRoles = new Map(accounts.map(a => [a.globalPlayerId, roles.get(a._id)]));
-      return { items: page.map(p => ({ id: p._id, name: p.localName || names.get(p.globalPlayerId ?? '') || 'Player', guest: !p.globalPlayerId, role: p.globalPlayerId ? playerRoles.get(p.globalPlayerId) ?? null : null })), next: rows.length > 50 ? page[49]._id : null };
+      const items = page.flatMap(player => {
+        const role = playerRoles.get(player.globalPlayerId ?? '');
+        return role ? [{ id: player._id, name: names.get(player.globalPlayerId ?? '') || 'Player', guest: false, role }] : [];
+      });
+      return { items, next: rows.length > 50 ? page[49]._id : null };
     });
   }
 
-  async createGuest(account: Account, communityId: string, localName: string, key: string) {
-    const { location } = await this.locate(communityId);
-    const playerId = createHash('sha256').update([communityId, account._id, key].join('/')).digest('hex');
-    return location.client.withSession(session => session.withTransaction(async () => {
-      const permitted = await location.db.collection<Member>('memberships').findOne({
-        communityId, accountId: account._id, role: { $in: ['owner', 'admin', 'staff'] },
-      }, { session });
-      if (!permitted) throw new AccessError();
-      await this.requireActiveCommunity(communityId, session);
-      const players = location.db.collection<Player>('communityPlayers');
-      const player = await players.findOneAndUpdate({ communityId, _id: playerId }, {
-        $setOnInsert: { localName },
-      }, { session, upsert: true, returnDocument: 'after' });
-      if (player?.localName !== localName) throw new RequestConflict();
-      return { id: playerId, localName };
-    }));
-  }
-
-  async invite(account: Account, communityId: string, claim?: { guestId: string; recipientId: string }) {
+  async invite(account: Account, communityId: string, recipientUsername?: string) {
     const { location } = await this.locate(communityId);
     const token = randomBytes(32).toString('base64url');
     const invitation: Invitation = {
@@ -464,20 +451,15 @@ export class CommunityStore {
       }, { session });
       if (!manager) throw new AccessError();
       await this.requireActiveCommunity(communityId, session);
-      if (claim) {
-        const guest = await location.db.collection<Player>('communityPlayers').findOne({
-          _id: claim.guestId, communityId, globalPlayerId: { $exists: false },
-        }, { session });
-        if (!guest) throw new AccessError();
-        const profile = await this.control.db.collection<Profile>('globalPlayers').findOne({ _id: claim.recipientId });
-        if (!profile) throw new AccessError();
-        invitation.guestId = guest._id;
+      if (recipientUsername) {
+        const profile = await this.control.db.collection<Profile>('globalPlayers').findOne({ username: recipientUsername }, { session });
+        if (!profile?.displayName) throw new InputError('That Ballers ID does not match a completed profile.');
         invitation.recipient = profile._id;
       }
       await location.db.collection<Invitation>('invitations').insertOne(invitation, { session });
       await location.db.collection('ownershipAudit').insertOne({
-        communityId, actor: account._id, action: claim ? 'claim-authorized' : 'invitation-issued',
-        guestId: invitation.guestId ?? null, recipient: invitation.recipient ?? null, at: new Date(),
+        communityId, actor: account._id, action: 'invitation-issued',
+        recipient: invitation.recipient ?? null, at: new Date(),
       }, { session });
     }));
     return { token, expiresAt: invitation.expiresAt };

@@ -22,6 +22,7 @@ export default function PlayersDirectory({
   showRatings = false,
   directory,
   onCompare,
+  linkedRoster,
 }) {
   const [localView, setLocalView] = useState("directory");
   const [localSearch, setLocalSearch] = useState("");
@@ -61,7 +62,7 @@ export default function PlayersDirectory({
       </> : !embedded && <div className="page-title">
         <p className="eyebrow">SQUAD</p><h2>Players</h2><p>Profiles, player details and career statistics.</p>
       </div>}
-      {isEditor && (mobile ? <details className="card mc-add-player" data-companion-surface="add-player">
+      {isEditor && addPlayer && (mobile ? <details className="card mc-add-player" data-companion-surface="add-player">
         <summary>Add a player</summary>{addPlayerForm}
       </details> : <section className="card" data-companion-surface="add-player">{addPlayerForm}</section>)}
 
@@ -75,7 +76,7 @@ export default function PlayersDirectory({
         <div className="section-heading">
           <div>
             {!mobile && <p className="eyebrow">ROSTER</p>}
-            <h2>All Players</h2>
+            <h2>{linkedRoster ? "Community players" : "All Players"}</h2>
           </div>
           <span className="muted">{players.length}</span>
         </div>
@@ -90,6 +91,7 @@ export default function PlayersDirectory({
           <div className="empty-state">
             <span>👥</span>
             <h3>No players yet</h3>
+            {linkedRoster && <p>Players appear after joining with their Ballers account.</p>}
           </div>
         ) : roster.length === 0 ? <p role="status">No matching players.</p> : (
           <div className="player-list">

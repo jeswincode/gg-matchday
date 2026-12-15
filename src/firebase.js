@@ -3,6 +3,7 @@ import {
 } from "firebase/app";
 
 import {
+  connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
 } from "firebase/auth";
@@ -34,4 +35,6 @@ const firebaseConfig = {
 };
 
 export const auth = firebaseConfig.apiKey && firebaseConfig.projectId ? getAuth(initializeApp(firebaseConfig)) : null;
+const emulatorUrl = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL;
+if (auth && emulatorUrl) connectAuthEmulator(auth, emulatorUrl);
 export const googleProvider = new GoogleAuthProvider();

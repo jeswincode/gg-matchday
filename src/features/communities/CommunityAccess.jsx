@@ -44,11 +44,16 @@ export default function CommunityAccess({ community }) {
     <div className="community-grid">
       <div>
         <h3>Invite someone</h3>
-        <CommunityForm label="Generate invitation code" success="Invitation created." save={async () => {
-          const result = await submitCommunity(path + "/invitation", {});
+        <CommunityForm label="Generate invitation code" success="Invitation created." save={async data => {
+          const recipient = String(data.get("recipient") || "").trim();
+          const result = await submitCommunity(path + "/invitation", recipient ? { recipient } : {});
           setInvite(community.id + "." + result.token);
           setCopied("");
         }}>
+          <label>Recipient’s Ballers ID (optional)
+            <input name="recipient" maxLength={30} pattern="[A-Za-z0-9_]{3,30}" autoComplete="off" spellCheck={false} />
+          </label>
+          <p className="muted">Share the link with the player. Enter their Ballers ID to reserve the invitation for their account.</p>
           <p className="muted">Each code can be used once and expires after 24 hours.</p>
         </CommunityForm>
         {invite && <div className="community-copy">

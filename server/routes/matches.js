@@ -18,6 +18,8 @@ import ClubMatch from "../models/clubs/ClubMatch.js";
 import mongoose from "mongoose";
 import { isClubsMatchName, validateBookedFixtureResult } from "../services/clubsMatchSync.js";
 import { clubDateKey } from "../config/clubsRules.js";
+import { membershipRosterRequired } from "../services/communityPlatform.js";
+import { memberRosterIds } from "../services/workspaceAccounts.js";
 
 import {
   requireAuth,
@@ -61,7 +63,7 @@ async function syncClubsOrQueue(mainMatch) {
 // VALIDATION
 // ==================================================
 
-async function validateMatchData(body, { allowLegacyStoredScore = false } = {}) {
+async function validateMatchData(body, { allowLegacyStoredScore = false, previousParticipants = [] } = {}) {
   const {
     teamA,
     teamB,
@@ -130,6 +132,14 @@ async function validateMatchData(body, { allowLegacyStoredScore = false } = {}) 
     uniqueParticipantIds.length
   ) {
     return "One or more players do not exist.";
+  }
+  if (membershipRosterRequired()) {
+    const retained = new Set(previousParticipants.map(participant => String(participant.player)));
+    const additions = uniqueParticipantIds.filter(id => !retained.has(id));
+    if (additions.length) {
+      const members = await memberRosterIds();
+      if (additions.some(id => !members.has(id))) return "Only community members can be added to a match.";
+    }
   }
 
   const participantTeams = new Map(
@@ -562,7 +572,7 @@ router.put(
       const validationError =
         await validateMatchData(
           req.body,
-          { allowLegacyStoredScore: preservesLegacyStoredScore(req.body, previous) }
+          { allowLegacyStoredScore: preservesLegacyStoredScore(req.body, previous), previousParticipants: previous.participants }
         );
 
       if (validationError) {
