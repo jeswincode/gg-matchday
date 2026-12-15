@@ -188,12 +188,13 @@ test("the same mobile dock stays fixed across navigation and yields focus to she
   await navigation.getByRole("button", { name: "You", exact: true }).click();
   const account = page.getByRole("dialog", { name: "Account", exact: true });
   await expect(account).toBeVisible();
-  await expect(navigation).toHaveCount(0);
   await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
+  await navigation.getByRole("button", { name: "Matches", exact: true }).evaluate(button => button.focus());
+  await expect(account.getByRole("button", { name: "Close dialog", exact: true })).toBeFocused();
   await account.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
-  await expect(navigation).toHaveCount(0);
+  await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
   await settings.getByRole("button", { name: "Close dialog", exact: true }).click();
   await expect(navigation).toBeVisible();
   expect(await navigation.evaluate((nav, first) => nav === first, fixedDock)).toBe(true);
