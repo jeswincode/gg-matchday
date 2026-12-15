@@ -200,6 +200,12 @@
   .bl-mobile-home-action svg { position: absolute; inset-inline-end: 12px; }
 
   .bl-mobile-home-rows { margin-block: 16px 0; }
+  .bl-mobile-home-vote-status {
+    margin: 12px 4px 0;
+    color: var(--bl-signal);
+    font-size: .875rem;
+  }
+  .bl-mobile-home-vote-status:empty { margin: 0; }
 
   .bl-mobile-home .bl-mobile-home-row {
     display: grid;

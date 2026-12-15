@@ -62,7 +62,7 @@ function HomeRow({ id, icon, title, children, onClick }) {
 }
 
 export default function MobileMatchdayHome({ brand, theme, jump, latest, loading, error, onRetry, fixtureData, organizer,
-  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onCalendar, onCompare, onHome, news, companion, analytics }) {
+  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onCalendar, onCompare, onHome, news, companion, analytics, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
   const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
@@ -103,6 +103,7 @@ export default function MobileMatchdayHome({ brand, theme, jump, latest, loading
       </>}
     </section>
 
+    <p className="bl-mobile-home-vote-status" role="status">{voteNotice}</p>
     <section className="bl-mobile-home-rows" aria-label="Matchday shortcuts">
       {result && <HomeRow id="mc-home-fixture" title="Next kickoff" icon="calendar"
         onClick={fixture ? () => onFixture(fixture._id) : undefined}>

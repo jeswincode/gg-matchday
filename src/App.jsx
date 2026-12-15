@@ -232,7 +232,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       if (top != null) window.scrollTo({ top, behavior: "instant" });
       if (focusHomeAfterVote.current && !route.ballot) {
         focusHomeAfterVote.current = false;
-        document.getElementById("mc-home-fixture")?.focus({ preventScroll: true });
+        (document.getElementById("mc-home-fixture") || document.getElementById("mobile-home-result"))?.focus({ preventScroll: true });
       } else if (top || (!route.match && !route.player)) {
         const opener = returnFocus.current.get(routeHref.current);
         const restored = opener?.hasAttribute("data-mobile-home-return") && !opener.isConnected
@@ -2672,7 +2672,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           fixtureData={fixtureData} organizer={isEditor} onRecord={startRecord} onFixtures={browseFixtures}
           onSquad={() => openFeature({ tab: "players" })} onCalendar={() => browseMatches("calendar")}
           onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison} onHome={openJournal}
-          companion={companion} analytics={homeAnalytics}
+          companion={companion} analytics={homeAnalytics} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError,
             onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); } }}
         /> : journal ? <MatchdayJournal

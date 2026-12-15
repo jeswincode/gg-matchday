@@ -24,7 +24,8 @@ const news = [{
   body: "Northbank Athletic won 3–2 in the Sunday league.", match: result, createdAt: result.date,
 }];
 
-async function loadMatchday(page, { matches = [result], fixtures = [linked, next], clubs = teams, pending = [], home = {}, stories = news } = {}) {
+async function loadMatchday(page, { matches = [result], fixtures = [linked, next], clubs = teams, pending = [], home = {},
+  stories = news, voting = { counts: [], total: 0, closed: true } } = {}) {
   await page.route(/\/api\/(?:communities\/[^/]+\/)?(?:matches(?:\/[^/?]+)?|clubs(?:\/matches|\/home)?|news)(?:\?.*)?$/, route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/clubs")) return route.fulfill({ json: clubs });
@@ -34,7 +35,7 @@ async function loadMatchday(page, { matches = [result], fixtures = [linked, next
     if (path.endsWith("/news")) return route.fulfill({ json: stories });
     if (path.endsWith("/matches")) return route.fulfill({ json: matches });
     if (path.endsWith("/matches/" + result._id)) {
-      return route.fulfill({ json: { match: result, voting: { counts: [], total: 0, closed: true } } });
+      return route.fulfill({ json: { match: result, voting } });
     }
     return route.fallback();
   });
@@ -162,9 +163,16 @@ test("confirmed fixture leads in an unplayed community, and empty Home respects 
 test("the in-flow Companion opens the Club fixture and voting through their existing routes", async ({ page }) => {
   test.slow();
   await phone(page, 390);
-  await loadMatchday(page, { pending: [result], home: {
-    currentClub: teams[0], upcomingMatches: [{ ...next, clubBName: teams[1].name }],
+  const playerId = id(89);
+  const message = "Your vote was recorded.";
+  await loadMatchday(page, { pending: [result], voting: {
+    counts: [{ playerId, name: "Sam Patel", count: 0 }], total: 0, closed: false,
   } });
+  await page.route(`**/matches/${result._id}/votes`, async route => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ playerId });
+    await route.fulfill({ json: { message } });
+  });
   await page.goto(pageUrl + "&e2eRole=viewer");
   const stage = page.locator(".gg-companion-stage[data-in-flow]");
   const companion = stage.getByRole("button", { name: "GG Companion" });
@@ -177,7 +185,11 @@ test("the in-flow Companion opens the Club fixture and voting through their exis
   await expect(stage.getByRole("button", { name: "Open vote" })).toBeVisible({ timeout: 20_000 });
   await stage.getByRole("button", { name: "Open vote" }).tap();
   await expect(page).toHaveURL(url => url.searchParams.get("ballot") === result._id);
-  await expect(page.getByRole("dialog", { name: /Player of the Match/ })).toBeVisible();
+  const ballot = page.getByRole("dialog", { name: /Player of the Match/ });
+  await ballot.getByRole("radio", { name: /Sam Patel/ }).check();
+  await ballot.getByRole("button", { name: "Confirm final vote" }).click();
+  await expect(ballot).toHaveCount(0);
+  await expect(page.locator(".bl-mobile-home").getByRole("status").filter({ hasText: message })).toBeVisible();
   await loadMatchday(page, { home: { currentClub: teams[0], upcomingMatches: [{ ...next, clubBName: teams[1].name }] } });
   await page.goto(pageUrl + "&e2eRole=viewer");
   await expect(stage.getByRole("button", { name: "View fixture" })).toBeVisible({ timeout: 20_000 });
