@@ -141,7 +141,8 @@ test("long team names fit and the real result and fixture routes return to Home"
   expect((await view.boundingBox()).height).toBe(52);
   const score = await lead.locator(".bl-mobile-home-score").boundingBox();
   const teamLabels = await lead.locator(".bl-mobile-home-teams").boundingBox();
-  expect(score.x + score.width).toBeLessThan(teamLabels.x);
+  expect(score.y + score.height).toBeLessThan(teamLabels.y);
+  expect(teamLabels.width).toBeGreaterThan(250);
   expect(await view.evaluate(button => {
     const durations = getComputedStyle(button).transitionDuration.split(",").map(Number.parseFloat);
     return Math.max(...durations);

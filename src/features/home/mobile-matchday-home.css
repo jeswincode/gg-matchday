@@ -91,17 +91,18 @@
   }
 
   .bl-mobile-home-scoreboard {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: clamp(14px, 5vw, 24px);
+    gap: 14px clamp(14px, 5vw, 24px);
     margin-block: 25px 17px;
   }
 
   .bl-mobile-home-teams {
     display: grid;
+    flex: 1 1 150px;
     gap: 7px;
-    min-width: 0;
+    min-width: min(150px, 100%);
   }
 
   .bl-mobile-home-team {
