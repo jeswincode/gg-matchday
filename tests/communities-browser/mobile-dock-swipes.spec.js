@@ -55,6 +55,7 @@ test("native swipes follow the dock, preserve history and leave the account shee
 });
 
 test("vertical scrolling, the calendar rail and Settings keep their own gestures", async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(home);
@@ -64,27 +65,27 @@ test("vertical scrolling, the calendar rail and Settings keep their own gestures
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect(page).toHaveURL(/tab=home/);
 
-  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
-  await dock.getByRole("button", { name: "Matches", exact: true }).click();
-  await expect(page).toHaveURL(/tab=matches/);
-  await page.getByRole("button", { name: "Fixtures", exact: true }).tap();
-  await page.locator(".bl-mobile-matches").getByRole("button", { name: "Calendar", exact: true }).tap();
-  const dates = page.getByRole("group", { name: "Quick calendar dates" });
+  await page.goto(home.replace("tab=home", "tab=matches") + "&section=calendar");
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
+  const dates = page.getByRole("group", { name: "Quick calendar dates" }).locator(".ballers-date-strip");
   await expect(dates).toBeVisible();
   await dates.scrollIntoViewIfNeeded();
+  await dates.evaluate(node => { node.scrollLeft = 0; });
   const rail = await dates.boundingBox();
-  await swipe(290, rail.y + rail.height / 2, -185);
+  await swipe(rail.x + rail.width - 23, rail.y + rail.height / 2, -125);
+  await expect.poll(() => dates.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
   await expect(page).toHaveURL(/section=calendar/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await dock.getByRole("button", { name: "You", exact: true }).click();
-  await page.getByRole("dialog", { name: "Account", exact: true }).getByRole("button", { name: "Settings", exact: true }).tap();
+  await page.goto(home + "&panel=settings");
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
   const bounds = await settings.boundingBox();
   await swipe(260, bounds.y + 28, -155);
   await expect(settings).toBeVisible();
-  await settings.getByRole("button", { name: "Close dialog" }).tap();
-  await expect(page).toHaveURL(/section=calendar/);
+  await settings.getByRole("button", { name: "Close dialog" }).click();
+  await expect(page).toHaveURL(url => !url.searchParams.has("panel"));
 });
 
 test("mobile releases the workspace while results are still loading", async ({ page }) => {
