@@ -14,6 +14,22 @@ export function MatchdayNavigation({ active, navigate }) {
   </nav>;
 }
 
+const mobileDestinations = [
+  ...destinations.filter(([tab]) => tab !== "players"),
+  ["you", "You", "profile"],
+];
+
+export function BallersMobileDock({ active, navigate, onAccount }) {
+  return <nav className="bl-phone-dock" aria-label="Ballers mobile navigation" data-companion-surface="matchday-dock">
+    {mobileDestinations.map(([tab, label, icon]) => <button key={tab} type="button"
+      aria-current={active === tab ? "page" : undefined}
+      aria-haspopup={tab === "you" ? "dialog" : undefined}
+      onClick={tab === "you" ? onAccount : () => navigate(tab)}>
+      <BallersIcon name={icon} /><span>{label}</span>
+    </button>)}
+  </nav>;
+}
+
 export function AppearanceSettings({ preferences, change, mobile }) {
   return <div className="mc-settings">
     <label>Theme <select value={preferences.mode} onChange={event => change("mode", event.target.value)}>

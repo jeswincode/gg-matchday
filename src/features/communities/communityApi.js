@@ -20,8 +20,12 @@ export function submitCommunity(path, body, key, method = "POST") {
 export const validCommunityCode = value => /^[a-f0-9]{64}$/.test(value);
 
 export function invitationParts(value) {
-  const [id, token, extra] = value.trim().split(".");
-  return validCommunityCode(id) && /^[A-Za-z0-9_-]{43}$/.test(token || "") && extra === undefined
+  if (typeof value !== "string") return null;
+  const code = value.trim();
+  if (code.length !== 108 || code[64] !== ".") return null;
+  const id = code.slice(0, 64);
+  const token = code.slice(65);
+  return validCommunityCode(id) && /^[A-Za-z0-9_-]{43}$/.test(token)
     ? { id, token }
     : null;
 }

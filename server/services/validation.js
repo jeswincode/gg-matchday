@@ -96,4 +96,12 @@ export function validatePreferences(input,player){
  return out;
 }
 export function chatMonth(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:process.env.APP_TIMEZONE||'Asia/Kolkata',year:'numeric',month:'2-digit'}).format(now);}
-export function messageText(value){if(typeof value!=='string'||!value.trim()||value.trim().length>500)throw new Error('Write a message between 1 and 500 characters.');return value.trim();}
+export function messageText(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  const hasControl = Array.from(text).some(character => {
+    const code = character.charCodeAt(0);
+    return (code < 32 && !["\t", "\n", "\r"].includes(character)) || (code >= 127 && code <= 159);
+  });
+  if (!text || text.length > 500 || hasControl) throw new Error("Write a message between 1 and 500 characters.");
+  return text;
+}

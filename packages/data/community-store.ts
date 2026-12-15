@@ -5,7 +5,7 @@ import type { CommunityBrand } from '../branding/identity.ts';
 import { foundingBrand } from '../branding/identity.ts';
 import { foundingCommunityId } from '../../shared/foundingCommunity.js';
 
-export type Account = { _id: string; firebaseUid: string; globalPlayerId: string };
+export type Account = { _id: string; firebaseUid: string; globalPlayerId: string; lifetimePassGrantedAt?: Date };
 type Profile = { _id: string; customizedName?: true; seededPlayerId?: string } & ProfilePatch;
 type Community = {
   _id: string;

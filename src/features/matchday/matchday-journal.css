@@ -503,6 +503,95 @@ html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop :is(.
 html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop .gg-modal h2 { font-family: var(--bl-display); }
 
 .bl-matchday-corners[data-mobile] { grid-template-columns: 1fr; }
+
+@media (max-width: 767px) {
+  .bl-matchday-shell[data-ballers-phone-dock] {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bl-phone-dock {
+    position: fixed;
+    z-index: 28;
+    inset-inline-start: max(14px, env(safe-area-inset-left, 0px));
+    inset-inline-end: max(14px, env(safe-area-inset-right, 0px));
+    inset-block-end: calc(10px + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    max-width: 470px;
+    margin-inline: auto;
+    padding: 5px;
+    border: 1px solid var(--bl-line);
+    border-radius: 36px;
+    background: var(--bl-surface);
+    box-shadow: 0 9px 24px rgb(0 0 0 / .32);
+  }
+
+  .bl-phone-dock button {
+    display: grid;
+    min-width: 0;
+    min-height: 48px;
+    place-content: center;
+    justify-items: center;
+    gap: 3px;
+    padding: 4px 0;
+    border: 1px solid transparent;
+    border-radius: 29px;
+    background: transparent;
+    color: var(--bl-ink);
+    font: 700 clamp(.61rem, 2.9vw, .76rem)/1.2 "Ballers Body", sans-serif;
+  }
+
+  .bl-phone-dock svg, .bl-phone-community-switch svg { width: 19px; height: 19px; }
+  .bl-phone-dock button[aria-current] {
+    border-color: color-mix(in srgb, var(--bl-accent) 34%, var(--bl-line));
+    background: color-mix(in srgb, var(--bl-accent) 18%, var(--bl-surface));
+    color: var(--bl-accent);
+  }
+  .bl-phone-dock button:focus-visible, .bl-phone-community-switch:focus-visible {
+    outline: 2px solid var(--bl-accent);
+    outline-offset: -2px;
+  }
+
+  .bl-matchday-journal > .bl-matchday-hero {
+    min-height: clamp(222px, 38svh, 330px);
+    padding-block: max(66px, calc(env(safe-area-inset-top, 0px) + 52px)) 22px;
+  }
+  .bl-matchday-journal > .bl-matchday-hero .bl-matchday-scroll { display: none; }
+  .bl-phone-community-switch {
+    position: absolute;
+    z-index: 12;
+    inset-block-start: max(8px, env(safe-area-inset-top, 0px));
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--bl-line);
+    border-radius: 24px;
+    background: var(--bl-surface);
+    color: var(--bl-ink);
+    font: 700 .78rem/1.2 "Ballers Body", sans-serif;
+    white-space: nowrap;
+  }
+  .bl-phone-community-switch svg { width: 13px; height: 13px; }
+  .bl-phone-priority {
+    position: relative;
+    width: min(calc(100% - 32px), 520px);
+    margin: 0 auto 12px;
+  }
+  .bl-phone-quick-links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-block-start: 10px;
+  }
+  .bl-phone-quick-links button { min-height: 44px; }
+  .bl-phone-ranking-links { padding-inline: 20px; }
+}
+
 .bl-matchday-corners[data-mobile] .bl-home-brand {
   position: fixed;
   inset: max(10px, env(safe-area-inset-top)) auto auto max(10px, env(safe-area-inset-left));

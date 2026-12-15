@@ -46,10 +46,10 @@ function AccountOverview({ name, photo, email, role, playerId, providers, onEdit
 
 export default function AccountProfileSettings({
   account, role, linked, onOpenPlayer, onEditPlayer, identity, onProfileSaved,
-  canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave, appearance,
+  canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave, appearance, initialSection = "account",
 }) {
   const id = useId();
-  const [section, setSection] = useState("account");
+  const [section, setSection] = useState(initialSection);
   const name = identity?.profile.displayName || account?.displayName || "Player";
   const providers = [...new Set(account?.providerData?.map(item => signInMethods[item.providerId]).filter(Boolean))];
   const sections = [
@@ -71,6 +71,10 @@ export default function AccountProfileSettings({
         {error && <p className="global-message" role="alert">{error}</p>}
       </> },
     appearance && { id: "appearance", label: "Appearance", content: appearance },
+    identity && { id: "pass", label: "Lifetime Pass", content: <>
+      <p><strong>{identity.lifetimePass?.active ? "Active" : "Coming soon"}</strong></p>
+      <p>One payment. No renewal. Your Ballers Lifetime Pass belongs to your account across communities.</p>
+    </> },
     onCompanionSave && { id: "companion", label: "Companion", content:
       <CompanionSettings name={name} look={companion} role={role}
         clasicoSide={clasicoSide} onSave={onCompanionSave} /> },
