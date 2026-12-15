@@ -1,0 +1,157 @@
+import { expect, test } from "@playwright/test";
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+
+const id = value => value.toString(16).padStart(24, "0");
+const viewer = "65a000000000000000000002";
+const firstNames = ["Alex Dias", "Sam Patel", "Taylor Fernandes", "Jordan Lee", "Cameron Reed"];
+const year = new Date().getUTCFullYear();
+const season = String(year - 1);
+const match = {
+  _id: id(780), name: "Sunday league", date: season + "-11-23",
+  teamA: { label: "Northbank Athletic", score: 3 }, teamB: { label: "Kingsway United", score: 2 },
+  events: [], participants: [], votingClosed: true,
+};
+const rankings = page => page.getByRole("region", { name: "Rankings", exact: true });
+const leaderboard = page => rankings(page).locator(".bl-ranking-list li");
+const dock = page => page.getByRole("navigation", { name: "Ballers mobile navigation" });
+const profile = page => page.locator("[data-mobile-profile-polished]");
+const pageUrl = (params = {}) => "/?" + new URLSearchParams({
+  community: foundingCommunityId, e2eRole: "viewer", e2ePlayerId: viewer, tab: "rankings", ...params,
+});
+
+async function seed(page, { longName = false, empty = false, missing = false } = {}) {
+  const rows = empty ? [] : Array.from({ length: 16 }, (_, index) => ({
+    playerId: id(index + 790), rank: index + 1,
+    name: longName && index === 0 ? "Alexander Christopher de los Santos Fernandes" : firstNames[index] ?? "Player " + (index + 1),
+    position: ["Forward", "Midfielder", "Defender", "Goalkeeper"][index % 4],
+    ggRating: [8.61, 8.61, 8.25, 7.96][index] ?? 7.42,
+    offensiveRating: 8.64, defensiveRating: 7.50, matches: 12, goals: 6, assists: 3,
+  }));
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?(?:stats\/(?:leaderboard|award-history|player\/[^/?]+)|players\/[^/?]+(?:\/attributes)?|matches\/[^/?]+)(?:\?.*)?$/, route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/stats/leaderboard")) return route.fulfill({ json: { leaderboard: rows, offensive: rows, defensive: rows } });
+    if (path.endsWith("/stats/award-history")) return route.fulfill({ json: { years: [year, Number(season)] } });
+    if (path.endsWith("/matches/" + match._id)) return route.fulfill({ json: { match, voting: { counts: [], total: 0, closed: true } } });
+    const row = rows.find(player => path.endsWith("/" + player.playerId) || path.endsWith("/" + player.playerId + "/attributes"));
+    if (!row) return route.fallback();
+    const player = { _id: row.playerId, name: row.name, position: row.position };
+    if (path.endsWith("/attributes")) return route.fulfill({ json: { evidence: null } });
+    if (!path.includes("/stats/player/")) return route.fulfill({ json: player });
+    return route.fulfill({ json: {
+      player, stats: row, matches: [match], awards: [], milestones: [], achievements: [], clasico: { matches: 0 },
+      seasons: [{ ...row, year: Number(season), ggRating: missing ? null : row.ggRating, assists: missing ? null : row.assists, goals: missing ? 0 : row.goals }],
+    } });
+  });
+  return rows;
+}
+
+async function setup(page, width, theme) {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 700 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(palette => {
+    localStorage.setItem("gg-ballers-theme", palette);
+    localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: palette === "gold", companion: false }));
+  }, theme);
+}
+
+test.skip(({ isMobile }) => !isMobile, "The signed-in Rankings polish is mobile only.");
+
+for (const width of [320, 390]) {
+  for (const theme of ["dark", "gold"]) {
+    test(`rankings and player profile at ${width}px in ${theme}`, async ({ page }, info) => {
+      await setup(page, width, theme);
+      const rows = await seed(page, { longName: width === 320, missing: width === 320 });
+      await page.goto(pageUrl());
+      await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
+      const title = rankings(page).getByRole("heading", { name: "Rankings", level: 1 });
+      await expect(title).toHaveCSS("font-family", /Ballers Display/);
+      expect((await title.boundingBox()).height).toBeGreaterThan(36);
+      await expect(rankings(page).getByRole("button", { name: "Overall", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(leaderboard(page)).toHaveCount(rows.length);
+      await expect(leaderboard(page).nth(2)).toBeInViewport();
+      await expect(leaderboard(page).nth(3)).not.toHaveAttribute("data-top-rank");
+      await expect(leaderboard(page).nth(0)).toContainText(rows[0].name);
+      await expect(leaderboard(page).nth(0).locator(".ballers-rank-rating")).toHaveText("8.61");
+      await expect(leaderboard(page).nth(1).locator(".ballers-rank-rating")).toHaveText("8.61");
+      await expect(leaderboard(page).nth(1).locator(".ballers-rank-number")).toContainText("2");
+      const rank = await leaderboard(page).first().locator(".ballers-rank-number").boundingBox();
+      const avatar = await leaderboard(page).first().locator(".ballers-player-avatar").boundingBox();
+      expect(rank.x + rank.width).toBeLessThan(avatar.x);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
+        face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"))).toBe(true);
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      if (width === 390) await page.screenshot({ path: info.outputPath("rankings-" + theme + ".png"), animations: "disabled", scale: "css" });
+
+      await leaderboard(page).first().getByRole("button").click();
+      await expect(page).toHaveURL(new RegExp("player=" + rows[0].playerId));
+      await expect(profile(page).getByRole("heading", { name: rows[0].name, exact: true })).toBeVisible();
+      const back = profile(page).getByRole("button", { name: /Back to Rankings/ });
+      const crest = page.getByRole("button", { name: "Open GG Matchday navigation" });
+      await expect.poll(async () => {
+        const box = await crest.boundingBox();
+        return (await back.boundingBox()).y - box.y - box.height;
+      }).toBeGreaterThanOrEqual(0);
+      expect((await back.boundingBox()).x).toBeGreaterThanOrEqual(16);
+      const stats = profile(page).getByRole("region", { name: season + " season" });
+      await expect(stats.getByText("Appearances", { exact: true })).toBeVisible();
+      await expect(stats.getByText(width === 320 ? "—" : "8.61", { exact: true })).toHaveCount(width === 320 ? 2 : 1);
+      await expect(stats.getByText(width === 320 ? "0" : "6", { exact: true })).toBeVisible();
+      const recent = profile(page).getByRole("button", { name: /Sunday league/ });
+      await expect(recent).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      if (width === 390) await page.screenshot({ path: info.outputPath("player-profile-" + theme + ".png"), animations: "disabled", scale: "css" });
+
+      await recent.click();
+      await expect(page).toHaveURL(new RegExp("match=" + match._id));
+      await expect(page.getByRole("region", { name: "Final score" })).toBeVisible();
+      await page.getByRole("button", { name: "← Back", exact: true }).click();
+      await expect(profile(page).getByRole("button", { name: /Back to Rankings/ })).toBeVisible();
+      await profile(page).getByRole("button", { name: /Back to Rankings/ }).click();
+      await expect(rankings(page).getByRole("button", { name: "Overall", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(dock(page).getByRole("button", { name: "Rankings", exact: true })).toHaveAttribute("aria-current", "page");
+    });
+  }
+}
+
+test("Rankings Back restores the category, filters, focused row and scroll position", async ({ page }) => {
+  await setup(page, 390, "dark");
+  await seed(page);
+  await page.goto(pageUrl({ section: "defensive" }));
+  await expect(rankings(page).getByRole("button", { name: "Defence", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await rankings(page).getByLabel("Season").selectOption(season);
+  await rankings(page).getByLabel("Position").selectOption("defenders");
+  await rankings(page).getByText("Filters", { exact: true }).click();
+  await rankings(page).getByLabel("El Clásico only").check();
+  await expect(rankings(page).getByRole("status")).toHaveCount(0);
+  const entry = leaderboard(page).nth(12).getByRole("button");
+  await entry.scrollIntoViewIfNeeded();
+  await entry.focus();
+  const top = await page.evaluate(() => scrollY);
+  expect(top).toBeGreaterThan(100);
+  await entry.press("Enter");
+  await profile(page).getByRole("button", { name: /Back to Rankings/ }).click();
+  await expect(rankings(page).getByRole("button", { name: "Defence", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(rankings(page).getByLabel("Season")).toHaveValue(season);
+  await expect(rankings(page).getByLabel("Position")).toHaveValue("defenders");
+  await expect(rankings(page).getByLabel("El Clásico only")).toBeChecked();
+  await expect(entry).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
+});
+
+test("an empty rankings category keeps controls, explanation and shortcuts available", async ({ page }) => {
+  await setup(page, 320, "gold");
+  await seed(page, { empty: true });
+  await page.goto(pageUrl({ section: "offensive" }));
+  await expect(rankings(page).getByRole("button", { name: "Attack", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(rankings(page).getByText("No eligible players yet.")).toBeVisible();
+  await rankings(page).getByText("How GG Rating works", { exact: true }).click();
+  await expect(rankings(page).getByText(/Votes never affect this rating/)).toBeVisible();
+  await expect(rankings(page).getByRole("button", { name: "Squad", exact: true })).toBeVisible();
+  await rankings(page).getByRole("button", { name: "Overall", exact: true }).click();
+  await expect(rankings(page).getByRole("button", { name: "Overall", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(rankings(page).getByRole("button", { name: "Hall of Fame", exact: true })).toBeVisible();
+  await rankings(page).getByRole("button", { name: "Awards", exact: true }).click();
+  await expect(page).toHaveURL(/section=awards/);
+});

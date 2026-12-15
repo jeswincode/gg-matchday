@@ -4,6 +4,8 @@ import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { rating } from "../lib/format";
 import BallersAvatar from "../features/ballers/BallersAvatar";
+import { workspaceSectionId } from "../features/matchday/groupedSections";
+import "./mobile-rankings.css";
 
 const positions = ["Attackers", "Midfielders", "Defenders", "Goalkeepers"];
 const columns = ["Rank", "Player", "Position", "MP", "W", "D", "L", "G", "A", "CS"];
@@ -20,12 +22,12 @@ function ratingStatus(player) {
   return "Unrated";
 }
 
-function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
-  return <section className="ballers-rank-list" aria-label={ratingName}>
+function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating", polished }) {
+  return <section className={polished ? "bl-ranking-list" : "ballers-rank-list"} aria-label={ratingName}>
     <ol>
       {rows.map((player, index) => {
         const rank = scoreKey === "ggRating" ? player.rank : index + 1;
-        return <li key={player.playerId} data-leader={rank === 1 || undefined}>
+        return <li key={player.playerId} data-leader={rank === 1 || undefined} data-top-rank={polished && rank > 0 && rank <= 3 || undefined}>
         <button type="button" onClick={() => onPlayer(player.playerId)}>
           <span className="ballers-rank-number">
             <span className="sr-only">{rank ? "Rank " : "Unranked"}</span>
@@ -34,7 +36,7 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
           <BallersAvatar player={player} lazy />
           <span className="ballers-rank-player">
             <strong>{player.name}</strong>
-            <small>{player.position || player.preferredPositions?.join(" / ") || `${player.matches} matches`}</small>
+            <small>{player.position || player.preferredPositions?.join(" / ") || (player.matches != null ? `${player.matches} matches` : "")}</small>
           </span>
           <span className="ballers-rank-rating">
             <strong>{rating(player[scoreKey])}</strong>
@@ -46,7 +48,10 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating" }) {
   </section>;
 }
 
-export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlayer, refreshKey, enabled = true, embedded = false }) {
+export default function Leaderboard({
+  onPlayer, onAwards, view, mobile, ownPlayer, refreshKey, enabled = true, embedded = false,
+  polished, visible, onCategory, onNavigate,
+}) {
   const brand = useWorkspaceBrand();
   const [selectedPeriod, setPeriod] = useState(null);
   const [position, setPosition] = useState("");
@@ -84,8 +89,9 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
     </table>
   </div>;
 
-  const filters = <div className="gg-filters gg-ranking-filters" role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
-      <label>Period<select value={period} onChange={event => setPeriod(event.target.value)}>
+  const filters = <div className={polished ? "bl-ranking-filters" : "gg-filters gg-ranking-filters"}
+      role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
+      <label>{polished ? "Season" : "Period"}<select value={period} onChange={event => setPeriod(event.target.value)}>
         <option value="all">All Time</option><option value="month">Current Month</option>
         {[...new Set([year, ...(history.data?.years || [])])].map(season => <option key={season} value={season}>
           {season === year ? "Current Season" : `${season} Season`}
@@ -95,8 +101,8 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
         <option value="">{mobile ? "Any position" : "Overall"}</option>
         {positions.map(label => <option key={label} value={label.toLowerCase()}>{label}</option>)}
       </select></label>
-      <label className="gg-check"><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
-      {updating && <span className="gg-ranking-pending" role="status">Updating rankings…</span>}
+      {!polished && <label className="gg-check"><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>}
+      {!polished && updating && <span className="gg-ranking-pending" role="status">Updating rankings…</span>}
     </div>;
 
   const ratingExplanation = <>
@@ -108,12 +114,49 @@ export default function Leaderboard({ onPlayer, onAwards, view, mobile, ownPlaye
     const combined = category.key === "overall";
     const eligible = rows.filter(player => player.rank && player.ggRating != null);
     const ranked = combined ? eligible.length && !showUnrated ? eligible : rows : data?.[category.key] || [];
+    const categoryTitle = combined ? "Player rankings" : category.key === "offensive" ? "Attack rankings" : "Defense rankings";
+    if (polished) {
+      const ratingLabel = combined ? brand.rating : category.key === "offensive" ? "Attack rating" : "Defence rating";
+      const canShowUnrated = combined && eligible.length > 0 && eligible.length !== rows.length;
+      return <section className="bl-mobile-rankings tab-content" aria-label="Rankings">
+        <h1 id={visible ? workspaceSectionId("rankings", category.key) : undefined} tabIndex={-1}>Rankings</h1>
+        <div className="bl-ranking-categories" role="group" aria-label="Ranking categories">
+          {mobileRankings.map(item => <button type="button" key={item.key} aria-pressed={item.key === category.key}
+            onClick={() => onCategory(item.key)}>{item.key === "defensive" ? "Defence" : item.label}</button>)}
+        </div>
+        {filters}
+        <details className="bl-ranking-options">
+          <summary>Filters{(clasico || (combined && showUnrated)) && " · active"}</summary>
+          <label><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
+          {canShowUnrated && <label>
+            <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
+          </label>}
+        </details>
+        <h2 className="sr-only">{categoryTitle}</h2>
+        <details className="bl-ranking-explanation">
+          <summary>How {brand.rating} works</summary>
+          {ratingExplanation}
+        </details>
+        <div className="bl-ranking-columns" aria-hidden="true"><span>Rank</span><span>Player</span><span>{ratingLabel}</span></div>
+        {updating && <span className="sr-only" role="status">Updating rankings…</span>}
+        <div aria-busy={updating}>
+          {ranked.length ? <MobileRankings polished rows={ranked} onPlayer={onPlayer} ratingName={ratingLabel} scoreKey={category.score} />
+            : <Status loading={loading} error={error} empty="No eligible players yet." />}
+        </div>
+        <div className="bl-ranking-shortcuts" role="group" aria-label="More rankings">
+          <button type="button" onClick={() => onNavigate({ tab: "players" })}>Squad</button>
+          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "awards" })}>Awards</button>
+          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "honours" })}>Hall of Fame</button>
+          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "votes" })}>POTM voting</button>
+        </div>
+      </section>;
+    }
     const topPlayer = ranked.find(row => ownPlayer && String(row.playerId) === String(ownPlayer))
       || (combined ? rows.find(row => ownPlayer && String(row.playerId) === String(ownPlayer)) : null) || ranked[0];
     return <section className="tab-content ballers-leaders">
       <div className="ballers-rank-controls">
         <header className="ballers-screen-heading ballers-rank-title">
-          <h2>{combined ? "Player rankings" : category.key === "offensive" ? "Attack rankings" : "Defense rankings"}</h2>
+          <h2>{categoryTitle}</h2>
           <details className="ballers-ranking-options">
             <summary>Filters</summary>
             <div className="ballers-ranking-menu">

@@ -119,6 +119,13 @@ function localDateString(
 function MatchdayPane({ tab, render }) { return render(tab); }
 
 const groupedSections = { rankings: rankingsSections, players: squadSections, clubs: clubSections };
+const rankingCategories = ["overall", "offensive", "defensive"];
+function mobileRankingCategory(route) {
+  if (route.tab !== "rankings") return null;
+  const category = route.section === "results" ? "overall" : route.section;
+  return rankingCategories.includes(category) ? category : null;
+}
+
 function groupedTarget(route) {
   if (route.player || route.club || route.action) return null;
   return groupedSections[route.tab]?.some(item => item.key === route.section)
@@ -130,6 +137,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const brand = useWorkspaceBrand();
   const [route, setRoute] = useState(readMatchdayRoute);
   const [rankingsView, setRankingsView] = useState("overall");
+  const [lastMobileRanking, setLastMobileRanking] = useState(null);
   const [awardsVisited, setAwardsVisited] = useState(false);
   const [navigationId] = useState(() => window.crypto.randomUUID?.() || String(performance.timeOrigin));
   const [adminOpen, setAdminOpen] = useState(false);
@@ -200,6 +208,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     const destination = jump || (fromHistory && platform && !scrollByUrl.current.has(routeHref.current) && groupedTarget(next));
     sectionScroll.current = destination ? { id: destination, instant: fromHistory || route.tab !== next.tab } : null;
     setRoute(next);
+    const ranking = ballersMobile && (mobileRankingCategory(next) || mobileRankingCategory(route));
+    if (ranking) setLastMobileRanking(ranking);
     setAdminOpen(false);
     setModal(null);
     if (next.tab === "clubs") setClubsVisited(true);
@@ -2538,6 +2548,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               key={ballersMobile ? selectedPlayer._id + ":" + profileFocusRequest?.version : selectedPlayer._id}
               player={selectedPlayer}
               mobile={ballersMobile}
+              polished={ballersMobile && platform && isSignedIn}
               isEditor={isEditor}
               editingProfile={editingProfile}
               profileForm={profileForm}
@@ -2596,6 +2607,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         : null);
 
   const signedInMobileDock = ballersMobile && platform && isSignedIn;
+  const mobileRanking = signedInMobileDock && !adminOpen && mobileRankingCategory(route);
   const showMobileDock = signedInMobileDock ||
     (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
   const kickoff = <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
@@ -2609,7 +2621,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
       onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
-  const groupedContent = groupedRankings ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
+  const groupedContent = groupedRankings && !mobileRanking ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature}>
     {ballersMobile && <div className="bl-phone-quick-links bl-phone-ranking-links">
       <button className="secondary-button" type="button" onClick={() => openFeature({ tab: "players" })}>Squad</button>
@@ -2639,6 +2651,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       + (journal || groupedContent || platform && route.player ? " bl-journal-page" : "")} id="matchday-content"
       hidden={ballersMobile && !matchdayActive || undefined}
       data-ballers-tab={ballersMobile ? activeTab : undefined}
+      data-mobile-ranking={mobileRanking ? "" : undefined}
+      data-mobile-profile={signedInMobileDock && route.player && !adminOpen ? "" : undefined}
       data-page-swipes={!platform && !ballersMobile && activeTab !== TABS.ADMIN ? "" : undefined}>
       {!ballersMobile && <NotificationIndicator accountId={accountId} />}
       {matchdayActive && !mobileHome && featureChrome}
@@ -2679,8 +2693,14 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           HOME
       ===================================================== */}
 
+      {signedInMobileDock && (mobileRanking || lastMobileRanking) && <div hidden={!mobileRanking}>
+        <LeaderboardView polished mobile embedded view={mobileRanking || lastMobileRanking} onPlayer={showPlayer}
+          visible={Boolean(mobileRanking)} refreshKey={refreshKey}
+          onCategory={section => go({ tab: "rankings", section }, { dockPosition: 0 })}
+          onNavigate={openFeature} />
+      </div>}
       <div hidden={(ballersMobile && Boolean(route.match)) || activeTab === TABS.ADMIN}>
-      {fullRecord ? <FocusedWorkspace title={editingMatchId ? "Edit match" : "Record match"} onBack={closeRecord}
+      {mobileRanking ? null : fullRecord ? <FocusedWorkspace title={editingMatchId ? "Edit match" : "Record match"} onBack={closeRecord}
         backLabel={window.history.state?.ggFrom === "Match centre" ? "Back to Matchday" : "Back to matches"}>{recordAccess}</FocusedWorkspace> :
       focusedComparison ? <FocusedWorkspace title="Compare players" onBack={backToJournal} backLabel="Back to Matchday">
         <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />
