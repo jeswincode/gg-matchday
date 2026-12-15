@@ -312,7 +312,10 @@ export class CommunityStore {
           return 1;
         }));
       } catch (error) {
-        console.error('Could not clean up a retired community.', { errorName: error instanceof Error ? error.name : 'Error' });
+        console.error('Could not clean up a retired community.', {
+          errorName: error instanceof Error ? error.name : 'Error',
+          code: typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined,
+        });
       }
     }
     return removed;

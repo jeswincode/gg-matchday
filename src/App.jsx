@@ -208,6 +208,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     const url = matchdayUrl(destination);
     if (url.href === window.location.href && !adminOpen) {
       if (jump) scrollMatchdaySection(jump);
+      else if (dockPosition === 0) window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
     const from = route.match ? "Match details" : route.tab === "rankings" ? "Rankings" : journal ? "Match centre" : undefined;
@@ -2223,7 +2224,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const backToJournal = () => leaveDetail({ tab: "home" });
   const openFeature = destination => {
     const jump = groupedTarget(destination);
-    go(destination, { returnable: true, jump, dockPosition: jump && route.tab === destination.tab ? window.scrollY : undefined });
+    const pageTop = !destination.section && !destination.player && !destination.club && !destination.action && !destination.panel
+      && (destination.tab === "home" || Object.hasOwn(groupedSections, destination.tab));
+    go(destination, { returnable: true, jump,
+      dockPosition: pageTop ? 0 : jump && route.tab === destination.tab ? window.scrollY : undefined });
   };
   const jumpToHome = anchor => {
     const section = anchor.slice(1);

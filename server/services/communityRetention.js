@@ -8,10 +8,11 @@ export async function purgeWorkspaceCollections(core, clubs, id) {
   if (!core || !clubs || !/^[a-f0-9]{64}$/.test(id) || id === foundingCommunityId) {
     throw new Error("Community cleanup requires both workspace databases and a custom community.");
   }
-  const namespace = new RegExp("^" + workspaceCollection(id, ""));
+  const namespace = workspaceCollection(id, "");
   for (const db of new Set([core, clubs])) {
-    const collections = await db.listCollections({ name: namespace }, { nameOnly: true }).toArray();
-    for (const { name } of collections) {
+    const collections = db.listCollections({}, { nameOnly: true, authorizedCollections: true });
+    for await (const { name } of collections) {
+      if (!name.startsWith(namespace)) continue;
       try { await db.dropCollection(name); }
       catch (error) { if (error?.code !== 26) throw error; }
     }
@@ -20,11 +21,15 @@ export async function purgeWorkspaceCollections(core, clubs, id) {
 }
 
 export async function pruneExpiredChat(db, now = new Date()) {
-  const filter = { name: { $in: ["chatmessages", /^community_[a-f0-9]{64}_chatmessages$/] } };
-  let removed = 0;
-  for await (const { name } of db.listCollections(filter, { nameOnly: true })) {
-    const result = await db.collection(name).deleteMany({ expiresAt: { $type: "date", $lte: now } });
-    removed += result.deletedCount;
+  const expired = { expiresAt: { $type: "date", $lte: now } };
+  const remove = async name => (await db.collection(name).deleteMany(expired)).deletedCount;
+  let removed = await remove("chatmessages");
+  // Opening a workspace records its activity before any chat can be written.
+  const active = db.collection("platform_registry_workspaceActivity").find({}, { projection: { _id: 1 } });
+  for await (const { _id } of active) {
+    if (typeof _id === "string" && /^[a-f0-9]{64}$/.test(_id) && _id !== foundingCommunityId) {
+      removed += await remove(workspaceCollection(_id, "chatmessages"));
+    }
   }
   return removed;
 }
@@ -40,7 +45,9 @@ export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
         const removed = await pruneExpiredChat(mongoose.connection.db);
         if (removed) console.log("Expired chat messages removed from MongoDB.", { removed });
       } catch (error) {
-        console.error("Chat retention sweep failed.", { errorName: error?.name || "Error" });
+        console.error("Chat retention sweep failed.", {
+          errorName: error?.name || "Error", code: error?.code, codeName: error?.codeName,
+        });
       }
       if (!communitiesEnabled() || clubs.readyState !== 1) return;
       const removed = await communityStore().sweepSoloCommunities(
