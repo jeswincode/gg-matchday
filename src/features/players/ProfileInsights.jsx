@@ -4,6 +4,28 @@ import PlayerPerformanceDashboard from "../../components/PlayerPerformanceDashbo
 import { Status, StatGrid } from "../../components/common";
 import { rating, date } from "../../lib/format";
 import { awardName } from "../../lib/awards";
+import BallersIcon from "../ballers/BallersIcon";
+
+function sortedMatches(matches = []) {
+  return [...matches].sort((a, b) =>
+    new Date(b.date) - new Date(a.date) || new Date(b.createdAt || 0) - new Date(a.createdAt || 0) ||
+    String(b._id).localeCompare(String(a._id)));
+}
+
+export function RecentPlayerMatches({ matches, onMatch }) {
+  const recent = sortedMatches(matches).slice(0, 5);
+  return <section className="bl-profile-recent" aria-labelledby="bl-profile-recent-title">
+    <h3 id="bl-profile-recent-title">Recent matches</h3>
+    {recent.length ? <ul>{recent.map(match => <li key={match._id}>
+      <button type="button" onClick={() => onMatch(match._id)}>
+        <span><strong>{match.name || [match.teamA?.label, match.teamB?.label].filter(Boolean).join(" vs ")}</strong>
+          <small>{date(match.date)}</small></span>
+        <b>{match.teamA?.score ?? "—"}–{match.teamB?.score ?? "—"}</b>
+        <BallersIcon name="right" />
+      </button>
+    </li>)}</ul> : <p>No matches recorded yet.</p>}
+  </section>;
+}
 
 function PlayerStats({ playerId, stats, matches, onMatch, mobile }) {
   const brand = useWorkspaceBrand();
@@ -73,9 +95,7 @@ export default function ProfileInsights({ resource, playerId, onMatch, mobile })
   const { data, loading, error } = resource;
   if (loading || error) return <Status loading={loading} error={error} />;
   if (!data?.stats) return <Status empty="Player statistics are unavailable." />;
-  const matches = [...(data.matches || [])].sort((a, b) =>
-    new Date(b.date) - new Date(a.date) || new Date(b.createdAt || 0) - new Date(a.createdAt || 0) ||
-    String(b._id).localeCompare(String(a._id)));
+  const matches = sortedMatches(data.matches);
   const clasico = data.clasico;
   const matchHistory = (
     <section className="card">

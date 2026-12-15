@@ -40,24 +40,32 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     await expect(page.locator(".bl-matchday-corners")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   };
   for (const [menu, tab, entries] of menus) {
-    const workspace = page.locator(`[data-grouped-page="${tab}"]`);
+    const mobileRankings = mobile && tab === "rankings";
+    const workspace = page.locator(mobileRankings ? "#matchday-content[data-mobile-ranking]" : `[data-grouped-page="${tab}"]`);
     await openFeature(page, menu);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
-    await expect(workspace.locator(".bl-grouped-intro h1")).toBeInViewport();
+    await expect(workspace.locator(mobileRankings ? ".bl-mobile-rankings h1" : ".bl-grouped-intro h1")).toBeInViewport();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     for (const [label, section] of entries) {
       await openFeature(page, menu, label);
       await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === section);
-      const target = workspace.locator(`#${tab}-${section}`);
+      const target = page.locator(`#${tab}-${section}`);
       await expect(target).toBeFocused();
       await expect(target).toBeInViewport();
     }
     await openFeature(page, menu);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(workspace.locator("[data-chapter]")).toHaveCount(entries.length);
-    const chapterOrder = await workspace.locator("[data-chapter]").evaluateAll(sections => sections.map(section => section.dataset.chapter));
-    expect(chapterOrder).toEqual(entries.map(([, section]) => section));
+    if (mobileRankings) {
+      const categories = workspace.getByRole("group", { name: "Ranking categories" });
+      await expect(categories.getByRole("button")).toHaveText(["Overall", "Attack", "Defence"]);
+      await expect(categories.getByRole("button", { name: "Overall" })).toHaveAttribute("aria-pressed", "true");
+      await expect(workspace.getByRole("button", { name: "POTM voting", exact: true })).toBeVisible();
+    } else {
+      await expect(workspace.locator("[data-chapter]")).toHaveCount(entries.length);
+      const chapterOrder = await workspace.locator("[data-chapter]").evaluateAll(sections => sections.map(section => section.dataset.chapter));
+      expect(chapterOrder).toEqual(entries.map(([, section]) => section));
+    }
     await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
     await expect.poll(() => workspace.evaluate(element => element.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
     if (!mobile) await expectSharedBackdrop(workspace);

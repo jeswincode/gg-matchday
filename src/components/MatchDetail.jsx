@@ -31,12 +31,13 @@ function MobileResultHeader({ match, clubs, shareEnabled }) {
   </section>;
 }
 
-function MobileResultSummary({ heading, match, story, scorers }) {
+function MobileResultSummary({ heading, match, story, scorers, scoresCovered }) {
   const recorded = scorers.some(team => team.length > 0);
+  const scorersHeading = recorded && !scoresCovered ? "Recorded scorers" : "Scorers";
   return <section className="bl-result-summary" aria-labelledby="bl-result-summary-title">
-    <h2 id="bl-result-summary-title" tabIndex={-1} ref={heading}>{story ? "Match recap" : "Scorers"}</h2>
+    <h2 id="bl-result-summary-title" tabIndex={-1} ref={heading}>{story ? "Match recap" : scorersHeading}</h2>
     {story && <div className="mc-match-story"><h3>{story.headline}</h3><p>{story.summary}</p></div>}
-    {story && <h3>Scorers</h3>}
+    {story && <h3>{scorersHeading}</h3>}
     {recorded ? <div className="bl-result-scorers">
       {[match.teamA, match.teamB].map((team, side) => <div key={side}>
         <h4>{team.label}</h4>
@@ -144,6 +145,11 @@ export default function MatchDetail({
   const ownGoalLine = creditedSide => match.participants
     .filter(participant => participant.team !== creditedSide && ownGoalTotal(participant.player) > 0)
     .map(participant => <span key={`og-${pid(participant.player)}`}>{participant.player.name} (OG {ownGoalTotal(participant.player)})</span>);
+  const scoresCovered = () => ["A", "B"].every(side => {
+    const creditedGoals = match.participants.reduce((goals, { team, player }) =>
+      goals + (team === side ? total(player, "goal") : ownGoalTotal(player)), 0);
+    return creditedGoals === match[side === "A" ? "teamA" : "teamB"].score;
+  });
 
   async function action(path, body) {
     setBusy(true);
@@ -204,7 +210,7 @@ export default function MatchDetail({
               onClick={() => onDetailChange(view === "Overview" ? null : view.toLowerCase())}>{view}</button>)}
           </div>}
           {mobile && section === "Overview" && (polished
-            ? <MobileResultSummary match={match} heading={recapHeading} story={story}
+            ? <MobileResultSummary match={match} heading={recapHeading} story={story} scoresCovered={scoresCovered()}
               scorers={["A", "B"].map(side => [...scorerLine(side), ...ownGoalLine(side)])} />
             : <MatchRecap match={match} heading={recapHeading} story={story} />)}
           {section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
