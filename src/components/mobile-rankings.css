@@ -23,6 +23,7 @@
     letter-spacing: -.018em;
     overflow-wrap: anywhere;
   }
+  .bl-mobile-rankings h1 { scroll-margin-top: max(70px, calc(env(safe-area-inset-top) + 56px)); }
 
   .bl-ranking-categories, .bl-ranking-shortcuts {
     display: flex;

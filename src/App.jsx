@@ -2698,6 +2698,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           visible={Boolean(mobileRanking)} refreshKey={refreshKey}
           onCategory={section => go({ tab: "rankings", section }, { dockPosition: 0 })}
           onNavigate={openFeature} />
+        {mobileRanking && <BallersAppFooter theme={theme} backLabel="Back to Rankings top" onArena={() => {
+          document.getElementById(workspaceSectionId("rankings", mobileRanking))?.focus({ preventScroll: true });
+          window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        }} />}
       </div>}
       <div hidden={(ballersMobile && Boolean(route.match)) || activeTab === TABS.ADMIN}>
       {mobileRanking ? null : fullRecord ? <FocusedWorkspace title={editingMatchId ? "Edit match" : "Record match"} onBack={closeRecord}
