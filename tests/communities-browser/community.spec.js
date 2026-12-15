@@ -254,6 +254,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
       await expect(entrance.locator(".bl-arrival-card")).toHaveCSS("animation-name", "bl-arrival-rise");
       await expect(entrance).toHaveAttribute("data-phase", "cover");
       await expect(entrance.locator(".bl-arrival-mosaic")).toHaveCSS("filter", /^url/);
+      await expect(entrance).toHaveAttribute("data-phase", "waiting");
       await expect(entrance.locator(".bl-arrival-hero .bl-matchday-title")).toHaveText("GG Matchday");
     }
     await expect(entrance).toHaveAttribute("data-phase", "waiting");
