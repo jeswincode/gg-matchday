@@ -327,9 +327,12 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await expect(hero).toBeVisible();
     await expect(page.getByText("Match recorded.", { exact: true })).toBeVisible();
     if (mobile) {
-      await hero.getByRole("button", { name: "View result" }).click();
+      await page.getByRole("button", { name: "Match archive", exact: true }).click();
+      await page.getByRole("button", { name: new RegExp(name) }).click();
+      await expect(page).toHaveURL(url => url.searchParams.get("match") === match._id);
       await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
       await page.getByRole("button", { name: "← Back", exact: true }).click();
+      await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Home", exact: true }).click();
     } else await expect(page.getByRole("region", { name: "Recent results" }).getByRole("button", { name: new RegExp(name) })).toBeVisible();
   } finally {
     if (match._id) await request.delete(api + "/matches/" + match._id, { headers });
