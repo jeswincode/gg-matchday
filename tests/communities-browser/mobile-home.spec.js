@@ -48,36 +48,54 @@ async function phone(page, width) {
 test.skip(({ isMobile }) => !isMobile, "This redesign covers the mobile Home.");
 
 for (const width of [320, 390]) {
-  for (const mode of ["dark", "light"]) {
-    test(`captures the signed-in Home at ${width}px in ${mode}`, async ({ page }, info) => {
+  for (const palette of ["dark", "gold"]) {
+    test(`captures the signed-in Home at ${width}px in ${palette}`, async ({ page }, info) => {
       await phone(page, width);
       await page.addInitScript(value => {
-        localStorage.setItem("gg-appearance", JSON.stringify({ mode: value, gold: true, companion: true }));
-      }, mode);
+        localStorage.setItem("gg-ballers-theme", value);
+        localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: value === "gold", companion: true }));
+      }, palette);
       await loadMatchday(page);
       await page.goto(pageUrl + "&e2eRole=viewer");
       await expect(page.getByRole("heading", { name: "Latest result" })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Next kickoff/ })).toContainText("Time to be agreed");
       await expect(page.getByRole("button", { name: "GG Companion" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
-      await expect(page.locator(".bl-mobile-home-lead")).toHaveCSS("background-color",
-        mode === "dark" ? "rgb(32, 34, 36)" : "rgb(238, 234, 224)");
+      await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", palette);
+      await expect(page.getByRole("button", { name: "View result" })).toHaveCSS("background-color",
+        palette === "dark" ? "rgb(208, 159, 255)" : "rgb(184, 239, 136)");
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
-      const path = info.outputPath(`ballers-home-${width}-${mode}.png`);
+      const path = info.outputPath(`ballers-home-${width}-${palette}.png`);
       await page.screenshot({ path, scale: "css", animations: "disabled" });
-      await info.attach(`Ballers Home ${width} ${mode}`, { path, contentType: "image/png" });
+      await info.attach(`Ballers Home ${width} ${palette}`, { path, contentType: "image/png" });
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const footer = await page.locator("#ballers-app").boundingBox();
       expect(footer.y + footer.height).toBeLessThan((await dock.boundingBox()).y);
-      if (width === 390 && mode === "dark") {
+      if (width === 390 && palette === "dark") {
         await page.getByRole("button", { name: news[0].headline }).click();
         await expect(page.getByRole("dialog", { name: news[0].headline })).toContainText(news[0].body);
       }
     });
   }
 }
+
+test("Home follows the existing Club Gold setting", async ({ page }) => {
+  await phone(page, 390);
+  await loadMatchday(page);
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const button = page.getByRole("button", { name: "View result" });
+  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  await expect(button).toHaveCSS("background-color", "rgb(208, 159, 255)");
+  await dock.getByRole("button", { name: "You" }).tap();
+  await page.getByRole("button", { name: "Settings", exact: true }).tap();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await settings.getByLabel("Club Gold accent").check();
+  await settings.getByRole("button", { name: "Close dialog" }).tap();
+  await expect(button).toHaveCSS("background-color", "rgb(184, 239, 136)");
+  await expect(dock.getByRole("button", { name: "Home" })).toHaveCSS("background-color", "rgb(184, 239, 136)");
+});
 
 test("long team names fit and the real result and fixture routes return to Home", async ({ page }) => {
   const errors = [];
@@ -99,11 +117,13 @@ test("long team names fit and the real result and fixture routes return to Home"
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   const view = lead.getByRole("button", { name: "View result" });
   expect((await view.boundingBox()).height).toBeGreaterThanOrEqual(44);
-  await view.tap();
+  await view.focus();
+  await view.press("Enter");
   await expect(page).toHaveURL(url => url.searchParams.get("match") === result._id);
   await expect(page.getByRole("heading", { name: result.name })).toBeVisible();
   await page.getByRole("button", { name: "← Back", exact: true }).tap();
   await expect(view).toBeInViewport();
+  await expect(view).toBeFocused();
   const row = page.getByRole("button", { name: /^Next kickoff/ });
   await row.tap();
   await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);

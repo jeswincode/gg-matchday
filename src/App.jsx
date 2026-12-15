@@ -234,7 +234,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         focusHomeAfterVote.current = false;
         document.getElementById("mc-home-fixture")?.focus({ preventScroll: true });
       } else if (top || (!route.match && !route.player)) {
-        returnFocus.current.get(routeHref.current)?.focus({ preventScroll: true });
+        const opener = returnFocus.current.get(routeHref.current);
+        const restored = opener?.hasAttribute("data-mobile-home-return") && !opener.isConnected
+          ? document.getElementById(opener.id)
+          : opener;
+        restored?.focus({ preventScroll: true });
       }
     });
     return () => cancelAnimationFrame(frame);

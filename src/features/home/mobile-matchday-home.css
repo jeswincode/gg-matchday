@@ -1,30 +1,8 @@
 @media (max-width: 767px) {
   html[data-ballers-entry-theme] .bl-matchday-shell.mc-shell[data-mobile-matchday-home] {
-    --bl-bg: #141516;
-    --bl-ink: #f6f4ef;
-    --bl-muted: #b4b3af;
-    --bl-line: #343638;
-    --bl-panel: #202224;
-    --bl-surface: #191b1d;
-    --bl-soft: #282a2c;
-    --bl-track: #242628;
-    --bl-accent: var(--ballers-club-gold);
-    --bl-on-accent: #211306;
-    --bl-signal: var(--bl-accent);
+    --bl-home-field: color-mix(in srgb, var(--bl-panel) 46%, var(--bl-bg));
+    --bl-home-divider: color-mix(in srgb, var(--bl-line) 70%, var(--bl-bg));
     background: var(--bl-bg);
-  }
-
-  html[data-theme="golden"] .bl-matchday-shell.mc-shell[data-mobile-matchday-home] {
-    --bl-bg: #f7f4ed;
-    --bl-ink: #24231f;
-    --bl-muted: #595751;
-    --bl-line: #d9d4c9;
-    --bl-panel: #eeeae0;
-    --bl-surface: #fffcf6;
-    --bl-soft: #e8e3d7;
-    --bl-track: #eeeae0;
-    --bl-signal: #775423;
-    color-scheme: light;
   }
 
   #root .bl-matchday-shell[data-mobile-matchday-home] #matchday-content.bl-journal-page {
@@ -93,9 +71,9 @@
     isolation: isolate;
     overflow: hidden;
     padding: 22px 16px 16px;
-    border: 1px solid var(--bl-line);
+    border: 1px solid var(--bl-home-divider);
     border-radius: 20px;
-    background: var(--bl-panel);
+    background: var(--bl-home-field);
     text-align: center;
   }
 
@@ -214,7 +192,7 @@
     padding: 8px 38px;
     border: 1px solid transparent;
     border-radius: 11px;
-    background: var(--bl-accent);
+    background: var(--bl-signal);
     color: var(--bl-on-accent);
     font: 760 .9375rem/1.3 "Ballers Body", system-ui, sans-serif;
   }
@@ -233,7 +211,7 @@
     margin: 0;
     padding: 11px 4px;
     border: 0;
-    border-block-end: 1px solid var(--bl-line);
+    border-block-end: 1px solid var(--bl-home-divider);
     border-radius: 0;
     background: transparent;
     color: var(--bl-ink);
@@ -260,7 +238,7 @@
     position: relative;
     isolation: isolate;
     min-height: 142px;
-    border-bottom: 1px solid var(--bl-line);
+    border-bottom: 1px solid var(--bl-home-divider);
   }
 
   .bl-mobile-home-companion > div:first-child {
@@ -316,8 +294,13 @@
   }
   [data-mobile-matchday-home] .bl-phone-dock button[aria-current] {
     border-color: transparent;
-    background: var(--bl-accent);
+    background: var(--bl-signal);
     color: var(--bl-on-accent);
+  }
+
+  @media (max-width: 340px) {
+    .bl-mobile-home-kickoff-time { display: block; }
+    .bl-mobile-home-kickoff-time > span { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {

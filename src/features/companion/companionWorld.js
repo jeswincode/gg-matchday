@@ -43,7 +43,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
     const floor = bottom - 18;
     const surface = { element: stage, left, right, top: floor, bottom };
     const perch = { ...surface, element: stage.querySelector(".gg-companion-home-perch"),
-      left: Math.max(left, right - 100), right: right - 12 };
+      top: top + 86, left: Math.max(left, right - 100), right: right - 12 };
     return { left, right, top, bottom, workspace, blocked, perch, tabs: [surface], surfaces: [surface],
       platforms: [], contentTabs: [], peekTabs: [], playTop: top, playBottom: floor };
   }

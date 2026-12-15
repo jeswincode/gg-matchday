@@ -17,7 +17,10 @@ function FixtureWhen({ fixture }) {
   const kickoff = fixture.kickoffAt && new Date(fixture.kickoffAt);
   return <>
     <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
-    {" · "}{kickoff && Number.isFinite(kickoff.getTime()) ? kickoffTime.format(kickoff) + " IST" : "Time to be agreed"}
+    {" "}<span className="bl-mobile-home-kickoff-time">
+      <span aria-hidden="true">· </span>
+      {kickoff && Number.isFinite(kickoff.getTime()) ? kickoffTime.format(kickoff) + " IST" : "Time to be agreed"}
+    </span>
     {fixture.venue ? " · " + fixture.venue : null}
   </>;
 }
@@ -41,18 +44,20 @@ function MatchTeams({ names, clubs, score }) {
   </div>;
 }
 
-function HomeAction({ children, onClick }) {
-  return <button className="bl-mobile-home-action" type="button" onClick={onClick}>
+function HomeAction({ id, children, onClick }) {
+  return <button className="bl-mobile-home-action" id={id} data-mobile-home-return={id ? "" : undefined}
+    type="button" onClick={onClick}>
     {children}<BallersIcon name="right" />
   </button>;
 }
 
-function HomeRow({ icon, title, children, onClick }) {
+function HomeRow({ id, icon, title, children, onClick }) {
   const content = <><BallersIcon name={icon} /><span className="bl-mobile-home-row-copy">
     <strong>{title}</strong>{children && <span>{children}</span>}
   </span></>;
   return onClick
-    ? <button type="button" className="bl-mobile-home-row" onClick={onClick}>{content}<BallersIcon name="right" /></button>
+    ? <button type="button" className="bl-mobile-home-row" id={id} data-mobile-home-return={id ? "" : undefined}
+      onClick={onClick}>{content}<BallersIcon name="right" /></button>
     : <div className="bl-mobile-home-row">{content}</div>;
 }
 
@@ -76,13 +81,13 @@ export default function MobileMatchdayHome({ brand, theme, jump, latest, loading
       {result ? <>
         <h1 id="journal-matchday-moment" tabIndex={-1}>Latest result</h1>
         <MatchTeams names={result.map(team => team.label)} clubs={resultClubs} score={result.map(team => team.score)} />
-        <p className="bl-mobile-home-meta"><time dateTime={matchDateKey(latest.date)}>{date(latest.date)}</time> · Full time</p>
-        <HomeAction onClick={() => onMatch(latest._id)}>View result</HomeAction>
+        <p><time dateTime={matchDateKey(latest.date)}>{date(latest.date)}</time> · Full time</p>
+        <HomeAction id="mobile-home-result" onClick={() => onMatch(latest._id)}>View result</HomeAction>
       </> : fixture && !loading ? <>
         <h1 id="journal-matchday-moment" tabIndex={-1}>Next kickoff</h1>
         <MatchTeams names={fixtureNames} clubs={clubs} />
-        <p className="bl-mobile-home-meta"><FixtureWhen fixture={fixture} /></p>
-        <HomeAction onClick={() => onFixture(fixture._id)}>View fixture</HomeAction>
+        <p><FixtureWhen fixture={fixture} /></p>
+        <HomeAction id="mc-home-fixture" onClick={() => onFixture(fixture._id)}>View fixture</HomeAction>
       </> : <>
         <h1 id="journal-matchday-moment" className="bl-mobile-home-empty" tabIndex={-1}>Matchday</h1>
         {loading || schedule.loading ? <p role="status">Loading matches…</p>
@@ -99,7 +104,8 @@ export default function MobileMatchdayHome({ brand, theme, jump, latest, loading
     </section>
 
     <section className="bl-mobile-home-rows" aria-label="Matchday shortcuts">
-      {result && <HomeRow title="Next kickoff" icon="calendar" onClick={fixture ? () => onFixture(fixture._id) : undefined}>
+      {result && <HomeRow id="mc-home-fixture" title="Next kickoff" icon="calendar"
+        onClick={fixture ? () => onFixture(fixture._id) : undefined}>
         {fixture ? <FixtureWhen fixture={fixture} />
           : schedule.loading ? "Loading fixtures…" : schedule.error ? "Fixtures unavailable" : "No confirmed fixture"}
       </HomeRow>}
