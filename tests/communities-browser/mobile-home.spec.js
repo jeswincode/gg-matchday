@@ -1,0 +1,166 @@
+import { expect, test } from "@playwright/test";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+
+const pageUrl = "/?community=" + foundingCommunityId + "&e2ePlayerId=65a000000000000000000002";
+const id = n => n.toString(16).padStart(24, "0");
+const teams = [
+  { _id: id(81), name: "Northbank Athletic" },
+  { _id: id(82), name: "Kingsway United" },
+];
+const result = {
+  _id: id(84), name: "Sunday league", date: "2026-12-13",
+  teamA: { label: teams[0].name, score: 3 }, teamB: { label: teams[1].name, score: 2 },
+  participants: [], events: [], votingClosed: true,
+};
+const day = 24 * 60 * 60 * 1000;
+const next = {
+  _id: id(85), clubAId: teams[0]._id, clubBId: teams[1]._id, status: "accepted", source: "booked",
+  fixtureDate: clubDateKey(Date.now() + day * 5),
+};
+const linked = { ...next, _id: id(86), status: "completed", mainMatchId: result._id };
+const news = [{
+  _id: id(87), headline: "Northbank edge a five-goal thriller", summary: "A one-goal win for Northbank Athletic.",
+  body: "Northbank Athletic won 3–2 in the Sunday league.", match: result, createdAt: result.date,
+}];
+
+async function loadMatchday(page, { matches = [result], fixtures = [linked, next], clubs = teams, pending = [], home = {}, stories = news } = {}) {
+  await page.route(/\/api\/(?:communities\/[^/]+\/)?(?:matches(?:\/[^/?]+)?|clubs(?:\/matches|\/home)?|news)(?:\?.*)?$/, route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/clubs")) return route.fulfill({ json: clubs });
+    if (path.endsWith("/clubs/matches")) return route.fulfill({ json: fixtures });
+    if (path.endsWith("/clubs/home")) return route.fulfill({ json: home });
+    if (path.endsWith("/pending-votes")) return route.fulfill({ json: pending });
+    if (path.endsWith("/news")) return route.fulfill({ json: stories });
+    if (path.endsWith("/matches")) return route.fulfill({ json: matches });
+    if (path.endsWith("/matches/" + result._id)) {
+      return route.fulfill({ json: { match: result, voting: { counts: [], total: 0, closed: true } } });
+    }
+    return route.fallback();
+  });
+}
+
+async function phone(page, width) {
+  await page.setViewportSize({ width, height: width === 320 ? 680 : 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+}
+
+test.skip(({ isMobile }) => !isMobile, "This redesign covers the mobile Home.");
+
+for (const width of [320, 390]) {
+  for (const mode of ["dark", "light"]) {
+    test(`captures the signed-in Home at ${width}px in ${mode}`, async ({ page }, info) => {
+      await phone(page, width);
+      await page.addInitScript(value => {
+        localStorage.setItem("gg-appearance", JSON.stringify({ mode: value, gold: true, companion: true }));
+      }, mode);
+      await loadMatchday(page);
+      await page.goto(pageUrl + "&e2eRole=viewer");
+      await expect(page.getByRole("heading", { name: "Latest result" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Next kickoff/ })).toContainText("Time to be agreed");
+      await expect(page.getByRole("button", { name: "GG Companion" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
+      await expect(page.locator(".bl-mobile-home-lead")).toHaveCSS("background-color",
+        mode === "dark" ? "rgb(32, 34, 36)" : "rgb(238, 234, 224)");
+      const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+      await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
+      await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
+      const path = info.outputPath(`ballers-home-${width}-${mode}.png`);
+      await page.screenshot({ path, scale: "css", animations: "disabled" });
+      await info.attach(`Ballers Home ${width} ${mode}`, { path, contentType: "image/png" });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const footer = await page.locator("#ballers-app").boundingBox();
+      expect(footer.y + footer.height).toBeLessThan((await dock.boundingBox()).y);
+      if (width === 390 && mode === "dark") {
+        await page.getByRole("button", { name: news[0].headline }).click();
+        await expect(page.getByRole("dialog", { name: news[0].headline })).toContainText(news[0].body);
+      }
+    });
+  }
+}
+
+test("long team names fit and the real result and fixture routes return to Home", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await phone(page, 320);
+  const longNames = [
+    "International Northbank Association Football & Social Club",
+    "Lower Kingsway West End Rovers Football Club",
+  ];
+  const clubs = teams.map((club, index) => ({ ...club, name: longNames[index], logoUrl: "/ballers-mark-dark.svg" }));
+  await loadMatchday(page, { matches: [{
+    ...result, teamA: { label: longNames[0], score: 12 }, teamB: { label: longNames[1], score: 10 },
+  }], clubs });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const lead = page.getByRole("region", { name: "Latest result" });
+  await expect(lead.getByText(longNames[0], { exact: true })).toBeVisible();
+  await expect(lead.getByText(longNames[1], { exact: true })).toBeVisible();
+  await expect(lead.locator(".ballers-team-badge img")).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  const view = lead.getByRole("button", { name: "View result" });
+  expect((await view.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await view.tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("match") === result._id);
+  await expect(page.getByRole("heading", { name: result.name })).toBeVisible();
+  await page.getByRole("button", { name: "← Back", exact: true }).tap();
+  await expect(view).toBeInViewport();
+  const row = page.getByRole("button", { name: /^Next kickoff/ });
+  await row.tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);
+  const fixture = page.getByRole("dialog", { name: "Fixture preview" });
+  await expect(fixture).toBeVisible();
+  await fixture.getByRole("button", { name: "Close dialog" }).click();
+  await expect(view).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("confirmed fixture leads in an unplayed community, and empty Home respects permissions", async ({ page }) => {
+  await phone(page, 390);
+  await loadMatchday(page, { matches: [], fixtures: [{ ...next, status: "requested" }, {
+    ...next, _id: id(88), fixtureDate: clubDateKey(Date.now() - day),
+  }, next], stories: [] });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const lead = page.getByRole("region", { name: "Next kickoff" });
+  await expect(lead).toContainText("Time to be agreed");
+  await lead.getByRole("button", { name: "View fixture" }).tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);
+  await page.route("**/clubs/matches", route => route.fulfill({ json: [] }));
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const empty = page.getByRole("region", { name: "Matchday", exact: true });
+  await expect(empty).toContainText("No results or confirmed fixtures yet.");
+  await expect(empty.getByRole("button", { name: "Browse fixtures" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record a match" })).toHaveCount(0);
+  await page.goto(pageUrl.replace("000002", "000001") + "&e2eRole=editor");
+  await expect(empty.getByRole("button", { name: "Record a match" })).toBeVisible();
+  await loadMatchday(page, { fixtures: [], stories: [] });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  await expect(page.getByRole("button", { name: "View result" })).toBeVisible();
+  await expect(page.getByText("No confirmed fixture", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Next kickoff/ })).toHaveCount(0);
+});
+
+test("the in-flow Companion opens the Club fixture and voting through their existing routes", async ({ page }) => {
+  test.slow();
+  await phone(page, 390);
+  await loadMatchday(page, { pending: [result], home: {
+    currentClub: teams[0], upcomingMatches: [{ ...next, clubBName: teams[1].name }],
+  } });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const stage = page.locator(".gg-companion-stage[data-in-flow]");
+  const companion = stage.getByRole("button", { name: "GG Companion" });
+  await expect(companion).toBeVisible();
+  const stageBox = await stage.boundingBox();
+  const companionBox = await companion.boundingBox();
+  const calendar = await page.getByRole("button", { name: "Calendar", exact: true }).boundingBox();
+  expect(companionBox.y).toBeGreaterThanOrEqual(stageBox.y);
+  expect(companionBox.y).toBeGreaterThanOrEqual(calendar.y + calendar.height);
+  await expect(stage.getByRole("button", { name: "Open vote" })).toBeVisible({ timeout: 20_000 });
+  await stage.getByRole("button", { name: "Open vote" }).tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("ballot") === result._id);
+  await expect(page.getByRole("dialog", { name: /Player of the Match/ })).toBeVisible();
+  await loadMatchday(page, { home: { currentClub: teams[0], upcomingMatches: [{ ...next, clubBName: teams[1].name }] } });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  await expect(stage.getByRole("button", { name: "View fixture" })).toBeVisible({ timeout: 20_000 });
+  await stage.getByRole("button", { name: "View fixture" }).tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);
+});

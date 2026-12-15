@@ -23,6 +23,7 @@
   --bl-bg: #060409;
   --bl-ink: #f5eeff;
   --bl-muted: #d0c2dd;
+  --ballers-club-gold: #e4ba78;
   --bl-accent: #c396ff;
   --bl-line: #51356b;
   --bl-panel: #1b1026;
@@ -49,7 +50,7 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
   --bl-bg: #100905;
   --bl-ink: #fff2da;
   --bl-muted: #dbc7a7;
-  --bl-accent: #e4ba78;
+  --bl-accent: var(--ballers-club-gold);
   --bl-line: #634b2f;
   --bl-panel: #251910;
   --bl-surface: #1a110a;

@@ -35,7 +35,7 @@ test("the crest keeps single-press navigation separate from fullscreen", async (
   await expect(sidebar).toHaveCount(0);
   await expect(page).toHaveURL(/section=offensive/);
   await page.goBack();
-  await expect(page.locator("[data-ballers-matchday-hero]")).toBeVisible();
+  await expect(page.locator(mobile ? ".bl-mobile-home" : "[data-ballers-matchday-hero]")).toBeVisible();
   await expect.poll(fullscreen).toBe(true);
   await page.goForward();
   await expect(page).toHaveURL(/section=offensive/);

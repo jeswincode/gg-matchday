@@ -32,7 +32,7 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
   await openFeature(page, "Discover");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home" && !url.searchParams.has("section"));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(page.locator("[data-ballers-matchday-hero] h1")).toBeInViewport();
+  await expect(page.locator(mobile ? ".bl-mobile-home h1" : "[data-ballers-matchday-hero] h1")).toBeInViewport();
   const shell = page.locator(".bl-matchday-shell");
   const expectSharedBackdrop = async workspace => {
     await expect(shell).toHaveCSS("background-image", /radial-gradient/);
@@ -89,8 +89,8 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
 });
 
 test("the journal centers the score, moves the latest news across, and loops wide result cards", async ({ page }, info) => {
-  const mobile = info.project.name === "chromium-mobile";
-  const theme = info.project.name === "chromium-mobile" ? "gold" : "dark";
+  test.skip(info.project.name !== "chromium-desktop", "The phone has its own Home layout and coverage.");
+  const theme = "dark";
   await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
@@ -135,7 +135,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
       winnerBelow: rect('[data-placement="winner"]').top >= score.bottom,
     };
   });
-  expect(geometry).toEqual({ centered: true, flanked: !mobile, winnerBelow: true });
+  expect(geometry).toEqual({ centered: true, flanked: true, winnerBelow: true });
   await moment.screenshot({ path: info.outputPath("matchday-moment.png"), animations: "disabled" });
   const news = page.getByRole("region", { name: "Latest news" });
   await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.slice(0, 5).map(story => story.headline));
@@ -145,21 +145,15 @@ test("the journal centers the score, moves the latest news across, and loops wid
   await article.getByRole("button", { name: "Close dialog" }).click();
   await expect(article).toHaveCount(0);
   const gallery = news.locator(".bl-editorial-news-viewport");
-  if (!mobile) {
-    await expect(news.locator(".bl-editorial-news-pin")).toHaveCSS("position", "sticky");
-    await news.locator(".bl-editorial-news-scene").evaluate(element => {
-      const pin = element.firstElementChild;
-      const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);
-      window.scrollTo({ top: top + (element.offsetHeight - pin.offsetHeight) / 2, behavior: "instant" });
-    });
-    await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
-    const pinTop = await news.locator(".bl-editorial-news-pin").evaluate(element => element.getBoundingClientRect().top);
-    expect(pinTop).toBeGreaterThan(0);
-  } else {
-    await expect(news.locator(".bl-editorial-news-pin")).toHaveCSS("position", "static");
-    await gallery.evaluate(element => { element.scrollLeft = 260; });
-    await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
-  }
+  await expect(news.locator(".bl-editorial-news-pin")).toHaveCSS("position", "sticky");
+  await news.locator(".bl-editorial-news-scene").evaluate(element => {
+    const pin = element.firstElementChild;
+    const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);
+    window.scrollTo({ top: top + (element.offsetHeight - pin.offsetHeight) / 2, behavior: "instant" });
+  });
+  await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
+  const pinTop = await news.locator(".bl-editorial-news-pin").evaluate(element => element.getBoundingClientRect().top);
+  expect(pinTop).toBeGreaterThan(0);
   await gallery.screenshot({ path: info.outputPath("latest-news.png"), animations: "disabled" });
   const results = page.getByRole("region", { name: "Recent results" });
   await expect(results.getByRole("button", { name: /Journal fixture/ })).toHaveCount(5);
@@ -185,7 +179,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
     const viewport = element.getBoundingClientRect();
     return [...element.querySelectorAll("li")].filter(card => card.getBoundingClientRect().right <= viewport.right).length;
   });
-  expect(cardsFitting).toBe(mobile ? 1 : 3);
+  expect(cardsFitting).toBe(3);
   await rail.screenshot({ path: info.outputPath("recent-results.png"), animations: "disabled" });
   await results.getByRole("button", { name: /Journal fixture 2/ }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("match") === matches[1]._id);
@@ -213,16 +207,17 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const profile = await request.patch(api + "/communities/me", { headers, data: { username: "journal_recorder" } });
   expect(profile.ok()).toBe(true);
   await page.goto("/?e2eRole=editor&tab=home");
-  const hero = page.locator("[data-ballers-matchday-hero]");
-  await expect(hero.getByRole("heading", { name: "GG Matchday" })).toBeVisible();
-  await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   const mobile = info.project.name === "chromium-mobile";
+  const hero = page.locator(mobile ? ".bl-mobile-home-lead" : "[data-ballers-matchday-hero]");
+  await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   const crestButton = page.getByRole("button", { name: mobile ? "Open GG Matchday navigation" : "Back to GG Matchday home" });
   await expect(crestButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(crestButton).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-  await expect(hero.locator("img.bl-matchday-crest")).toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
+  await expect((mobile ? crestButton : hero).locator(mobile ? "img" : "img.bl-matchday-crest"))
+    .toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
   const background = page.locator(".bl-journal-light-field");
-  await expect(background).toHaveCSS("position", "fixed");
+  if (!mobile) await expect(background).toHaveCSS("position", "fixed");
   if (info.project.name === "chromium-desktop") {
     const rect = await hero.boundingBox();
     const liquid = hero.locator(".bl-liquid-spotlight");
@@ -280,8 +275,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await expect(discoverOptions).toBeFocused();
   }
   await openFeature(page, "Discover", "Recent matches");
-  await expect(page.getByRole("heading", { name: "Recent results" })).toBeFocused();
-  await expect(page.getByRole("heading", { name: "Recent results" })).toBeInViewport();
+  await expect(page.locator("#journal-recent-results")).toBeFocused();
+  await expect(page.locator("#journal-recent-results")).toBeInViewport();
   await expect(features).not.toBeInViewport();
   await openFeature(page, "Discover", "Matchday moment");
   await expect(page.locator("#journal-matchday-moment")).toBeFocused();
@@ -289,11 +284,11 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await openFeature(page, "Discover", "Matchday news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
   await expect(page.locator("#journal-matchday-news")).toBeInViewport();
-  await expect(page.locator('[data-chapter="matchday-news"] [data-arrived]').first()).toBeAttached();
+  if (!mobile) await expect(page.locator('[data-chapter="matchday-news"] [data-arrived]').first()).toBeAttached();
   await openFeature(page, "Discover", "About");
   await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeFocused();
   await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeInViewport();
-  await expect(background).toBeInViewport();
+  if (!mobile) await expect(background).toBeInViewport();
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
   await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);
@@ -309,7 +304,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await outcome.getByRole("button", { name: "Close dialog" }).click();
   await compare.getByRole("button", { name: "Back to Matchday" }).click();
   await expect(compare).toHaveCount(0);
-  await page.getByRole("button", { name: "Record Result", exact: true }).click();
+  const recordLabel = mobile ? "Record a match" : "Record Result";
+  await page.getByRole("button", { name: recordLabel, exact: true }).first().click();
   const form = page.getByRole("region", { name: "Record match", exact: true });
   await expect(form.getByRole("heading", { name: "Match details", exact: true })).toBeVisible();
   await expect(dock).toHaveCount(0);
@@ -330,11 +326,15 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await expect(form).toHaveCount(0);
     await expect(hero).toBeVisible();
     await expect(page.getByText("Match recorded.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Recent results" }).getByRole("button", { name: new RegExp(name) })).toBeVisible();
+    if (mobile) {
+      await hero.getByRole("button", { name: "View result" }).click();
+      await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "← Back", exact: true }).click();
+    } else await expect(page.getByRole("region", { name: "Recent results" }).getByRole("button", { name: new RegExp(name) })).toBeVisible();
   } finally {
     if (match._id) await request.delete(api + "/matches/" + match._id, { headers });
   }
-  await page.getByRole("button", { name: "Open calendar", exact: true }).click();
+  await page.getByRole("button", { name: mobile ? "Calendar" : "Open calendar", exact: true }).click();
   const calendar = info.project.name === "chromium-mobile"
     ? page.getByRole("group", { name: "Quick calendar dates" })
     : page.locator('[data-companion-surface="calendar-panel"]');
@@ -346,7 +346,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const viewer = "/?e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
   await page.goto(viewer + "&tab=home");
   await expect(hero).toBeVisible();
-  await expect(page.getByRole("button", { name: "Record Result", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: recordLabel, exact: true })).toHaveCount(0);
   await page.goto(viewer + "&tab=matches&action=record");
   await expect(form.getByText("Recording a match requires organizer access.")).toBeVisible();
   await expect(form.getByRole("button", { name: "Save Match" })).toHaveCount(0);

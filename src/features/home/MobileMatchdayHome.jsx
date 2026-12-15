@@ -1,0 +1,133 @@
+import { useEffect } from "react";
+import { date } from "../../lib/format";
+import { matchDateKey } from "../../lib/date";
+import BallersIcon from "../ballers/BallersIcon";
+import BallersAppFooter from "../ballers/BallersAppFooter";
+import { TeamBadge } from "../ballers/FixtureSchedule";
+import { fixtureDateLabel, upcomingFixtures } from "../clubs/clubPresentation";
+import { MatchdayNews } from "../matchday/MatchdayEditorial";
+import { scrollMatchdaySection } from "../matchday/scrollMatchdaySection";
+import "./mobile-matchday-home.css";
+
+const kickoffTime = new Intl.DateTimeFormat("en-IN", {
+  hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata",
+});
+
+function FixtureWhen({ fixture }) {
+  const kickoff = fixture.kickoffAt && new Date(fixture.kickoffAt);
+  return <>
+    <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
+    {" · "}{kickoff && Number.isFinite(kickoff.getTime()) ? kickoffTime.format(kickoff) + " IST" : "Time to be agreed"}
+    {fixture.venue ? " · " + fixture.venue : null}
+  </>;
+}
+
+function MatchTeams({ names, clubs, score }) {
+  const wideScore = score && score.join("").length > 2;
+  function team(side) {
+    const name = names[side];
+    return <div className="bl-mobile-home-team">
+      <TeamBadge name={name} crest={clubs?.[side]?.logoUrl} side={side} />
+      <span>{name}</span>
+    </div>;
+  }
+  return <div className="bl-mobile-home-scoreboard">
+    {team(0)}
+    {score ? <b className="bl-mobile-home-score" data-long-score={wideScore || undefined}>
+      <span className="bl-sr-only">{score.join(" to ")}</span>
+      <span aria-hidden="true">{score[0]}<span className="bl-mobile-home-score-dash">–</span>{score[1]}</span>
+    </b> : <b className="bl-mobile-home-versus">vs</b>}
+    {team(1)}
+  </div>;
+}
+
+function HomeAction({ children, onClick }) {
+  return <button className="bl-mobile-home-action" type="button" onClick={onClick}>
+    {children}<BallersIcon name="right" />
+  </button>;
+}
+
+function HomeRow({ icon, title, children, onClick }) {
+  const content = <><BallersIcon name={icon} /><span className="bl-mobile-home-row-copy">
+    <strong>{title}</strong>{children && <span>{children}</span>}
+  </span></>;
+  return onClick
+    ? <button type="button" className="bl-mobile-home-row" onClick={onClick}>{content}<BallersIcon name="right" /></button>
+    : <div className="bl-mobile-home-row">{content}</div>;
+}
+
+export default function MobileMatchdayHome({ brand, theme, jump, latest, loading, error, onRetry, fixtureData, organizer,
+  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onCalendar, onCompare, onHome, news, companion, analytics }) {
+  const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
+  const clubs = fixture && fixtureData.teamsFor(fixture);
+  const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
+  const result = latest && [latest.teamA, latest.teamB];
+  const resultClubs = latest && fixtureData.clubsForMatch(latest._id);
+  const schedule = fixtureData.fixtures;
+
+  useEffect(() => {
+    if (!jump) return;
+    const frame = requestAnimationFrame(() => scrollMatchdaySection(jump, true));
+    return () => cancelAnimationFrame(frame);
+  }, [jump]);
+
+  return <div className="bl-mobile-home">
+    <section className="bl-mobile-home-lead" aria-labelledby="journal-matchday-moment">
+      {result ? <>
+        <h1 id="journal-matchday-moment" tabIndex={-1}>Latest result</h1>
+        <MatchTeams names={result.map(team => team.label)} clubs={resultClubs} score={result.map(team => team.score)} />
+        <p className="bl-mobile-home-meta"><time dateTime={matchDateKey(latest.date)}>{date(latest.date)}</time> · Full time</p>
+        <HomeAction onClick={() => onMatch(latest._id)}>View result</HomeAction>
+      </> : fixture && !loading ? <>
+        <h1 id="journal-matchday-moment" tabIndex={-1}>Next kickoff</h1>
+        <MatchTeams names={fixtureNames} clubs={clubs} />
+        <p className="bl-mobile-home-meta"><FixtureWhen fixture={fixture} /></p>
+        <HomeAction onClick={() => onFixture(fixture._id)}>View fixture</HomeAction>
+      </> : <>
+        <h1 id="journal-matchday-moment" className="bl-mobile-home-empty" tabIndex={-1}>Matchday</h1>
+        {loading || schedule.loading ? <p role="status">Loading matches…</p>
+          : error || schedule.error ? <>
+            <p role="alert">Matchday is temporarily unavailable.</p>
+            <HomeAction onClick={onRetry}>Try again</HomeAction>
+          </> : <>
+            <p>No results or confirmed fixtures yet.</p>
+            <HomeAction onClick={organizer ? onRecord : onFixtures}>
+              {organizer ? "Record a match" : "Browse fixtures"}
+            </HomeAction>
+          </>}
+      </>}
+    </section>
+
+    <section className="bl-mobile-home-rows" aria-label="Matchday shortcuts">
+      {result && <HomeRow title="Next kickoff" icon="calendar" onClick={fixture ? () => onFixture(fixture._id) : undefined}>
+        {fixture ? <FixtureWhen fixture={fixture} />
+          : schedule.loading ? "Loading fixtures…" : schedule.error ? "Fixtures unavailable" : "No confirmed fixture"}
+      </HomeRow>}
+      <HomeRow title="Squad" icon="players" onClick={onSquad} />
+      <HomeRow title="Calendar" icon="calendar" onClick={onCalendar} />
+    </section>
+
+    {companion && <section className="bl-mobile-home-companion" aria-label={brand.companion}>
+      <div><h2>{brand.companion}</h2><p>Tap for a matchday tip</p></div>
+      {companion}
+    </section>}
+
+    <section className="bl-mobile-home-more" aria-labelledby="journal-matchday-news">
+      <h2 id="journal-matchday-news" tabIndex={-1}>Match reports</h2>
+      <MatchdayNews {...news} onMatch={onMatch} compact />
+    </section>
+    <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
+      <h2 id="journal-recent-results" tabIndex={-1}>More from Matchday</h2>
+      <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
+      <HomeRow title="Compare players" icon="leaderboard" onClick={onCompare} />
+      {organizer && (result || fixture) && <HomeRow title="Record a match" icon="record" onClick={onRecord} />}
+      <details className="bl-mobile-home-stats">
+        <summary className="bl-mobile-home-row">
+          <BallersIcon name="leaderboard" /><strong>Season and player stats</strong><BallersIcon name="down" />
+        </summary>
+        {analytics}
+      </details>
+    </section>
+    <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top" communityName={brand.name} />
+  </div>;
+}

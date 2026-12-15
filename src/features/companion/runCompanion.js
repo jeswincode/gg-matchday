@@ -53,6 +53,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   const grabLower = rig.querySelector("[data-grab-lower]");
   const shell = document.getElementById("root");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const inFlow = stage.hasAttribute("data-in-flow");
   const actor = { x: 0, y: 0, vx: 0, vy: 0, pose: "stand" };
   let world, frame, lastFrame, drag, travel, holdTimer, guideTimer, idleTimer, commentTimer, emote, skill, landingUntil;
   let idle = !options.legacy;
@@ -248,7 +249,21 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function measure() {
     if (dirty) {
+      const previousTop = world?.top;
       world = readCompanionWorld(stage, rails, radius * 2);
+      if (inFlow) {
+        setStyle(stage, "--companion-origin-x", world.left + "px");
+        setStyle(stage, "--companion-origin-y", world.top + "px");
+        if (previousTop !== undefined && !drag) {
+          const offset = world.top - previousTop;
+          actor.y += offset;
+          if (travel) travel.y += offset;
+          if (emote?.start) {
+            emote.y += offset;
+            emote.destinationY += offset;
+          }
+        }
+      }
       world.field = readPitch(world);
       const transition = shell.querySelector(".gg-workspace-transition");
       shutters = transition && {
@@ -905,7 +920,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     actor.x = clamp(actor.x, room.left + halfWidth, room.right - halfWidth);
     const lowerLimit = room.clubs && room.railMode && wasAirborne ? room.bottom + radius * 2 : room.bottom - 8;
     actor.y = clamp(actor.y, room.top + radius * 2, lowerLimit);
-    if (options.mobile) token.toggleAttribute("data-over-content", !drag && coversContent(room.workspace, actor, radius));
+    if (options.mobile && !inFlow) token.toggleAttribute("data-over-content", !drag && coversContent(room.workspace, actor, radius));
     setStyle(stage, "--companion-x", actor.x.toFixed(1) + "px");
     setStyle(stage, "--companion-y", actor.y.toFixed(1) + "px");
     const pose = actor.rail && actor.cling > 0 ? "hang" : actor.pose;

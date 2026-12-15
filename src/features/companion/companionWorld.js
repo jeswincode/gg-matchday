@@ -36,6 +36,17 @@ function visibleTab(element, viewport, clips) {
 // Read only the perch and the visible destination controls in the active workspace.
 export function readCompanionWorld(stage, rails, bodyHeight) {
   const bounds = stage.getBoundingClientRect();
+  const workspace = document.querySelector(workspaceSelector);
+  const blocked = Boolean(document.querySelector('[aria-modal="true"]'));
+  if (stage.hasAttribute("data-in-flow")) {
+    const { left, right, top, bottom } = bounds;
+    const floor = bottom - 18;
+    const surface = { element: stage, left, right, top: floor, bottom };
+    const perch = { ...surface, element: stage.querySelector(".gg-companion-home-perch"),
+      left: Math.max(left, right - 100), right: right - 12 };
+    return { left, right, top, bottom, workspace, blocked, perch, tabs: [surface], surfaces: [surface],
+      platforms: [], contentTabs: [], peekTabs: [], playTop: top, playBottom: floor };
+  }
   const leftRail = rails[0].getBoundingClientRect();
   const rightRail = rails[1].getBoundingClientRect();
   const railMode = leftRail.width > 0 && rightRail.width > 0;
@@ -46,9 +57,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
     bottom: bounds.bottom,
     railMode,
   };
-  const workspace = document.querySelector(workspaceSelector);
   const clubs = workspace?.dataset.companionWorkspace === "clubs" || (workspace?.classList.contains("clubs-app") ?? false);
-  const blocked = Boolean(document.querySelector('[aria-modal="true"]'));
   if (!workspace) return { ...viewport, workspace, tabs: [], surfaces: [], perch: null, blocked };
 
   const matchdayDock = workspace.querySelector(".mc-nav, .bottom-nav");

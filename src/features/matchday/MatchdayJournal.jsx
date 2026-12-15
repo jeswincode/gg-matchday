@@ -60,7 +60,8 @@ export function JournalLightLines() {
   </div>;
 }
 
-export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump }) {
+export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump,
+  compactHome, onCommunities }) {
   const mobile = useBallersMobile();
   const sidebar = useRef(null);
   const sidebarId = useId();
@@ -71,7 +72,8 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
     setSidebarOpen(true);
   } : onHome);
 
-  return <header className="bl-matchday-corners" data-journal-top={home || undefined} data-mobile={mobile || undefined}>
+  return <header className={"bl-matchday-corners" + (compactHome ? " bl-mobile-home-header" : "")}
+    data-journal-top={home && !compactHome || undefined} data-mobile={mobile || undefined}>
     <button className="bl-home-brand" aria-label={mobile ? "Open " + brand.name + " navigation" : "Back to " + brand.name + " home"}
       aria-haspopup={mobile ? "dialog" : undefined} aria-expanded={mobile ? sidebarOpen : undefined}
       aria-controls={mobile ? sidebarId : undefined} type="button" {...crestPress}>
@@ -81,11 +83,15 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
       ? <MatchdaySidebar panel={sidebar} id={sidebarId} brand={brand} playerId={playerId}
         onNavigate={onNavigate} onJump={onJump} onClose={() => setSidebarOpen(false)} />
       : <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />}
-    <button className="bl-matchday-account mc-avatar" type="button" aria-label="Account menu" aria-haspopup="dialog"
+    {compactHome ? (onCommunities
+      ? <button className="bl-mobile-home-community" type="button" aria-label={"Switch community, current community " + brand.name}
+        onClick={onCommunities}>{brand.name}<BallersIcon name="down" /></button>
+      : <span className="bl-mobile-home-community">{brand.name}</span>)
+      : <button className="bl-matchday-account mc-avatar" type="button" aria-label="Account menu" aria-haspopup="dialog"
       data-companion-surface="companion-seat" onClick={onAccount}>
       {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> :
         signedIn ? <span aria-hidden="true">{signedIn.slice(0, 1).toUpperCase()}</span> : <BallersIcon name="profile" />}
-    </button>
+    </button>}
   </header>;
 }
 
