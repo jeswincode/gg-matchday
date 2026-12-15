@@ -1,0 +1,188 @@
+import { expect, test } from "@playwright/test";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+
+const id = value => value.toString(16).padStart(24, "0");
+const viewer = "65a000000000000000000002";
+const editor = "65a000000000000000000001";
+const home = { _id: id(410), name: "Northbank Athletic", logoUrl: "/ballers-mark-dark.svg" };
+const away = { _id: id(411), name: "Kingsway United" };
+const visitors = { _id: id(412), name: "Harbour Town" };
+const sam = { _id: viewer, name: "Sam Patel" };
+const alex = { _id: editor, name: "Alex Dias" };
+const base = {
+  _id: id(490), name: "Sunday league", date: "2026-12-13",
+  teamA: { label: home.name, score: 3 }, teamB: { label: away.name, score: 2 },
+  events: [{ type: "goal", player: sam }, { type: "goal", player: sam }, { type: "goal", player: alex }],
+  participants: [{ player: sam, team: "A", rating: 7.8 }, { player: alex, team: "B", rating: 7.4 }],
+};
+const matches = [base, ...Array.from({ length: 13 }, (_, i) => ({
+  ...base, _id: id(500 + i), name: "League round " + (i + 1), date: i < 2 ? base.date : `2026-12-${String(13 - i).padStart(2, "0")}`,
+  teamA: { label: home.name, score: i % 5 }, teamB: { label: i % 2 ? visitors.name : away.name, score: 1 + i % 3 },
+}))];
+const futureDay = offset => clubDateKey(Date.now() + offset * 86_400_000);
+const fixture = { _id: id(540), status: "accepted", source: "booked", clubAId: home._id, clubBId: away._id,
+  fixtureDate: futureDay(2), scheduledAt: futureDay(2) + "T00:00:00+05:30" };
+const secondFixture = { ...fixture, _id: id(541), clubBId: visitors._id, fixtureDate: futureDay(5),
+  kickoffAt: futureDay(5) + "T18:30:00+05:30", venue: "Northbank Ground" };
+const links = matches.map(match => ({ ...fixture, _id: id(700 + Number.parseInt(match._id, 16)), status: "completed",
+  mainMatchId: match._id, clubBId: match.teamB.label === away.name ? away._id : visitors._id }));
+const url = (section, role = "viewer") => "/?" + new URLSearchParams({
+  community: foundingCommunityId, tab: "matches", e2eRole: role, e2ePlayerId: role === "editor" ? editor : viewer,
+  ...(section ? { section } : {}),
+});
+const list = page => page.locator(".bl-mobile-matches");
+const dock = page => page.getByRole("navigation", { name: "Ballers mobile navigation" });
+const back = page => page.getByRole("button", { name: "← Back", exact: true });
+
+async function appearance(page, width, palette) {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 700 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(value => {
+    localStorage.setItem("gg-ballers-theme", value);
+    localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: value === "gold", companion: false }));
+  }, palette);
+}
+
+async function mockMatchday(page, options = {}) {
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?(?:matches(?:\/[^/?]+)?|clubs(?:\/matches)?|stats\/calendar)(?:\?.*)?$/, route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/matches/pending-votes")) return route.fulfill({ json: [] });
+    if (path.endsWith("/clubs")) return route.fulfill({ json: [home, away, visitors] });
+    if (path.endsWith("/clubs/matches")) return options.fixtures?.(route) ?? route.fulfill({ json: [fixture, secondFixture, ...links] });
+    if (path.endsWith("/stats/calendar")) return route.fulfill({ json: { matches: [] } });
+    if (path.endsWith("/matches")) return options.results?.(route) ?? route.fulfill({ json: options.matches ?? matches });
+    const match = (options.matches ?? matches).find(item => path.endsWith("/" + item._id));
+    return match ? route.fulfill({ json: { match, voting: { counts: [], total: 0, closed: true } } }) : route.fallback();
+  });
+}
+
+test.skip(({ isMobile }) => !isMobile, "The signed-in Matches polish is mobile only.");
+
+for (const width of [320, 390]) {
+  for (const palette of ["dark", "gold"]) {
+    test(`results, fixtures and match detail at ${width}px in ${palette}`, async ({ page }, info) => {
+      await appearance(page, width, palette);
+      const long = width === 320 ? { ...base,
+        teamA: { label: "International Northbank Association Football and Social Club", score: 12 },
+        teamB: { label: "Lower Kingsway West End Rovers Football Club", score: 10 },
+      } : base;
+      await mockMatchday(page, { matches: [long, ...matches.slice(1)] });
+      await page.goto(url());
+      await expect(list(page).getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
+      await expect(list(page).getByRole("button", { name: "Results", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
+        face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"))).toBe(true);
+      await expect(list(page).locator(".bl-match-result-row").nth(2)).toBeInViewport();
+      await expect(list(page).locator(".bl-match-result-row").first().locator(".ballers-team-badge img")).toHaveCount(1);
+      await expect(list(page).getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);
+      const shot = part => width === 390 && page.screenshot({ path: info.outputPath(`matches-${part}-${palette}.png`),
+        scale: "css", animations: "disabled" });
+      if (width === 390) await shot("results");
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const finalAction = await list(page).getByRole("button", { name: "El Clásico", exact: true }).boundingBox();
+      expect(finalAction.y + finalAction.height).toBeLessThan((await dock(page).boundingBox()).y);
+      await list(page).locator(".bl-match-result-row").first().click();
+      const score = page.getByRole("region", { name: "Final score" });
+      await expect(score).toContainText(`${long.teamA.label} ${long.teamA.score}, ${long.teamB.label} ${long.teamB.score}`);
+      await expect(page.getByRole("heading", { name: "Scorers", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Sam Patel (2)" })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (width === 390) await shot("detail");
+      await score.getByText("Share match", { exact: true }).click();
+      await expect(score.getByLabel("Match link")).toHaveValue(new RegExp("match=" + base._id));
+      await page.getByRole("button", { name: "Stats", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Player performances" })).toBeVisible();
+      await page.getByRole("button", { name: "Lineups", exact: true }).click();
+      await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeVisible();
+      await back(page).click();
+      await list(page).getByRole("button", { name: "Fixtures", exact: true }).click();
+      const rows = list(page).locator(".bl-match-fixture-row");
+      await expect(rows.first()).toContainText("Time to be agreed");
+      await expect(rows.nth(1)).toContainText(/6:30.*IST.*Northbank Ground/);
+      if (width === 390) await shot("fixtures");
+      await rows.first().click();
+      await expect(page.getByRole("dialog", { name: "Fixture preview" })).toBeVisible();
+      await page.getByRole("button", { name: "Close dialog" }).click();
+      await list(page).getByRole("button", { name: "Calendar", exact: true }).click();
+      await expect(page).toHaveURL(/section=calendar/);
+      await expect(page.getByRole("group", { name: "Quick calendar dates" })).toBeVisible();
+      await page.locator(".ballers-matte-month").click();
+      await expect(page.locator(".calendar-grid")).toBeVisible();
+    });
+  }
+}
+
+test("Back restores both origins, including the Matches filters, scroll and focused result", async ({ page }) => {
+  await appearance(page, 390, "dark");
+  await mockMatchday(page);
+  await page.goto(url().replace("tab=matches", "tab=home"));
+  const view = page.getByRole("button", { name: "View result", exact: true });
+  await view.focus();
+  await view.press("Enter");
+  await back(page).click();
+  await expect(view).toBeFocused();
+  await expect(page).toHaveURL(/tab=home/);
+
+  await dock(page).getByRole("button", { name: "Matches", exact: true }).click();
+  await list(page).getByLabel("Season").selectOption("2026");
+  await list(page).getByLabel("Club").selectOption(home._id);
+  const entry = list(page).getByRole("button", { name: /League round 8/ });
+  await entry.scrollIntoViewIfNeeded();
+  const top = await page.evaluate(() => scrollY);
+  expect(top).toBeGreaterThan(100);
+  await entry.focus();
+  await entry.press("Enter");
+  await expect(page.getByRole("heading", { name: "League round 8", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Stats", exact: true }).click();
+  await back(page).click();
+  await expect(list(page).getByLabel("Season")).toHaveValue("2026");
+  await expect(list(page).getByLabel("Club")).toHaveValue(home._id);
+  await expect(entry).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
+  await list(page).getByRole("button", { name: "Player of the Match voting", exact: true }).click();
+  await expect(page).toHaveURL(/section=votes/);
+  await dock(page).getByRole("button", { name: "Home", exact: true }).click();
+  await dock(page).getByRole("button", { name: "Matches", exact: true }).click();
+  await expect(page).toHaveURL(/section=votes/);
+});
+
+test("organizer controls are available from the list and member controls stay hidden", async ({ page }) => {
+  await appearance(page, 390, "gold");
+  await mockMatchday(page);
+  await page.goto(url("results", "editor"));
+  const record = list(page).getByRole("button", { name: "Record match", exact: true });
+  const manage = list(page).getByLabel("Manage " + base.name, { exact: true });
+  await expect(record).toBeVisible();
+  await manage.click();
+  const actions = manage.locator("..");
+  await expect(actions.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+  await actions.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Edit match", exact: true })).toBeVisible();
+  await page.goto(url("results"));
+  await expect(record).toHaveCount(0);
+  await expect(manage).toHaveCount(0);
+});
+
+test("fixture and result states stay readable and missing scorers are explicit", async ({ page }) => {
+  await appearance(page, 320, "dark");
+  let finish;
+  const wait = new Promise(resolve => { finish = resolve; });
+  await mockMatchday(page, { fixtures: async route => { await wait; await route.fulfill({ json: [] }); } });
+  await page.goto(url("fixtures"));
+  await expect(list(page).getByRole("status")).toHaveText("Loading fixtures…");
+  finish();
+  await expect(list(page).getByText("No confirmed fixtures yet.")).toBeVisible();
+  await list(page).getByRole("button", { name: "See recent results", exact: true }).click();
+  await expect(list(page).getByRole("button", { name: "Results", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await mockMatchday(page, { results: route => route.fulfill({ status: 503, json: { message: "Results temporarily unavailable" } }) });
+  await page.goto(url());
+  await expect(list(page).getByRole("alert")).toContainText("Results temporarily unavailable");
+  await expect(list(page).getByRole("button", { name: "Retry loading matches" })).toBeVisible();
+  await mockMatchday(page, { matches: [] });
+  await page.goto(url());
+  await expect(list(page).getByRole("status")).toHaveText("No results for these filters.");
+  await mockMatchday(page, { matches: [{ ...base, events: [] }] });
+  await page.goto(url() + "&match=" + base._id);
+  await expect(page.getByText("Scorers not recorded", { exact: true })).toBeVisible();
+});

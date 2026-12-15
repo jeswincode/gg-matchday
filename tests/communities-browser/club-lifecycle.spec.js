@@ -82,7 +82,7 @@ test("clubs form, book and settle an official Matchday result inside their commu
   const accepted = await call("POST", clubs + "/matches/" + fixture._id + "/respond", away.captain, { accept: true });
   expect(accepted.status).toBe("accepted");
   if (mobile) {
-    const card = page.getByRole("button", { name: new RegExp(`Upcoming fixture ${home.club.name} ${away.club.name}`) });
+    const card = page.locator(".bl-match-fixture-row").filter({ hasText: home.club.name }).filter({ hasText: away.club.name });
     await expect(card).toBeVisible();
   }
 
