@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import CompanionSettings from "../companion/CompanionSettings";
 import Modal from "../../components/Modal";
 import FootballIdentity from "../communities/FootballIdentity";
-import { addBallersPassword, ballersPasswordMinimum } from "../communities/ballersPassword";
+import { addBallersPassword, ballersPasswordMinimum, supportsBallersPassword } from "../communities/ballersPassword";
 import "./account-settings.css";
 
 const signInMethods = { "google.com": "Google", "apple.com": "Apple", password: "Email" };
@@ -91,6 +91,7 @@ function AccountOverview({ name, photo, email, role, playerId, providers, onEdit
 export default function AccountProfileSettings({
   account, role, linked, onOpenPlayer, onEditPlayer, identity, onProfileSaved,
   canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave, appearance, initialSection = "account",
+  mobilePage = false,
 }) {
   const id = useId();
   const [section, setSection] = useState(initialSection);
@@ -115,7 +116,7 @@ export default function AccountProfileSettings({
         {error && <p className="global-message" role="alert">{error}</p>}
       </> },
     appearance && { id: "appearance", label: "Appearance", content: appearance },
-    identity && account?.emailVerified && account.providerData?.some(item => item.providerId === "google.com") &&
+    identity && supportsBallersPassword(account) &&
       { id: "signin", label: "Sign-in", content: <BallersPasswordSettings account={account} /> },
     identity && { id: "pass", label: "Lifetime Pass", content: <>
       <p><strong>{identity.lifetimePass?.active ? "Active" : "Coming soon"}</strong></p>
@@ -130,6 +131,15 @@ export default function AccountProfileSettings({
     setSection(next);
     // The panel stays mounted so changing sections preserves any draft.
     requestAnimationFrame(() => document.getElementById(id + next)?.focus());
+  }
+
+  const selectedSection = sections.find(item => item.id === section);
+  if (mobilePage && selectedSection) {
+    return <Modal title={section === "account" ? "Account information" : selectedSection.label}
+      titleAs="h1" className="bl-mobile-you bl-you-account-detail" onClose={onClose} closeLabel="Back to settings"
+      closeIcon="Back" showBrand={false} initialFocusId={id + section}>
+      <section id={id + section} tabIndex={-1} className="bl-you-content">{selectedSection.content}</section>
+    </Modal>;
   }
 
   return <Modal title="Account profile settings" onClose={onClose} className="gg-account-settings" showBrand={false}>

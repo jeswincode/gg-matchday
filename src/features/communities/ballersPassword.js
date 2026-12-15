@@ -2,6 +2,10 @@ import { getIdToken, GoogleAuthProvider, reauthenticateWithPopup, reload, update
 
 export const ballersPasswordMinimum = 8;
 
+export function supportsBallersPassword(user) {
+  return Boolean(user?.emailVerified && user.providerData?.some(item => item.providerId === "google.com"));
+}
+
 export async function addBallersPassword(user, password) {
   if (!user.emailVerified || !user.email || password.length < ballersPasswordMinimum) {
     throw new Error("Verify your email and choose a password of at least 8 characters.");

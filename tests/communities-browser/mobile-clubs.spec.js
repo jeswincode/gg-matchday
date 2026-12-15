@@ -100,7 +100,7 @@ for (const width of [320, 390]) {
       await myClub.getByRole("button", { name: "Open club", exact: true }).click();
       await expect(page).toHaveURL(new RegExp("club=" + home._id));
       await expect(screen(page).getByRole("heading", { name: home.name, exact: true })).toBeVisible();
-      await expect(screen(page).getByRole("button", { name: "My club tools" })).toBeVisible();
+      await expect(screen(page).getByRole("button", { name: "Club actions" })).toBeVisible();
       await expect(screen(page).getByText("Manage club", { exact: true })).toHaveCount(0);
       await expect(screen(page).getByRole("button", { name: "Request to join" })).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -166,7 +166,7 @@ for (const [width, theme] of [[320, "dark"], [320, "gold"], [390, "dark"], [390,
 
     await page.goto(route(editor, home._id));
     await expect(screen(page).getByRole("heading", { name: home.name, exact: true })).toBeVisible();
-    await expect(screen(page).getByRole("button", { name: "My club tools" })).toBeVisible();
+    await expect(screen(page).getByRole("button", { name: "Club actions" })).toBeVisible();
     await screen(page).getByText(/Manage club/).click();
     await expect(screen(page).getByText("1 pending request", { exact: true })).toBeVisible();
     await expect(screen(page).getByRole("button", { name: "Join requests" })).toBeVisible();

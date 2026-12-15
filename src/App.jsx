@@ -41,6 +41,7 @@ import HomeAnalyticsHub from "./components/HomeAnalyticsHub";
 import HomeNextKickoff from "./features/home/HomeNextKickoff";
 import MobileMatchdayHome from "./features/home/MobileMatchdayHome";
 import MobileMatches from "./features/matches/MobileMatches";
+import MobileYou from "./features/matchday/MobileYou";
 import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
 import MatchRecordForm from './features/matches/MatchRecordForm';
@@ -176,6 +177,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [voteConfirmation, setVoteConfirmation] = useState(null);
   const [eventMinutes, setEventMinutes] = useState({});
   const [modal, setModal] = useState(null);
+  const [mobileAccountFocus, setMobileAccountFocus] = useState("");
+  const [mobileAccountSection, setMobileAccountSection] = useState("account");
   const refreshKey = useLiveRevision("matchday");
   const newsRevision = useLiveRevision("news");
   const [overview,setOverview]=useState(null);
@@ -212,6 +215,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     if (ranking) setLastMobileRanking(ranking);
     setAdminOpen(false);
     setModal(null);
+    setMobileAccountFocus("");
     if (next.tab === "clubs") setClubsVisited(true);
     if (next.tab !== "clubs") setClubsAdminEntry(false);
   }
@@ -223,7 +227,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       else if (dockPosition === 0) window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    const from = route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
+    const from = polishedMobileYou && route.panel === "account" ? "You"
+      : polishedMobileYou && route.panel === "settings" ? "Settings"
+      : route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
       : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined;
     const state = replace ? window.history.state : returnable ? { ggBack: navigationId, ggFrom: from } : null;
     window.history[replace ? "replaceState" : "pushState"](state, "", url);
@@ -247,7 +253,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         (document.getElementById("mc-home-fixture") || document.getElementById("mobile-home-result"))?.focus({ preventScroll: true });
       } else if (top || (!route.match && !route.player)) {
         const opener = returnFocus.current.get(routeHref.current);
-        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-club-return]")
+        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-club-return], [data-mobile-you-return]")
           ? document.getElementById(opener.id)
           : opener;
         restored?.focus({ preventScroll: true });
@@ -345,8 +351,32 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     go({ ...route, tab: "matches", action: "record", match: null, fixture: null, panel: null }, { returnable: true });
   }
 
-  function openPublicAccount() { go({ ...route, panel: "account" }, { returnable: true }); }
+  function openPublicAccount(event) {
+    if (polishedMobileYou) event?.currentTarget?.focus({ preventScroll: true });
+    go({ ...route, panel: "account" }, { returnable: true });
+  }
   function showSettings() { go({ ...route, panel: "settings" }, { replace: true }); }
+  function backToYou() {
+    go({ ...route, panel: "account" }, { replace: true });
+    setMobileAccountFocus("bl-you-settings");
+  }
+  function openMobileAccountDetails(section, event) {
+    setMobileAccountFocus(event.currentTarget.id);
+    setMobileAccountSection(section);
+    setModal(section === "pass" ? "pass" : section === "messages" ? "chat" : "account");
+  }
+  function editOwnPlayerFromAccount() {
+    if (isEditor) void openOwnProfile({ edit: true });
+    else {
+      closeModal();
+      if (polishedMobileYou) setMobileAccountFocus("bl-you-edit-player");
+      setProfileRequestMode("edit");
+    }
+  }
+  function signOutFromAccount() {
+    go({ ...route, panel: null }, { replace: true });
+    void logout();
+  }
   function closeAccount() { leaveDetail({ ...route, panel: null }); }
   function signInForAction() { return onGuestSignIn ? onGuestSignIn() : signIn(); }
 
@@ -579,6 +609,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   const isSignedIn =
     Boolean(authUser) && !publicOnly;
+  const polishedMobileYou = ballersMobile && platform && isSignedIn;
 
   const isAdmin = isSignedIn && backendUser?.role === "admin";
 
@@ -2857,7 +2888,34 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               onClick={() => refreshLiveTopics(["clubs"])}>Retry fixture</button></p> :
             <p>This confirmed fixture is no longer on the board.</p>}
         </Modal>)}
-      {!signingInOverlay && !modal && showPanel && route.panel === "account" && <Modal title="Account" className="mc-account-sheet mc-account-menu" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
+      {polishedMobileYou && !signingInOverlay && !modal && !profileRequestMode && showPanel &&
+        ["account", "settings"].includes(route.panel) && <MobileYou key={route.panel} view={route.panel}
+          onClose={closeAccount} onSettings={showSettings} onBackToYou={backToYou} initialFocusId={mobileAccountFocus}
+          profile={{
+            account: authUser, identity, accountLoading: authLoading, opening: openingOwnProfile,
+            playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
+            onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
+            onMessages: event => openMobileAccountDetails("messages", event),
+            onCommunities, onClubs: matchdayActive ? () => go({ tab: "clubs" }) : null,
+            onCalendar: matchdayActive ? () => browseMatches("calendar") : null,
+            onCommunitySettings: onCommunitySettings ? () => {
+              go({ ...route, panel: null }, { replace: true });
+              onCommunitySettings();
+            } : null,
+            canRequestEditor: Boolean(backendUser && !isEditor), editorPending: hasPendingRequest,
+            onRequestEditor: requestEditorAccess, onAdmin: isAdmin ? () => {
+              go({ tab: "home" }); setAdminOpen(true); window.scrollTo(0, 0);
+            } : null,
+            message: { text: message, error: ownProfileError || accountSyncError, revision: refreshKey },
+          }}
+          settings={{
+            preferences, change: changeAppearance, account: authUser, identity, canCustomize: Boolean(accountId),
+            linked: Boolean(linkedPlayerId && !(brand.founding && identity?.linkNeedsReview)), canEdit: isEditor,
+            opening: openingOwnProfile, error: ownProfileError,
+            onOpenDetails: openMobileAccountDetails, onEditPlayer: editOwnPlayerFromAccount,
+            onSignOut: signOutFromAccount,
+          }} />}
+      {!polishedMobileYou && !signingInOverlay && !modal && showPanel && route.panel === "account" && <Modal title="Account" className="mc-account-sheet mc-account-menu" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
         <div className="mc-account-actions">
           {authUser ? <>
             <button type="button" onClick={() => setModal("account")}>My account</button>
@@ -2878,12 +2936,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           {isAdmin && <button type="button" onClick={() => {
             go({ tab: "home" }); setAdminOpen(true); window.scrollTo(0, 0);
           }}>Admin</button>}
-          {authUser && <button type="button" onClick={() => { go({ ...route, panel: null }, { replace: true }); void logout(); }}>Sign out</button>}
+          {authUser && <button type="button" onClick={signOutFromAccount}>Sign out</button>}
         </div>
         {message && <p role="status">{message}</p>}
         {ownProfileError && <p role="alert">{ownProfileError}</p>}
       </Modal>}
-      {!modal && showPanel && route.panel === "settings" && <Modal title="Settings" className="mc-account-sheet" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
+      {!polishedMobileYou && !modal && showPanel && route.panel === "settings" && <Modal title="Settings" className="mc-account-sheet" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
         <h3>Appearance</h3>{appearance}
         {platform && accountId && ballersMobile && preferences.companion !== false && <button type="button" className="secondary-button"
           aria-pressed={Boolean(preferences.pipDocked)} onClick={() => changeAppearance("pipDocked", !preferences.pipDocked)}>Dock Pip</button>}
@@ -2894,21 +2952,19 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       </Modal>}
       {(modal === "account" || modal === "pass") && authUser && <AccountProfileSettings
         account={authUser} role={backendUser?.role} linked={Boolean(linkedPlayerId)} clasicoSide={clasicoSide}
-        initialSection={modal === "pass" ? "pass" : "account"}
+        initialSection={modal === "pass" ? "pass" : polishedMobileYou ? mobileAccountSection : "account"}
+        mobilePage={polishedMobileYou && modal === "account"}
         identity={identity} onProfileSaved={profile => {
           onProfileSaved?.(profile);
           invalidate("/players");
         }}
-        appearance={appearance}
+        appearance={polishedMobileYou ? undefined : appearance}
         key={accountId || authUser.uid} companion={backendUser?.companion}
         onCompanionSave={accountId ? companion => setBackendUser(current =>
           current?.id === accountId ? { ...current, companion } : current) : null}
         opening={openingOwnProfile} error={ownProfileError} canEdit={isEditor} onClose={closeModal}
         onOpenPlayer={() => openOwnProfile()}
-        onEditPlayer={() => {
-          if (isEditor) void openOwnProfile({ edit: true });
-          else { closeModal(); setProfileRequestMode("edit"); }
-        }} />}
+        onEditPlayer={editOwnPlayerFromAccount} />}
       {modal === "awards" && <Awards onClose={closeModal} onPlayer={id => { closeModal(); showPlayer(id); }} refreshKey={refreshKey} />}
       {modal === "hall" && <HallOfFame onClose={closeModal} onPlayer={id => { closeModal(); showPlayer(id); }} refreshKey={refreshKey} />}
       {modal==='chat'&&isSignedIn&&<Chat onClose={closeModal}/>}

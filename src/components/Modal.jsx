@@ -27,7 +27,10 @@ function SheetBody({ children }) {
   </div>;
 }
 
-export default function Modal({ title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true, headerActions, bottomSheet = false }) {
+export default function Modal({
+  title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true,
+  headerActions, headerLeading, titleAs: Title = "h2", initialFocusId, bottomSheet = false,
+}) {
   const { name } = useWorkspaceBrand();
   const dialogRef = useRef(null);
   const heading = useId();
@@ -59,7 +62,9 @@ export default function Modal({ title, onClose, children, className = "", closeL
     const prior = document.activeElement;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    if (bottomSheet) {
+    const preferred = initialFocusId && document.getElementById(initialFocusId);
+    if (preferred && dialog?.contains(preferred)) preferred.focus();
+    else if (bottomSheet) {
       if (!dialog?.contains(document.activeElement)) dialog?.querySelector("button")?.focus({ preventScroll: true });
     } else dialog?.querySelector("button")?.focus();
 
@@ -86,7 +91,7 @@ export default function Modal({ title, onClose, children, className = "", closeL
         prior.focus({ preventScroll: true });
       }
     };
-  }, [bottomSheet]);
+  }, [bottomSheet, initialFocusId]);
 
   const modal = (
     <div className={bottomSheet ? "gg-backdrop mc-sheet-backdrop" : "gg-backdrop"} data-closing={closing ? "" : undefined} style={{ "--signature-dialog-exit": exitDuration + "ms" }}
@@ -96,7 +101,8 @@ export default function Modal({ title, onClose, children, className = "", closeL
           if (closing && event.target === event.currentTarget && event.animationName === "signature-dialog-out") completeClose();
         }}>
         <header className="gg-modal-head">
-          <div>{showBrand && <p className="eyebrow">{name.toUpperCase()}</p>}<h2 id={heading}>{title}</h2></div>
+          {headerLeading}
+          <div>{showBrand && <p className="eyebrow">{name.toUpperCase()}</p>}<Title id={heading}>{title}</Title></div>
           {headerActions ? <div className="ballers-modal-actions">
             <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (bottomSheet ? "Close" : "×")}</button>
             {headerActions}

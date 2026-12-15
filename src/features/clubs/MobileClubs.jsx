@@ -52,7 +52,7 @@ export function MobileClubsLanding({
   community, clubs, loading, currentClub, captain, ownRequests, nextFixture, clubDirectory, onFixture, onClub,
   onNavigate, links, canForm, onForm, form, formOpen, showApplications, guide,
 }) {
-  const shortcutLabels = { myClub: showApplications ? "Formation and invitations" : "My club tools", matches: "Club bookings", playerDesk: "Earnings" };
+  const shortcutLabels = { myClub: showApplications ? "Formation and invitations" : "Club actions", matches: "Club bookings", playerDesk: "Earnings" };
   return <>
     <header className="bl-clubs-heading">
       <h1 id="clubs-overview" tabIndex={-1}>Clubs</h1>
@@ -125,7 +125,7 @@ export function MobileClubDetail({
     </header>
     {club.description && <p className="bl-club-description">{club.description}</p>}
     {(member || canJoin || requestLabels[status]) && <div className="bl-club-action">
-      {member ? <button className="bl-club-primary" type="button" onClick={onClubTools}>My club tools</button>
+      {member ? <button className="bl-club-primary" type="button" onClick={onClubTools}>Club actions</button>
         : status === "pending" ? <p role="status">Request pending</p>
         : canJoin && <button className="bl-club-primary" type="button" disabled={joining} onClick={onJoin}>
           {joining ? "Sending request…" : "Request to join"}
