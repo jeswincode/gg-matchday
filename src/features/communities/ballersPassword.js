@@ -19,7 +19,8 @@ export async function addBallersPassword(user, password) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken, email: confirmed.email, password, returnSecureToken: false }),
+    // The local emulator rejects an email already on this UID. Production requires the email.
+    body: JSON.stringify({ idToken, ...(!emulator && { email: confirmed.email }), password, returnSecureToken: false }),
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok || (await response.json()).localId !== user.uid) {
