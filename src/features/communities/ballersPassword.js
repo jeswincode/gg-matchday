@@ -1,4 +1,4 @@
-import { getIdToken, GoogleAuthProvider, reauthenticateWithPopup, reload } from "firebase/auth";
+import { getIdToken, GoogleAuthProvider, reauthenticateWithPopup, reload, updatePassword } from "firebase/auth";
 
 export const ballersPasswordMinimum = 8;
 
@@ -9,18 +9,16 @@ export async function addBallersPassword(user, password) {
   // Reauthentication proves control of the current Google account before adding another way in.
   const { user: confirmed } = await reauthenticateWithPopup(user, new GoogleAuthProvider());
   if (confirmed.uid !== user.uid) throw new Error("Use the Google account you use for Ballers.");
+  // The local emulator does not support account linking through accounts:signUp.
+  if (import.meta.env.DEV && user.auth.emulatorConfig) return updatePassword(confirmed, password);
   const idToken = await getIdToken(confirmed, true);
   // Identity Platform supports this link operation even with email enumeration protection enabled.
-  const emulator = import.meta.env.DEV && user.auth.emulatorConfig;
-  const endpoint = new URL(emulator
-    ? `http://${emulator.host}:${emulator.port}/identitytoolkit.googleapis.com/v1/accounts:signUp`
-    : "https://identitytoolkit.googleapis.com/v1/accounts:signUp");
+  const endpoint = new URL("https://identitytoolkit.googleapis.com/v1/accounts:signUp");
   endpoint.searchParams.set("key", user.auth.config.apiKey);
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    // The local emulator rejects an email already on this UID. Production requires the email.
-    body: JSON.stringify({ idToken, ...(!emulator && { email: confirmed.email }), password, returnSecureToken: false }),
+    body: JSON.stringify({ idToken, email: confirmed.email, password, returnSecureToken: false }),
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok || (await response.json()).localId !== user.uid) {
