@@ -34,25 +34,31 @@ async function setupPlayer(page, expectedName, id) {
 }
 
 async function mobileHome(page) {
-  await expect(page.locator("[data-ballers-matchday-hero]").getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".bl-mobile-home").or(page.locator("[data-ballers-matchday-hero]"))
+    .getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close highlights" })).toHaveCount(0);
 }
 
 async function openAccountAction(page, action) {
   const account = page.getByRole("dialog", { name: "Account", exact: true });
-  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  const you = page.locator(".bl-phone-dock").getByRole("button", { name: "You", exact: true });
+  const menu = page.getByRole("button", { name: "Account menu", exact: true });
+  await you.or(menu).filter({ visible: true }).first().click();
   await account.getByRole("button", { name: action, exact: true }).click();
 }
 
 async function switchCommunity(page) {
-  await openAccountAction(page, "Communities");
+  const switcher = page.getByRole("button", { name: /^Switch community, current community/ });
+  if (await switcher.isVisible()) await switcher.click();
+  else await openAccountAction(page, "Communities");
 }
 
 function rivalsBrand(page) {
   const hero = page.locator("[data-ballers-matchday-hero]").getByRole("heading", { name: "Rivals United", exact: true });
   const clubs = page.locator('[data-companion-workspace="clubs"]')
     .getByRole("button", { name: isPhone(page) ? "Open Rivals United navigation" : "Back to Rivals United home", exact: true });
-  return hero.or(clubs).filter({ visible: true });
+  const switcher = page.getByRole("button", { name: "Switch community, current community Rivals United", exact: true });
+  return hero.or(clubs).or(switcher).filter({ visible: true });
 }
 
 test("the entry and founding workspace preserve correct linked profiles", async ({ page, request }, info) => {
@@ -451,9 +457,11 @@ test("private communities use shared football workflows and isolate access and d
 
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("button", { name: "Open match archive", exact: true }).click();
+  await page.getByRole("button", { name: mobile ? "Match archive" : "Open match archive", exact: true }).click();
   await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Recent Matches", exact: true })).toBeVisible();
-  await openAccountAction(page, "Clubs");
+  if (mobile) {
+    await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Clubs", exact: true }).click();
+  } else await openAccountAction(page, "Clubs");
   await expect(page.getByRole("heading", { name: "Clubs", exact: true, level: 1 })).toBeVisible();
   await expect(rivalsBrand(page)).toBeVisible();
   expect(await (await request.get(workspace + "/clubs", { headers: linked })).json()).toEqual([]);
@@ -494,7 +502,7 @@ test("community pages use desktop Companion rails and keep them hidden on phones
   async function checkRails(companionName) {
     const companion = page.getByRole("button", { name: companionName, exact: true });
     await expect(companion).toBeVisible({ timeout: 25_000 });
-    await expect(rails).toHaveCount(2);
+    await expect(rails).toHaveCount(desktop ? 2 : 0);
     for (const rail of await rails.all()) {
       if (desktop) await expect(rail).toBeVisible();
       else await expect(rail).toBeHidden();

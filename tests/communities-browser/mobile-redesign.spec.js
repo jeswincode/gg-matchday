@@ -45,19 +45,19 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await page.goto("/?e2eRole=editor&tab=home");
   const dock = page.getByRole("navigation", { name: "Main navigation" });
   await expect(dock).toHaveCount(0);
-  const details = page.getByRole("button", { name: "Match details", exact: true });
+  const details = page.getByRole("button", { name: "View result", exact: true });
   await details.scrollIntoViewIfNeeded();
   await expect(details).toBeInViewport();
-  await page.getByRole("button", { name: "Match details", exact: true }).click();
+  await details.click();
   await expect(page.getByRole("region", { name: "Final score" })).toBeVisible();
   await page.getByRole("button", { name: "Stats", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Player performances" })).toBeVisible();
   await page.getByRole("button", { name: "Lineups", exact: true }).click();
   await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeVisible();
   await page.getByRole("button", { name: "← Back", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Latest news" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Match reports" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Open calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   const quickDates = page.getByRole("group", { name: "Quick calendar dates" });
   await expect(quickDates).toBeVisible();
   await expect(page.locator(".calendar-grid")).toBeHidden();

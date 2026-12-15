@@ -6,7 +6,7 @@ import runCompanion from "./runCompanion";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
-export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture }) {
+export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
   const token = useRef(null);
@@ -57,7 +57,9 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   }, [desktopMenu, menuMode]);
 
   return (
-    <div className="gg-companion-stage" data-legacy={legacy || undefined} ref={stage} data-no-tab-swipe>
+    <div className="gg-companion-stage" data-legacy={legacy || undefined} data-in-flow={inFlow || undefined}
+      ref={stage} data-no-tab-swipe>
+      {inFlow && <span className="gg-companion-home-perch" aria-hidden="true" />}
       <button type="button" className="gg-companion-token" ref={token}
         aria-label={legacy ? brand.companion + " preview" : brand.companion}
         aria-expanded={legacy ? undefined : open} aria-keyshortcuts={legacy ? undefined : "Shift+F10 ArrowDown"}

@@ -31,6 +31,18 @@
 :root[data-theme="golden"] .gg-companion-stage { --companion-neon: #baff69; }
 .gg-companion-stage[data-dialog-fall] { z-index: 199; }
 
+.gg-companion-stage[data-in-flow] {
+  position: relative;
+  min-height: 142px;
+  z-index: 1;
+}
+
+.gg-companion-stage[data-in-flow] :is(.gg-companion-token, .gg-companion-speech, .gg-companion-ball,
+  .gg-companion-sparks, .gg-companion-actions, .gg-companion-touch-menu) {
+  margin-left: calc(-1 * var(--companion-origin-x, 0px));
+  margin-top: calc(-1 * var(--companion-origin-y, 0px));
+}
+
 .gg-companion-ball, .gg-companion-sparks {
   display: none;
   position: absolute;

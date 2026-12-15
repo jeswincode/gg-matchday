@@ -61,13 +61,22 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
   </div>;
 }
 
-export function MatchdayNews({ stories, loading, error, onRetry, onMatch }) {
+export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compact }) {
   const [selectedId, setSelectedId] = useState(null);
   const featured = stories.slice(0, 5);
   const selected = stories.find(story => story._id === selectedId);
 
   return <div className="bl-editorial-desk">
-    {!!featured.length && <ScrollGallery active={featured.length > 3}>
+    {!!featured.length && (compact ? <ul className="bl-mobile-home-reports">
+      {featured.map(story => <li key={story._id}>
+        <button className="bl-mobile-home-row" type="button" onClick={() => story.body || story.summary
+          ? setSelectedId(story._id) : onMatch(matchPlayerId(story.match))}>
+          <BallersIcon name="recap" />
+          <strong>{story.headline}</strong>
+          <BallersIcon name="right" />
+        </button>
+      </li>)}
+    </ul> : <ScrollGallery active={featured.length > 3}>
           <ol className="bl-editorial-stories">
             {featured.map(story => <li key={story._id}>
               <article className="bl-editorial-story" data-journal-reveal="">
@@ -89,11 +98,15 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch }) {
               </article>
             </li>)}
           </ol>
-    </ScrollGallery>}
+    </ScrollGallery>)}
     {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog" onClose={() => setSelectedId(null)}>
       <article>
         <MatchDate value={selected.createdAt} />
-        <ReportBody body={selected.body || selected.summary} />
+        <ReportBody body={selected.body || selected.summary || ""} />
+        {compact && selected.match && <button type="button" className="secondary-button"
+          onClick={() => { setSelectedId(null); onMatch(matchPlayerId(selected.match)); }}>
+          View match
+        </button>}
       </article>
     </Modal>}
     {loading && <p role="status">Loading matchday news…</p>}
