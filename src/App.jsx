@@ -40,6 +40,7 @@ import { matchPlayerId } from "../shared/matchPerformers.js";
 import HomeAnalyticsHub from "./components/HomeAnalyticsHub";
 import HomeNextKickoff from "./features/home/HomeNextKickoff";
 import MobileMatchdayHome from "./features/home/MobileMatchdayHome";
+import MobileMatches from "./features/matches/MobileMatches";
 import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
 import MatchRecordForm from './features/matches/MatchRecordForm';
@@ -2341,6 +2342,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       initialPredictionFixture={route.fixture} adminEntry={clubsAdminEntry} onOpenOwnProfile={linkedPlayerId ? openOwnProfile : null}
       openingOwnProfile={openingOwnProfile} ownProfileError={linkedPlayerId ? ownProfileError : ""} />;
   }
+  const polishedMatches = platform && ballersMobile && isSignedIn && route.tab === TABS.RECORD && !route.action && !adminOpen;
   const renderPane = pane => <>
       {pane === TABS.HOME && (
         <Suspense fallback={<p role="status">Opening Home…</p>}><Home embedded={journal}
@@ -2404,7 +2406,22 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             onDeleteMatch={deleteMatch} onMore={loadMoreMatches}>
             {clasico}
           </DesktopRecord>}
-      {pane === TABS.RECORD && (ballersMobile || (route.section === "fixtures" && !route.action)) && <section className="tab-content mc-matches">
+      {pane === TABS.RECORD && (polishedMatches ? <MobileMatches
+        route={route} onBrowse={browseMatches} fixtureData={fixtureData}
+        results={{ items: visibleMatches, loading: loadingMatches, error: archiveError,
+          seasons: [...new Set([route.season, ...matches.map(match => matchDateKey(match.date).slice(0, 4))])].filter(Boolean).sort().reverse(),
+          hasMore: matches.length < (overview?.matches || 0), onMore: loadMoreMatches }}
+        fixtures={{ items: visibleFixtures, loading: fixtureData.fixtures.loading,
+          error: fixtureData.fixtures.error, onRetry: () => refreshLiveTopics(["clubs"]) }}
+        organizer={isEditor ? { onRecord: startRecord, onEdit: startEditingMatch, onDelete: deleteMatch } : null}
+        onMatch={openMatchDetail} onFixture={openFixture}
+        onBookings={linkedPlayerId || isEditor ? () => switchProductMode("clubs", "bookings") : undefined}
+        calendar={<Calendar mobile polished active={route.section === "calendar" && !route.match}
+          canEdit={isEditor} onOpen={openMatchDetail} onFixture={openFixture} onEdit={startEditingMatch} onDelete={deleteMatch}
+          onFixtures={() => browseMatches("fixtures", { club: route.club, season: route.season })} onResults={browseResults}
+          refreshKey={refreshKey} />}
+        clasico={clasico}
+      /> : (ballersMobile || (route.section === "fixtures" && !route.action)) && <section className="tab-content mc-matches">
         <div className="mc-page-heading"><h1>Matches</h1>
           {isEditor && !route.action && <button type="button" className="mc-action" onClick={startRecord}>Record match</button>}
         </div>
@@ -2467,7 +2484,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             onFixtures={() => browseMatches("fixtures")} onPredictions={linkedPlayerId ? openPredictions : undefined} refreshKey={refreshKey} />
         </div>
         {!route.action && route.section === "clasico" && clasico}
-      </section>}
+      </section>)}
 
       {/* =====================================================
           LEADERBOARD
@@ -2578,7 +2595,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         ? { title: "Squad lineup", content: <Squad players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer} mobile={ballersMobile} ownPlayer={linkedPlayerId} /> }
         : null);
 
-  const showMobileDock = ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture;
+  const signedInMobileDock = ballersMobile && platform && isSignedIn;
+  const showMobileDock = signedInMobileDock ||
+    (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
   const kickoff = <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
     savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
     onBallot={openBallot} onClubAction={openClubAction} onFixture={openFixture} onFixtures={browseFixtures} />;
@@ -2736,6 +2755,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <MatchDetail key={route.match} matchId={route.match} onClose={() => leaveDetail({ ...route, match: null, detail: null })}
           onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={linkedPlayerId}
           onUpdated={updateBallot} shareEnabled onSignIn={signInForAction} mobile={ballersMobile} detail={route.detail} story={matchStory}
+          polished={polishedMatches} clubs={polishedMatches ? fixtureData.clubsForMatch(route.match) : undefined}
           onDetailChange={detail => go({ ...route, detail }, { replace: true })} />
       </Suspense>}
     </main>
@@ -2744,6 +2764,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   return <div className={[ballersMobile && "mc-shell", platform && "bl-matchday-shell"].filter(Boolean).join(" ") || undefined}
     data-ballers-clubs={platform && productMode === "clubs" || undefined} data-companion-world data-companion-workspace={productMode}
     data-ballers-phone-dock={showMobileDock || undefined}
+    data-ballers-signed-in-dock={signedInMobileDock || undefined}
     data-mobile-matchday-home={mobileHome || undefined}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
@@ -2778,8 +2799,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {platform && productMode === "clubs" && !groupedClub && <BallersAppFooter theme={theme} onArena={() => {
         window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       }} backLabel="Back to Clubs top" />}
-      {showMobileDock && <BallersMobileDock active={route.panel === "account" ? "you" : route.tab === "players" ? "rankings" : route.tab}
-        navigate={tab => openFeature({ tab })} onAccount={openPublicAccount} />}
+      {showMobileDock && <BallersMobileDock active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
+        ? "you" : route.tab === "players" ? "rankings" : route.tab}
+        navigate={tab => tab === "matches" && isSignedIn ? navigateMatchdayTab(tab) : openFeature({ tab })}
+        onAccount={openPublicAccount} />}
     </div>
     <Suspense fallback={<p role="status">Opening…</p>}>
       {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
