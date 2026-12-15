@@ -2622,7 +2622,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       data-ballers-tab={ballersMobile ? activeTab : undefined}
       data-page-swipes={!platform && !ballersMobile && activeTab !== TABS.ADMIN ? "" : undefined}>
       {!ballersMobile && <NotificationIndicator accountId={accountId} />}
-      {matchdayActive && featureChrome}
+      {matchdayActive && !mobileHome && featureChrome}
       <div className="mobile-tab-stage">
       {ballersMobile && platform && journal && !mobileHome && onCommunities && <button type="button"
         className="bl-phone-community-switch" onClick={onCommunities}>Switch community <BallersIcon name="down" /></button>}
@@ -2667,7 +2667,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />
       </FocusedWorkspace> : groupedContent || (focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
         onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : mobileHome ? <MobileMatchdayHome
-          brand={brand} theme={theme} jump={homeJump} latest={latestMatch} loading={loadingMatches} error={archiveError}
+          header={featureChrome} brand={brand} theme={theme} jump={homeJump} latest={latestMatch} loading={loadingMatches} error={archiveError}
           onRetry={() => { retryMatches(); refreshLiveTopics(["clubs"]); }}
           fixtureData={fixtureData} organizer={isEditor} onRecord={startRecord} onFixtures={browseFixtures}
           onSquad={() => openFeature({ tab: "players" })} onCalendar={() => browseMatches("calendar")}
