@@ -25,13 +25,13 @@ test("a returning phone opens the remembered community and can still open the pi
 
   await page.goto("/?" + query + "&communities=1");
   await expect(dock).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Create or join a community" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create or join a community", exact: true })).toBeVisible();
 
   await page.evaluate(() => {
     const preference = Object.keys(localStorage).find(key => key.startsWith("ballers:last-community:"));
     localStorage.setItem(preference, "a".repeat(64));
   });
   await page.goto("/?" + query);
-  await expect(page.getByRole("button", { name: "Create or join a community" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create or join a community", exact: true })).toBeVisible();
   await expect(dock).toHaveCount(0);
 });

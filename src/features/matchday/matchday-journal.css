@@ -506,7 +506,13 @@ html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop .gg-m
 
 @media (max-width: 767px) {
   .bl-matchday-shell[data-ballers-phone-dock] {
-    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    --bl-phone-dock-clearance: calc(82px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0;
+  }
+
+  .bl-matchday-shell[data-ballers-phone-dock] .bl-app-footer,
+  .bl-matchday-shell[data-ballers-phone-dock] :is(#matchday-content, .clubs-app):not(:has(.bl-app-footer)) {
+    padding-block-end: var(--bl-phone-dock-clearance);
   }
 
   .bl-phone-dock {
