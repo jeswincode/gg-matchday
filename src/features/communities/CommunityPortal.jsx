@@ -117,6 +117,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   const [arrival, setArrival] = useState(null);
   const arrivalRef = useRef(null);
   const roomStage = useRef(null);
+  const roomCamera = useRef(null);
   const selectionVersion = useRef(0);
   const resumePending = useRef(true);
   const refresh = () => setRevision(value => value + 1);
@@ -322,10 +323,10 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       </div>
     </header>
     <div className="bl-picker-scene" id="ballers-community-arena" tabIndex={-1} data-mobile-room={mobile ? "" : undefined}>
-      <BallersArena interactive communityRoom={mobile} />
+      <BallersArena interactive roomCamera={mobile ? roomCamera : undefined} />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
       {identity && <CommunityPicker communities={communities} active={browsing} theme={theme} onEnter={openPlate}
-        arrival={arrival} onAdd={() => setPanel("access")} onFooter={() => scrollCommunityPage(true)} />}
+        arrival={arrival} roomCamera={roomCamera} onAdd={() => setPanel("access")} onFooter={() => scrollCommunityPage(true)} />}
     </div>
     {identity && <>
       <BallersAppFooter theme={theme} onArena={() => scrollCommunityPage(false)} />

@@ -43,6 +43,16 @@ async function center(page, name, width) {
   }).toBeLessThan(1);
 }
 
+async function roomPixels(page) {
+  return page.locator("#ballers-community-arena :is(.bl-wall-type, .bl-glass-reflection)").evaluateAll(canvases =>
+    canvases.map(canvas => {
+      const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+      let hash = 0;
+      for (let index = 0; index < pixels.length; index += 13) hash = Math.imul(hash, 31) + pixels[index] | 0;
+      return hash;
+    }));
+}
+
 async function touch(page) {
   const cdp = await page.context().newCDPSession(page);
   return (type, x, y) => cdp.send("Input.dispatchTouchEvent", {
@@ -91,13 +101,16 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
 
+    await page.evaluate(() => document.fonts.ready);
+    const originalRoom = await roomPixels(page);
     const send = await touch(page);
     const y = Math.round(initial.y + initial.height / 2);
     await send("touchStart", width - 38, y);
     for (let index = 1; index <= 12; index++) {
-      await send("touchMove", width - 38 - index * Math.round(width * .66 / 12), y);
+      await send("touchMove", width - 38 - index * Math.round(width * .60 / 12), y);
     }
     await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
+    await expect.poll(async () => (await roomPixels(page)).every((hash, index) => hash !== originalRoom[index])).toBe(true);
     await expect(card(page, previousName)).toBeFocused();
     expect(Math.abs((await card(page, nextName).boundingBox()).x + (await card(page, nextName).boundingBox()).width / 2 - width / 2)).toBeGreaterThan(5);
     await send("touchEnd");
@@ -108,6 +121,7 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     await send("touchMove", Math.round(width * .82), y);
     await send("touchEnd");
     await center(page, previousName, width);
+    await expect.poll(() => roomPixels(page)).toEqual(originalRoom);
     await send("touchStart", Math.round(width / 2), Math.round(room.y + room.height * .78));
     for (let index = 1; index <= 9; index++) {
       await send("touchMove", Math.round(width / 2), Math.round(room.y + room.height * .78 - index * height * .06));
@@ -164,10 +178,13 @@ test("reduced motion keeps a one-community picker and explicit activation", asyn
   await page.goto(pickerUrl);
   await expect(launch(page)).toHaveCount(0);
   await center(page, previousName, 320);
+  await page.evaluate(() => document.fonts.ready);
+  const stationaryRoom = await roomPixels(page);
   const side = track(page).getByRole("button", { name: "Create or join a community, panel 4" });
   await side.tap({ position: { x: 14, y: 110 } });
   await expect(side).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await roomPixels(page)).toEqual(stationaryRoom);
   await side.press("Enter");
   await expect(page.getByRole("dialog", { name: "Create or join a community" })).toBeVisible();
 });

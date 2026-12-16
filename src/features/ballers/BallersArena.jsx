@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { domeTexture, stadiumWords } from "./stadiumWords";
 import { ballersThemes } from "./entryAppearance";
-import { communityRoomLens, communityRingRadius, floorRingCenter, floorLevel } from "./communityRoomProjection";
+import { floorRingCenter, floorLevel } from "./communityRoomProjection";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const floorElevation = -.20;
@@ -60,7 +60,7 @@ function drawWord(context, center, right, down, stamp, width, height, alpha, off
   context.drawImage(stamp, -width / 2, -height / 2, width, height);
 }
 
-export default function BallersArena({ interactive = false, communityRoom = false }) {
+export default function BallersArena({ interactive = false, roomCamera }) {
   const arena = useRef(null);
   const world = useRef(null);
   const wall = useRef(null);
@@ -152,7 +152,7 @@ export default function BallersArena({ interactive = false, communityRoom = fals
       finishFace.restore();
       finishFace.lineWidth = Math.max(.8, width / 1200);
       finishFace.strokeStyle = colors.signal;
-      for (const [radius, strength] of [[.17, .20], [.183, .08], [.29, .22], [.309, .08], [communityRingRadius, .10], [.51, .07], [.67, .10], [.77, .06]]) {
+      for (const [radius, strength] of [[.17, .20], [.183, .08], [.29, .22], [.309, .08], [.44, .10], [.51, .07], [.67, .10], [.77, .06]]) {
         finishFace.globalAlpha = strength;
         drawRing(finishFace, floorArc(project, radius, floorRingCenter));
       }
@@ -169,9 +169,8 @@ export default function BallersArena({ interactive = false, communityRoom = fals
       const pitch = Number(style.getPropertyValue("--bl-camera-pitch")) + tilt;
       const roll = Number(style.getPropertyValue("--bl-camera-roll"));
       const turning = camera.getAnimations().some(animation => animation.animationName === "bl-camera-land" && animation.playState === "running");
-      const room = communityRoom ? communityRoomLens(width, height) : null;
-      const focal = room?.focal ?? Math.max(height * .74, width * .37);
-      const centerY = room?.centerY ?? height * .49;
+      const focal = Math.max(height * .74, width * .37);
+      const centerY = height * .49;
       const sinPitch = Math.sin(pitch);
       const cosPitch = Math.cos(pitch);
       const sinRoll = Math.sin(roll);
@@ -294,7 +293,7 @@ export default function BallersArena({ interactive = false, communityRoom = fals
     }
 
     function look(event) {
-      if (event.pointerType !== "mouse" || !motion.matches) return;
+      if (roomCamera || event.pointerType !== "mouse" || !motion.matches) return;
       const bounds = space.getBoundingClientRect();
       const x = (event.clientX - bounds.left) / bounds.width;
       const y = (event.clientY - bounds.top) / bounds.height;
@@ -308,6 +307,12 @@ export default function BallersArena({ interactive = false, communityRoom = fals
       schedule();
     }
 
+    if (roomCamera) roomCamera.current = (heading, pitch) => {
+      // Draw the laptop's room and its reflected words from the current plate position.
+      yaw = targetYaw = heading;
+      tilt = targetTilt = pitch;
+      schedule();
+    };
     refresh();
     resize();
     void document.fonts.load('800 24px "Ballers Display"').then(() => {
@@ -319,13 +324,14 @@ export default function BallersArena({ interactive = false, communityRoom = fals
     observer.observe(space);
     camera.addEventListener("animationstart", schedule);
     camera.addEventListener("animationend", schedule);
-    if (interactive) {
+    if (interactive && !roomCamera) {
       stage.addEventListener("pointermove", look, { passive: true });
       stage.addEventListener("pointerleave", reset);
       motion.addEventListener("change", reset);
     }
     return () => {
       disposed = true;
+      if (roomCamera) roomCamera.current = null;
       theme.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -337,7 +343,7 @@ export default function BallersArena({ interactive = false, communityRoom = fals
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
     };
-  }, [communityRoom, interactive]);
+  }, [interactive, roomCamera]);
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div ref={world} className="bl-arena-world">

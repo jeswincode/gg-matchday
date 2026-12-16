@@ -66,7 +66,6 @@
     padding: 0;
     overflow: clip;
   }
-  .bl-picker-scene[data-mobile-room] > .bl-arena { top: 0; }
   [data-mobile-room] .bl-community-picker {
     position: relative;
     display: grid;

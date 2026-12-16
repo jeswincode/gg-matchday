@@ -76,7 +76,7 @@ function PlateArtwork({ community, totals, metadata, compact }) {
   </span>;
 }
 
-export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival }) {
+export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival, roomCamera }) {
   const mobile = useBallersMobile();
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
@@ -88,7 +88,10 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   });
   const track = useRef(null);
   const arc = useCommunityArc({ enabled: mobile, active, initial: leading, count, track });
-  const room = arc.size && communityRoomLens(arc.size.width, arc.size.height);
+  const movingRoom = mobile && arc.animated;
+  const yaw = movingRoom ? Math.atan((arc.position - leading) * .59) * .52 : 0;
+  const pitch = movingRoom ? Math.sin(Math.PI * arc.position) ** 2 * .025 : 0;
+  const room = arc.size && communityRoomLens(arc.size);
   const arcHandlers = arc.bind(room?.step);
   const remembered = slots.findIndex(slot => slot.key === currentKey);
   const current = mobile ? Math.round(arc.position) : remembered < 0 ? leading : remembered;
@@ -110,6 +113,10 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const instructions = useId();
   const reflectionShift = !mobile && arrival?.destination ? (arrival.destination.x + arrival.destination.width / 2 -
     arrival.source.x - arrival.source.width / 2) : null;
+
+  useLayoutEffect(() => {
+    if (mobile) roomCamera?.current?.(yaw, pitch);
+  }, [mobile, pitch, roomCamera, yaw]);
 
   useLayoutEffect(() => {
     if (!active) {
@@ -235,7 +242,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
           onClick={event => openPlate(event, community, index)}
-          style={{ ...(mobile && room ? projectCommunityPlate(index - arc.position, room) : null),
+          style={{ ...(mobile && room ? projectCommunityPlate(index - arc.position, room, pitch) : null),
             "--bl-reflection-shift": reflectionShift != null && arrival.community.id === key ? reflectionShift + "px" : undefined,
             "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>

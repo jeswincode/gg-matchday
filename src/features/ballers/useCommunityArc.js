@@ -1,9 +1,18 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const settleDuration = 180;
-const reducedMotion = "(prefers-reduced-motion: reduce)";
+const motionQuery = "(prefers-reduced-motion: no-preference)";
+
+function watchMotion(change) {
+  const query = window.matchMedia(motionQuery);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+
+const motionAllowed = () => window.matchMedia(motionQuery).matches;
 
 export default function useCommunityArc({ enabled, active, initial, count, track }) {
+  const animated = useSyncExternalStore(watchMotion, motionAllowed);
   const [position, setPosition] = useState(initial);
   const [size, setSize] = useState(null);
   const live = useRef(initial);
@@ -22,14 +31,17 @@ export default function useCommunityArc({ enabled, active, initial, count, track
   useLayoutEffect(() => {
     const rail = track.current;
     if (!enabled || !rail) return;
+    const backdrop = rail.closest("[data-mobile-room]")?.querySelector(".bl-arena");
     function measure() {
       const { clientWidth: width, clientHeight: height } = rail;
+      const headroom = Math.max(0, (backdrop?.clientHeight ?? height) - height);
       if (width && height) setSize(current =>
-        current?.width === width && current.height === height ? current : { width, height });
+        current?.width === width && current.height === height && current.headroom === headroom ? current : { width, height, headroom });
     }
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(rail);
+    if (backdrop) observer.observe(backdrop);
     return () => observer.disconnect();
   }, [enabled, track]);
 
@@ -50,7 +62,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
     const target = clamp(index);
     const start = live.current;
     destination.current = null;
-    if (start === target || matchMedia(reducedMotion).matches) {
+    if (start === target || !animated) {
       paint(target);
       complete?.();
       return;
@@ -130,7 +142,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
   }
 
   return {
-    size, position: clamp(position), snap, bind,
+    size, position: clamp(position), snap, bind, animated,
     isCentered: index => live.current === index && destination.current == null,
     getTarget: () => destination.current ?? Math.round(live.current),
   };
