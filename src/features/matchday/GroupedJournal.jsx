@@ -46,16 +46,20 @@ export function GroupedRankingHighlights({ ratings, onPlayer }) {
   </ScrollGallery>;
 }
 
-export default function GroupedJournal({ title, tab, brand, theme, sections = [], onNavigate, children }) {
+export default function GroupedJournal({ title, tab, brand, theme, sections = [], onNavigate, polished, onBack, backLabel, children }) {
   const journal = useRef(null);
   useJournalReveal(journal);
 
-  return <div className="bl-matchday-journal bl-grouped-journal" ref={journal} data-grouped-page={tab}>
-    <JournalLightLines />
+  return <div className={`bl-matchday-journal bl-grouped-journal${polished ? " bl-mobile-ranking-squad" : ""}`} ref={journal} data-grouped-page={tab}>
+    {!polished && <JournalLightLines />}
     <div className="bl-grouped-intro">
-      <p>{brand.name}</p>
+      {polished && <button className="bl-ranking-back" type="button" onClick={onBack} data-no-tab-swipe>
+        <BallersIcon name="left" /> Back to {backLabel}
+      </button>}
+      {!polished && <p>{brand.name}</p>}
       <h1 id={`${tab}-group-top`} tabIndex={-1}>{title}</h1>
-      {!!sections.length && <nav className="bl-grouped-index" aria-label={`${title} section links`}>
+      {polished && <p>{brand.name}</p>}
+      {!!sections.length && <nav className="bl-grouped-index" aria-label={`${title} section links`} data-no-tab-swipe={polished ? "" : undefined}>
         {sections.map(({ key, label }) => {
           const destination = { tab, section: key };
           return <a key={key} href={matchdayUrl(destination).href} onClick={event => {

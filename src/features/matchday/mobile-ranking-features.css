@@ -1,0 +1,219 @@
+@media (max-width: 767px) {
+  :is(#matchday-content[data-mobile-ranking-feature], .bl-ranking-ballot) {
+    --bl-feature-gutter: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --bl-feature-divider: color-mix(in srgb, var(--bl-line) 75%, var(--bl-bg));
+    --bl-feature-selected: color-mix(in srgb, var(--bl-signal) 12%, var(--bl-bg));
+    font-family: "Ballers Body", system-ui, sans-serif;
+    color: var(--bl-ink);
+  }
+  .bl-matchday-shell:has(#matchday-content[data-mobile-ranking-feature]) { background: var(--bl-bg); }
+  #root .bl-matchday-shell #matchday-content[data-mobile-ranking-feature] {
+    width: min(560px, 100% - 2 * var(--bl-feature-gutter));
+    margin-inline: auto;
+  }
+  .bl-ranking-feature { padding-block: 4px calc(94px + env(safe-area-inset-bottom)); }
+  #matchday-content[data-mobile-ranking-feature] :is(.bl-ranking-feature > h1, .bl-mobile-ranking-squad .bl-grouped-intro > h1),
+  html[data-theme] .bl-ranking-ballot .gg-modal-head h2 {
+    margin: 0;
+    color: var(--bl-ink);
+    font: 800 clamp(2.375rem, 10.77vw, 2.75rem)/1 var(--bl-display);
+    letter-spacing: -.018em;
+    overflow-wrap: anywhere;
+    text-transform: none;
+    scroll-margin-top: 72px;
+  }
+  .bl-ranking-feature-content { margin-block-start: 20px; }
+  .bl-ranking-context,
+  #matchday-content .bl-mobile-ranking-squad .bl-grouped-intro > p {
+    margin: 6px 0 0;
+    color: var(--bl-muted);
+    font: 500 .875rem/1.4 "Ballers Body", system-ui, sans-serif;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  #matchday-content[data-mobile-ranking-feature] :is(.bl-ranking-back, .bl-ranking-text-action, .bl-squad-view-tabs button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 2px;
+    gap: 7px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--bl-signal);
+    font: 650 .875rem/1.35 "Ballers Body", system-ui, sans-serif;
+    text-align: start;
+  }
+  .bl-ranking-back { margin-block-end: 6px; }
+  .bl-ranking-text-action { margin-block-start: 6px; }
+  :is(.bl-ranking-back, .bl-ranking-text-action) svg { width: 16px; height: 16px; flex: none; }
+
+  #matchday-content .bl-mobile-ranking-squad .bl-grouped-intro {
+    align-content: start;
+    justify-items: start;
+    min-height: 0;
+    gap: 0;
+    padding: 4px 0 0;
+    background: none;
+  }
+  #matchday-content .bl-mobile-ranking-squad .bl-grouped-index,
+  .bl-squad-view-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    border-block-end: 1px solid var(--bl-feature-divider);
+  }
+  #matchday-content .bl-mobile-ranking-squad .bl-grouped-index {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    margin-block-start: 10px;
+    gap: 0 8px;
+  }
+  #matchday-content .bl-mobile-ranking-squad .bl-grouped-index a {
+    width: auto;
+    min-height: 44px;
+    padding: 6px 0;
+    justify-content: start;
+    gap: 3px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--bl-signal);
+    font-size: .8125rem;
+    line-height: 1.2;
+  }
+  .bl-mobile-ranking-squad .bl-grouped-index svg { flex: 0 0 12px; width: 12px; height: 12px; }
+  #matchday-content .bl-mobile-ranking-squad [data-chapter="roster"] { padding: 18px 0 24px; background: none; }
+  #matchday-content .bl-mobile-ranking-squad [data-chapter="roster"] .bl-chapter-body > h2 {
+    margin: 0 0 4px;
+    color: var(--bl-ink);
+    font: 750 1.125rem/1.25 "Ballers Body", system-ui, sans-serif;
+    text-transform: none;
+    scroll-margin-top: 72px;
+  }
+  #matchday-content .bl-mobile-ranking-squad [data-chapter="roster"] [data-journal-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  #matchday-content[data-mobile-ranking-feature] .bl-squad-view-tabs button { color: var(--bl-muted); border-block-end: 2px solid transparent; }
+  #matchday-content[data-mobile-ranking-feature] .bl-squad-view-tabs [aria-pressed="true"] { color: var(--bl-signal); border-color: currentColor; }
+  .bl-squad-roster .ballers-player-search { margin-block: 16px 12px; color: var(--bl-muted); font-size: .875rem; }
+  #matchday-content :is(.bl-squad-roster input[type="search"], .bl-ranking-season select) {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--bl-feature-divider);
+    border-radius: 8px;
+    background: var(--bl-surface);
+    color: var(--bl-ink);
+    font: inherit;
+  }
+
+  .bl-ranking-feature-list { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--bl-feature-divider); }
+  .bl-ranking-feature-list > li { border-block-end: 1px solid var(--bl-feature-divider); }
+  #matchday-content .bl-ranking-feature-row {
+    display: flex;
+    width: 100%;
+    min-height: 50px;
+    gap: 10px;
+    align-items: center;
+    padding: 9px 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--bl-ink);
+    box-shadow: none;
+    font: 500 .9375rem/1.35 "Ballers Body", system-ui, sans-serif;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  #matchday-content button.bl-ranking-feature-row:is(:active, :focus-visible) { background: var(--bl-feature-selected); }
+  .bl-ranking-feature-row svg { flex: 0 0 16px; width: 16px; height: 16px; color: var(--bl-muted); }
+  .bl-ranking-feature-row > span:not(.ballers-player-avatar) { flex: 1; min-width: 0; }
+  .bl-ranking-feature-row strong { display: block; font-weight: 750; }
+  .bl-ranking-feature-row small { display: block; margin-block-start: 2px; color: var(--bl-muted); font-size: .8125rem; }
+  .bl-ranking-feature-row small:empty { display: none; }
+  .bl-ranking-feature-row .ballers-player-avatar { width: 34px; height: 34px; flex: 0 0 34px; }
+  .bl-ranking-empty { margin: 12px 0; color: var(--bl-muted); }
+  .bl-ranking-empty p { margin: 4px 0 0; }
+  .bl-ranking-season {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    color: var(--bl-muted);
+    font-size: .875rem;
+  }
+  .bl-honours-section { margin-block-start: 21px; }
+  .bl-honours-section:first-child, .bl-hall-archive > .bl-ranking-context:first-child { margin-block-start: 0; }
+  #matchday-content .bl-honours-section h2 {
+    margin: 0 0 7px;
+    color: var(--bl-ink);
+    font: 750 1.125rem/1.2 "Ballers Body", system-ui, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .bl-honours-section :is(.empty-state, .loading-panel) {
+    margin: 0;
+    padding: 10px 0;
+    border: 0;
+    background: transparent;
+    color: var(--bl-muted);
+    text-align: start;
+  }
+  .bl-honour-copy > span { display: block; }
+  .bl-honour-row > svg:first-child { align-self: flex-start; margin-top: 3px; color: var(--bl-signal); }
+  .bl-honour-value { flex: none; color: var(--bl-signal); font-variant-numeric: tabular-nums; }
+  .bl-hall-archive .bl-honour-row > svg:first-child { display: none; }
+  #matchday-content .bl-hall-season > h3 { margin: 13px 0 5px; color: var(--bl-signal); font: 800 1.5rem/1 var(--bl-display); }
+  .bl-ranking-archive-awards { margin-block-start: 16px; border-block-start: 1px solid var(--bl-feature-divider); }
+  .bl-ranking-archive-awards summary { min-height: 44px; align-content: center; color: var(--bl-signal); cursor: pointer; }
+  .bl-ranking-votes .bl-ranking-feature-list { margin-block-end: 6px; }
+
+  #matchday-content[data-mobile-ranking-feature] :is(button, input, select, summary, a):focus-visible,
+  .bl-ranking-ballot :is(button, input):focus-visible { outline: 2px solid var(--bl-signal); outline-offset: -2px; }
+  html[data-theme] .gg-modal.bl-ranking-ballot { background: var(--bl-bg); color: var(--bl-ink); }
+  html[data-theme] .bl-ranking-ballot .gg-modal-head { gap: 8px; align-items: center; border-color: var(--bl-feature-divider); }
+  html[data-theme] .bl-ranking-ballot .gg-modal-head h2 { font-size: clamp(1.75rem, 8vw, 2.25rem); }
+  .bl-ranking-ballot .gg-modal-head button { min-width: 44px; min-height: 44px; }
+  .bl-ballot-match { padding-block-start: 4px; overflow-wrap: anywhere; }
+  .bl-ballot-match > strong { font-size: 1.0625rem; }
+  .bl-ballot-match p { display: flex; align-items: baseline; gap: 10px; margin: 5px 0 10px; }
+  .bl-ballot-match b { color: var(--bl-ink); font: 800 2rem/1 var(--bl-display); font-variant-numeric: tabular-nums; }
+  .bl-ballot-match time, .bl-ranking-ballot .mc-ballot > .muted { color: var(--bl-muted); font-size: .875rem; }
+  .bl-ranking-ballot .bl-ballot-status {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 9px 0;
+    color: var(--bl-muted);
+    border-block: 1px solid var(--bl-feature-divider);
+  }
+  .bl-ballot-status strong { color: var(--bl-ink); }
+  .bl-ranking-ballot .mc-ballot .gg-vote-options { gap: 0; border-block-start: 1px solid var(--bl-feature-divider); }
+  .bl-ranking-ballot .gg-vote-options label {
+    gap: 7px;
+    min-height: 48px;
+    padding: 8px 3px;
+    border: 0;
+    border-block-end: 1px solid var(--bl-feature-divider);
+    border-radius: 0;
+    color: var(--bl-ink);
+    cursor: pointer;
+  }
+  .bl-ranking-ballot .gg-vote-options label.selected { background: var(--bl-feature-selected); }
+  .bl-ranking-ballot .gg-vote-options label:focus-within { outline: 2px solid var(--bl-signal); outline-offset: -2px; }
+  .bl-ranking-ballot .gg-vote-options label:has(:disabled) { cursor: default; }
+  .bl-ranking-ballot .gg-vote-options input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: var(--bl-signal); }
+  .bl-ranking-ballot .gg-vote-options span { min-width: 0; }
+  .bl-ranking-ballot .gg-vote-options strong { flex: none; color: var(--bl-muted); font-size: .8125rem; }
+  .bl-ranking-ballot .mc-action { width: 100%; min-height: 44px; }
+}
