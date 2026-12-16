@@ -247,5 +247,6 @@ test("the mobile account keeps live presence, theme and profile controls", async
   await expect(page.getByRole("dialog", { name: "Account profile settings" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
+  await expect(card(page, previousName)).toBeFocused();
   await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
 });
