@@ -1,6 +1,20 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
-const settleDuration = 180;
+const glideMs = 115;
+const maxGlide = .38;
+const edgeTravel = .14;
+const restrict = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function followFinger(drag, dx, step, time) {
+  const position = drag.origin - dx / step;
+  const elapsed = time - drag.sample.time;
+  if (position !== drag.sample.position && elapsed > 0) {
+    const speed = (position - drag.sample.position) / Math.max(elapsed, 12);
+    drag.velocity = elapsed < 75 ? .75 * speed + .25 * drag.velocity : speed;
+    drag.sample = { position, time };
+  }
+  return position;
+}
 const motionQuery = "(prefers-reduced-motion: no-preference)";
 
 function watchMotion(change) {
@@ -23,7 +37,13 @@ export default function useCommunityArc({ enabled, active, initial, count, track
   const gesture = useRef(null);
   const dragged = useRef(false);
 
-  const clamp = value => Math.max(0, Math.min(count - 1, value));
+  const clamp = value => restrict(value, 0, count - 1);
+
+  function resistEdge(value) {
+    const edge = clamp(value);
+    const overflow = value - edge;
+    return edge + edgeTravel * overflow / (edgeTravel + Math.abs(overflow));
+  }
   function paint(value) {
     live.current = value;
     setPosition(value);
@@ -57,7 +77,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
     };
   }, [enabled, active]);
 
-  function snap(index, complete) {
+  function snap(index, complete, velocity = 0) {
     cancelAnimationFrame(frame.current);
     frame.current = 0;
     const target = clamp(index);
@@ -69,11 +89,16 @@ export default function useCommunityArc({ enabled, active, initial, count, track
       return;
     }
     destination.current = target;
+    const distance = target - start;
+    const settleDuration = 185 + Math.min(65, Math.abs(distance) * 65);
+    const slope = restrict(velocity * settleDuration / distance, 1.5, 3);
     const started = performance.now();
     function animate(now) {
-      const time = Math.min(1, (now - started) / settleDuration);
+      const time = restrict((now - started) / settleDuration, 0, 1);
       if (time < 1) {
-        paint(start + (target - start) * (1 - (1 - time) ** 3));
+        // Ease from the finger's release speed to rest without overshooting the plate.
+        const progress = time ** 2 * (3 - 2 * time) + slope * time * (1 - time) ** 2;
+        paint(start + distance * progress);
         frame.current = requestAnimationFrame(animate);
       } else {
         frame.current = 0;
@@ -96,16 +121,21 @@ export default function useCommunityArc({ enabled, active, initial, count, track
       const released = event.type === "pointerup";
       if (drag.origin == null && (!released || !horizontal(dx, dy))) return;
       dragged.current = true;
-      const final = released ? clamp((drag.origin ?? live.current) - dx / step) : queued.current;
-      paint(final);
-      snap(Math.round(final));
+      const time = event.timeStamp;
+      const final = drag.origin != null && released
+        ? followFinger(drag, dx, step, time)
+        : drag.origin == null ? live.current - dx / step : queued.current;
+      const velocity = released && drag.sample && time - drag.sample.time < 80 ? drag.velocity : 0;
+      const glide = animated ? restrict(velocity * glideMs, -maxGlide, maxGlide) : 0;
+      paint(resistEdge(final));
+      snap(Math.round(final + glide), undefined, velocity);
     }
 
     return {
       onPointerDown(event) {
         if (!event.isPrimary || event.button !== 0) return;
         dragged.current = false;
-        gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, velocity: 0 };
       },
       onPointerMove(event) {
         const drag = gesture.current;
@@ -122,13 +152,14 @@ export default function useCommunityArc({ enabled, active, initial, count, track
           frame.current = 0;
           destination.current = null;
           drag.origin = live.current;
+          drag.sample = { position: drag.origin, time: drag.time };
           dragged.current = true;
           event.currentTarget.setPointerCapture(event.pointerId);
         }
-        queued.current = clamp(drag.origin - dx / step);
+        queued.current = followFinger(drag, dx, step, event.timeStamp);
         if (!frame.current) frame.current = requestAnimationFrame(() => {
           frame.current = 0;
-          paint(queued.current);
+          paint(resistEdge(queued.current));
         });
       },
       onPointerUp: finish,

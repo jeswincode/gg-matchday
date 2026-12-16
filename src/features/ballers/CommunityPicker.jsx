@@ -90,7 +90,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const arc = useCommunityArc({ enabled: mobile, active, initial: leading, count, track });
   const movingRoom = mobile && arc.animated;
   const yaw = movingRoom ? Math.atan((arc.position - leading) * .59) * .52 : 0;
-  const pitch = movingRoom ? Math.sin(Math.PI * arc.position) ** 2 * .025 : 0;
+  const pitch = movingRoom ? Math.sin(Math.PI * arc.position) ** 2 * .012 : 0;
   const room = arc.size && communityRoomLens(arc.size);
   const arcHandlers = arc.bind(room?.step);
   const remembered = slots.findIndex(slot => slot.key === currentKey);

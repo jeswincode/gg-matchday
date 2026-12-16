@@ -94,10 +94,13 @@ for (const [width, height, theme] of [
     const room = await arena.boundingBox();
     const initial = await card(page, previousName).boundingBox();
     const neighbor = await card(page, nextName).boundingBox();
-    expect((initial.y + initial.height / 2 - room.y) / room.height).toBeCloseTo(.575, 2);
+    const floorCenter = height * .49 + Math.sin(.20) * height * .74 / (.22 + .43);
+    expect(initial.y + initial.height).toBeCloseTo(floorCenter, 0);
     expect(neighbor.x).toBeLessThan(width);
     expect(neighbor.height).toBeLessThan(initial.height);
-    expect(neighbor.y + neighbor.height).toBeGreaterThan(initial.y + initial.height);
+    const curveDrop = neighbor.y + neighbor.height - initial.y - initial.height;
+    expect(curveDrop).toBeGreaterThan(4);
+    expect(curveDrop).toBeLessThan(25);
     const left = await track(page).locator('.bl-community-plate[aria-current="true"]').locator("xpath=preceding-sibling::button[1]").boundingBox();
     expect(left.y + left.height).toBeGreaterThan(initial.y + initial.height);
     await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
@@ -109,7 +112,7 @@ for (const [width, height, theme] of [
     const y = Math.round(initial.y + initial.height / 2);
     await send("touchStart", width - 38, y);
     for (let index = 1; index <= 12; index++) {
-      await send("touchMove", width - 38 - index * Math.round(width * .60 / 12), y);
+      await send("touchMove", width - 38 - index * Math.round(width * .46 / 12), y);
     }
     await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
     await expect.poll(async () => (await roomPixels(page)).every((hash, index) => hash !== originalRoom[index])).toBe(true);
