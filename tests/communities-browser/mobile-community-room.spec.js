@@ -15,7 +15,7 @@ const footer = page => page.getByRole("heading", { name: "Get the Ballers app" }
 async function appearance(page, width, height, theme, reducedMotion = "no-preference") {
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ reducedMotion });
-  await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+  await page.addInitScript(value => { if (!localStorage.getItem("gg-ballers-theme")) localStorage.setItem("gg-ballers-theme", value); }, theme);
   await page.route("**/api/communities/me", async route => {
     const response = await route.fetch();
     const data = await response.json();
@@ -93,17 +93,29 @@ for (const [width, height, theme] of [
     const arena = page.locator("#ballers-community-arena");
     const room = await arena.boundingBox();
     const initial = await card(page, previousName).boundingBox();
+    const front = card(page, previousName).locator(".bl-card-face > .bl-card-surface");
+    await expect(front.locator("strong")).toHaveCSS("font-family", /Ballers Display/);
+    await expect(front.locator(".bl-plate-totals b").first()).toHaveCSS("font-family", /Ballers Score/);
+    await expect(front.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
+    expect(await front.evaluate(node => getComputedStyle(node, "::after").backgroundImage)).toContain("154deg");
     const neighbor = await card(page, nextName).boundingBox();
-    const floorCenter = height * .49 + Math.sin(.20) * height * .74 / (.22 + .43);
+    const floorCenter = height * .511 + Math.sin(.20) * height * .72 / (.22 + .43);
     expect(initial.y + initial.height).toBeCloseTo(floorCenter, 0);
     expect(neighbor.x).toBeLessThan(width);
     expect(neighbor.height).toBeLessThan(initial.height);
     const curveDrop = neighbor.y + neighbor.height - initial.y - initial.height;
     expect(curveDrop).toBeGreaterThan(4);
     expect(curveDrop).toBeLessThan(25);
-    const left = await track(page).locator('.bl-community-plate[aria-current="true"]').locator("xpath=preceding-sibling::button[1]").boundingBox();
-    expect(left.y + left.height).toBeGreaterThan(initial.y + initial.height);
-    await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("group", { name: "Community navigation" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "View Ballers app download" })).toBeInViewport();
+    const player = arena.locator(".bl-picker-footballer");
+    const firstPose = await player.elementHandle();
+    if (height < 641) await expect(player).toBeHidden();
+    else {
+      await expect(player).toBeVisible();
+      expect((await player.boundingBox()).y).toBeGreaterThan(initial.y + initial.height);
+    }
+    expect(await page.evaluate(async () => (await document.fonts.load('800 40px "Ballers Display"')).length)).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
 
     await page.evaluate(() => document.fonts.ready);
@@ -117,11 +129,15 @@ for (const [width, height, theme] of [
       await send("touchMove", width - 38 - index * Math.round(width * .46 / 12), y);
     }
     await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
+    await expect(player).not.toHaveAttribute("data-playing", "true");
+    expect(await firstPose.evaluate(node => node.isConnected)).toBe(true);
     expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(card(page, previousName)).toBeFocused();
     expect(Math.abs((await card(page, nextName).boundingBox()).x + (await card(page, nextName).boundingBox()).width / 2 - width / 2)).toBeGreaterThan(5);
     await send("touchEnd");
     await center(page, nextName, width);
+    await expect(player).toHaveAttribute("data-playing", "true");
+    expect(await firstPose.evaluate(node => node.isConnected)).toBe(false);
     expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(page).not.toHaveURL(/community=/);
 
@@ -171,10 +187,9 @@ test("a long title and all totals fit the short Gold picker", async ({ page }) =
   await directoryFixture(page, true);
   await page.goto(pickerUrl);
   await expect(card(page, previousName)).toBeFocused();
-  const next = page.getByRole("button", { name: "Next community" });
-  await next.tap();
+  await card(page, previousName).press("ArrowRight");
   await expect(card(page, nextName)).toBeFocused();
-  await next.tap();
+  await card(page, nextName).press("ArrowRight");
   const longPlate = card(page, longName);
   await expect(longPlate).toBeFocused();
   const label = longPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-caption");
@@ -191,11 +206,52 @@ test("reduced motion keeps a one-community picker and explicit activation", asyn
   await center(page, previousName, 320);
   await page.evaluate(() => document.fonts.ready);
   const stationaryRoom = await roomPixels(page);
-  const side = track(page).getByRole("button", { name: "Create or join a community, panel 4" });
+  const side = track(page).getByRole("button", { name: "Create or join a community", exact: true });
+  await expect(page.locator(".bl-footballer-ball")).toHaveCSS("animation-name", "none");
   await side.tap({ position: { x: 14, y: 110 } });
   await expect(side).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await roomPixels(page)).toEqual(stationaryRoom);
   await side.press("Enter");
   await expect(page.getByRole("dialog", { name: "Create or join a community" })).toBeVisible();
+});
+
+test("the mobile account keeps live presence, theme and profile controls", async ({ page }) => {
+  await appearance(page, 390, 844, "dark");
+  await directoryFixture(page);
+  let count = 1;
+  await page.route("**/api/presence", route => route.fulfill({ json: { count, windowSeconds: 60 } }));
+  await page.goto(pickerUrl);
+  await expect(card(page, previousName)).toBeFocused();
+  const player = page.locator(".bl-picker-footballer");
+  const originalPose = await player.elementHandle();
+  const online = page.getByRole("button", { name: "1 user online" });
+  await expect(online).toHaveText("1 online");
+  count = 3;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const updated = page.getByRole("button", { name: "3 users online" });
+  await expect(updated).toHaveText("3 online");
+  expect(await originalPose.evaluate(node => node.isConnected)).toBe(true);
+  await updated.tap();
+  await expect(page.getByRole("dialog", { name: "Live Ballers" })).toContainText("3 accounts online");
+  await page.keyboard.press("Escape");
+  await expect(updated).toBeFocused();
+
+  const avatar = page.getByRole("button", { name: "Ballers account" });
+  const menu = page.getByRole("group", { name: "Ballers account", exact: true });
+  await expect(menu).toBeHidden();
+  await avatar.tap();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Ballers home" })).toHaveAttribute("href", "/");
+  await menu.getByRole("button", { name: "Gold" }).tap();
+  await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
+  await expect(menu.getByRole("button", { name: "Gold" })).toHaveAttribute("aria-pressed", "true");
+  await menu.getByRole("button", { name: "Account profile settings" }).tap();
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Account profile settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(card(page, previousName)).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
 });

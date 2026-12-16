@@ -27,6 +27,7 @@ import BallersEntryTheme from "../ballers/BallersEntryTheme";
 import BallersHeaderAction from "../ballers/BallersHeaderAction";
 import BallersPresence from "../ballers/BallersPresence";
 import CommunityPicker from "../ballers/CommunityPicker";
+import MobilePickerAccount from "../ballers/MobilePickerAccount";
 import { applyEntryTheme, readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
 import { useBallersBoot, useBallersPreview, useBallersScenePaint } from "../ballers/useBallersBoot";
 import useBallersPresence from "../ballers/useBallersPresence";
@@ -308,17 +309,23 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   }
 
   const showPicker = !workspace || roomHandoff;
-  const picker = showPicker && <WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page" inert={Boolean(arrival) || undefined}>
+  const picker = showPicker && <WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page" data-mobile-picker-page={mobile || undefined} inert={Boolean(arrival) || undefined}>
     <header className="bl-header">
       <div className="bl-header-inner">
         <button type="button" className="bl-wordmark bl-wordmark-button" {...crestPress} aria-label="Top of the community picker">BALLERS<span>.</span></button>
-        <BallersEntryTheme theme={theme} onTheme={onTheme} />
-        <BallersPresence presence={presence} />
-        {identity && <>
-          <BallersHeaderAction icon="record" label="Create or join a community" dialog onClick={() => setPanel("access")} />
-          <BallersHeaderAction icon="profile" label="Account profile settings" dialog onClick={() => setPanel("profile")} />
+        {mobile ? <>
+          <BallersPresence presence={presence} inline />
+          <MobilePickerAccount name={identity?.profile.displayName || account?.displayName}
+            theme={theme} onTheme={onTheme} onProfile={identity ? () => setPanel("profile") : undefined} onSignOut={logout} />
+        </> : <>
+          <BallersEntryTheme theme={theme} onTheme={onTheme} />
+          <BallersPresence presence={presence} />
+          {identity && <>
+            <BallersHeaderAction icon="record" label="Create or join a community" dialog onClick={() => setPanel("access")} />
+            <BallersHeaderAction icon="profile" label="Account profile settings" dialog onClick={() => setPanel("profile")} />
+          </>}
+          <BallersHeaderAction icon="signOut" label="Sign out" onClick={logout} />
         </>}
-        <BallersHeaderAction icon="signOut" label="Sign out" onClick={logout} />
       </div>
     </header>
     <div className="bl-picker-scene" id="ballers-community-arena" tabIndex={-1} data-mobile-room={mobile ? "" : undefined}>
