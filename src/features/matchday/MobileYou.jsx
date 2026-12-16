@@ -1,0 +1,129 @@
+import { useState } from "react";
+import Modal from "../../components/Modal";
+import useResource from "../../components/useResource";
+import PlayerSeasonSnapshot from "../players/PlayerSeasonSnapshot";
+import { useWorkspaceBrand } from "../communities/WorkspaceBrand";
+import { supportsBallersPassword } from "../communities/ballersPassword";
+import BallersIcon from "../ballers/BallersIcon";
+import "./mobile-you.css";
+
+function ActionRow({ children, id, onClick, disabled, returnable }) {
+  return <button type="button" className="bl-you-row" id={id} onClick={onClick} disabled={disabled}
+    data-mobile-you-return={returnable ? "" : undefined}>
+    <span>{children}</span><BallersIcon name="right" />
+  </button>;
+}
+
+function ToggleRow({ children, label, value, onChange }) {
+  return <label className="bl-you-row">
+    <span>{children}</span><input type="checkbox" aria-label={label} checked={value} onChange={event => onChange(event.target.checked)} />
+  </label>;
+}
+
+function YouSettings({ preferences, change, account, identity, canCustomize, linked, onOpenDetails, onEditPlayer, canEdit, opening, error, onSignOut }) {
+  return <div className="bl-you-content">
+    <section className="bl-you-section" aria-labelledby="bl-you-appearance">
+      <h2 id="bl-you-appearance">Appearance</h2>
+      <div className="bl-you-rows">
+        <label className="bl-you-row">Theme <select value={preferences.mode} onChange={event => change("mode", event.target.value)}>
+          <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select></label>
+        <ToggleRow value={Boolean(preferences.gold)} onChange={value => change("gold", value)}>Club Gold accent</ToggleRow>
+        <ToggleRow value={preferences.gaffer !== false} onChange={value => change("gaffer", value)}>Show Home illustration</ToggleRow>
+        <ToggleRow label="Show GG Companion when signed in" value={preferences.companion !== false}
+          onChange={value => change("companion", value)}>Show GG Companion</ToggleRow>
+        {canCustomize && preferences.companion !== false && <ToggleRow value={Boolean(preferences.pipDocked)}
+          onChange={value => change("pipDocked", value)}>Dock Pip</ToggleRow>}
+        {canCustomize && <ActionRow id="bl-you-companion" onClick={event => onOpenDetails("companion", event)}>Companion appearance</ActionRow>}
+      </div>
+    </section>
+    <section className="bl-you-section" aria-labelledby="bl-you-account-heading">
+      <h2 id="bl-you-account-heading">Account &amp; sign-in</h2>
+      <div className="bl-you-rows">
+        <ActionRow id="bl-you-account-info" onClick={event => onOpenDetails("account", event)}>Account information</ActionRow>
+        {identity && <ActionRow id="bl-you-edit-profile" onClick={event => onOpenDetails("football", event)}>Edit football profile</ActionRow>}
+        {linked && <ActionRow id="bl-you-edit-player" returnable disabled={opening} onClick={onEditPlayer}>
+          {canEdit ? "Edit player profile" : "Request profile edit"}
+        </ActionRow>}
+        {identity && supportsBallersPassword(account) && <ActionRow id="bl-you-sign-in" onClick={event => onOpenDetails("signin", event)}>Sign-in</ActionRow>}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </section>
+    <section className="bl-you-section" aria-labelledby="bl-you-help">
+      <h2 id="bl-you-help">Help</h2>
+      <p>Contact your club or community organizer for membership and recording access.</p>
+    </section>
+    <div className="bl-you-sign-out">
+      <button className="bl-you-row" type="button" onClick={onSignOut}>Sign out</button>
+    </div>
+  </div>;
+}
+
+function YouProfile({
+  identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages,
+  onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
+  onRequestEditor, onAdmin, message,
+}) {
+  const [requesting, setRequesting] = useState(false);
+  const { data, loading, error } = useResource(playerId ? "/stats/player/" + playerId : null, message.revision);
+  const name = identity?.profile?.displayName || account.displayName || "Player";
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase() || "P";
+
+  async function requestEditor() {
+    if (requesting) return;
+    setRequesting(true);
+    try { await onRequestEditor(); }
+    finally { setRequesting(false); }
+  }
+
+  return <div className="bl-you-content">
+    <div className="bl-you-identity">
+      {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
+      <div><strong>{name}</strong><p>{brand.name}</p></div>
+    </div>
+    {playerId ? <>
+      <PlayerSeasonSnapshot titleId="bl-you-season-title" season={data?.seasons?.[0]} ratingName={brand.rating} loading={loading} error={error} />
+      <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
+        {opening ? "Opening profile…" : "View my player profile"}
+      </ActionRow>
+    </> : <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
+      <h2 id="bl-you-link-heading">Player profile</h2>
+      {accountLoading ? <p role="status">Checking your linked player profile…</p>
+        : brand.founding && identity?.linkNeedsReview ? <p role="status">Player link awaiting administrator review.</p>
+          : <p>No player profile is linked to your account in this community.</p>}
+    </section>}
+    {message.error && <p role="alert">{message.error}</p>}
+    <section className="bl-you-section" aria-labelledby="bl-you-community">
+      <h2 id="bl-you-community">Community</h2>
+      <div className="bl-you-rows">
+        {onMessages && <ActionRow id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
+        {onCommunities && <ActionRow onClick={onCommunities}>Communities</ActionRow>}
+        {onClubs && <ActionRow onClick={onClubs}>Clubs</ActionRow>}
+        {onCalendar && <ActionRow onClick={onCalendar}>Calendar</ActionRow>}
+        {onCommunitySettings && <ActionRow onClick={onCommunitySettings}>Community settings</ActionRow>}
+        {canRequestEditor && !editorPending && <ActionRow disabled={requesting} onClick={requestEditor}>
+          {requesting ? "Sending request…" : "Request editor access"}
+        </ActionRow>}
+        {editorPending && <p className="bl-you-row" role="status">Editor request pending</p>}
+        {onAdmin && <ActionRow onClick={onAdmin}>Admin</ActionRow>}
+      </div>
+    </section>
+    {identity && <div className="bl-you-pass"><ActionRow id="bl-you-pass" onClick={onPass}>Lifetime Pass</ActionRow></div>}
+    {message.text && <p role="status">{message.text}</p>}
+  </div>;
+}
+
+export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe }) {
+  const brand = useWorkspaceBrand();
+  const inSettings = view === "settings";
+  return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
+    showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
+    headerActions={!inSettings && <button className="bl-you-gear" id="bl-you-settings" type="button" onClick={onSettings} aria-label="Settings">
+      <BallersIcon name="settings" />
+    </button>}
+    headerLeading={inSettings && <button className="bl-you-back" type="button" onClick={onBackToYou}>
+      <BallersIcon name="left" /> Back to You
+    </button>}>
+    {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} />}
+  </Modal>;
+}

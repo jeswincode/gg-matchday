@@ -39,7 +39,7 @@ test("native swipes follow the dock, preserve history and leave the account shee
   await swipe(292, 305, -184);
   await expect(active("Clubs")).toHaveAttribute("aria-current", "page");
   await swipe(292, 305, -184);
-  const account = page.getByRole("dialog", { name: "Account", exact: true });
+  const account = page.getByRole("dialog", { name: "You", exact: true });
   await expect(account).toBeVisible();
 
   const sheet = await account.boundingBox();

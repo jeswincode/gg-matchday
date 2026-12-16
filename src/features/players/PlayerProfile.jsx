@@ -7,7 +7,7 @@ import Modal from "../../components/Modal";
 import PlayerStyles from "../../components/PlayerStyles";
 import ProfileInsights, { RecentPlayerMatches } from "./ProfileInsights";
 import BallersAvatar from "../ballers/BallersAvatar";
-import { rating } from "../../lib/format";
+import PlayerSeasonSnapshot from "./PlayerSeasonSnapshot";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
@@ -215,17 +215,8 @@ export default function PlayerProfile({
       </section>}
 
       {polished && <>
-        <section className="bl-profile-season" aria-labelledby="bl-profile-season-title">
-          <h3 id="bl-profile-season-title">{season ? season.year + " season" : "Season stats"}</h3>
-          {stats.loading && <p role="status">Loading player statistics…</p>}
-          {stats.error && <p role="alert">{stats.error}</p>}
-          <dl>
-            <div><dt>{profileBrand.rating}</dt><dd>{rating(season?.ggRating)}</dd></div>
-            <div><dt>Appearances</dt><dd>{season?.matches ?? "—"}</dd></div>
-            <div><dt>Goals</dt><dd>{season?.goals ?? "—"}</dd></div>
-            <div><dt>Assists</dt><dd>{season?.assists ?? "—"}</dd></div>
-          </dl>
-        </section>
+        <PlayerSeasonSnapshot titleId="bl-profile-season-title" season={season} ratingName={profileBrand.rating}
+          loading={stats.loading} error={stats.error} />
         {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
         <div className="bl-profile-actions">
           <PlayerStyles profile={stats.data?.styles} />

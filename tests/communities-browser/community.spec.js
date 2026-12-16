@@ -40,7 +40,7 @@ async function mobileHome(page) {
 }
 
 async function openAccountAction(page, action) {
-  const account = page.getByRole("dialog", { name: "Account", exact: true });
+  const account = page.getByRole("dialog", { name: isPhone(page) ? "You" : "Account", exact: true });
   const you = page.locator(".bl-phone-dock").getByRole("button", { name: "You", exact: true });
   const menu = page.getByRole("button", { name: "Account menu", exact: true });
   await you.or(menu).filter({ visible: true }).first().click();
@@ -275,25 +275,30 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
   await expect(page).toHaveTitle("GG Matchday · Messages");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "My account", exact: true }).click();
-  const profile = page.getByRole("dialog", { name: "Account profile settings" });
-  await expect(profile.getByText("@player_two").first()).toBeVisible();
+  await expect(page.getByRole("dialog", { name: mobile ? "You" : "Account", exact: true })).toBeVisible();
+  if (mobile) {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Account information", exact: true }).click();
+  } else await page.getByRole("button", { name: "My account", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: mobile ? "Account information" : "Account profile settings", exact: true });
+  await expect(profile.getByText("@player_two", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await profile.getByRole("button", { name: "Show email" }).click();
   await expect(profile.getByRole("button", { name: "Hide email" })).toBeVisible();
   await profile.getByRole("button", { name: "Edit profile" }).click();
+  const editorView = mobile ? page.getByRole("dialog", { name: "Football profile", exact: true }) : profile;
   const id = before.profile._id;
   expect(id).toMatch(/^[\da-f-]{36}$/);
-  await expect(profile.getByLabel("Player name")).toHaveValue("E2E Player Two");
-  await profile.getByLabel("Player name").fill("Updated Player Two");
-  await profile.getByLabel("Ballers ID").fill("updated_player_two");
-  await profile.getByRole("button", { name: "Appearance", exact: true }).click();
-  await expect(mobile ? profile.getByRole("combobox", { name: "Theme", exact: true })
-    : profile.getByRole("button", { name: "Gold", exact: true })).toBeVisible();
-  await profile.getByRole("button", { name: "Football profile", exact: true }).click();
-  await expect(profile.getByLabel("Ballers ID")).toHaveValue("updated_player_two");
-  await profile.getByRole("button", { name: "Save profile" }).click();
-  await expect(profile.getByText("Profile saved.")).toBeVisible();
+  await expect(editorView.getByLabel("Player name")).toHaveValue("E2E Player Two");
+  await editorView.getByLabel("Player name").fill("Updated Player Two");
+  await editorView.getByLabel("Ballers ID").fill("updated_player_two");
+  if (!mobile) {
+    await profile.getByRole("button", { name: "Appearance", exact: true }).click();
+    await expect(profile.getByRole("button", { name: "Gold", exact: true })).toBeVisible();
+    await profile.getByRole("button", { name: "Football profile", exact: true }).click();
+    await expect(profile.getByLabel("Ballers ID")).toHaveValue("updated_player_two");
+  }
+  await editorView.getByRole("button", { name: "Save profile" }).click();
+  await expect(editorView.getByText("Profile saved.")).toBeVisible();
 
   const player = await (await request.get(apiUrl + "/players", { headers: linked })).json();
   expect(player.find(entry => entry._id === playerTwo).name).toBe("Updated Player Two");
