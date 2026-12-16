@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { CommunityTotals } from "./CommunityPicker";
 import { MatchdayHero } from "../matchday/MatchdayJournal";
+import useRevealCompletion from "./useRevealCompletion";
 
 const durations = { approach: 630, cover: 760, exit: 300 };
 
@@ -14,20 +15,16 @@ function useArrivalEscape(cancel) {
   }, [cancel]);
 }
 
-export function MobileCommunityHandoff({ name, phase, advance, cancel }) {
-  useEffect(() => {
-    if (phase !== "exit") return;
-    const timer = window.setTimeout(() => advance("exit"), 200);
-    return () => window.clearTimeout(timer);
-  }, [phase, advance]);
-
+export function MobileCommunityHandoff({ name, phase, room, advance, cancel }) {
+  const back = useRef(null);
+  useRevealCompletion(room, phase === "exit", "bl-mobile-room-out", 290, () => advance("exit"));
   useArrivalEscape(cancel);
+  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
 
-  return <div className="bl-arrival" data-mobile-handoff="" data-phase={phase}
-    onAnimationEnd={event => { if (event.animationName === "bl-arrival-exit") advance("exit"); }}>
+  return <div className="bl-arrival" data-mobile-handoff="" data-phase={phase}>
     <div className="bl-arrival-status">
       <p role="status">Opening {name}…</p>
-      {phase === "waiting" && <button type="button" className="bl-button" onClick={cancel}>Back to communities</button>}
+      {phase === "waiting" && <button ref={back} type="button" className="bl-button" onClick={cancel}>Back to communities</button>}
     </div>
   </div>;
 }

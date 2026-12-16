@@ -40,16 +40,16 @@ function verificationSettings() {
   return { url: entryUrl().href };
 }
 
-export function PlatformEntry({ children, title, onClose, closeLabel }) {
+export function PlatformEntry({ children, title, onClose, closeLabel, deferDialog }) {
   return <WorkspaceBrand.Provider value={platformBrand}>
     <div className="ballers-entry-backdrop"><WelcomeScreen brand={platformBrand} background /></div>
-    <Modal title={title} onClose={onClose} closeLabel={closeLabel} className="ballers-entry-panel">
+    {!deferDialog && <Modal title={title} onClose={onClose} closeLabel={closeLabel} className="ballers-entry-panel">
       {children}
-    </Modal>
+    </Modal>}
   </WorkspaceBrand.Provider>;
 }
 
-export function VerifyBallersEmail({ user, sent, onVerified, onSignOut }) {
+export function VerifyBallersEmail({ user, sent, onVerified, onSignOut, deferDialog }) {
   const [pending, setPending] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -90,7 +90,7 @@ export function VerifyBallersEmail({ user, sent, onVerified, onSignOut }) {
     }
   }
 
-  return <PlatformEntry title="Verify your email" onClose={onSignOut} closeLabel="Sign out">
+  return <PlatformEntry title="Verify your email" onClose={onSignOut} closeLabel="Sign out" deferDialog={deferDialog}>
     <p>Verify <strong>{user.email}</strong> using the link in your email before continuing to your Ballers profile.</p>
     <div className="ballers-email-form">
       <button type="button" className="bl-button" disabled={Boolean(pending)} onClick={() => void submit("check")}>

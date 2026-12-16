@@ -98,7 +98,8 @@ test("a service that stays down can be retried from the loader", async ({ page }
   await expect(page.getByRole("banner").getByRole("button", { name: "Open Ballers" })).toBeVisible();
 });
 
-test("the masked wordmark fills in Gold and leaves through the frame without fading", async ({ page }) => {
+test("the masked wordmark fills in Gold and leaves through the frame without fading", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The mobile wordmark crossfades over the mounted destination.");
   await page.addInitScript(() => {
     if (!localStorage.getItem("gg-theme")) {
       localStorage.setItem("gg-theme", "golden");

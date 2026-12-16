@@ -137,7 +137,10 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await expect(crest).toBeInViewport({ ratio: .9 });
     const box = await crest.boundingBox();
     expect(box.width / page.viewportSize().width).toBeGreaterThan(.55);
-    expect(box.y / page.viewportSize().height).toBeLessThan(.33);
+    const room = await page.locator("#ballers-community-arena").boundingBox();
+    const center = (box.y + box.height / 2 - room.y) / room.height;
+    expect(center).toBeGreaterThan(.55);
+    expect(center).toBeLessThan(.60);
     const touch = await page.context().newCDPSession(page);
     const y = Math.round(box.y + box.height / 2);
     const x = Math.round(page.viewportSize().width * .80);
@@ -208,10 +211,13 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await page.setViewportSize(viewport);
   }
   const bounds = await Promise.all((await cards.all()).map(card => card.boundingBox()));
-  expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
+  if (!mobile) expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
   const add = picker.getByRole("button", { name: "Create or join a community, panel 2" });
-  if (mobile) await add.tap();
-  else {
+  if (mobile) {
+    await navigation.getByRole("button", { name: "Previous community" }).tap();
+    await expect(add).toBeFocused();
+    await add.tap();
+  } else {
     const box = await add.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * .6, { steps: 8 });
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * .6);
@@ -323,7 +329,13 @@ test("private communities use shared football workflows and isolate access and d
   await setup.getByRole("button", { name: "Continue to communities" }).click();
   await expect(setup.getByText("That Ballers ID is already taken. Choose another one.")).toBeVisible();
   await setupPlayer(page, "E2E Player One", "rivals_owner");
-  await page.getByRole("group", { name: "Your communities" }).getByRole("button", { name: "Create or join a community, panel 2" }).click();
+  const addCommunity = page.getByRole("group", { name: "Your communities" }).getByRole("button", { name: "Create or join a community, panel 2" });
+  await addCommunity.click();
+  if (mobile && !await page.getByRole("dialog", { name: "Create or join a community" }).isVisible()) {
+    await expect(addCommunity).toHaveAttribute("aria-current", "true");
+    await expect(addCommunity).toBeFocused();
+    await addCommunity.press("Enter");
+  }
   const communityName = page.getByLabel("Community name", { exact: true });
   await communityName.click();
   await expect(communityName).toBeFocused();

@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { domeTexture, stadiumWords } from "./stadiumWords";
 import { ballersThemes } from "./entryAppearance";
+import { floorRingCenter, floorLevel } from "./communityRoomProjection";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const floorElevation = -.20;
 const ceilingElevation = 1.53;
-const floorLevel = Math.sin(floorElevation);
 const roomRadius = Math.cos(floorElevation);
 const wisps = [
   [-.56, .47, -2.2], [-.29, .50, -6.5], [-.25, .25, -.8],
@@ -60,7 +60,7 @@ function drawWord(context, center, right, down, stamp, width, height, alpha, off
   context.drawImage(stamp, -width / 2, -height / 2, width, height);
 }
 
-export default function BallersArena({ interactive = false }) {
+export default function BallersArena({ interactive = false, roomCameraRef }) {
   const arena = useRef(null);
   const world = useRef(null);
   const wall = useRef(null);
@@ -154,7 +154,7 @@ export default function BallersArena({ interactive = false }) {
       finishFace.strokeStyle = colors.signal;
       for (const [radius, strength] of [[.17, .20], [.183, .08], [.29, .22], [.309, .08], [.44, .10], [.51, .07], [.67, .10], [.77, .06]]) {
         finishFace.globalAlpha = strength;
-        drawRing(finishFace, floorArc(project, radius, .43));
+        drawRing(finishFace, floorArc(project, radius, floorRingCenter));
       }
       finishFace.restore();
       return floorSurface;
@@ -293,7 +293,7 @@ export default function BallersArena({ interactive = false }) {
     }
 
     function look(event) {
-      if (event.pointerType !== "mouse" || !motion.matches) return;
+      if (roomCameraRef || event.pointerType !== "mouse" || !motion.matches) return;
       const bounds = space.getBoundingClientRect();
       const x = (event.clientX - bounds.left) / bounds.width;
       const y = (event.clientY - bounds.top) / bounds.height;
@@ -307,6 +307,12 @@ export default function BallersArena({ interactive = false }) {
       schedule();
     }
 
+    if (roomCameraRef) roomCameraRef.current = (heading, pitch) => {
+      // Draw the laptop's room and its reflected words from the current plate position.
+      yaw = targetYaw = heading;
+      tilt = targetTilt = pitch;
+      schedule();
+    };
     refresh();
     resize();
     void document.fonts.load('800 24px "Ballers Display"').then(() => {
@@ -318,13 +324,14 @@ export default function BallersArena({ interactive = false }) {
     observer.observe(space);
     camera.addEventListener("animationstart", schedule);
     camera.addEventListener("animationend", schedule);
-    if (interactive) {
+    if (interactive && !roomCameraRef) {
       stage.addEventListener("pointermove", look, { passive: true });
       stage.addEventListener("pointerleave", reset);
       motion.addEventListener("change", reset);
     }
     return () => {
       disposed = true;
+      if (roomCameraRef) roomCameraRef.current = null;
       theme.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -336,7 +343,7 @@ export default function BallersArena({ interactive = false }) {
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
     };
-  }, [interactive]);
+  }, [interactive, roomCameraRef]);
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div ref={world} className="bl-arena-world">

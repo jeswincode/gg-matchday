@@ -28,13 +28,14 @@ import BallersHeaderAction from "../ballers/BallersHeaderAction";
 import BallersPresence from "../ballers/BallersPresence";
 import CommunityPicker from "../ballers/CommunityPicker";
 import { applyEntryTheme, readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
-import { useBallersBoot, useBallersPreview } from "../ballers/useBallersBoot";
+import { useBallersBoot, useBallersPreview, useBallersScenePaint } from "../ballers/useBallersBoot";
 import useBallersPresence from "../ballers/useBallersPresence";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
 import { communityPages, communityRequest, invitationFromUrl, validCommunityCode } from "./communityApi";
 import "./communities.css";
 import "../ballers/ballers-entry.css";
 import "../ballers/ballers-arena.css";
+import "../ballers/mobile-community-room.css";
 
 const testMode = Boolean(import.meta.env.VITE_E2E_TEST_AUTH_SECRET);
 const testIdentity = testMode &&
@@ -115,6 +116,8 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   const [resumeId] = useState(() => mobile ? lastCommunity(accountKey) : null);
   const [arrival, setArrival] = useState(null);
   const arrivalRef = useRef(null);
+  const roomStage = useRef(null);
+  const roomCameraRef = useRef(null);
   const selectionVersion = useRef(0);
   const resumePending = useRef(true);
   const refresh = () => setRevision(value => value + 1);
@@ -209,9 +212,9 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
 
   function openPlate(community, layout) {
     if (arrivalRef.current) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return select(community, true);
+    if (!mobile && matchMedia("(prefers-reduced-motion: reduce)").matches) return select(community, true);
     if (mobile) {
-      updateArrival({ community, phase: "waiting", ready: false });
+      updateArrival({ community, mobile: true, phase: "waiting", ready: false });
       select(community, true);
     } else updateArrival({ ...layout, community, phase: "approach", ready: false });
   }
@@ -251,10 +254,10 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     selected?.id === identity?.foundingCommunityId;
   const needsProfile = Boolean(identity && !enteringFounding && (!identity.profile.username || !identity.profile.displayName));
   useEffect(() => {
-    if (!mobile || !selected || needsProfile) return;
+    if (!mobile || !selected || needsProfile || arrival && !arrival.ready) return;
     try { localStorage.setItem(resumeKey(accountKey), selected.id); }
     catch { /* Browsing still works when storage is unavailable. */ }
-  }, [accountKey, mobile, needsProfile, selected]);
+  }, [accountKey, arrival, mobile, needsProfile, selected]);
   useEffect(() => {
     if (error || (identity && (!selected || needsProfile))) onReady(!needsProfile);
   }, [selected, identity, error, needsProfile, onReady]);
@@ -280,20 +283,21 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     setIdentity(current => ({ ...current, profile }));
     refresh();
   };
-  if (needsProfile) return <PlatformEntry title="Set up your player profile" onClose={logout} closeLabel="Sign out">
+  if (needsProfile) return <PlatformEntry title="Set up your player profile" onClose={logout} closeLabel="Sign out" deferDialog={mobile && !active}>
     <FootballIdentity identity={identity} onSaved={saveProfile} setup />
   </PlatformEntry>;
 
-  const entrance = arrival && (mobile ? <MobileCommunityHandoff name={arrival.community.brand.name}
-    phase={arrival.phase} advance={advanceArrival} cancel={cancelArrival} />
-    : <BallersArrival arrival={arrival} advance={advanceArrival} cancel={cancelArrival} theme={theme}
-      brand={arrival.community.id === identity?.foundingCommunityId ? foundingBrand : arrival.community.brand} />);
+  const roomHandoff = selected && arrival?.mobile ? arrival : null;
+  const desktopArrival = arrival && !arrival.mobile && <BallersArrival arrival={arrival} advance={advanceArrival}
+    cancel={cancelArrival} theme={theme}
+    brand={arrival.community.id === identity?.foundingCommunityId ? foundingBrand : arrival.community.brand} />;
+  let workspace = null;
   if (selected && identity) {
     const brand = selected.id === identity.foundingCommunityId ? foundingBrand : {
       ...selected.brand, rating: "Matchday Rating", companion: "Companion", founding: false,
     };
     const canManage = ["admin", "owner"].includes(selected.role);
-    return <><ActiveWorkspace brand={brand} community={selected} inert={Boolean(arrival) || undefined}>
+    workspace = <ActiveWorkspace brand={brand} community={selected} inert={Boolean(arrival) || undefined}>
         <Matchday key={selected.id} onCommunities={() => select(null)} onSignOut={logout}
           onCommunitySettings={canManage ? () => setPanel("membership") : null}
           identity={identity} onProfileSaved={saveProfile} onWorkspaceReady={workspaceReady} />
@@ -301,10 +305,11 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
         <CommunityAccess community={selected} />
         {!brand.founding && <PreviousSubmissions communityId={selected.id} />}
       </Modal>}
-    </ActiveWorkspace>{entrance}</>;
+    </ActiveWorkspace>;
   }
 
-  return <><WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page" inert={Boolean(arrival) || undefined}>
+  const showPicker = !workspace || roomHandoff;
+  const picker = showPicker && <WorkspaceBrand.Provider value={platformBrand}><main className="bl-community-page" inert={Boolean(arrival) || undefined}>
     <header className="bl-header">
       <div className="bl-header-inner">
         <button type="button" className="bl-wordmark bl-wordmark-button" {...crestPress} aria-label="Top of the community picker">BALLERS<span>.</span></button>
@@ -317,11 +322,11 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
         <BallersHeaderAction icon="signOut" label="Sign out" onClick={logout} />
       </div>
     </header>
-    <div className="bl-picker-scene" id="ballers-community-arena" tabIndex={-1}>
-      <BallersArena interactive />
+    <div className="bl-picker-scene" id="ballers-community-arena" tabIndex={-1} data-mobile-room={mobile ? "" : undefined}>
+      <BallersArena interactive roomCameraRef={mobile ? roomCameraRef : undefined} />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
       {identity && <CommunityPicker communities={communities} active={browsing} theme={theme} onEnter={openPlate}
-        arrival={arrival} onAdd={() => setPanel("access")} onFooter={() => scrollCommunityPage(true)} />}
+        arrival={arrival} roomCameraRef={roomCameraRef} onAdd={() => setPanel("access")} onFooter={() => scrollCommunityPage(true)} />}
     </div>
     {identity && <>
       <BallersAppFooter theme={theme} onArena={() => scrollCommunityPage(false)} />
@@ -332,7 +337,17 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       {panel === "profile" && <CommunityAccountSettings account={account} identity={identity} onProfileSaved={saveProfile}
         onClose={() => { syncTheme(); setPanel(null); }} />}
     </>}
-  </main></WorkspaceBrand.Provider>{entrance}</>;
+  </main></WorkspaceBrand.Provider>;
+
+  return <>
+    {(mobile || roomHandoff) && showPicker ? <div className="bl-mobile-room-stage" ref={roomStage} data-room-phase={roomHandoff ? arrival.phase : undefined}>
+      {picker}
+      {roomHandoff && <MobileCommunityHandoff name={arrival.community.brand.name} phase={arrival.phase}
+        room={roomStage} advance={advanceArrival} cancel={cancelArrival} />}
+    </div> : picker}
+    {workspace}
+    {desktopArrival}
+  </>;
 }
 
 function needsSignIn() {
@@ -462,7 +477,9 @@ export default function CommunityPortal({ Matchday }) {
     current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
   const preview = useBallersPreview(Boolean(backend?.ready && sessionReady && !accountKey && !unverifiedUser));
   const scene = accountKey ? "account:" + accountKey : unverifiedUser ? "verify:" + unverifiedUser.uid : "landing";
-  const ready = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : unverifiedUser || preview));
+  const destinationReady = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : unverifiedUser || preview));
+  const painted = useBallersScenePaint(mobile && destinationReady ? `${attempt}:${scene}` : null);
+  const ready = destinationReady && (!mobile || painted);
   const progress = ready ? 100 : !backend?.ready ? 24 : !sessionReady ? 58 : 82;
   const showLaunch = shown !== scene;
   const launchError = backend?.error || (session?.attempt === attempt && session.error) ||
@@ -487,10 +504,10 @@ export default function CommunityPortal({ Matchday }) {
 
   return <>
     <BallersFullscreen />
-    {!accountKey && !unverifiedUser && preview && <div inert={showLaunch || signInOpen || undefined}>
+    {!accountKey && !unverifiedUser && preview && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={showLaunch || signInOpen || undefined}>
       <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} presence={presence} />
     </div>}
-    {showHub && <div inert={showLaunch || undefined}>
+    {showHub && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={showLaunch || undefined}>
       {!showLaunch && <BallersAtmosphere />}
       <CommunityHub key={accountKey} logout={logout} active={!showLaunch}
         Matchday={Matchday} account={user} accountKey={accountKey} mobile={mobile}
@@ -502,8 +519,8 @@ export default function CommunityPortal({ Matchday }) {
       status={!backend?.ready ? "Connecting to Matchday…" : !sessionReady ? "Checking your Ballers session…"
         : accountKey ? "Loading your Matchday access…" : "Preparing your Matchday preview…"}
       error={launchError} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />}
-    {!showLaunch && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
-      sent={verificationSentTo === unverifiedUser.uid} onVerified={completeVerification} onSignOut={logout} />}
+    {(mobile || !showLaunch) && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
+      sent={verificationSentTo === unverifiedUser.uid} onVerified={completeVerification} onSignOut={logout} deferDialog={showLaunch} />}
     {!showLaunch && !accountKey && !unverifiedUser && signInOpen && <CommunitySignIn busy={busy} error={error}
       invited={Boolean(visibleRequest() || visibleInvite())} onGoogle={login} onClose={closeSignIn}
       onVerificationSent={setVerificationSentTo} />}

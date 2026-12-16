@@ -48,6 +48,23 @@ export function useBallersBoot(attempt) {
   return result?.attempt === attempt ? result : null;
 }
 
+export function useBallersScenePaint(key) {
+  const [painted, setPainted] = useState(null);
+  useEffect(() => {
+    if (!key) return;
+    let nextFrame;
+    // Give the mounted destination a paint under the loader before revealing it.
+    const frame = requestAnimationFrame(() => {
+      nextFrame = requestAnimationFrame(() => setPainted(key));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (nextFrame) cancelAnimationFrame(nextFrame);
+    };
+  }, [key]);
+  return Boolean(key && painted === key);
+}
+
 function fulfilled(result) {
   return result.status === "fulfilled" ? result.value : null;
 }

@@ -182,8 +182,6 @@
 
 #root { --bl-transition: 4650ms; }
 #root:has(> .bl-launch[data-warm]) { --bl-transition: 3200ms; }
-#root:has(> .bl-launch[data-mobile-launch]) { --bl-transition: 340ms; }
-#root:has(> .bl-launch[data-mobile-launch][data-warm]) { --bl-transition: 220ms; }
 .bl-launch {
   position: fixed;
   z-index: 1100;
@@ -825,8 +823,7 @@ body:has(.bl-arrival) { overflow: hidden; }
 }
 .bl-arrival[data-phase="exit"] { animation: bl-arrival-exit var(--arrival-duration) ease-out both; }
 .bl-arrival[data-mobile-handoff] {
-  --arrival-duration: 160ms;
-  background: var(--bl-bg);
+  background: transparent;
 }
 .bl-arrival[data-mobile-handoff]::before { content: none; }
 .bl-arrival[data-mobile-handoff] .bl-arrival-status {
@@ -937,37 +934,6 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
 @media (max-width: 767px) {
   .bl-picker-scene { padding-top: clamp(18px, 4svh, 38px); }
   .bl-picker-feature > h1 { margin-bottom: 0; }
-  .bl-picker-track {
-    --bl-plate-height: clamp(250px, 54svh, 460px);
-    --bl-plate-width: min(64vw, 320px);
-    display: flex;
-    align-items: flex-start;
-    gap: clamp(10px, 3vw, 20px);
-    width: 100%;
-    height: auto;
-    margin: 0;
-    padding: clamp(14px, 4svh, 34px) calc((100% - var(--bl-plate-width)) / 2) clamp(49px, 10svh, 108px);
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    pointer-events: auto;
-  }
-  .bl-picker-track::-webkit-scrollbar { display: none; }
-  .bl-picker-track .bl-community-plate {
-    position: relative;
-    inset: auto;
-    flex: 0 0 var(--bl-plate-width);
-    scroll-snap-align: center;
-    scroll-snap-stop: always;
-    visibility: visible;
-    touch-action: pan-x pan-y pinch-zoom;
-    transition: none;
-  }
-  .bl-picker-track .bl-card-face {
-    transform: translateY(var(--bl-plate-lift, 0px)) scale(var(--bl-plate-scale, .94));
-  }
   .bl-picker-track .bl-community-plate:not([data-empty]) .bl-card-surface {
     grid-template-rows: minmax(0, 1fr) auto;
     padding: calc(var(--bl-plate-height) * .12) 10% calc(var(--bl-plate-height) * .105);
@@ -1034,5 +1000,5 @@ html[data-theme] .gg-modal.bl-access-dialog > .gg-modal-head {
   .bl-card-face {
     transform: perspective(800px) rotateY(calc(var(--bl-plate-slot) * -19deg)) rotateZ(calc(var(--bl-plate-slot) * 2.2deg));
   }
-  .bl-launch[data-reveal] { visibility: hidden; }
+  .bl-launch[data-reveal]:not([data-mobile-launch]) { visibility: hidden; }
 }
