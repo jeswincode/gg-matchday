@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 const pickerUrl = "/?communities=1&e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
 const nextName = "Northbank Athletic";
 const previousName = "GG Matchday";
+const longName = "South London Sunday Football League and Community Sports Association";
 const launch = page => page.locator(".bl-launch");
 const track = page => page.getByRole("group", { name: "Your communities" });
 const card = (page, name) => track(page).getByRole("button", { name: new RegExp(`^(Open|Select) ${name}$`) });
@@ -28,7 +29,7 @@ async function withNeighbors(page) {
     await route.fulfill({ response, json: { items: [...data.items, {
       id: "e".repeat(64), brand: { name: nextName, monogram: "NA" }, role: "member",
     }, {
-      id: "f".repeat(64), brand: { name: "Kingsway United", monogram: "KU" }, role: "member",
+      id: "f".repeat(64), brand: { name: longName, monogram: "SL" }, role: "member",
     }], next: null } });
   });
   await page.route(url => /\/workspaces\/[ef]{64}\/stats\/overview$/.test(url.pathname), route =>
@@ -87,6 +88,21 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     expect(neighbor.y + neighbor.height).toBeLessThan(initial.y + initial.height);
     await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
+    const next = page.getByRole("button", { name: "Next community" });
+    const previous = page.getByRole("button", { name: "Previous community" });
+    await next.tap();
+    await expect(card(page, nextName)).toBeFocused();
+    await next.tap();
+    const longPlate = card(page, longName);
+    await expect(longPlate).toBeFocused();
+    const label = longPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-caption");
+    await expect(label.locator("strong")).toHaveText(longName);
+    expect(await label.locator("strong").evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(label.locator(".bl-plate-totals")).toBeInViewport({ ratio: 1 });
+    await previous.tap();
+    await expect(card(page, nextName)).toBeFocused();
+    await previous.tap();
+    await expect(card(page, previousName)).toBeFocused();
 
     const send = await touch(page);
     const y = Math.round(initial.y + initial.height / 2);

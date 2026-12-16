@@ -58,7 +58,7 @@ function PlateArtwork({ community, totals, metadata, compact }) {
       <span className="bl-plate-crest">{community.brand.monogram}</span>
     </span>
     <span className="bl-plate-caption">
-      <strong>{community.brand.name}</strong>
+      <strong data-long-name={compact && community.brand.name.length > 44 || undefined}>{community.brand.name}</strong>
       {compact && <span className="bl-plate-totals" id={metadata && metadata + "-totals"}>
         {statLabels.map(([key, label]) =>
           <span key={key}><b>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</b><small>{label}</small></span>)}
