@@ -4,6 +4,8 @@ import { foundingCommunityId } from "../../../shared/foundingCommunity";
 import BallersIcon from "./BallersIcon";
 import { ballersMark } from "./entryAppearance";
 import useBallersMobile from "./useBallersMobile";
+import { communityRoomLens, projectCommunityPlate } from "./communityRoomProjection";
+import useCommunityArc from "./useCommunityArc";
 
 const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
 const motionQuery = "(prefers-reduced-motion: no-preference)";
@@ -84,18 +86,21 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     const community = communities[index - leading];
     return { key: community?.id ?? "add-" + index, community };
   });
+  const track = useRef(null);
+  const arc = useCommunityArc({ enabled: mobile, active, initial: leading, count, track });
+  const room = arc.size && communityRoomLens(arc.size.width, arc.size.height);
+  const arcHandlers = arc.bind(room?.step);
   const remembered = slots.findIndex(slot => slot.key === currentKey);
-  const current = remembered < 0 ? leading : remembered;
+  const current = mobile ? Math.round(arc.position) : remembered < 0 ? leading : remembered;
   const selectedKey = slots[current].key;
   const wideStart = visibleStart(current, count, 5);
   const compactStart = visibleStart(current, count, 3);
   const visible = slots.slice(wideStart, wideStart + 5);
   const hovered = visible.findIndex(slot => slot.key === hoverKey);
   const selected = slots[current].community;
-  const totals = useCommunityTotals(visible.map(slot => slot.community?.id).filter(Boolean).join(","));
+  const visibleIds = visible.map(slot => slot.community?.id).filter(Boolean).join(",");
+  const totals = useCommunityTotals(arrival?.mobile ? "" : visibleIds);
   const deck = useRef(null);
-  const track = useRef(null);
-  const scrollTimer = useRef(0);
   const feature = useRef(null);
   const cards = useRef(new Map());
   const pointer = useRef({ frame: 0, card: null, fine: null, motion: null });
@@ -103,62 +108,34 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const focusRequested = useRef(false);
   const heading = useId();
   const instructions = useId();
-  const reflectionShift = arrival && (arrival.destination.x + arrival.destination.width / 2 -
-    arrival.source.x - arrival.source.width / 2);
-
-  function centerPlate(card) {
-    const rail = track.current;
-    if (!rail || !card) return;
-    rail.scrollTo({ left: card.offsetLeft + (card.offsetWidth - rail.clientWidth) / 2, behavior: "instant" });
-  }
+  const reflectionShift = !mobile && arrival?.destination ? (arrival.destination.x + arrival.destination.width / 2 -
+    arrival.source.x - arrival.source.width / 2) : null;
 
   useLayoutEffect(() => {
-    if (!mobile) return;
-    const rail = track.current;
-    function centerCurrent() { centerPlate(rail.querySelector('[aria-current="true"]')); }
-    centerCurrent();
-    const observer = new ResizeObserver(centerCurrent);
-    observer.observe(rail);
-    return () => { observer.disconnect(); window.clearTimeout(scrollTimer.current); };
-  }, [mobile]);
-
-  function updateSwipedPlate() {
-    if (!mobile || !active) return;
-    window.clearTimeout(scrollTimer.current);
-    scrollTimer.current = window.setTimeout(() => {
-      const rail = track.current;
-      if (!rail) return;
-      const midpoint = rail.scrollLeft + rail.clientWidth / 2;
-      let distance = Infinity;
-      let closest = selectedKey;
-      for (const [key, card] of cards.current) {
-        const offset = Math.abs(card.offsetLeft + card.offsetWidth / 2 - midpoint);
-        if (offset < distance) { closest = key; distance = offset; }
-      }
-      setCurrentKey(closest);
-    }, 150);
-  }
-
-  useLayoutEffect(() => {
-    if (!active || (hasFocused.current && !focusRequested.current)) return;
+    if (!active) {
+      if (mobile && arrival) hasFocused.current = false;
+      return;
+    }
+    if (hasFocused.current && !focusRequested.current) return;
     hasFocused.current = true;
     focusRequested.current = false;
     cards.current.get(selectedKey)?.focus({ preventScroll: true });
-  }, [active, selectedKey]);
+  }, [active, selectedKey, mobile, arrival]);
 
   function move(index) {
     resetHover();
-    if (index === current || index < 0 || index >= count) return;
-    focusRequested.current = true;
-    setCurrentKey(slots[index].key);
+    if (!active || index < 0 || index >= count) return;
     if (mobile) {
-      window.clearTimeout(scrollTimer.current);
-      centerPlate(cards.current.get(slots[index].key));
+      arc.snap(index, () => cards.current.get(slots[index].key)?.focus({ preventScroll: true }));
+    } else if (index !== current) {
+      focusRequested.current = true;
+      setCurrentKey(slots[index].key);
     }
   }
 
   function moveWithKey(event) {
-    const index = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: count - 1 }[event.key];
+    const position = mobile ? arc.getTarget() : current;
+    const index = { ArrowLeft: position - 1, ArrowRight: position + 1, Home: 0, End: count - 1 }[event.key];
     if (index === undefined) return;
     event.preventDefault();
     move(index);
@@ -173,7 +150,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
 
   function followCard(event, key) {
     const state = pointer.current;
-    if (!active || event.pointerType !== "mouse" || !state.fine?.matches) return;
+    if (mobile || !active || event.pointerType !== "mouse" || !state.fine?.matches) return;
     const card = event.currentTarget;
     const { clientX, clientY } = event;
     if (state.card !== card) {
@@ -201,9 +178,12 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
 
   function openPlate(event, community, index) {
     if (!active) return;
+    if (mobile) {
+      if (!arc.isCentered(index)) return move(index);
+      return community ? onEnter(community) : onAdd();
+    }
     if (!community) return onAdd();
     if (index !== current) return move(index);
-    if (mobile) return onEnter(community);
     const source = event.currentTarget.querySelector(".bl-card-face").getBoundingClientRect();
     const destination = feature.current.getBoundingClientRect();
     onEnter(community, { source, destination, trigger: event.currentTarget, totals: totals[community.id] });
@@ -231,9 +211,11 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
       </div>}
     </div>
     <p className="sr-only" id={instructions}>{mobile ? "Swipe or use Left and Right to select a community. Tap the selected card or press Enter to open it." : "Use Left and Right to select a community. Click the selected panel or press Enter to open it."}</p>
-    <div className="bl-picker-track" ref={track} aria-label="Your communities" role="group" onScroll={updateSwipedPlate}
-      onKeyDown={moveWithKey} onPointerLeave={resetHover}
-      style={{ "--bl-wide-active": current - wideStart - 2, "--bl-compact-active": current - compactStart - 1 }}>
+    <div className="bl-picker-track" ref={track} aria-label="Your communities" role="group" {...arcHandlers}
+      onKeyDown={moveWithKey} onPointerLeave={mobile ? arcHandlers.onPointerLeave : resetHover}
+      data-mobile-picker={mobile ? "" : undefined} data-projecting={mobile && room ? "" : undefined}
+      style={{ "--bl-wide-active": current - wideStart - 2, "--bl-compact-active": current - compactStart - 1,
+        "--bl-room-plate-height": mobile && room ? room.plateHeight + "px" : undefined }}>
       {slots.map(({ key, community }, index) => {
         const wide = index - wideStart;
         const compact = index - compactStart;
@@ -243,7 +225,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           ref={node => { if (node) cards.current.set(key, node); else cards.current.delete(key); }}
           tabIndex={index === current ? 0 : -1} aria-current={index === current || undefined}
           data-preview={hoverKey === key || undefined}
-          data-lifted={arrival?.community.id === key || undefined}
+          data-lifted={reflectionShift != null && arrival.community.id === key || undefined}
           data-wide={wide >= 0 && wide < 5 ? "" : undefined}
           data-compact={compact >= 0 && compact < 3 ? "" : undefined}
           data-empty={community ? undefined : ""}
@@ -253,7 +235,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
           onClick={event => openPlate(event, community, index)}
-          style={{ "--bl-reflection-shift": arrival?.community.id === key ? reflectionShift + "px" : undefined,
+          style={{ ...(mobile && room ? projectCommunityPlate(index - arc.position, room) : null),
+            "--bl-reflection-shift": reflectionShift != null && arrival.community.id === key ? reflectionShift + "px" : undefined,
             "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">

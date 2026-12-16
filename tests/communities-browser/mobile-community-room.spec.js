@@ -1,0 +1,150 @@
+import { expect, test } from "@playwright/test";
+
+const pickerUrl = "/?communities=1&e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
+const nextName = "Northbank Athletic";
+const previousName = "GG Matchday";
+const launch = page => page.locator(".bl-launch");
+const track = page => page.getByRole("group", { name: "Your communities" });
+const card = (page, name) => track(page).getByRole("button", { name: new RegExp(`^(Open|Select) ${name}$`) });
+const handoff = page => page.locator("[data-mobile-handoff]");
+const workspace = page => page.locator(".community-app-brand");
+const footer = page => page.getByRole("heading", { name: "Get the Ballers app" });
+
+async function appearance(page, width, height, theme, reducedMotion = "no-preference") {
+  await page.setViewportSize({ width, height });
+  await page.emulateMedia({ reducedMotion });
+  await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+  await page.route("**/api/communities/me", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, profile: { ...data.profile, username: "sam_pat", displayName: "Sam Patel" } } });
+  });
+}
+
+async function withNeighbors(page) {
+  await page.route("**/api/communities/directory", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { items: [...data.items, {
+      id: "e".repeat(64), brand: { name: nextName, monogram: "NA" }, role: "member",
+    }, {
+      id: "f".repeat(64), brand: { name: "Kingsway United", monogram: "KU" }, role: "member",
+    }], next: null } });
+  });
+  await page.route(url => /\/workspaces\/[ef]{64}\/stats\/overview$/.test(url.pathname), route =>
+    route.fulfill({ json: { matches: 24, goals: 91, players: 16 } }));
+}
+
+async function center(page, name, width) {
+  await expect.poll(async () => {
+    const bounds = await card(page, name).boundingBox();
+    return bounds ? Math.abs(bounds.x + bounds.width / 2 - width / 2) : Infinity;
+  }).toBeLessThan(1);
+}
+
+async function touch(page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type, x, y) => cdp.send("Input.dispatchTouchEvent", {
+    type, touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+  });
+}
+
+test.skip(({ isMobile }) => !isMobile, "The desktop room keeps its existing presentation and entry.");
+
+for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
+  test(`mobile room at ${width}px in ${theme} follows touch and stays through workspace preparation`, async ({ page }, info) => {
+    test.slow();
+    await appearance(page, width, height, theme);
+    await withNeighbors(page);
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const loader = document.querySelector(".bl-launch[data-reveal]");
+        const room = document.querySelector(".bl-picker-scene");
+        if (!loader || !room) return;
+        const target = room.closest("[data-mobile-reveal-target]");
+        document.documentElement.dataset.testReveal = [
+          getComputedStyle(loader).animationName,
+          target && getComputedStyle(target).animationName,
+          getComputedStyle(room.querySelector(".bl-arena-world")).animationName,
+        ].join(" ");
+        observer.disconnect();
+      });
+      observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+    });
+    await page.goto(pickerUrl);
+    await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
+    await expect(launch(page)).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-test-reveal", "bl-mobile-launch-out bl-mobile-destination-in none");
+    await expect(card(page, previousName)).toBeFocused();
+    await center(page, previousName, width);
+    const arena = page.locator("#ballers-community-arena");
+    const room = await arena.boundingBox();
+    const initial = await card(page, previousName).boundingBox();
+    const neighbor = await card(page, nextName).boundingBox();
+    expect((initial.y + initial.height / 2 - room.y) / room.height).toBeCloseTo(.575, 2);
+    expect(neighbor.x).toBeLessThan(width);
+    expect(neighbor.height).toBeLessThan(initial.height);
+    expect(neighbor.y + neighbor.height).toBeLessThan(initial.y + initial.height);
+    await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
+
+    const send = await touch(page);
+    const y = Math.round(initial.y + initial.height / 2);
+    await send("touchStart", width - 38, y);
+    for (let index = 1; index <= 12; index++) {
+      await send("touchMove", width - 38 - index * Math.round(width * .66 / 12), y);
+    }
+    await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
+    await expect(card(page, previousName)).toBeFocused();
+    expect(Math.abs((await card(page, nextName).boundingBox()).x + (await card(page, nextName).boundingBox()).width / 2 - width / 2)).toBeGreaterThan(5);
+    await send("touchEnd");
+    await center(page, nextName, width);
+    await expect(page).not.toHaveURL(/community=/);
+
+    await send("touchStart", 37, y);
+    await send("touchMove", Math.round(width * .82), y);
+    await send("touchEnd");
+    await center(page, previousName, width);
+    await send("touchStart", Math.round(width / 2), Math.round(room.y + room.height * .78));
+    for (let index = 1; index <= 9; index++) {
+      await send("touchMove", Math.round(width / 2), Math.round(room.y + room.height * .78 - index * height * .06));
+    }
+    await send("touchEnd");
+    await expect(footer(page)).toBeInViewport();
+    await page.getByRole("button", { name: "Back to community picker" }).click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(3);
+
+    const roomNode = await arena.elementHandle();
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    await page.route("**/api/auth/me", async route => { await pending; await route.continue(); });
+    try {
+      await card(page, previousName).tap();
+      await expect(handoff(page).getByRole("status")).toHaveText("Opening GG Matchday…");
+      expect(await roomNode.evaluate(node => node === document.getElementById("ballers-community-arena"))).toBe(true);
+      await expect(arena.locator(".bl-community-plate[aria-current='true']")).toBeVisible();
+      await expect(workspace(page)).toHaveCSS("visibility", "hidden");
+      await handoff(page).getByRole("button", { name: "Back to communities" }).tap();
+      await expect(handoff(page)).toHaveCount(0);
+      await expect(card(page, previousName)).toBeFocused();
+      await card(page, previousName).tap();
+      await expect(handoff(page)).toHaveAttribute("data-phase", "waiting");
+    } finally { release(); }
+    await expect(handoff(page)).toHaveCount(0);
+    await expect(workspace(page).locator(".bl-mobile-home h1")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Ballers mobile navigation" })).toBeVisible();
+  });
+}
+
+test("reduced motion keeps a one-community picker and explicit activation", async ({ page }) => {
+  await appearance(page, 320, 640, "dark", "reduce");
+  await page.goto(pickerUrl);
+  await expect(launch(page)).toHaveCount(0);
+  await center(page, previousName, 320);
+  const side = track(page).getByRole("button", { name: "Create or join a community, panel 4" });
+  await side.tap({ position: { x: 14, y: 110 } });
+  await expect(side).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await side.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Create or join a community" })).toBeVisible();
+});

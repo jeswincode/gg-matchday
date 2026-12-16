@@ -137,7 +137,10 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await expect(crest).toBeInViewport({ ratio: .9 });
     const box = await crest.boundingBox();
     expect(box.width / page.viewportSize().width).toBeGreaterThan(.55);
-    expect(box.y / page.viewportSize().height).toBeLessThan(.33);
+    const room = await page.locator("#ballers-community-arena").boundingBox();
+    const center = (box.y + box.height / 2 - room.y) / room.height;
+    expect(center).toBeGreaterThan(.55);
+    expect(center).toBeLessThan(.60);
     const touch = await page.context().newCDPSession(page);
     const y = Math.round(box.y + box.height / 2);
     const x = Math.round(page.viewportSize().width * .80);
@@ -208,10 +211,13 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await page.setViewportSize(viewport);
   }
   const bounds = await Promise.all((await cards.all()).map(card => card.boundingBox()));
-  expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
+  if (!mobile) expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
   const add = picker.getByRole("button", { name: "Create or join a community, panel 2" });
-  if (mobile) await add.tap();
-  else {
+  if (mobile) {
+    await navigation.getByRole("button", { name: "Previous community" }).tap();
+    await expect(add).toBeFocused();
+    await add.tap();
+  } else {
     const box = await add.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * .6, { steps: 8 });
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * .6);

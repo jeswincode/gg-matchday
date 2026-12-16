@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { domeTexture, stadiumWords } from "./stadiumWords";
 import { ballersThemes } from "./entryAppearance";
+import { communityRoomLens, communityRingRadius, floorRingCenter, floorLevel } from "./communityRoomProjection";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const floorElevation = -.20;
 const ceilingElevation = 1.53;
-const floorLevel = Math.sin(floorElevation);
 const roomRadius = Math.cos(floorElevation);
 const wisps = [
   [-.56, .47, -2.2], [-.29, .50, -6.5], [-.25, .25, -.8],
@@ -60,7 +60,7 @@ function drawWord(context, center, right, down, stamp, width, height, alpha, off
   context.drawImage(stamp, -width / 2, -height / 2, width, height);
 }
 
-export default function BallersArena({ interactive = false }) {
+export default function BallersArena({ interactive = false, communityRoom = false }) {
   const arena = useRef(null);
   const world = useRef(null);
   const wall = useRef(null);
@@ -152,9 +152,9 @@ export default function BallersArena({ interactive = false }) {
       finishFace.restore();
       finishFace.lineWidth = Math.max(.8, width / 1200);
       finishFace.strokeStyle = colors.signal;
-      for (const [radius, strength] of [[.17, .20], [.183, .08], [.29, .22], [.309, .08], [.44, .10], [.51, .07], [.67, .10], [.77, .06]]) {
+      for (const [radius, strength] of [[.17, .20], [.183, .08], [communityRingRadius, .22], [.309, .08], [.44, .10], [.51, .07], [.67, .10], [.77, .06]]) {
         finishFace.globalAlpha = strength;
-        drawRing(finishFace, floorArc(project, radius, .43));
+        drawRing(finishFace, floorArc(project, radius, floorRingCenter));
       }
       finishFace.restore();
       return floorSurface;
@@ -169,8 +169,9 @@ export default function BallersArena({ interactive = false }) {
       const pitch = Number(style.getPropertyValue("--bl-camera-pitch")) + tilt;
       const roll = Number(style.getPropertyValue("--bl-camera-roll"));
       const turning = camera.getAnimations().some(animation => animation.animationName === "bl-camera-land" && animation.playState === "running");
-      const focal = Math.max(height * .74, width * .37);
-      const centerY = height * .49;
+      const room = communityRoom ? communityRoomLens(width, height) : null;
+      const focal = room?.focal ?? Math.max(height * .74, width * .37);
+      const centerY = room?.centerY ?? height * .49;
       const sinPitch = Math.sin(pitch);
       const cosPitch = Math.cos(pitch);
       const sinRoll = Math.sin(roll);
@@ -336,7 +337,7 @@ export default function BallersArena({ interactive = false }) {
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
     };
-  }, [interactive]);
+  }, [communityRoom, interactive]);
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div ref={world} className="bl-arena-world">
