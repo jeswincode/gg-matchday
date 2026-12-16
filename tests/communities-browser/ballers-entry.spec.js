@@ -1,231 +1,184 @@
 import { expect, test } from "@playwright/test";
-import { stadiumWords } from "../../src/features/ballers/stadiumWords.js";
 
-test("Ballers shows its saved theme and pixel cursor before the application script loads", async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem("gg-theme", "golden"));
-  let release;
-  const bundle = new Promise(resolve => { release = resolve; });
-  await page.route("**/src/main.jsx", async route => { await bundle; await route.continue(); });
-  await page.goto("/?e2eRole=guest", { waitUntil: "commit" });
-  const firstFrame = page.locator("#bl-first-frame");
-  try {
-    await expect(firstFrame).toBeVisible();
-    await expect(firstFrame).toHaveCSS("background-color", "rgb(16, 9, 5)");
-    await expect(page.locator("#gg-favicon")).toHaveAttribute("href", "/ballers-arcade-crest-gold.v1.svg");
-    if (info.project.name === "chromium-desktop") await expect(firstFrame).toHaveCSS("cursor", /data:image\/svg.*e4ba78.*2 2/);
-  } finally { release(); }
-  await expect(page.getByRole("banner").getByRole("button", { name: "Open Ballers" })).toBeVisible();
-  await expect(firstFrame).toHaveCount(0);
-});
+const landing = "/?e2eRole=guest";
+const viewer = "e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
+const picker = "/?communities=1&" + viewer;
+const title = "Your football. On the record.";
+const enter = page => page.getByRole("button", { name: "Open Ballers", exact: true }).first();
+const signIn = page => page.getByRole("dialog", { name: "Sign in to Ballers" });
 
-test("the launch waits for both databases and the public showcase leads to login and signup", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
-  let connect;
-  const waiting = new Promise(resolve => { connect = resolve; });
-  let checks = 0;
-  await page.route("**/api/health", async route => {
-    checks += 1;
-    if (checks === 1) {
-      await route.fulfill({ status: 503, json: { communities: true, database: "connected", clubsDatabase: "disconnected" } });
-    } else {
-      await waiting;
-      await route.continue();
-    }
+async function readyProfile(page) {
+  await page.route("**/api/communities/me", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: {
+      ...data, profile: { ...data.profile, username: "sam_pat", displayName: "Sam Patel" },
+    } });
   });
-  await page.goto("/?e2eRole=guest");
+}
+
+test("the public landing and entry load independently of database health and artwork", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let release;
+  const art = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/health", route => route.fulfill({ status: 503, json: { communities: true } }));
+  await page.route("**/floodlights/floodlit-pitch-*.png", async route => { await art; await route.continue(); });
+  await page.goto(landing, { waitUntil: "domcontentloaded" });
   try {
-    await expect(page.getByRole("status").filter({ hasText: "Connecting to Matchday" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Open Ballers" })).toHaveCount(0);
-  } finally { connect(); }
-  const top = page.getByRole("banner").getByRole("button", { name: "Open Ballers" });
-  await expect(top).toBeVisible();
-  const showcase = page.getByRole("region", { name: "Matchday showcase" });
-  const live = page.getByRole("button", { name: "Live Ballers" });
-  await expect(live.locator(".bl-action-badge")).toHaveText(/^\d+$/);
-  await live.click();
-  await expect(page.getByRole("dialog", { name: "Live Ballers" })).toContainText("Signed-in accounts active across Ballers");
-  await page.keyboard.press("Escape");
-  await expect(live).toBeFocused();
-  await expect(showcase.getByRole("heading", { name: "Latest result" })).toBeVisible();
-  await expect(showcase.getByText("E2E Rating Explanation Match")).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("landing.png") });
-  await showcase.getByRole("button", { name: "Fixtures" }).click();
-  await expect(showcase.getByRole("heading", { name: "Next kickoff" })).toBeVisible();
-  await showcase.getByRole("button", { name: "Rankings" }).click();
-  await expect(showcase.getByRole("heading", { name: "Season rankings" })).toBeVisible();
-  await expect(showcase.getByRole("button", { name: "Play showcase" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Bring your football community." })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
-  await top.click();
-  const login = page.getByRole("dialog", { name: "Sign in to Ballers" });
-  await expect(login).toBeVisible();
-  await expect(login.locator(".gg-modal-head")).toHaveCSS("background-color", "rgb(18, 12, 27)");
-  await expect(login.getByRole("heading")).toHaveCSS("color", "rgb(245, 238, 255)");
-  await page.screenshot({ path: test.info().outputPath("login.png") });
-  await login.getByRole("button", { name: "Sign up" }).click();
-  await expect(page.getByRole("dialog", { name: "Create your account" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /as a guest|continue as guest/i })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(top).toBeFocused();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(enter(page)).toBeInViewport();
+    await expect(page.locator(".bl-launch")).toHaveCount(0);
+    await expect(signIn(page)).toHaveCount(0);
+    await enter(page).click();
+    await expect(signIn(page)).toBeVisible();
+    await signIn(page).getByRole("button", { name: "Sign up" }).click();
+    await expect(page.getByRole("dialog", { name: "Create your account" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(enter(page)).toBeFocused();
+  } finally { release(); }
 });
 
-test("a signed-out legacy match link waits for login and the signed-in member reaches the exact result", async ({ page, request }) => {
+test("the public score uses the authorized result and member links identify their destination", async ({ page }) => {
+  await page.goto(landing);
+  const stadium = page.getByRole("figure", { name: "Floodlit pitch and public scoreboard" });
+  await expect(stadium.getByText("E2E Rating Explanation Match")).toBeVisible();
+  await expect(stadium.getByText("Full time")).toBeVisible();
+  await expect(stadium.locator("time")).toBeVisible();
+  await expect(stadium.getByRole("link", { name: "View result" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open Matchday" })).toHaveAttribute("href", /tab=matches/);
+  await expect(page.getByRole("link", { name: "Explore Clubs" })).toHaveAttribute("href", /tab=clubs/);
+  await expect(page.getByRole("link", { name: "Explore Rankings" })).toHaveAttribute("href", /tab=rankings/);
+  await page.getByRole("link", { name: "Open Matchday" }).click();
+  await expect(signIn(page)).toBeVisible();
+});
+
+test("the public scoreboard distinguishes no results from a failed read", async ({ page }) => {
+  let available = true;
+  await page.route("**/api/matches?page=1&limit=1", route => available
+    ? route.fulfill({ json: [] })
+    : route.fulfill({ status: 503, json: { message: "Unavailable" } }));
+  await page.goto(landing);
+  const stadium = page.getByRole("figure", { name: "Floodlit pitch and public scoreboard" });
+  await expect(stadium.getByText("No public results yet.")).toBeVisible();
+  await expect(stadium.getByText("Full time")).toHaveCount(0);
+  available = false;
+  await page.reload();
+  await expect(stadium.getByText("The public score is temporarily unavailable.")).toBeVisible();
+});
+
+test("an invite entered on the landing keeps the existing join destination through entry", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await readyProfile(page);
+  const code = "f".repeat(64) + "." + "a".repeat(43);
+  await page.goto(landing);
+  await page.getByText("Join your community", { exact: true }).click();
+  const invite = page.getByLabel("Invite link or code");
+  await invite.fill("invalid");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Paste a complete Ballers invite");
+  await invite.fill("https://gg-matchday.vercel.app/#invite=" + code);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(signIn(page)).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("#invite=" + code);
+  // The isolated test identity stands in for Firebase returning to the same URL.
+  await page.goto("/?" + viewer + "#invite=" + code);
+  await expect(page.getByRole("dialog", { name: "Create or join a community" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Invitation code" })).toHaveValue(code);
+  await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
+});
+
+test("a signed-out legacy match link waits for login and the member reaches the exact result", async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const response = await request.get("http://127.0.0.1:5000/api/matches");
   const match = (await response.json()).find(entry => entry.name === "E2E Rating Explanation Match");
   const legacy = "/?tab=calendar&match=" + match._id;
   await page.goto(legacy + "&e2eRole=guest");
-  await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
+  await expect(signIn(page)).toBeVisible();
   await expect(page.getByRole("navigation", { name: /Matchday tabs|Main navigation/ })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp("match=" + match._id));
-  await page.goto(legacy + "&e2eRole=viewer&e2ePlayerId=65a000000000000000000002");
+  await page.goto(legacy + "&" + viewer);
   await expect(page.getByRole("heading", { name: match.name, exact: true }).last()).toBeVisible();
   await expect(page.locator(".bl-launch")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp("match=" + match._id));
 });
 
-test("a service that stays down can be retried from the loader", async ({ page }) => {
+test("a service that stays down can still be retried from the signed-in loader", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await readyProfile(page);
   let restored = false;
   await page.route("**/api/health", route => restored ? route.continue() :
     route.fulfill({ status: 503, json: { communities: true, database: "disconnected", clubsDatabase: "connected" } }));
-  await page.goto("/?e2eRole=guest");
+  await page.goto(picker);
   const retry = page.getByRole("button", { name: "Retry connection" });
   await expect(retry).toBeVisible({ timeout: 15000 });
-  await expect(page.getByRole("button", { name: "Open Ballers" })).toHaveCount(0);
   restored = true;
   await retry.click();
-  await expect(page.getByRole("banner").getByRole("button", { name: "Open Ballers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
 });
 
-test("the masked wordmark fills in Gold and leaves through the frame without fading", async ({ page, isMobile }) => {
-  test.skip(isMobile, "The mobile wordmark crossfades over the mounted destination.");
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("gg-theme")) {
-      localStorage.setItem("gg-theme", "golden");
-      localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: true }));
-    }
-  });
-  let release;
-  const holding = new Promise(resolve => { release = resolve; });
-  await page.route("**/api/health", async route => {
-    await holding;
-    await route.continue();
-  });
-  await page.goto("/?e2eRole=guest");
-  const splash = page.locator(".bl-launch");
-  try {
-    // The production CSS optimizer expresses this duration in seconds.
-    await page.addStyleTag({ content: ".bl-launch { --bl-transition: 4.65s; }" });
-    await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
-    await expect(splash.locator(".bl-pixel-fill")).toHaveCSS("--bl-progress", "24%");
-    await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("mask-image", /ballers-wordmark-mask\.svg/);
-    await expect(splash.locator(".bl-pixel-mask")).toHaveCSS("clip-path", /^inset\(0px(?: 0% 0px 0px)?\)$/);
-    await expect(splash.locator(".bl-launch-light")).toHaveCSS("opacity", "0");
-    await page.screenshot({ path: test.info().outputPath("gold-loader.png") });
-  } finally { release(); }
-  await expect(splash).toHaveAttribute("data-reveal", "true");
-  await expect(splash.locator(".bl-pixel-fill")).toHaveCSS("--bl-progress", "100%");
-  const exit = await splash.locator(".bl-launch-word").evaluate(element => {
-    const animation = element.getAnimations().find(value => value.animationName === "bl-word-out");
-    return animation?.effect.getKeyframes().map(frame => ({ moving: Boolean(frame.transform), fades: "opacity" in frame }));
-  });
-  expect(exit?.length).toBeGreaterThan(2);
-  expect(exit.every(frame => frame.moving && !frame.fades)).toBe(true);
-  const wall = page.locator(".bl-hero .bl-arena-world");
-  await expect(wall).toHaveCSS("animation-name", "bl-camera-land");
-  const revealedWall = await wall.elementHandle();
-  const phases = await splash.evaluate(element => {
-    function frames(target) {
-      return target.getAnimations()[0].effect.getKeyframes();
-    }
-    return {
-      lightPeak: frames(element.querySelector(".bl-launch-light")).find(frame => Number(frame.opacity) >= .9).offset,
-      wallStarts: frames(element.querySelector(".bl-launch-blackout")).filter(frame => frame.opacity === "1").at(-1).offset,
-      wordStarts: frames(element.querySelector(".bl-launch-word")).filter(frame => frame.transform.includes("scale(1)")).at(-1).offset,
-      cameraStarts: frames(document.querySelector(".bl-hero .bl-arena-world")).find(frame => frame.offset > 0).offset,
-      floorStarts: frames(document.querySelector(".bl-hero .bl-arena-floor")).filter(frame => frame.opacity === "0").at(-1).offset,
-      contentStarts: frames(document.querySelector(".bl-hero-inner")).filter(frame => frame.opacity === "0").at(-1).offset,
+for (const [width, height, theme] of [
+  [320, 568, "dark"], [390, 844, "dark"], [320, 568, "gold"], [390, 844, "gold"],
+]) {
+  test(`the Matchday preview shows only confirmed kickoffs at ${width}px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+    const fixture = {
+      status: "accepted",
+      fixtureDate: "2099-05-23",
+      scheduledAt: "2099-05-23T13:00:00.000Z",
+      clubAName: "Harbour FC",
+      clubBName: "North End",
     };
-  });
-  expect(phases.lightPeak).toBeLessThanOrEqual(phases.wallStarts);
-  expect(phases.wallStarts).toBeLessThan(phases.wordStarts);
-  expect(phases.wordStarts).toBeLessThan(phases.cameraStarts);
-  expect(phases.cameraStarts).toBeLessThan(phases.floorStarts);
-  expect(phases.floorStarts).toBeLessThan(phases.contentStarts);
-  await expect(splash).toHaveCount(0);
-  expect(await revealedWall.evaluate(element => element === document.querySelector(".bl-hero .bl-arena-world"))).toBe(true);
-  const themes = page.getByRole("group", { name: "Ballers theme" });
-  await expect(themes.getByRole("button", { name: "Gold" })).toHaveAttribute("aria-pressed", "true");
-  await themes.getByRole("button", { name: "Dark" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "dark");
-  await page.reload();
-  await expect(themes.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
-});
+    await page.route("**/api/clubs/matches", route => route.fulfill({ json: [fixture] }));
 
-test("one continuous word dome stays painted at both edges while panning and reflects into the floor", async ({ page }, info) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/?e2eRole=guest");
-  await expect(page.locator(".bl-launch")).toHaveCount(0);
-  await page.evaluate(() => document.fonts.ready);
-  const hero = page.locator(".bl-hero");
-  expect(stadiumWords.length).toBeGreaterThan(180);
-  expect(new Set(stadiumWords.map(word => Math.round(word.y))).size).toBeGreaterThan(90);
-  const spanish = stadiumWords.filter(word => /TIQUI-TACA|TIRO LIBRE|EL CLÁSICO|PASE FILTRADO|GOLAZO/.test(word.text));
-  expect(spanish.length).toBeLessThan(stadiumWords.length / 12);
-  expect(spanish.length).toBeGreaterThan(1);
-  const wall = hero.locator("canvas.bl-wall-type");
-  await expect(hero.locator(".bl-arena-vault")).toHaveCount(0);
-  const floor = hero.locator(".bl-arena-floor");
-  const [wallSpace, floorSpace] = await Promise.all([wall.boundingBox(), floor.boundingBox()]);
-  expect(wallSpace.y + wallSpace.height).toBeGreaterThan(floorSpace.y);
-  await expect(floor).toHaveCSS("border-top-width", "0px");
-  const reflection = hero.locator("canvas.bl-glass-reflection");
-  const [left, center, right] = await reflection.evaluate(canvas => {
-    const context = canvas.getContext("2d");
-    return [.05, .50, .95].map(fraction => {
-      const pixels = context.getImageData(Math.round(canvas.width * fraction), 0, 1, canvas.height).data;
-      for (let offset = 3; offset < pixels.length; offset += 4) {
-        if (pixels[offset] > 32) return Math.floor(offset / 4);
-      }
-      return -1;
-    });
+    const matchday = page.getByRole("region", { name: "Matchday", exact: true });
+    const kickoff = matchday.getByRole("heading", { name: "Next kickoff" });
+    const report = matchday.getByRole("heading", { name: "Inside a match report" });
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+    await page.goto(landing);
+    await expect(kickoff).toBeVisible();
+    await expect(matchday.getByText("Harbour FC vs North End")).toBeVisible();
+    await expect(matchday.locator("time")).toHaveAttribute("datetime", fixture.fixtureDate);
+    await expect(matchday.getByText(/6:30 pm IST/i)).toBeVisible();
+    await expect(report).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Latest result" })).toHaveCount(1);
+    await expect(matchday.getByRole("heading", { name: "Latest result" })).toHaveCount(0);
+    await expect(matchday.getByRole("link")).toHaveText(/Open Matchday/);
+    await expect(matchday.locator("img")).toHaveAttribute("src", new RegExp(`touchline-${theme}\\.png$`));
+    expect(await fits()).toBe(true);
+
+    fixture.scheduledAt = null;
+    await page.reload();
+    await expect(kickoff).toBeVisible();
+    await expect(matchday.getByText("Time to be agreed", { exact: false })).toBeVisible();
+
+    fixture.status = "pending";
+    await page.reload();
+    await expect(report).toBeVisible();
+    await expect(matchday.getByRole("listitem")).toHaveText(["Lineups", "Recorded scorers", "Player ratings"]);
+    await expect(kickoff).toHaveCount(0);
+    await expect(matchday.getByText("Harbour FC vs North End")).toHaveCount(0);
+    await expect(matchday.getByRole("link")).toHaveText(/Open Matchday/);
+    expect(await fits()).toBe(true);
   });
-  expect(center).toBeGreaterThan(0);
-  expect(Math.min(left, right) - center).toBeGreaterThan(1);
-  const mirrorBefore = await reflection.evaluate(canvas => canvas.toDataURL());
-  await expect(hero.locator(".bl-floor-lights span")).toHaveCount(6);
-  if (info.project.name === "chromium-mobile") return;
-  const world = hero.locator(".bl-arena-world");
-  const before = await wall.evaluate(canvas => canvas.toDataURL());
-  const scene = await hero.boundingBox();
-  async function edgeInk() {
-    return wall.evaluate(canvas => {
-      const width = Math.ceil(canvas.width * .055);
-      const top = Math.floor(canvas.height * .1);
-      const height = Math.floor(canvas.height * .44);
-      return [0, canvas.width - width].map(left => {
-        const pixels = canvas.getContext("2d").getImageData(left, top, width, height).data;
-        let visible = 0;
-        for (let index = 3; index < pixels.length; index += 4) visible += Number(pixels[index] > 24);
-        return visible;
-      });
-    });
-  }
-  await page.mouse.move(scene.x + scene.width - 4, scene.y + scene.height / 2);
-  await expect.poll(() => wall.evaluate(canvas => canvas.toDataURL())).not.toBe(before);
-  await expect.poll(async () => Math.min(...await edgeInk())).toBeGreaterThan(25);
-  await page.mouse.move(scene.x + 4, scene.y + scene.height / 2);
-  await expect.poll(async () => Math.min(...await edgeInk())).toBeGreaterThan(25);
-  await expect.poll(() => reflection.evaluate(canvas => canvas.toDataURL())).not.toBe(mirrorBefore);
-  expect((await floor.boundingBox()).y).toBeCloseTo(floorSpace.y);
-  await expect(hero).toHaveCSS("cursor", /dark-pixel\.svg.*2 2/);
-  const dark = page.getByRole("button", { name: "Dark", exact: true });
-  await dark.hover();
-  await expect(dark.locator(".bl-action-preview")).toBeVisible();
-  await expect(dark.locator(".bl-action-preview")).toHaveCSS("opacity", "1");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(world).toHaveCSS("transition-property", "none");
-  await expect(floor).toHaveCSS("animation-name", "none");
-  await expect(hero.locator(".bl-floor-lights span").first()).toHaveCSS("animation-name", "none");
-});
+
+  test(`the mobile landing fits at ${width}px in ${theme} and keeps install optional`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+    await page.goto(landing);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(enter(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Join your community", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".uf-stadium img")).toHaveCSS("animation-name", "none");
+    await expect(page.locator(".uf-tunnel .uf-door-left")).toHaveCSS("animation-name", "none");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("link", { name: "Get the app" }).click();
+    await expect(page.getByText(/open Ballers in Safari/i)).toBeVisible();
+    await expect(page.getByText(/open Ballers in Chrome/i)).toBeVisible();
+    await page.getByRole("button", { name: "Use in browser" }).click();
+    await expect(signIn(page)).toBeVisible();
+  });
+}

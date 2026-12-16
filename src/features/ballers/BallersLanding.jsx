@@ -1,200 +1,251 @@
 import { useEffect, useRef, useState } from "react";
 import { date, rating } from "../../lib/format";
-import { fixtureDateLabel } from "../clubs/clubPresentation";
-import BallersIcon from "./BallersIcon";
-import BallersArena from "./BallersArena";
+import { matchdayUrl } from "../../lib/matchdayRoutes";
+import { clubTimeZone, fixtureDateLabel } from "../clubs/clubPresentation";
+import { invitationFromUrl, invitationParts, validCommunityCode } from "../communities/communityApi";
+import CompanionPlayer from "../companion/CompanionPlayer";
 import BallersEntryTheme from "./BallersEntryTheme";
-import BallersHeaderAction from "./BallersHeaderAction";
-import BallersPresence from "./BallersPresence";
-import useCrestPress from "./useCrestPress";
+import "./floodlights.css";
 
-const screens = [
-  { label: "Scores", title: "Latest result", icon: "recap" },
-  { label: "Fixtures", title: "Next kickoff", icon: "calendar" },
-  { label: "Rankings", title: "Season rankings", icon: "leaderboard" },
-];
-
-function PreviewContent({ view, preview }) {
-  const { result, fixture, leaders, unavailable } = preview || { leaders: [], unavailable: [] };
-  if (unavailable[view]) return <p className="bl-preview-empty">Preview temporarily unavailable.</p>;
-  if (view === 0 && result?.teamA && result.teamB) {
-    return <div className="bl-preview-result">
-      <div className="bl-preview-meta"><span>Full time</span><time>{date(result.date)}</time></div>
-      <div className="bl-preview-score">
-        <span>{result.teamA.label}</span><strong>{result.teamA.score}–{result.teamB.score}</strong><span>{result.teamB.label}</span>
-      </div>
-      <p>{result.name}</p>
-    </div>;
-  }
-  if (view === 1 && fixture) {
-    return <div className="bl-preview-result">
-      <div className="bl-preview-meta"><span>Confirmed</span><time>{fixtureDateLabel(fixture)}</time></div>
-      <div className="bl-preview-score">
-        <span>{fixture.clubAName || fixture.clubAId?.name || "Home club"}</span>
-        <strong className="bl-preview-versus">VS</strong>
-        <span>{fixture.clubBName || fixture.clubBId?.name || "Away club"}</span>
-      </div>
-    </div>;
-  }
-  if (view === 2 && leaders.length) {
-    return <ol className="bl-preview-ranks">
-      {leaders.map(player => <li key={player.playerId}>
-        <span className="bl-rank-number">{player.rank}</span><strong>{player.name}</strong>
-        <span aria-label={"GG Rating " + rating(player.ggRating)}>{rating(player.ggRating)}</span>
-      </li>)}
-    </ol>;
-  }
-  return <p className="bl-preview-empty">{[
-    "The first recorded score will appear here.",
-    "There are no confirmed upcoming fixtures.",
-    "The current season has no ranked players yet.",
-  ][view]}</p>;
+function Art({ scene, theme, hero = false }) {
+  return <img className="uf-art" data-reveal-art={!hero || undefined}
+    src={"/floodlights/" + scene + "-" + theme + ".png"}
+    alt="" width={hero ? 256 : 192} height={hero ? 150 : 112}
+    loading={hero ? "eager" : "lazy"} fetchPriority={hero ? "high" : undefined} decoding="async" />;
 }
 
-function PreviewPanel({ view, preview, device = false }) {
-  const screen = screens[view];
-  return <article className={device ? "bl-preview-device" : "bl-preview-panel"} aria-label={screen.title}>
-    <header className="bl-preview-head">
-      <span className="bl-preview-icon"><BallersIcon name={screen.icon} /></span>
-      <div><span>GG Matchday</span><h3>{screen.title}</h3></div>
-    </header>
-    <PreviewContent view={view} preview={preview} />
-  </article>;
+function Invite({ onOpen }) {
+  const [error, setError] = useState("");
+  function join(event) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("invite")).trim();
+    let code = value;
+    let request = value;
+    if (URL.canParse(value)) {
+      const link = new URL(value);
+      code = invitationFromUrl(link);
+      request = link.searchParams.get("joinCommunity") || "";
+    }
+    const destination = new URL(window.location.href);
+    destination.searchParams.delete("joinCommunity");
+    if (invitationParts(code)) destination.hash = new URLSearchParams({ invite: code }).toString();
+    else if (validCommunityCode(request)) {
+      destination.hash = "";
+      destination.searchParams.set("joinCommunity", request);
+    } else {
+      setError("Paste a complete Ballers invite link, invitation code or community ID.");
+      return;
+    }
+    window.history.pushState(window.history.state, "", destination);
+    onOpen(event);
+  }
+
+  return <details className="uf-invite">
+    <summary>Have an invite? <strong>Join your community</strong></summary>
+    <form onSubmit={join}>
+      <label htmlFor="uf-invite-code">Invite link or code</label>
+      <div className="uf-input-row">
+        <input id="uf-invite-code" name="invite" type="text" required maxLength={2048} spellCheck={false} autoComplete="off"
+          aria-describedby={error ? "uf-invite-error" : undefined} onChange={() => setError("")} />
+        <button type="submit" className="uf-button">Continue</button>
+      </div>
+      {error && <p id="uf-invite-error" role="alert">{error}</p>}
+    </form>
+  </details>;
 }
 
-function Showcase({ preview }) {
-  const [view, setView] = useState(0);
-  const [playing, setPlaying] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const surface = useRef(null);
-
-  useEffect(() => {
-    if (!playing) return;
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    const observer = new IntersectionObserver(([entry]) => {
-      clearInterval(timer);
-      if (entry.isIntersecting) timer = window.setInterval(() => {
-        if (!document.hidden && !surface.current?.matches(":hover, :focus-within")) {
-          setView(index => (index + 1) % screens.length);
-        }
-      }, 6500);
-    }, { threshold: .25 });
-    function preferenceChanged() { if (motion.matches) setPlaying(false); }
-    let timer;
-    observer.observe(surface.current);
-    motion.addEventListener("change", preferenceChanged);
-    return () => {
-      observer.disconnect();
-      motion.removeEventListener("change", preferenceChanged);
-      clearInterval(timer);
-    };
-  }, [playing]);
-
-  return <section className="bl-showcase" ref={surface} aria-label="Matchday showcase">
-    <div className="bl-preview-stack">
-      <PreviewPanel key={view} view={view} preview={preview} />
-      <div className="bl-preview-phone" aria-hidden="true"><PreviewPanel view={(view + 1) % screens.length} preview={preview} device /></div>
+function Score({ latest }) {
+  const result = latest?.value;
+  const valid = result?.teamA?.label && result?.teamB?.label &&
+    Number.isFinite(result.teamA.score) && Number.isFinite(result.teamB.score);
+  return <div className="uf-scoreboard">
+    <div className="uf-score-bar">
+      <h3>Latest result</h3>
+      {valid && <span>Full time</span>}
     </div>
-    <div className="bl-preview-toolbar">
-      <div role="group" aria-label="Showcase views">
-        {screens.map((screen, index) => <button key={screen.label} type="button" aria-pressed={index === view}
-          onClick={() => { setPlaying(false); setView(index); }}>{screen.label}</button>)}
+    {valid ? <>
+      <div className="uf-score">
+        <span>{result.teamA.label}</span>
+        <strong>{result.teamA.score}<span aria-hidden="true">–</span><span className="sr-only"> to </span>{result.teamB.score}</strong>
+        <span>{result.teamB.label}</span>
       </div>
-      <button type="button" className="bl-preview-play" onClick={() => setPlaying(value => !value)}
-        aria-label={playing ? "Pause showcase" : "Play showcase"}>{playing ? "Ⅱ" : "▶"}</button>
-    </div>
-  </section>;
+      <div className="uf-score-meta">
+        {result.name && <span>{result.name}</span>}
+        {result.date && <time dateTime={result.date}>{date(result.date)}</time>}
+      </div>
+    </> : <p className="uf-empty">{!latest ? "Checking for a public result…"
+      : latest.unavailable ? "The public score is temporarily unavailable." : "No public results yet."}</p>}
+  </div>;
 }
 
-const chapters = [
-  {
-    label: "Match centre", title: "The final whistle is just the start.", view: 0,
-    description: "Open a result to see who played, who scored, and how each player performed. Vote for Player of the Match when you’re eligible, and share a direct link to the result.",
-  },
-  {
-    label: "Clubs and fixtures", title: "Know who’s next.", view: 1,
-    description: "See confirmed kickoffs and browse club squads. Members can follow their own Club, and captains can manage fixture requests and squad decisions.",
-  },
-  {
-    label: "Players and rankings", title: "Follow the form.", view: 2,
-    description: "Track a player’s season, compare performances, and browse overall, attack and defense rankings. Awards keep the record of standout players from past seasons.",
-  },
-];
+const kickoffTime = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: clubTimeZone });
 
-function scrollToLandingSection(id) {
-  const section = document.getElementById(id);
-  section?.focus({ preventScroll: true });
-  section?.scrollIntoView({ block: "start" });
+function MatchdayPreview({ next }) {
+  if (!next) return <p className="uf-matchday-loading">Checking for a confirmed fixture…</p>;
+
+  const fixture = next.value;
+  if (!fixture) return <div className="uf-matchday-preview">
+    <h3>Inside a match report</h3>
+    <ul>
+      <li>Lineups</li>
+      <li>Recorded scorers</li>
+      <li>Player ratings</li>
+    </ul>
+  </div>;
+
+  const kickoff = fixture.scheduledAt ? new Date(fixture.scheduledAt) : null;
+  const time = kickoff && Number.isFinite(kickoff.getTime()) ? kickoffTime.format(kickoff) + " IST" : "Time to be agreed";
+  return <div className="uf-matchday-preview">
+    <h3>Next kickoff</h3>
+    <strong>{fixture.clubAName || fixture.clubAId?.name || "Home club"} vs {fixture.clubBName || fixture.clubBId?.name || "Away club"}</strong>
+    <span><time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time> · {time}</span>
+  </div>;
 }
 
-export default function BallersLanding({ preview, onOpen, openButtonRef, theme, onTheme, presence }) {
+function WorkspaceLink({ tab, children }) {
+  const url = matchdayUrl({ tab });
+  url.hash = "";
+  return <a className="uf-chapter-link" href={url.pathname + url.search}>{children} <span aria-hidden="true">↗</span></a>;
+}
+
+function InstallGuide({ onOpen }) {
+  return <div className="uf-install-guide">
+    <h3>Use Ballers from your home screen</h3>
+    <dl>
+      <div><dt>iPhone or iPad</dt><dd>Open Ballers in Safari, tap Share, then choose Add to Home Screen.</dd></div>
+      <div><dt>Android</dt><dd>Open Ballers in Chrome, open the menu and choose Add to home screen. If offered, choose Install or Create shortcut.</dd></div>
+    </dl>
+    <button className="uf-chapter-link" type="button" onClick={onOpen} aria-haspopup="dialog">Use in browser <span aria-hidden="true">↗</span></button>
+  </div>;
+}
+
+export default function BallersLanding({ preview, onOpen, openButtonRef, theme, onTheme }) {
   const page = useRef(null);
-  const crestPress = useCrestPress(() => scrollToLandingSection("ballers-top"));
+  const [installOpen, setInstallOpen] = useState(() => window.location.hash === "#get-the-app");
+
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        entry.target.setAttribute("data-entered", "");
+        entry.target.dataset.entered = "";
         observer.unobserve(entry.target);
       }
-    }, { threshold: .22 });
-    for (const section of page.current.querySelectorAll(".bl-chapter, .bl-finale")) observer.observe(section);
+    }, { threshold: .2 });
+    for (const target of page.current.querySelectorAll("[data-reveal-art]")) observer.observe(target);
     return () => observer.disconnect();
   }, []);
 
-  function scrollToSection(event) {
-    event.preventDefault();
-    scrollToLandingSection(event.currentTarget.hash.slice(1));
-  }
-
-  return <div className="bl-page" ref={page}>
-    <header className="bl-header">
-      <div className="bl-header-inner">
-        <a className="bl-wordmark" href="#ballers-top" {...crestPress} aria-label="Ballers landing page">BALLERS<span>.</span></a>
-        <BallersHeaderAction icon="recap" label="Inside Ballers" href="#ballers-features" onClick={scrollToSection} />
-        <BallersEntryTheme theme={theme} onTheme={onTheme} />
-        <BallersPresence presence={presence} />
-        <button type="button" className="bl-button bl-open" ref={openButtonRef} onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
-      </div>
+  const leader = preview?.leader?.value;
+  return <div className="bl-page uf-page" ref={page}>
+    <header className="uf-header uf-shell">
+      <a className="uf-wordmark" href="#ballers-top" aria-label="Ballers landing page">BALLERS<span>.</span></a>
+      <a className="uf-outline" href="#get-the-app" onClick={() => setInstallOpen(true)}>Get the app <span aria-hidden="true">↘</span></a>
     </header>
-    <main id="ballers-top" tabIndex={-1}>
-      <section className="bl-hero" aria-labelledby="ballers-title">
-        <BallersArena interactive />
-        <div className="bl-hero-inner">
-          <div className="bl-hero-copy">
-            <h1 id="ballers-title">YOUR FOOTBALL.<br /><em>ON THE RECORD.</em></h1>
-            <p>Follow the score, see who’s playing next, and track how your football community is doing across the season.</p>
-            <a href="#ballers-features" className="bl-explore" onClick={scrollToSection}>Explore Ballers <span aria-hidden="true">↓</span></a>
+    <main id="ballers-top">
+      <section className="uf-hero uf-shell" aria-labelledby="uf-title">
+        <div className="uf-hero-copy">
+          <h1 id="uf-title">Your football.<br /><span>On the record.</span></h1>
+          <p>Record matches, build your club, and see how your squad stacks up.</p>
+          <button type="button" className="uf-button uf-open" ref={openButtonRef} onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
+          <Invite onOpen={onOpen} />
+        </div>
+        <figure className="uf-stadium" aria-label="Floodlit pitch and public scoreboard">
+          <div className="uf-stadium-art"><Art scene="floodlit-pitch" theme={theme} hero /></div>
+          <Score latest={preview?.result} />
+        </figure>
+      </section>
+
+      <div className="uf-chapters uf-shell">
+        <section className="uf-chapter" aria-labelledby="uf-matchday">
+          <div className="uf-chapter-copy">
+            <h2 id="uf-matchday">Matchday</h2>
+            <p>Keep the score, see what’s next, and revisit the matches that mattered.</p>
           </div>
-          <Showcase preview={preview} />
-        </div>
-      </section>
-      <section className="bl-features" id="ballers-features" aria-labelledby="ballers-features-title" tabIndex={-1}>
-        <h2 id="ballers-features-title">Inside Ballers</h2>
-        {chapters.map(chapter => <article key={chapter.label} className="bl-chapter" data-view={chapter.view}>
-          <div className="bl-chapter-copy">
-            <p>{chapter.label}</p><h3>{chapter.title}</h3><div>{chapter.description}</div>
+          <div className="uf-example">
+            <Art scene="touchline" theme={theme} />
+            <div className="uf-example-content">
+              <MatchdayPreview next={preview?.fixture} />
+            </div>
           </div>
-          <div className="bl-chapter-art"><PreviewPanel view={chapter.view} preview={preview} /></div>
-        </article>)}
-      </section>
-      <section className="bl-community" aria-labelledby="ballers-community-title">
-        <h2 id="ballers-community-title">Your group. Your football.</h2>
-        <dl>
-          <div><dt>Join your community</dt><dd>Use an invitation from your group to get into the right Matchday workspace.</dd></div>
-          <div><dt>Connect your player profile</dt><dd>Link your account to the roster to see the matches, Clubs and awards that belong to you.</dd></div>
-          <div><dt>Keep the record together</dt><dd>Organizers record results and player performances. Members can revisit them from any device.</dd></div>
-        </dl>
-      </section>
-      <footer className="bl-finale">
-        <div className="bl-finale-action">
-          <h2>Bring your football community.</h2>
-          <button type="button" className="bl-button" onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
+          <div className="uf-chapter-action">
+            <WorkspaceLink tab="matches">Open Matchday</WorkspaceLink>
+            <p>Sign in and join GG Matchday to see full results and fixtures.</p>
+          </div>
+        </section>
+
+        <section className="uf-chapter" aria-labelledby="uf-clubhouse">
+          <div className="uf-chapter-copy">
+            <h2 id="uf-clubhouse">The Clubhouse</h2>
+            <p>Join a club or build one with your teammates. Fill out a squad and organize fixtures together.</p>
+          </div>
+          <div className="uf-example">
+            <Art scene="clubhouse" theme={theme} />
+            <div className="uf-example-content uf-demo-grid">
+              <div>
+                <p className="uf-demo-label">Illustrative squad</p>
+                <h3>Squad sheet</h3>
+                <ul className="uf-squad"><li>Goalkeeper</li><li>Centre-back</li><li>Forward</li></ul>
+              </div>
+              <div>
+                <p className="uf-demo-label">Illustrative contract</p>
+                <h3>First-team role</h3>
+                <p>A captain and player agree the role and term.</p>
+              </div>
+            </div>
+          </div>
+          <div className="uf-chapter-action">
+            <WorkspaceLink tab="clubs">Explore Clubs</WorkspaceLink>
+            <p>Clubs are available to signed-in community members.</p>
+          </div>
+        </section>
+
+        <section className="uf-chapter" aria-labelledby="uf-season">
+          <div className="uf-chapter-copy">
+            <h2 id="uf-season">The Season</h2>
+            <p>Track your GG Rating, see where you rank, and find the players who earned season honours.</p>
+          </div>
+          <div className="uf-example">
+            <Art scene="season" theme={theme} />
+            <div className="uf-example-content">
+              <div className="uf-player-example">
+                <div className="uf-player-initials" aria-hidden="true">AR</div>
+                <div><p className="uf-demo-label">Illustrative player card</p><h3>A. Rivera</h3><p>Midfielder</p></div>
+                <div><strong>8.6</strong><span>GG Rating</span></div>
+              </div>
+              <div className="uf-rank-example">
+                <p className="uf-demo-label">{leader ? "Current season leaderboard" : "Illustrative leaderboard"}</p>
+                <div><span>#{leader?.rank ?? 1}</span><strong>{leader?.name || "A. Rivera"}</strong>
+                  <span aria-label={"GG Rating " + (leader ? rating(leader.ggRating) : "8.6")}>{leader ? rating(leader.ggRating) : "8.6"}</span></div>
+              </div>
+            </div>
+          </div>
+          <div className="uf-chapter-action">
+            <WorkspaceLink tab="rankings">Explore Rankings</WorkspaceLink>
+            <p>Sign in to open full rankings, player records, and awards.</p>
+          </div>
+        </section>
+      </div>
+
+      <section className="uf-finale uf-shell" aria-labelledby="uf-finale-title">
+        <h2 id="uf-finale-title">See you on the pitch.</h2>
+        <div className="uf-tunnel" data-reveal-art aria-hidden="true">
+          <Art scene="tunnel" theme={theme} />
+          <div className="uf-door uf-door-left" /><div className="uf-door uf-door-right" />
+          <div className="uf-companion"><CompanionPlayer action="idle" facing="front" /></div>
         </div>
-        <div className="bl-finale-mark" aria-label="Ballers">
-          <span aria-hidden="true">BALLERS</span><strong aria-hidden="true">BALLERS</strong>
+        <div className="uf-finale-actions">
+          <button type="button" className="uf-button uf-open" onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
+          <details id="get-the-app" open={installOpen} onToggle={event => setInstallOpen(event.currentTarget.open)}>
+            <summary className="uf-outline">Get the app <span aria-hidden="true">↓</span></summary>
+            <InstallGuide onOpen={onOpen} />
+          </details>
         </div>
-      </footer>
+      </section>
     </main>
+    <footer className="uf-footer uf-shell">
+      <a className="uf-wordmark" href="#ballers-top" aria-label="Back to Ballers landing page">BALLERS<span>.</span></a>
+      <BallersEntryTheme theme={theme} onTheme={onTheme} />
+    </footer>
   </div>;
 }
