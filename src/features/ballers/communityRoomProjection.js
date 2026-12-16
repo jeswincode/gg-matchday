@@ -14,18 +14,16 @@ export function communityRoomLens({ width, height, headroom }) {
   return { width, plateHeight, focal, centerY, radius, step };
 }
 
-export function projectCommunityPlate(offset, room, pitch) {
+export function projectCommunityPlate(offset, room) {
   // The featured plate stands over the center of the arena's painted floor rings.
   const angle = Math.max(-.83, Math.min(.83, offset * plateAngle));
-  const z = floorRingCenter - room.radius * (1 - Math.cos(angle));
-  const depth = .22 + z * Math.cos(pitch) + floorLevel * Math.sin(pitch);
-  const up = floorLevel * Math.cos(pitch) - z * Math.sin(pitch);
+  const depth = .22 + floorRingCenter - room.radius * (1 - Math.cos(angle));
   const scale = .90 ** (Math.abs(angle) / plateAngle);
   const x = Math.sin(angle) * room.radius * room.focal / depth;
   const beyondRing = Math.max(0, Math.abs(offset) - 1.3) * Math.sign(offset) * room.width;
   return {
     "--bl-arc-x": x + beyondRing + "px",
-    "--bl-arc-floor": room.centerY - up * room.focal / depth + "px",
+    "--bl-arc-floor": room.centerY - floorLevel * room.focal / depth + "px",
     "--bl-arc-yaw": -angle * 20 + "deg",
     "--bl-arc-scale": scale,
     "--bl-arc-order": Math.max(1, 100 - Math.round(Math.abs(offset) * 18)),

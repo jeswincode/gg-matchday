@@ -108,6 +108,8 @@ for (const [width, height, theme] of [
 
     await page.evaluate(() => document.fonts.ready);
     const originalRoom = await roomPixels(page);
+    const beam = arena.locator(".bl-floor-lights span").first();
+    await expect(beam).toHaveCSS("animation-play-state", "paused");
     const send = await touch(page);
     const y = Math.round(initial.y + initial.height / 2);
     await send("touchStart", width - 38, y);
@@ -115,11 +117,12 @@ for (const [width, height, theme] of [
       await send("touchMove", width - 38 - index * Math.round(width * .46 / 12), y);
     }
     await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
-    await expect.poll(async () => (await roomPixels(page)).every((hash, index) => hash !== originalRoom[index])).toBe(true);
+    expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(card(page, previousName)).toBeFocused();
     expect(Math.abs((await card(page, nextName).boundingBox()).x + (await card(page, nextName).boundingBox()).width / 2 - width / 2)).toBeGreaterThan(5);
     await send("touchEnd");
     await center(page, nextName, width);
+    expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(page).not.toHaveURL(/community=/);
 
     await send("touchStart", Math.round(width * .20), y);

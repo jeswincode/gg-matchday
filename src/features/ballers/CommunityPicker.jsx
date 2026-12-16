@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { foundingCommunityId } from "../../../shared/foundingCommunity";
 import BallersIcon from "./BallersIcon";
@@ -76,25 +76,24 @@ function PlateArtwork({ community, totals, metadata, compact }) {
   </span>;
 }
 
-export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival, roomCameraRef }) {
+export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival }) {
   const mobile = useBallersMobile();
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
   const count = Math.max(5, communities.length + 1);
   const leading = Math.max(0, Math.floor((5 - communities.length) / 2));
-  const slots = Array.from({ length: count }, (_, index) => {
+  const slots = useMemo(() => Array.from({ length: count }, (_, index) => {
     const community = communities[index - leading];
     return { key: community?.id ?? "add-" + index, community };
-  });
+  }), [communities, count, leading]);
   const track = useRef(null);
-  const arc = useCommunityArc({ enabled: mobile, active, initial: leading, count, track });
-  const movingRoom = mobile && arc.animated;
-  const yaw = movingRoom ? Math.atan((arc.position - leading) * .59) * .52 : 0;
-  const pitch = movingRoom ? Math.sin(Math.PI * arc.position) ** 2 * .012 : 0;
-  const room = arc.size && communityRoomLens(arc.size);
+  const renderArc = useRef(null);
+  const arc = useCommunityArc({ enabled: mobile, active, initial: leading, count, track, renderArc });
+  const { size, getPosition } = arc;
+  const room = useMemo(() => size && communityRoomLens(size), [size]);
   const arcHandlers = arc.bind(room?.step);
   const remembered = slots.findIndex(slot => slot.key === currentKey);
-  const current = mobile ? Math.round(arc.position) : remembered < 0 ? leading : remembered;
+  const current = mobile ? arc.current : remembered < 0 ? leading : remembered;
   const selectedKey = slots[current].key;
   const wideStart = visibleStart(current, count, 5);
   const compactStart = visibleStart(current, count, 3);
@@ -115,8 +114,21 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     arrival.source.x - arrival.source.width / 2) : null;
 
   useLayoutEffect(() => {
-    if (mobile) roomCameraRef?.current?.(yaw, pitch);
-  }, [mobile, pitch, roomCameraRef, yaw]);
+    if (!mobile || !room) return;
+    // Visual motion stays on the plates. React updates only when selection changes.
+    function paint(position) {
+      slots.forEach(({ key }, index) => {
+        const plate = cards.current.get(key);
+        if (!plate) return;
+        for (const [property, value] of Object.entries(projectCommunityPlate(index - position, room))) {
+          plate.style.setProperty(property, value);
+        }
+      });
+    }
+    renderArc.current = paint;
+    paint(getPosition());
+    return () => { renderArc.current = null; };
+  }, [getPosition, mobile, room, slots]);
 
   useLayoutEffect(() => {
     if (!active) {
@@ -242,8 +254,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
           onClick={event => openPlate(event, community, index)}
-          style={{ ...(mobile && room ? projectCommunityPlate(index - arc.position, room, pitch) : null),
-            "--bl-reflection-shift": reflectionShift != null && arrival.community.id === key ? reflectionShift + "px" : undefined,
+          style={{ "--bl-reflection-shift": reflectionShift != null && arrival.community.id === key ? reflectionShift + "px" : undefined,
             "--bl-wide-slot": wide - 2, "--bl-wide-depth": Math.abs(wide - 2),
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
