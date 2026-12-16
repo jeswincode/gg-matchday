@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 
 const pickerUrl = "/?communities=1&e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
 const nextName = "Northbank Athletic";
@@ -22,16 +23,15 @@ async function appearance(page, width, height, theme, reducedMotion = "no-prefer
   });
 }
 
-async function withNeighbors(page) {
-  await page.route("**/api/communities/directory", async route => {
-    const response = await route.fetch();
-    const data = await response.json();
-    await route.fulfill({ response, json: { items: [...data.items, {
-      id: "e".repeat(64), brand: { name: nextName, monogram: "NA" }, role: "member",
-    }, {
-      id: "f".repeat(64), brand: { name: longName, monogram: "SL" }, role: "member",
-    }], next: null } });
-  });
+async function directoryFixture(page, withNeighbors = false) {
+  const founding = { id: foundingCommunityId, brand: { name: previousName, monogram: "GG" }, role: "member" };
+  const neighbors = [
+    { id: "e".repeat(64), brand: { name: nextName, monogram: "NA" }, role: "member" },
+    { id: "f".repeat(64), brand: { name: longName, monogram: "SL" }, role: "member" },
+  ];
+  await page.route("**/api/communities/directory", route => route.fulfill({
+    json: { items: withNeighbors ? [founding, ...neighbors] : [founding], next: null },
+  }));
   await page.route(url => /\/workspaces\/[ef]{64}\/stats\/overview$/.test(url.pathname), route =>
     route.fulfill({ json: { matches: 24, goals: 91, players: 16 } }));
 }
@@ -68,7 +68,7 @@ for (const [width, height, theme] of [
   test(`mobile room at ${width}px in ${theme} follows touch and stays through workspace preparation`, async ({ page }, info) => {
     test.slow();
     await appearance(page, width, height, theme);
-    await withNeighbors(page);
+    await directoryFixture(page, true);
     await page.addInitScript(() => {
       const observer = new MutationObserver(() => {
         const loader = document.querySelector(".bl-launch[data-reveal]");
@@ -162,7 +162,7 @@ for (const [width, height, theme] of [
 
 test("a long title and all totals fit the short Gold picker", async ({ page }) => {
   await appearance(page, 320, 568, "gold", "reduce");
-  await withNeighbors(page);
+  await directoryFixture(page, true);
   await page.goto(pickerUrl);
   await expect(card(page, previousName)).toBeFocused();
   const next = page.getByRole("button", { name: "Next community" });
@@ -179,6 +179,7 @@ test("a long title and all totals fit the short Gold picker", async ({ page }) =
 
 test("reduced motion keeps a one-community picker and explicit activation", async ({ page }) => {
   await appearance(page, 320, 640, "dark", "reduce");
+  await directoryFixture(page);
   await page.goto(pickerUrl);
   await expect(launch(page)).toHaveCount(0);
   await center(page, previousName, 320);
