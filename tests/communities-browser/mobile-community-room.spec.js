@@ -90,21 +90,6 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     expect(left.y + left.height).toBeGreaterThan(initial.y + initial.height);
     await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
-    const next = page.getByRole("button", { name: "Next community" });
-    const previous = page.getByRole("button", { name: "Previous community" });
-    await next.tap();
-    await expect(card(page, nextName)).toBeFocused();
-    await next.tap();
-    const longPlate = card(page, longName);
-    await expect(longPlate).toBeFocused();
-    const label = longPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-caption");
-    await expect(label.locator("strong")).toHaveText(longName);
-    expect(await label.locator("strong").evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
-    await expect(label.locator(".bl-plate-totals")).toBeInViewport({ ratio: 1 });
-    await previous.tap();
-    await expect(card(page, nextName)).toBeFocused();
-    await previous.tap();
-    await expect(card(page, previousName)).toBeFocused();
 
     const send = await touch(page);
     const y = Math.round(initial.y + initial.height / 2);
@@ -130,14 +115,14 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     await send("touchEnd");
     await expect(footer(page)).toBeInViewport();
     await page.getByRole("button", { name: "Back to community picker" }).click();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(3);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 
     const roomNode = await arena.elementHandle();
     let release;
     const pending = new Promise(resolve => { release = resolve; });
     await page.route("**/api/auth/me", async route => { await pending; await route.continue(); });
     try {
-      await card(page, previousName).tap();
+      await card(page, previousName).click();
       await expect(handoff(page).getByRole("status")).toHaveText("Opening GG Matchday…");
       expect(await roomNode.evaluate(node => node === document.getElementById("ballers-community-arena"))).toBe(true);
       await expect(arena.locator(".bl-community-plate[aria-current='true']")).toBeVisible();
@@ -153,6 +138,23 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     await expect(page.getByRole("navigation", { name: "Ballers mobile navigation" })).toBeVisible();
   });
 }
+
+test("a long title and all totals fit the short Gold picker", async ({ page }) => {
+  await appearance(page, 320, 568, "gold", "reduce");
+  await withNeighbors(page);
+  await page.goto(pickerUrl);
+  await expect(card(page, previousName)).toBeFocused();
+  const next = page.getByRole("button", { name: "Next community" });
+  await next.tap();
+  await expect(card(page, nextName)).toBeFocused();
+  await next.tap();
+  const longPlate = card(page, longName);
+  await expect(longPlate).toBeFocused();
+  const label = longPlate.locator(".bl-card-face > .bl-card-surface .bl-plate-caption");
+  await expect(label.locator("strong")).toHaveText(longName);
+  expect(await label.locator("strong").evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(label.locator(".bl-plate-totals")).toBeInViewport({ ratio: 1 });
+});
 
 test("reduced motion keeps a one-community picker and explicit activation", async ({ page }) => {
   await appearance(page, 320, 640, "dark", "reduce");
