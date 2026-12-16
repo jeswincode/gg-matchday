@@ -59,7 +59,9 @@
   .bl-mobile-room-stage .bl-arrival[data-mobile-handoff][data-phase="exit"] { animation: none; }
   .bl-mobile-room-stage .bl-arrival-status .bl-button { min-height: 44px; padding: 6px 12px; }
 
-  html:has(.bl-picker-scene[data-mobile-room]) { scroll-snap-type: none; }
+  .bl-community-page[data-mobile-picker-page] > .bl-app-footer {
+    min-height: 100dvh;
+  }
 
   .bl-community-page[data-mobile-picker-page] .bl-header-inner {
     width: 100%;

@@ -182,6 +182,33 @@ for (const [width, height, theme] of [
   });
 }
 
+test("the mobile footer stays flush when the browser viewport grows or shrinks", async ({ page }) => {
+  await appearance(page, 390, 758, "dark", "reduce");
+  await directoryFixture(page);
+  await page.goto(pickerUrl);
+  await expect(card(page, previousName)).toBeFocused();
+  const panel = page.locator("#ballers-app");
+  const down = page.getByRole("button", { name: "View Ballers app download" });
+  await down.tap();
+
+  const cdp = await page.context().newCDPSession(page);
+  for (const height of [758, 844, 758]) {
+    await page.setViewportSize({ width: 390, height });
+    await cdp.send("Emulation.setSmallViewportHeightDifferenceOverride", { difference: height - 758 });
+    await expect.poll(() => panel.evaluate(element => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return Math.max(Math.abs(top), Math.abs(bottom - window.innerHeight));
+    })).toBeLessThan(2);
+    await expect(down).not.toBeInViewport();
+  }
+
+  const back = panel.getByRole("button", { name: "Back to community picker" });
+  await expect(back).toBeInViewport();
+  await back.tap();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(card(page, previousName)).toBeFocused();
+});
+
 test("a long title and all totals fit the short Gold picker", async ({ page }) => {
   await appearance(page, 320, 568, "gold", "reduce");
   await directoryFixture(page, true);
