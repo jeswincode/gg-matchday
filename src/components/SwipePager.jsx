@@ -1,16 +1,11 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { readTabScroll, saveTabScroll, useTabScroll } from "../lib/tabHistory";
+import { isHorizontalScroller } from "../lib/horizontalScroller";
 import "./swipe-pager.css";
 
-function isHorizontalScroller(target, root) {
-  for (let element = target; element && element !== root; element = element.parentElement) {
-    if (element.scrollWidth > element.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(element).overflowX)) return true;
-  }
-  return false;
-}
-
-export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false, gestureTabs, routeScroll = false }) {
+export default function SwipePager({ tabs, active, onNavigate, onMotionChange, renderPane, id, immersive = false,
+  gestureTabs, routeScroll = false, gestures = true }) {
   const surface = useRef(null);
   const swipeArrival = useRef(null);
   const readTabs = useEffectEvent(() => gestureTabs ?? tabs);
@@ -29,12 +24,12 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
     if (arrivedBySwipe) return;
     const pane = surface.current.querySelector(':scope > [data-pane="current"]');
     if (!pane) return;
-    if (!pane) return;
     pane.dataset.signaturePageEnter = "";
     return () => { delete pane.dataset.signaturePageEnter; };
   }, [active, immersive]);
 
   useEffect(() => {
+    if (!gestures) return;
     const pager = surface.current;
     const area = pager.closest("[data-page-swipes]") || pager;
     const activePane = () => pager.querySelector('[data-pane="current"]');
@@ -208,7 +203,7 @@ export default function SwipePager({ tabs, active, onNavigate, onMotionChange, r
       area.removeEventListener("click", captureClick, true);
       pager.removeEventListener("transitionend", finishTransition);
     };
-  }, [immersive]);
+  }, [gestures, immersive]);
 
   return (
     <div id={id} ref={surface} className="swipe-pager" data-immersive={immersive || undefined}>

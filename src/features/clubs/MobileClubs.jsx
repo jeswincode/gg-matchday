@@ -76,7 +76,7 @@ export function MobileClubsLanding({
           onClick={onForm}>{formOpen ? "Close formation" : "Form a club"}</button>}
       </div>
       {form}
-      {loading && <p role="status">Loading clubs…</p>}
+      {loading && !clubs.length && <p role="status">Loading clubs…</p>}
       {!loading && !clubs.length && <p>No official clubs yet.</p>}
       <ul className="bl-club-rows">
         {clubs.map(club => {

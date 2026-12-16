@@ -29,7 +29,7 @@ function SheetBody({ children }) {
 
 export default function Modal({
   title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true,
-  headerActions, headerLeading, titleAs: Title = "h2", initialFocusId, bottomSheet = false,
+  headerActions, headerLeading, titleAs: Title = "h2", initialFocusId, bottomSheet = false, dockSwipe = false,
 }) {
   const { name } = useWorkspaceBrand();
   const dialogRef = useRef(null);
@@ -97,6 +97,7 @@ export default function Modal({
     <div className={bottomSheet ? "gg-backdrop mc-sheet-backdrop" : "gg-backdrop"} data-closing={closing ? "" : undefined} style={{ "--signature-dialog-exit": exitDuration + "ms" }}
       onMouseDown={event => event.target === event.currentTarget && dismiss()}>
       <section ref={dialogRef} className={`gg-modal ${bottomSheet ? "mc-bottom-sheet " : ""}${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={heading}
+        data-dock-swipe={dockSwipe ? "" : undefined}
         onAnimationEnd={event => {
           if (closing && event.target === event.currentTarget && event.animationName === "signature-dialog-out") completeClose();
         }}>

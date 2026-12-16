@@ -113,11 +113,11 @@ function YouProfile({
   </div>;
 }
 
-export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId }) {
+export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe }) {
   const brand = useWorkspaceBrand();
   const inSettings = view === "settings";
   return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
-    showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose}
+    showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
     headerActions={!inSettings && <button className="bl-you-gear" id="bl-you-settings" type="button" onClick={onSettings} aria-label="Settings">
       <BallersIcon name="settings" />
     </button>}

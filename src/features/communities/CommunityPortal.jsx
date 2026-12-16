@@ -21,7 +21,7 @@ import BallersLanding from "../ballers/BallersLanding";
 import BallersFullscreen from "../ballers/BallersFullscreen";
 import useCrestPress from "../ballers/useCrestPress";
 import BallersArena from "../ballers/BallersArena";
-import BallersArrival from "../ballers/BallersArrival";
+import BallersArrival, { MobileCommunityHandoff } from "../ballers/BallersArrival";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import BallersEntryTheme from "../ballers/BallersEntryTheme";
 import BallersHeaderAction from "../ballers/BallersHeaderAction";
@@ -167,11 +167,12 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
 
   useEffect(() => {
     function restore() {
+      const requested = requestedWorkspace();
+      const id = requested === "founding" ? identity?.foundingCommunityId : requested;
+      if (id && id === selected?.id && !arrivalRef.current) return;
       updateArrival(null);
       resumePending.current = false;
       selectionVersion.current += 1;
-      const requested = requestedWorkspace();
-      const id = requested === "founding" ? identity?.foundingCommunityId : requested;
       if (!id) syncTheme();
       setSelected(communities.find(community => community.id === id) || null);
       setPanel(null);
@@ -179,7 +180,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [communities, identity?.foundingCommunityId, syncTheme, updateArrival]);
+  }, [communities, identity?.foundingCommunityId, selected?.id, syncTheme, updateArrival]);
 
   useEffect(() => {
     if (selected) return;
@@ -209,7 +210,10 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   function openPlate(community, layout) {
     if (arrivalRef.current) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return select(community, true);
-    updateArrival({ ...layout, community, phase: "approach", ready: false });
+    if (mobile) {
+      updateArrival({ community, phase: "waiting", ready: false });
+      select(community, true);
+    } else updateArrival({ ...layout, community, phase: "approach", ready: false });
   }
 
   const advanceArrival = useCallback(phase => {
@@ -222,7 +226,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       updateArrival({ ...current, phase: current.ready ? "exit" : "waiting" });
     } else if (phase === "exit") {
       updateArrival(null);
-      requestAnimationFrame(() => document.querySelector("[data-ballers-matchday-hero] h1")?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => document.querySelector(".bl-mobile-home h1, [data-ballers-matchday-hero] h1")?.focus({ preventScroll: true }));
     }
   }, [select, updateArrival]);
 
@@ -280,8 +284,10 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     <FootballIdentity identity={identity} onSaved={saveProfile} setup />
   </PlatformEntry>;
 
-  const entrance = arrival && <BallersArrival arrival={arrival} advance={advanceArrival} cancel={cancelArrival} theme={theme}
-    brand={arrival.community.id === identity?.foundingCommunityId ? foundingBrand : arrival.community.brand} />;
+  const entrance = arrival && (mobile ? <MobileCommunityHandoff name={arrival.community.brand.name}
+    phase={arrival.phase} advance={advanceArrival} cancel={cancelArrival} />
+    : <BallersArrival arrival={arrival} advance={advanceArrival} cancel={cancelArrival} theme={theme}
+      brand={arrival.community.id === identity?.foundingCommunityId ? foundingBrand : arrival.community.brand} />);
   if (selected && identity) {
     const brand = selected.id === identity.foundingCommunityId ? foundingBrand : {
       ...selected.brand, rating: "Matchday Rating", companion: "Companion", founding: false,
@@ -491,7 +497,7 @@ export default function CommunityPortal({ Matchday }) {
         onReady={onHubReady} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
       {error && <p role="alert">{error}</p>}
     </div>}
-    {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} onComplete={finishLaunch}
+    {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
       fallbackArena={Boolean(accountKey && !readyAccount?.arena)}
       status={!backend?.ready ? "Connecting to Matchday…" : !sessionReady ? "Checking your Ballers session…"
         : accountKey ? "Loading your Matchday access…" : "Preparing your Matchday preview…"}

@@ -193,7 +193,7 @@ export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
   sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
   touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange, renderGrouped, platform,
-  polishedMobile, mobileFooter,
+  polishedMobile, mobileFooter, dockGestures,
 }) {
   const brand = useWorkspaceBrand();
   const mobile = useBallersMobile();
@@ -325,6 +325,27 @@ export default function ClubsMode({
           ...(authUser?.playerProfile ? [api("/clubs/formation/me")] : []),
         ];
 
+    function loadJoinRequests() {
+      if (!authUser?.playerProfile) return;
+      api("/clubs/join-requests/me").then(data => {
+        if (active && Array.isArray(data)) {
+          setJoinRequests(data);
+          setJoinRequestsAccount(String(authUser.playerProfile));
+        }
+      }).catch(() => {});
+    }
+
+    if (polishedMobile && !adminOnlyView) {
+      // The directory and fixture rows can render while the member tools load.
+      const showAvailable = (request, update) => { void request.then(data => {
+        if (active && Array.isArray(data)) update(data);
+      }, () => {}); };
+      showAvailable(requests[1], setClubs);
+      showAvailable(requests[2], setPlayers);
+      showAvailable(requests[3], setClubMatches);
+      loadJoinRequests();
+    }
+
     Promise.allSettled(requests)
       .then(settled => {
         if (!active) return;
@@ -374,14 +395,7 @@ export default function ClubsMode({
             setError("");
           }
 
-          if (authUser?.playerProfile) {
-            api("/clubs/join-requests/me").then(data => {
-              if (active && Array.isArray(data)) {
-                setJoinRequests(data);
-                setJoinRequestsAccount(String(authUser.playerProfile));
-              }
-            }).catch(() => {});
-          }
+          if (!polishedMobile) loadJoinRequests();
         }
       })
       .catch(requestError => {
@@ -395,7 +409,7 @@ export default function ClubsMode({
     return () => {
       active = false;
     };
-  }, [authUser, adminOnlyView, clubsRevision, adminRefresh]);
+  }, [authUser, adminOnlyView, clubsRevision, adminRefresh, polishedMobile]);
 
   const respondToAdminApplication = async (applicationId, action) => {
     try {
@@ -2771,6 +2785,7 @@ export default function ClubsMode({
       <div className="clubs-screen-reader-status" aria-live="polite" aria-atomic="true">{announcement}</div>
 
       <SwipePager id={adminOnlyView ? undefined : "clubs-pager"} routeScroll={touchline}
+        gestures={!dockGestures}
         immersive={mobile && !adminOnlyView && !touchline}
         tabs={!adminOnlyView && primaryTabKeys.includes(activePrimaryTabKey) ? primaryTabKeys : [activePrimaryTabKey]}
         active={activePrimaryTabKey} onNavigate={navigatePrimaryTab} renderPane={renderPane} />
