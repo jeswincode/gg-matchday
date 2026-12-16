@@ -6,6 +6,7 @@ import { ballersMark } from "./entryAppearance";
 import useBallersMobile from "./useBallersMobile";
 import { communityRoomLens, projectCommunityPlate } from "./communityRoomProjection";
 import useCommunityArc from "./useCommunityArc";
+import PickerFootballer from "./PickerFootballer";
 
 const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
 const motionQuery = "(prefers-reduced-motion: no-preference)";
@@ -59,16 +60,16 @@ function PlateArtwork({ community, totals, metadata, compact }) {
     </span>
     <span className="bl-plate-caption">
       <strong data-long-name={compact && community.brand.name.length > 44 || undefined}>{community.brand.name}</strong>
-      {compact && <span className="bl-plate-totals" id={metadata && metadata + "-totals"}>
-        {statLabels.map(([key, label]) =>
-          <span key={key}><b>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</b><small>{label}</small></span>)}
-      </span>}
       <span className="bl-plate-meta" id={metadata}>
         <small>{community.role}</small>
         {!compact && Number.isFinite(totals?.players) && <small>
           <BallersIcon name="players" />{formatTotal.format(totals.players)}<span className="sr-only"> players</span>
         </small>}
       </span>
+      {compact && <span className="bl-plate-totals" id={metadata && metadata + "-totals"}>
+        {statLabels.map(([key, label]) =>
+          <span key={key}><b>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</b><small>{label}</small></span>)}
+      </span>}
     </span>
   </> : <span className="bl-plate-add" aria-hidden="true">
     <span className="bl-plate-crest"><BallersIcon name="record" /></span>
@@ -80,8 +81,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const mobile = useBallersMobile();
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
-  const count = Math.max(5, communities.length + 1);
-  const leading = Math.max(0, Math.floor((5 - communities.length) / 2));
+  const count = mobile ? communities.length + 1 : Math.max(5, communities.length + 1);
+  const leading = mobile ? 0 : Math.max(0, Math.floor((5 - communities.length) / 2));
   const slots = useMemo(() => Array.from({ length: count }, (_, index) => {
     const community = communities[index - leading];
     return { key: community?.id ?? "add-" + index, community };
@@ -230,6 +231,9 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
       </div>}
     </div>
     <p className="sr-only" id={instructions}>{mobile ? "Swipe or use Left and Right to select a community. Tap the selected card or press Enter to open it." : "Use Left and Right to select a community. Click the selected panel or press Enter to open it."}</p>
+    {mobile && <p className="sr-only" role="status" aria-atomic="true">
+      Selected {selected?.brand.name || "Create or join a community"}. {current + 1} of {count}.
+    </p>}
     <div className="bl-picker-track" ref={track} aria-label="Your communities" role="group" {...arcHandlers}
       onKeyDown={moveWithKey} onPointerLeave={mobile ? arcHandlers.onPointerLeave : resetHover}
       data-mobile-picker={mobile ? "" : undefined} data-projecting={mobile && room ? "" : undefined}
@@ -249,7 +253,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           data-compact={compact >= 0 && compact < 3 ? "" : undefined}
           data-empty={community ? undefined : ""}
           aria-describedby={description}
-          aria-label={community ? (index === current ? "Open " : "Select ") + community.brand.name : "Create or join a community, panel " + (index + 1)}
+          aria-label={community ? (index === current ? "Open " : "Select ") + community.brand.name :
+            mobile ? "Create or join a community" : "Create or join a community, panel " + (index + 1)}
           aria-haspopup={community ? undefined : "dialog"}
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
@@ -259,7 +264,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
             <span className="bl-card-surface">
-              <span className="bl-card-sweep" aria-hidden="true" />
+              {!mobile && <span className="bl-card-sweep" aria-hidden="true" />}
               <PlateArtwork community={community} totals={totals[key]} metadata={metadata} compact={mobile} />
             </span>
             <span className="bl-card-reflection" aria-hidden="true">
@@ -270,9 +275,11 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           </span>
         </button>;
       })}
+      {mobile && room && <PickerFootballer key={slots[arc.settled].key}
+        playing={active && !arc.moving} floor={room.footY} />}
     </div>
     <div className="bl-picker-toolbar">
-      <a className="bl-round-action bl-picker-home" href="/" aria-label="Ballers home">
+      {!mobile && <><a className="bl-round-action bl-picker-home" href="/" aria-label="Ballers home">
         <img src={ballersMark(theme)} alt="" width="26" height="26" />
       </a>
       <div className="bl-picker-controls" aria-label="Community navigation" role="group">
@@ -280,7 +287,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           disabled={current === 0} onClick={() => move(current - 1)}><BallersIcon name="left" /></button>
         <button type="button" className="bl-round-action" aria-label="Next community" title="Next community"
           disabled={current === count - 1} onClick={() => move(current + 1)}><BallersIcon name="right" /></button>
-      </div>
+      </div></>}
       <button type="button" className="bl-round-action bl-picker-footer-link" aria-label="View Ballers app download" onClick={onFooter}>
         <BallersIcon name="down" />
       </button>

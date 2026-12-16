@@ -93,14 +93,15 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("button", { name: "Open GG Matchday" })).toBeFocused();
   const picker = page.getByRole("group", { name: "Your communities" });
   const cards = picker.getByRole("button");
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(mobile ? 2 : 5);
   const navigation = page.getByRole("group", { name: "Community navigation" });
-  await expect(navigation.getByRole("button")).toHaveCount(2);
-  await expect(navigation).toHaveText("");
+  await expect(navigation.getByRole("button")).toHaveCount(mobile ? 0 : 2);
+  if (!mobile) await expect(navigation).toHaveText("");
   const stats = await (await request.get(apiUrl + "/stats/overview", { headers: linked })).json();
   const highlight = page.locator(".bl-picker-highlight");
   const crest = picker.getByRole("button", { name: "Open GG Matchday" });
   const mark = page.locator(".bl-picker-toolbar").getByRole("link", { name: "Ballers home" });
+  const avatar = page.getByRole("button", { name: "Ballers account" });
   await expect(crest).toHaveCSS("outline-style", "none");
   await expect(crest).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const shield = crest.locator(".bl-card-face > .bl-card-surface");
@@ -126,10 +127,12 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   }
   const headerCrestUrl = () => page.locator(".bl-header .bl-wordmark")
     .evaluate(element => getComputedStyle(element, "::before").backgroundImage);
-  await expect(mark).toHaveAttribute("href", "/");
-  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
-  await expect.poll(() => mark.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-  if (!mobile) await expect.poll(headerCrestUrl).toContain("/ballers-arcade-crest-dark.v1.svg");
+  if (!mobile) {
+    await expect(mark).toHaveAttribute("href", "/");
+    await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
+    await expect.poll(() => mark.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(headerCrestUrl).toContain("/ballers-arcade-crest-dark.v1.svg");
+  }
   await expect(mobile ? shield.locator(".bl-plate-totals b") : highlight.locator("dd"))
     .toHaveText([stats.matches, stats.goals, stats.players].map(value => new Intl.NumberFormat().format(value)));
   if (mobile) {
@@ -149,23 +152,29 @@ test("the entry and founding workspace preserve correct linked profiles", async 
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - step * 19, y }] });
     }
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(picker.getByRole("button", { name: "Create or join a community, panel 4" })).toHaveAttribute("aria-current", "true");
+    const join = picker.getByRole("button", { name: "Create or join a community", exact: true });
+    await expect(join).toHaveAttribute("aria-current", "true");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await navigation.getByRole("button", { name: "Previous community" }).click();
-    await expect(crest).toBeInViewport({ ratio: .9 });
+    await join.press("ArrowLeft");
+    await expect(crest).toBeFocused();
   } else await expect(shield.locator(".bl-plate-meta")).toContainText(String(stats.players));
   const themes = page.getByRole("group", { name: "Ballers theme" });
+  if (mobile) await avatar.tap();
   await themes.getByRole("button", { name: "Gold" }).click();
   await expect(favicon).toHaveAttribute("href", "/ballers-arcade-crest-gold.v1.svg");
-  await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-gold.v1.svg");
-  await expect.poll(() => mark.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
-  if (!mobile) await expect.poll(headerCrestUrl).toContain("/ballers-arcade-crest-gold.v1.svg");
-  await expect(themes.getByRole("button", { name: "Gold" })).toHaveCSS("border-top-color", "rgb(228, 186, 120)");
-  await expect(navigation).toBeInViewport({ ratio: 1 });
+  if (mobile) await expect(themes.getByRole("button", { name: "Gold" })).toHaveAttribute("aria-pressed", "true");
+  else {
+    await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-gold.v1.svg");
+    await expect.poll(() => mark.locator("img").evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(headerCrestUrl).toContain("/ballers-arcade-crest-gold.v1.svg");
+    await expect(themes.getByRole("button", { name: "Gold" })).toHaveCSS("border-top-color", "rgb(228, 186, 120)");
+    await expect(navigation).toBeInViewport({ ratio: 1 });
+  }
   await page.screenshot({ path: info.outputPath("picker-gold.png") });
   if (!mobile) await expect(crest).toHaveCSS("cursor", /gold-ball\.svg/);
   await themes.getByRole("button", { name: "Dark" }).click();
   await expect(favicon).toHaveAttribute("href", "/ballers-arcade-crest-dark.v1.svg");
+  if (mobile) await page.keyboard.press("Escape");
   if (!mobile) {
     await expect(crest).toHaveCSS("cursor", /dark-ball\.svg.*2 2, pointer/);
     const empty = picker.getByRole("button", { name: "Create or join a community, panel 2" });
@@ -190,7 +199,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.keyboard.press("ArrowUp");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(crest).toBeFocused();
-  await expect(themes).toBeInViewport();
+  await expect(mobile ? avatar : themes).toBeInViewport();
   await page.getByRole("button", { name: "View Ballers app download" }).click();
   await expect(downloadPanel).toBeInViewport();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(3);
@@ -205,16 +214,16 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   if (mobile) {
     const viewport = page.viewportSize();
     await page.setViewportSize({ width: 320, height: 568 });
-    await expect(navigation).toBeInViewport({ ratio: 1 });
-    await expect(mark).toBeInViewport({ ratio: 1 });
+    await expect(avatar).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "View Ballers app download" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath("picker-320.png") });
     await page.setViewportSize(viewport);
   }
   const bounds = await Promise.all((await cards.all()).map(card => card.boundingBox()));
   if (!mobile) expect(bounds.every((box, index) => !index || box.x >= bounds[index - 1].x + bounds[index - 1].width)).toBe(true);
-  const add = picker.getByRole("button", { name: "Create or join a community, panel 2" });
+  const add = picker.getByRole("button", { name: mobile ? "Create or join a community" : "Create or join a community, panel 2", exact: true });
   if (mobile) {
-    await navigation.getByRole("button", { name: "Previous community" }).tap();
+    await crest.press("ArrowRight");
     await expect(add).toBeFocused();
     await add.tap();
   } else {
@@ -228,15 +237,27 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.keyboard.press("Escape");
   await expect(add).toBeFocused();
   await page.keyboard.press("Home");
-  await expect(page.getByRole("button", { name: "Previous community" })).toBeDisabled();
-  await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("button", { name: "Create or join a community, panel 1" })).toBeFocused();
-  await page.keyboard.press("End");
-  await expect(page.getByRole("button", { name: "Next community" })).toBeDisabled();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("button", { name: "Create or join a community, panel 5" })).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("ArrowLeft");
+  if (mobile) {
+    await expect(crest).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(crest).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(add).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(add).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(crest).toBeFocused();
+  } else {
+    await expect(page.getByRole("button", { name: "Previous community" })).toBeDisabled();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("button", { name: "Create or join a community, panel 1" })).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(page.getByRole("button", { name: "Next community" })).toBeDisabled();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("button", { name: "Create or join a community, panel 5" })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+  }
   const founding = page.getByRole("button", { name: "Open GG Matchday" });
   let releaseWorkspace;
   const workspaceAuth = new Promise(resolve => { releaseWorkspace = resolve; });
@@ -329,13 +350,14 @@ test("private communities use shared football workflows and isolate access and d
   await setup.getByRole("button", { name: "Continue to communities" }).click();
   await expect(setup.getByText("That Ballers ID is already taken. Choose another one.")).toBeVisible();
   await setupPlayer(page, "E2E Player One", "rivals_owner");
-  const addCommunity = page.getByRole("group", { name: "Your communities" }).getByRole("button", { name: "Create or join a community, panel 2" });
-  await addCommunity.click();
-  if (mobile && !await page.getByRole("dialog", { name: "Create or join a community" }).isVisible()) {
+  const addCommunity = page.getByRole("group", { name: "Your communities" })
+    .getByRole("button", { name: mobile ? "Create or join a community" : "Create or join a community, panel 2", exact: true });
+  if (mobile) {
+    await page.locator(".bl-community-plate[aria-current='true']").press("End");
     await expect(addCommunity).toHaveAttribute("aria-current", "true");
     await expect(addCommunity).toBeFocused();
     await addCommunity.press("Enter");
-  }
+  } else await addCommunity.click();
   const communityName = page.getByLabel("Community name", { exact: true });
   await communityName.click();
   await expect(communityName).toBeFocused();
@@ -412,7 +434,7 @@ test("private communities use shared football workflows and isolate access and d
   const goesRight = await rivalsPlate.evaluate(plate => Boolean(plate.parentElement
     .querySelector('[aria-current="true"]').compareDocumentPosition(plate) & Node.DOCUMENT_POSITION_FOLLOWING));
   const towardRivals = applicant.getByRole("button", { name: goesRight ? "Next community" : "Previous community" });
-  if (mobile) await towardRivals.tap();
+  if (mobile) await applicant.keyboard.press(goesRight ? "ArrowRight" : "ArrowLeft");
   else await towardRivals.click();
   await expect(rivalsPlate).toBeFocused();
   await applicant.keyboard.press(goesRight ? "ArrowLeft" : "ArrowRight");
@@ -543,7 +565,13 @@ test("community pages use desktop Companion rails and keep them hidden on phones
   await mobileHome(page);
   await checkRails("GG Companion");
   await switchCommunity(page);
-  await page.getByRole("button", { name: "Create or join a community", exact: true }).click();
+  const join = page.getByRole("button", { name: "Create or join a community", exact: true });
+  if (desktop) await join.click();
+  else {
+    await page.locator(".bl-community-plate[aria-current='true']").press("End");
+    await expect(join).toBeFocused();
+    await join.press("Enter");
+  }
   await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   if (!desktop) await mobileHome(page);

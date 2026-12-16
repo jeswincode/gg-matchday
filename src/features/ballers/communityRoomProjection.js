@@ -5,13 +5,14 @@ const plateAngle = .48;
 
 export function communityRoomLens({ width, height, headroom }) {
   const arenaHeight = height + headroom;
-  const plateHeight = Math.min(400, Math.max(210, height * .49));
-  const focal = Math.max(arenaHeight * .74, width * .37);
-  const centerY = arenaHeight * .49 - headroom;
+  const plateHeight = Math.min(388, Math.max(206, height * .475));
+  const focal = Math.max(arenaHeight * .72, width * .37);
+  const centerY = arenaHeight * .511 - headroom;
   const centerDepth = .22 + floorRingCenter;
+  const footY = centerY - floorLevel * focal / centerDepth + Math.min(68, arenaHeight * .107);
   const step = width * .59;
   const radius = step * centerDepth / (focal * Math.sin(plateAngle) + step * (1 - Math.cos(plateAngle)));
-  return { width, plateHeight, focal, centerY, radius, step };
+  return { width, plateHeight, focal, centerY, radius, step, footY };
 }
 
 export function projectCommunityPlate(offset, room) {
