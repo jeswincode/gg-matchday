@@ -44,7 +44,7 @@ async function center(page, name, width) {
 }
 
 async function roomPixels(page) {
-  return page.locator("#ballers-community-arena :is(.bl-wall-type, .bl-glass-reflection)").evaluateAll(canvases =>
+  return page.locator("#ballers-community-arena :is(.bl-wall-type, .bl-glass-reflection, .bl-picker-floor-fire canvas)").evaluateAll(canvases =>
     canvases.map(canvas => {
       const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
       let hash = 0;
@@ -93,7 +93,30 @@ for (const [width, height, theme] of [
     const face = card(page, previousName).locator(".bl-card-face > .bl-card-surface");
     await expect(face.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
     expect(await face.evaluate(node => getComputedStyle(node, "::after").backgroundImage)).toContain("154deg");
-    await expect(page.locator(".bl-picker-flames, .bl-picker-footballer")).toHaveCount(0);
+    const fire = page.locator(".bl-picker-floor-fire");
+    const layers = fire.locator("canvas");
+    await expect(layers).toHaveCount(3);
+    await expect(fire).toHaveCSS("pointer-events", "none");
+    await expect(layers.nth(1)).toHaveCSS("animation-name", "bl-seam-flicker");
+    await expect(layers.nth(2)).toHaveCSS("animation-duration", "7.4s");
+    const flames = fire.locator(".bl-floor-flame:not([hidden])");
+    await expect.poll(() => flames.count()).toBeGreaterThanOrEqual(3);
+    const anchors = () => flames.evaluateAll(clusters => clusters.map(cluster => [cluster.style.left, cluster.style.top]));
+    const stationaryFlames = await anchors();
+    const timings = await flames.evaluateAll(clusters => clusters.map(cluster => getComputedStyle(cluster).animationDelay));
+    expect(new Set(timings).size).toBe(stationaryFlames.length);
+    await expect(flames.first()).toHaveCSS("animation-name", "bl-flame-tip-flicker");
+    expect(await flames.first().evaluate(cluster => getComputedStyle(cluster, "::after").backgroundColor))
+      .toBe(theme === "gold" ? "rgb(184, 239, 136)" : "rgb(245, 238, 255)");
+    await expect.poll(() => layers.first().evaluate(canvas => {
+      // The base pass leaves embers in the floor band and nothing near the header.
+      const context = canvas.getContext("2d");
+      const sample = (top, height) => context.getImageData(0, top, canvas.width, height).data.some((value, i) => i % 4 === 3 && value > 10);
+      const middle = Math.floor(canvas.height * .63);
+      return sample(middle, canvas.height - middle) && !sample(0, middle);
+    })).toBe(true);
+    expect(await face.evaluate(node => getComputedStyle(node, "::before").backgroundColor))
+      .toBe(theme === "gold" ? "rgb(228, 186, 120)" : "rgb(208, 159, 255)");
     await center(page, previousName, width);
     const arena = page.locator("#ballers-community-arena");
     const room = await arena.boundingBox();
@@ -122,6 +145,7 @@ for (const [width, height, theme] of [
       await send("touchMove", width - 38 - index * Math.round(width * .46 / 12), y);
     }
     await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
+    expect(await anchors()).toEqual(stationaryFlames);
     expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(card(page, previousName)).toBeFocused();
     expect(Math.abs((await card(page, nextName).boundingBox()).x + (await card(page, nextName).boundingBox()).width / 2 - width / 2)).toBeGreaterThan(5);
@@ -223,6 +247,13 @@ test("reduced motion keeps a one-community picker and explicit activation", asyn
   await center(page, previousName, 320);
   await page.evaluate(() => document.fonts.ready);
   const stationaryRoom = await roomPixels(page);
+  const layers = page.locator(".bl-picker-floor-fire canvas");
+  await expect(layers.first()).toBeVisible();
+  await expect(layers.nth(1)).toHaveCSS("animation-name", "none");
+  await expect(layers.nth(1)).toBeHidden();
+  const brightFlame = page.locator(".bl-floor-flame:not([hidden])").first();
+  await expect(brightFlame).toHaveCSS("animation-name", "none");
+  await expect(brightFlame).toBeHidden();
   const side = track(page).getByRole("button", { name: "Create or join a community, panel 4" });
   await side.tap({ position: { x: 14, y: 110 } });
   await expect(side).toHaveAttribute("aria-current", "true");

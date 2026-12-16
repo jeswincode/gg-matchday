@@ -195,6 +195,76 @@
   [data-mobile-room] .bl-community-plate[aria-current="true"] .bl-card-surface::before {
     background: var(--bl-signal);
   }
+  html[data-ballers-entry-theme="gold"] [data-mobile-room] .bl-community-plate[aria-current="true"] .bl-card-surface::before {
+    background: var(--bl-accent);
+  }
+
+  html[data-ballers-entry-theme="gold"] [data-mobile-room] .bl-card-sweep { --bl-signal: var(--bl-accent); }
+
+  .bl-picker-floor-fire, .bl-picker-floor-fire canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  [data-mobile-room] .bl-picker-floor-fire canvas:nth-child(2) {
+    animation: bl-seam-flicker 5.8s -2.2s linear infinite;
+  }
+  [data-mobile-room] .bl-picker-floor-fire canvas:nth-child(3) {
+    animation: bl-seam-flicker 7.4s -4.6s linear infinite reverse;
+  }
+
+  .bl-floor-flame {
+    position: absolute;
+    width: 14px;
+    height: 9px;
+    translate: -50% -100%;
+    transform-origin: center bottom;
+    scale: var(--bl-cluster-size, 1);
+    --bl-cluster-body: var(--bl-glow);
+    --bl-cluster-tip: var(--bl-ink);
+    animation: bl-flame-tip-flicker var(--bl-cluster-duration) var(--bl-cluster-delay) steps(1, end) infinite;
+  }
+  html[data-ballers-entry-theme="gold"] .bl-floor-flame {
+    --bl-cluster-body: color-mix(in srgb, var(--bl-signal) 66%, transparent);
+    --bl-cluster-tip: var(--bl-signal);
+  }
+  .bl-floor-flame::before, .bl-floor-flame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .bl-floor-flame::before {
+    background: var(--bl-cluster-body);
+    clip-path: polygon(0 100%, 0 78%, 14% 78%, 14% 53%, 22% 53%, 22% 33%, 29% 33%, 29% 66%,
+      40% 66%, 40% 44%, 49% 44%, 49% 20%, 57% 20%, 57% 0, 64% 0, 64% 33%, 72% 33%,
+      72% 66%, 82% 66%, 82% 44%, 89% 44%, 89% 77%, 100% 77%, 100% 100%);
+  }
+  .bl-floor-flame::after {
+    background: var(--bl-cluster-tip);
+    clip-path: polygon(49% 55%, 49% 20%, 57% 20%, 57% 0, 64% 0, 64% 33%, 72% 33%, 72% 55%);
+  }
+}
+
+@keyframes bl-flame-tip-flicker {
+  0%, 100% { opacity: .74; transform: scaleY(.78); }
+  16% { opacity: .94; transform: scaleY(1); }
+  32% { opacity: .73; transform: scaleY(.69); }
+  48% { opacity: .86; transform: scaleY(.88); }
+  60% { opacity: .58; transform: scaleY(.58); }
+  76% { opacity: .82; transform: scaleY(.8); }
+  90% { opacity: .67; transform: scaleY(.68); }
+}
+
+@keyframes bl-seam-flicker {
+  0%, 100% { opacity: .52; }
+  13% { opacity: .78; }
+  27% { opacity: .62; }
+  40% { opacity: .72; }
+  57% { opacity: .35; }
+  71% { opacity: .55; }
+  84% { opacity: .38; }
 }
 
 @keyframes bl-mobile-launch-out { from { opacity: 1; } to { opacity: 0; } }
@@ -211,6 +281,11 @@
 
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   #root:has(> .bl-launch[data-mobile-launch]) { --bl-room-reveal: 100ms; }
+  [data-mobile-room] .bl-picker-floor-fire canvas:nth-child(n+2),
+  [data-mobile-room] .bl-floor-flame {
+    animation: none;
+    visibility: hidden;
+  }
   #root:has(> .bl-launch[data-mobile-launch][data-reveal]) .bl-picker-track,
   .bl-launch[data-mobile-launch][data-reveal] :is(.bl-launch-word, .bl-launch-light) { animation: none; }
   .bl-mobile-room-stage[data-room-phase="exit"] {
