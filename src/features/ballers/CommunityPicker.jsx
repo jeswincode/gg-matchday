@@ -76,7 +76,7 @@ function PlateArtwork({ community, totals, metadata, compact }) {
   </span>;
 }
 
-export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival, roomCamera }) {
+export default function CommunityPicker({ communities, onEnter, onAdd, onFooter, theme, active, arrival, roomCameraRef }) {
   const mobile = useBallersMobile();
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
@@ -115,8 +115,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
     arrival.source.x - arrival.source.width / 2) : null;
 
   useLayoutEffect(() => {
-    if (mobile) roomCamera?.current?.(yaw, pitch);
-  }, [mobile, pitch, roomCamera, yaw]);
+    if (mobile) roomCameraRef?.current?.(yaw, pitch);
+  }, [mobile, pitch, roomCameraRef, yaw]);
 
   useLayoutEffect(() => {
     if (!active) {

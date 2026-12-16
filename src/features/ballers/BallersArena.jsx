@@ -60,7 +60,7 @@ function drawWord(context, center, right, down, stamp, width, height, alpha, off
   context.drawImage(stamp, -width / 2, -height / 2, width, height);
 }
 
-export default function BallersArena({ interactive = false, roomCamera }) {
+export default function BallersArena({ interactive = false, roomCameraRef }) {
   const arena = useRef(null);
   const world = useRef(null);
   const wall = useRef(null);
@@ -293,7 +293,7 @@ export default function BallersArena({ interactive = false, roomCamera }) {
     }
 
     function look(event) {
-      if (roomCamera || event.pointerType !== "mouse" || !motion.matches) return;
+      if (roomCameraRef || event.pointerType !== "mouse" || !motion.matches) return;
       const bounds = space.getBoundingClientRect();
       const x = (event.clientX - bounds.left) / bounds.width;
       const y = (event.clientY - bounds.top) / bounds.height;
@@ -307,7 +307,7 @@ export default function BallersArena({ interactive = false, roomCamera }) {
       schedule();
     }
 
-    if (roomCamera) roomCamera.current = (heading, pitch) => {
+    if (roomCameraRef) roomCameraRef.current = (heading, pitch) => {
       // Draw the laptop's room and its reflected words from the current plate position.
       yaw = targetYaw = heading;
       tilt = targetTilt = pitch;
@@ -324,14 +324,14 @@ export default function BallersArena({ interactive = false, roomCamera }) {
     observer.observe(space);
     camera.addEventListener("animationstart", schedule);
     camera.addEventListener("animationend", schedule);
-    if (interactive && !roomCamera) {
+    if (interactive && !roomCameraRef) {
       stage.addEventListener("pointermove", look, { passive: true });
       stage.addEventListener("pointerleave", reset);
       motion.addEventListener("change", reset);
     }
     return () => {
       disposed = true;
-      if (roomCamera) roomCamera.current = null;
+      if (roomCameraRef) roomCameraRef.current = null;
       theme.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -343,7 +343,7 @@ export default function BallersArena({ interactive = false, roomCamera }) {
       stage.style.removeProperty("--bl-look-x");
       stage.style.removeProperty("--bl-look-y");
     };
-  }, [interactive, roomCamera]);
+  }, [interactive, roomCameraRef]);
 
   return <div className="bl-arena" ref={arena} data-interactive={interactive || undefined} aria-hidden="true">
     <div ref={world} className="bl-arena-world">
