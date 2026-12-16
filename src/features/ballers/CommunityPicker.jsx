@@ -6,7 +6,7 @@ import { ballersMark } from "./entryAppearance";
 import useBallersMobile from "./useBallersMobile";
 import { communityRoomLens, projectCommunityPlate } from "./communityRoomProjection";
 import useCommunityArc from "./useCommunityArc";
-import PickerFootballer from "./PickerFootballer";
+import PickerFlames from "./PickerFlames";
 
 const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
 const motionQuery = "(prefers-reduced-motion: no-preference)";
@@ -264,7 +264,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
             <span className="bl-card-surface">
-              <span className="bl-card-sweep" aria-hidden="true" />
+              {!mobile && <span className="bl-card-sweep" aria-hidden="true" />}
               <PlateArtwork community={community} totals={totals[key]} metadata={metadata} compact={mobile} />
             </span>
             <span className="bl-card-reflection" aria-hidden="true">
@@ -275,8 +275,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           </span>
         </button>;
       })}
-      {mobile && room && <PickerFootballer key={slots[arc.settled].key}
-        playing={active && !arc.moving} floor={room.footY} />}
+      {mobile && room && <PickerFlames key={slots[arc.settled].key}
+        playing={active && !arc.moving} room={room} />}
     </div>
     <div className="bl-picker-toolbar">
       {!mobile && <><a className="bl-round-action bl-picker-home" href="/" aria-label="Ballers home">
