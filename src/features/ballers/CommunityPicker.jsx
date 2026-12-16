@@ -6,7 +6,6 @@ import { ballersMark } from "./entryAppearance";
 import useBallersMobile from "./useBallersMobile";
 import { communityRoomLens, projectCommunityPlate } from "./communityRoomProjection";
 import useCommunityArc from "./useCommunityArc";
-import PickerFlames from "./PickerFlames";
 
 const pointerQuery = "(any-hover: hover) and (any-pointer: fine)";
 const motionQuery = "(prefers-reduced-motion: no-preference)";
@@ -81,8 +80,8 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   const mobile = useBallersMobile();
   const [currentKey, setCurrentKey] = useState(null);
   const [hoverKey, setHoverKey] = useState(null);
-  const count = mobile ? communities.length + 1 : Math.max(5, communities.length + 1);
-  const leading = mobile ? 0 : Math.max(0, Math.floor((5 - communities.length) / 2));
+  const count = Math.max(5, communities.length + 1);
+  const leading = Math.max(0, Math.floor((5 - communities.length) / 2));
   const slots = useMemo(() => Array.from({ length: count }, (_, index) => {
     const community = communities[index - leading];
     return { key: community?.id ?? "add-" + index, community };
@@ -253,8 +252,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           data-compact={compact >= 0 && compact < 3 ? "" : undefined}
           data-empty={community ? undefined : ""}
           aria-describedby={description}
-          aria-label={community ? (index === current ? "Open " : "Select ") + community.brand.name :
-            mobile ? "Create or join a community" : "Create or join a community, panel " + (index + 1)}
+          aria-label={community ? (index === current ? "Open " : "Select ") + community.brand.name : "Create or join a community, panel " + (index + 1)}
           aria-haspopup={community ? undefined : "dialog"}
           onPointerEnter={event => followCard(event, key)}
           onPointerMove={event => followCard(event, key)}
@@ -264,7 +262,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
             <span className="bl-card-surface">
-              {!mobile && <span className="bl-card-sweep" aria-hidden="true" />}
+              <span className="bl-card-sweep" aria-hidden="true" />
               <PlateArtwork community={community} totals={totals[key]} metadata={metadata} compact={mobile} />
             </span>
             <span className="bl-card-reflection" aria-hidden="true">
@@ -275,11 +273,9 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           </span>
         </button>;
       })}
-      {mobile && room && <PickerFlames key={slots[arc.settled].key}
-        playing={active && !arc.moving} room={room} />}
     </div>
     <div className="bl-picker-toolbar">
-      {!mobile && <><a className="bl-round-action bl-picker-home" href="/" aria-label="Ballers home">
+      <a className="bl-round-action bl-picker-home" href="/" aria-label="Ballers home">
         <img src={ballersMark(theme)} alt="" width="26" height="26" />
       </a>
       <div className="bl-picker-controls" aria-label="Community navigation" role="group">
@@ -287,7 +283,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
           disabled={current === 0} onClick={() => move(current - 1)}><BallersIcon name="left" /></button>
         <button type="button" className="bl-round-action" aria-label="Next community" title="Next community"
           disabled={current === count - 1} onClick={() => move(current + 1)}><BallersIcon name="right" /></button>
-      </div></>}
+      </div>
       <button type="button" className="bl-round-action bl-picker-footer-link" aria-label="View Ballers app download" onClick={onFooter}>
         <BallersIcon name="down" />
       </button>

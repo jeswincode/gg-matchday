@@ -60,14 +60,7 @@
   .bl-mobile-room-stage .bl-arrival-status .bl-button { min-height: 44px; padding: 6px 12px; }
 
   .bl-community-page[data-mobile-picker-page] > .bl-app-footer {
-    min-height: 0;
-    padding-block: 28px max(22px, env(safe-area-inset-bottom));
-    scroll-snap-align: end;
-  }
-  .bl-community-page[data-mobile-picker-page] .bl-app-footer-inner { gap: 24px; }
-  .bl-community-page[data-mobile-picker-page] .bl-app-footer-top { padding-block-end: 20px; }
-  .bl-community-page[data-mobile-picker-page] .bl-app-footer-wordmark {
-    font-size: clamp(3rem, 15vw, 5rem);
+    min-height: 100dvh;
   }
 
   .bl-community-page[data-mobile-picker-page] .bl-header-inner {
@@ -154,17 +147,9 @@
     min-width: 0;
     padding-block: clamp(14px, 3.2dvh, 29px) max(12px, env(safe-area-inset-bottom));
   }
-  [data-mobile-room] .bl-picker-feature { z-index: 2; align-self: start; pointer-events: none; background: none; }
-  [data-mobile-room] .bl-picker-feature > h1 {
-    margin: 0 18px;
-    text-align: left;
-    color: var(--bl-ink);
-    font: 800 clamp(2.125rem, 10.6vw, 2.75rem)/.97 var(--bl-display);
-    letter-spacing: -.015em;
-    text-transform: none;
-  }
-  [data-mobile-room] .bl-picker-toolbar { grid-row: 3; grid-template-columns: 1fr; margin-top: 0; width: calc(100% - 36px); }
-  [data-mobile-room] .bl-picker-footer-link { color: var(--bl-muted); background: transparent; }
+  [data-mobile-room] .bl-picker-feature { z-index: 2; align-self: start; pointer-events: none; }
+  [data-mobile-room] .bl-picker-feature > h1 { font-size: clamp(1.05rem, 5vw, 1.45rem); }
+  [data-mobile-room] .bl-picker-toolbar { grid-row: 3; margin-top: 0; }
   [data-mobile-room] .bl-picker-track[data-mobile-picker] {
     --bl-plate-width: min(64vw, 320px);
     --bl-plate-height: var(--bl-room-plate-height, 250px);
@@ -205,76 +190,11 @@
     font-size: clamp(.875rem, 4vw, 1.15rem);
     text-wrap: wrap;
   }
-  [data-mobile-room] .bl-picker-track .bl-community-plate .bl-card-surface::before {
-    background: var(--bl-line);
+  [data-mobile-room] .bl-community-plate .bl-card-sweep { transition: none; }
+  [data-mobile-room] .bl-community-plate:not([aria-current="true"]) .bl-card-sweep { opacity: 0; }
+  [data-mobile-room] .bl-community-plate[aria-current="true"] .bl-card-surface::before {
+    background: var(--bl-signal);
   }
-  [data-mobile-room] .bl-picker-track .bl-community-plate[aria-current="true"] .bl-card-surface::before {
-    background: var(--bl-accent);
-  }
-  [data-mobile-room] .bl-picker-track .bl-community-plate:focus-visible .bl-card-face {
-    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--bl-accent) 66%, transparent));
-  }
-  [data-mobile-room] .bl-picker-track .bl-community-plate .bl-card-surface::after {
-    inset: 1px 2px 2px;
-    background: linear-gradient(164deg, var(--bl-panel), var(--bl-surface) 68%);
-  }
-  [data-mobile-room] .bl-card-reflection {
-    height: 24%;
-    opacity: .19;
-    filter: blur(1.5px);
-  }
-  [data-mobile-room] .bl-arena-world::after,
-  [data-mobile-room] .bl-arena-floor::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-  }
-  [data-mobile-room] .bl-arena-world::after {
-    background:
-      radial-gradient(ellipse 82% 24% at 35% 16%, var(--bl-bg) 33%, transparent 99%),
-      radial-gradient(ellipse 68% 62% at 50% 39%, var(--bl-bg) 29%, transparent 100%);
-    opacity: .91;
-  }
-  [data-mobile-room] .bl-glass-reflection { opacity: .54; }
-  [data-mobile-room] .bl-arena-floor::after {
-    background: radial-gradient(ellipse 50% 8% at 50% 73%, color-mix(in srgb, var(--bl-accent) 25%, transparent), transparent);
-  }
-  .bl-picker-flames {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    pointer-events: none;
-    color: var(--bl-signal);
-  }
-  .bl-flame-ring { stroke: currentColor; fill: none; opacity: .28; stroke-width: 1; }
-  .bl-flame-ember { opacity: .3; }
-  .bl-flame-rise {
-    opacity: 0;
-    transform-box: fill-box;
-    transform-origin: center bottom;
-    animation: bl-flame-rise 760ms var(--bl-flame-delay) steps(1, end) both;
-  }
-  .bl-picker-flames:not([data-playing]) .bl-flame-rise {
-    visibility: hidden;
-    animation-play-state: paused;
-  }
-}
-
-@media (max-width: 767px) and (max-height: 640px) {
-  .bl-picker-flames { display: none; }
-}
-
-@keyframes bl-flame-rise {
-  0% { opacity: 0; transform: scaleY(.25); }
-  17% { opacity: .48; transform: scaleY(.52); }
-  35% { opacity: .82; transform: scaleY(.85); }
-  49% { opacity: .92; transform: scaleY(1); }
-  63% { opacity: .54; transform: scaleY(.67); }
-  80% { opacity: .23; transform: scaleY(.4); }
-  100% { opacity: 0; transform: scaleY(.25); }
 }
 
 @keyframes bl-mobile-launch-out { from { opacity: 1; } to { opacity: 0; } }

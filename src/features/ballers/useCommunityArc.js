@@ -30,8 +30,6 @@ const horizontal = (dx, dy) => Math.abs(dx) >= 8 && Math.abs(dx) >= Math.abs(dy)
 export default function useCommunityArc({ enabled, active, initial, count, track, renderArc }) {
   const animated = useSyncExternalStore(watchMotion, motionAllowed);
   const [current, setCurrent] = useState(initial);
-  const [settled, setSettled] = useState(initial);
-  const [moving, setMoving] = useState(false);
   const [size, setSize] = useState(null);
   const live = useRef(initial);
   const nearest = useRef(initial);
@@ -92,19 +90,13 @@ export default function useCommunityArc({ enabled, active, initial, count, track
     frame.current = 0;
     const target = clamp(index);
     const start = live.current;
-    function finishSnap() {
-      destination.current = null;
-      paint(target);
-      setSettled(target);
-      setMoving(false);
-      complete?.();
-    }
+    destination.current = null;
     if (start === target || !animated) {
-      finishSnap();
+      paint(target);
+      complete?.();
       return;
     }
     destination.current = target;
-    setMoving(true);
     const offset = start - target;
     // A critically damped spring carries release speed toward the snap point without bounce.
     const speed = restrict(-Math.sign(offset) * velocity, 0, springRate * Math.abs(offset));
@@ -118,7 +110,9 @@ export default function useCommunityArc({ enabled, active, initial, count, track
         frame.current = requestAnimationFrame(animate);
       } else {
         frame.current = 0;
-        finishSnap();
+        destination.current = null;
+        paint(target);
+        complete?.();
       }
     }
     frame.current = requestAnimationFrame(animate);
@@ -168,7 +162,6 @@ export default function useCommunityArc({ enabled, active, initial, count, track
           drag.origin = live.current;
           drag.sample = { position: drag.origin, time: drag.time };
           dragged.current = true;
-          setMoving(true);
           event.currentTarget.setPointerCapture(event.pointerId);
         }
         queued.current = followFinger(drag, dx, step, event.timeStamp);
@@ -194,7 +187,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
   }
 
   return {
-    size, current: clamp(current), settled: clamp(settled), moving, getPosition, snap, bind,
+    size, current: clamp(current), getPosition, snap, bind,
     isCentered: index => live.current === index && destination.current == null,
     getTarget: () => destination.current ?? Math.round(live.current),
   };
