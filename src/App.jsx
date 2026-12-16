@@ -244,7 +244,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       : polishedMobileYou && mobileRankingFeatureTitle(route) ? mobileRankingFeatureTitle(route)
       : route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
       : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined;
-    const state = replace ? window.history.state : returnable ? { ggBack: navigationId, ggFrom: from } : null;
+    const voteOverlay = destination.ballot && from === rankingFeatureTitles.votes;
+    const state = replace ? window.history.state : returnable ? {
+      ggBack: navigationId, ggFrom: from,
+      ...(voteOverlay ? { ggFeatureFrom: window.history.state?.ggFrom } : {}),
+    } : null;
     window.history[replace ? "replaceState" : "pushState"](state, "", url);
     applyRoute(readMatchdayRoute(url), false, dockPosition, jump);
   }
@@ -2669,7 +2673,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const homeJump = /^journal-(recent-results|matchday-moment|matchday-news|about)$/.test(route.section) ? route.section
     : /^#journal-(recent-results|matchday-moment|matchday-news|about)$/.test(window.location.hash) ? window.location.hash.slice(1) : null;
   const rankingFeatureTitle = polishedMobileYou && !adminOpen && mobileRankingFeatureTitle(route);
-  const rankingFeatureOrigin = window.history.state?.ggBack === navigationId && window.history.state.ggFrom;
+  const rankingFeatureOrigin = window.history.state?.ggBack === navigationId &&
+    (polishedVotes && route.ballot ? window.history.state.ggFeatureFrom : window.history.state.ggFrom);
   const rankingFeatureBack = rankingFeatureOrigin === "Match centre" ? "Home" : rankingFeatureOrigin || "Rankings";
   const mobileAwardsOptions = rankingFeatureTitle ? {
     polished: true, season: mobileAwardSeason, onSeason: setMobileAwardSeason,

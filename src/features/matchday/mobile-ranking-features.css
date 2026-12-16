@@ -210,10 +210,19 @@
     cursor: pointer;
   }
   .bl-ranking-ballot .gg-vote-options label.selected { background: var(--bl-feature-selected); }
-  .bl-ranking-ballot .gg-vote-options label:focus-within { outline: 2px solid var(--bl-signal); outline-offset: -2px; }
+  html[data-theme] .bl-ranking-ballot .mc-ballot .gg-vote-options label:focus-within {
+    outline: 2px solid var(--bl-signal);
+    outline-offset: -2px;
+  }
   .bl-ranking-ballot .gg-vote-options label:has(:disabled) { cursor: default; }
   .bl-ranking-ballot .gg-vote-options input { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: var(--bl-signal); }
   .bl-ranking-ballot .gg-vote-options span { min-width: 0; }
   .bl-ranking-ballot .gg-vote-options strong { flex: none; color: var(--bl-muted); font-size: .8125rem; }
-  .bl-ranking-ballot .mc-action { width: 100%; min-height: 44px; }
+  html[data-theme] .bl-ranking-ballot .mc-ballot .mc-action {
+    width: 100%;
+    min-height: 44px;
+    border-color: var(--bl-signal);
+    background: var(--bl-signal);
+    color: var(--bl-bg);
+  }
 }

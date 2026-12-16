@@ -140,6 +140,10 @@ for (const width of [320, 390]) {
       await expect(archive.getByRole("heading", { name: String(past), exact: true })).toBeVisible();
       await expect(archive.getByRole("button", { name: /Golden Boot/ })).toHaveCount(2);
       await capture(page, info, "hall-of-fame", width, theme);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const seasonAwards = main(page).locator("summary", { hasText: "Season awards" });
+      expect(await seasonAwards.evaluate(summary => summary.getBoundingClientRect().bottom))
+        .toBeLessThan((await dock(page).boundingBox()).y);
       const record = archive.getByRole("button", { name: /Golden Boot/ }).last();
       await record.scrollIntoViewIfNeeded();
       await record.click();
@@ -162,6 +166,7 @@ for (const width of [320, 390]) {
       const sheet = ballot(page);
       await expect(sheet.getByText("Open", { exact: true })).toBeVisible();
       await expect(sheet.getByText("12–2", { exact: true })).toBeVisible();
+      await expect(main(page).getByText("Back to Rankings", { exact: true })).toBeVisible();
       const candidate = sheet.getByRole("radio", { name: new RegExp(members.at(-1).name) });
       await candidate.check();
       await capture(page, info, "voting", width, theme);
