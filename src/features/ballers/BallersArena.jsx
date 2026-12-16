@@ -152,7 +152,7 @@ export default function BallersArena({ interactive = false, communityRoom = fals
       finishFace.restore();
       finishFace.lineWidth = Math.max(.8, width / 1200);
       finishFace.strokeStyle = colors.signal;
-      for (const [radius, strength] of [[.17, .20], [.183, .08], [communityRingRadius, .22], [.309, .08], [.44, .10], [.51, .07], [.67, .10], [.77, .06]]) {
+      for (const [radius, strength] of [[.17, .20], [.183, .08], [.29, .22], [.309, .08], [communityRingRadius, .10], [.51, .07], [.67, .10], [.77, .06]]) {
         finishFace.globalAlpha = strength;
         drawRing(finishFace, floorArc(project, radius, floorRingCenter));
       }

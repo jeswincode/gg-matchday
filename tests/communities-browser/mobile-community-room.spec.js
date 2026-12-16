@@ -85,7 +85,9 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     expect((initial.y + initial.height / 2 - room.y) / room.height).toBeCloseTo(.575, 2);
     expect(neighbor.x).toBeLessThan(width);
     expect(neighbor.height).toBeLessThan(initial.height);
-    expect(neighbor.y + neighbor.height).toBeLessThan(initial.y + initial.height);
+    expect(neighbor.y + neighbor.height).toBeGreaterThan(initial.y + initial.height);
+    const left = await track(page).locator('.bl-community-plate[aria-current="true"]').locator("xpath=preceding-sibling::button[1]").boundingBox();
+    expect(left.y + left.height).toBeGreaterThan(initial.y + initial.height);
     await expect(page.getByRole("group", { name: "Community navigation" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
     const next = page.getByRole("button", { name: "Next community" });
