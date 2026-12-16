@@ -62,7 +62,9 @@ async function touch(page) {
 
 test.skip(({ isMobile }) => !isMobile, "The desktop room keeps its existing presentation and entry.");
 
-for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
+for (const [width, height, theme] of [
+  [390, 844, "dark"], [390, 844, "gold"], [320, 568, "dark"], [320, 568, "gold"],
+]) {
   test(`mobile room at ${width}px in ${theme} follows touch and stays through workspace preparation`, async ({ page }, info) => {
     test.slow();
     await appearance(page, width, height, theme);
@@ -117,8 +119,10 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     await center(page, nextName, width);
     await expect(page).not.toHaveURL(/community=/);
 
-    await send("touchStart", 37, y);
-    await send("touchMove", Math.round(width * .82), y);
+    await send("touchStart", Math.round(width * .20), y);
+    for (let index = 1; index <= 4; index++) {
+      await send("touchMove", Math.round(width * (.20 + index * .16)), y);
+    }
     await send("touchEnd");
     await center(page, previousName, width);
     await expect.poll(() => roomPixels(page)).toEqual(originalRoom);

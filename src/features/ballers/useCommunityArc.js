@@ -10,6 +10,7 @@ function watchMotion(change) {
 }
 
 const motionAllowed = () => window.matchMedia(motionQuery).matches;
+const horizontal = (dx, dy) => Math.abs(dx) >= 8 && Math.abs(dx) >= Math.abs(dy) * 1.25;
 
 export default function useCommunityArc({ enabled, active, initial, count, track }) {
   const animated = useSyncExternalStore(watchMotion, motionAllowed);
@@ -90,9 +91,14 @@ export default function useCommunityArc({ enabled, active, initial, count, track
       const drag = gesture.current;
       if (!drag || drag.id !== event.pointerId) return;
       gesture.current = null;
-      if (drag.origin == null) return;
-      paint(queued.current);
-      snap(Math.round(queued.current));
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      const released = event.type === "pointerup";
+      if (drag.origin == null && (!released || !horizontal(dx, dy))) return;
+      dragged.current = true;
+      const final = released ? clamp((drag.origin ?? live.current) - dx / step) : queued.current;
+      paint(final);
+      snap(Math.round(final));
     }
 
     return {
@@ -111,7 +117,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
             gesture.current = null;
             return;
           }
-          if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+          if (!horizontal(dx, dy)) return;
           cancelAnimationFrame(frame.current);
           frame.current = 0;
           destination.current = null;
