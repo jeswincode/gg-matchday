@@ -66,6 +66,10 @@
     padding: 0;
     overflow: clip;
   }
+  [data-mobile-room] > .bl-arena .bl-floor-lights span,
+  [data-mobile-room] > .bl-arena .bl-floor-lights span::before,
+  [data-mobile-room] > .bl-arena .bl-floor-lights span::after { animation-play-state: paused; }
+
   [data-mobile-room] .bl-community-picker {
     position: relative;
     display: grid;
@@ -94,9 +98,10 @@
   [data-mobile-room] .bl-picker-track[data-mobile-picker] .bl-community-plate {
     position: absolute;
     inset: auto;
-    top: calc(var(--bl-arc-floor, 100%) - var(--bl-plate-height));
+    top: 0;
     left: calc(50% - var(--bl-plate-width) / 2);
-    transform: translateX(var(--bl-arc-x, 0px)) scale(var(--bl-arc-scale, 1));
+    transform: translate(var(--bl-arc-x, 0px), calc(var(--bl-arc-floor, 0px) - var(--bl-plate-height)))
+      scale(var(--bl-arc-scale, 1));
     transform-origin: 50% 100%;
     z-index: var(--bl-arc-order, 1);
     visibility: visible;

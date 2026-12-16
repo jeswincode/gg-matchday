@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const glideMs = 115;
 const maxGlide = .38;
 const edgeTravel = .14;
+const springRate = .024;
 const restrict = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function followFinger(drag, dx, step, time) {
@@ -26,11 +27,13 @@ function watchMotion(change) {
 const motionAllowed = () => window.matchMedia(motionQuery).matches;
 const horizontal = (dx, dy) => Math.abs(dx) >= 8 && Math.abs(dx) >= Math.abs(dy) * 1.25;
 
-export default function useCommunityArc({ enabled, active, initial, count, track }) {
+export default function useCommunityArc({ enabled, active, initial, count, track, renderArc }) {
   const animated = useSyncExternalStore(watchMotion, motionAllowed);
-  const [position, setPosition] = useState(initial);
+  const [current, setCurrent] = useState(initial);
   const [size, setSize] = useState(null);
   const live = useRef(initial);
+  const nearest = useRef(initial);
+  const getPosition = useCallback(() => live.current, []);
   const frame = useRef(0);
   const queued = useRef(initial);
   const destination = useRef(null);
@@ -46,7 +49,12 @@ export default function useCommunityArc({ enabled, active, initial, count, track
   }
   function paint(value) {
     live.current = value;
-    setPosition(value);
+    renderArc.current?.(value);
+    const next = Math.round(clamp(value));
+    if (next !== nearest.current) {
+      nearest.current = next;
+      setCurrent(next);
+    }
   }
 
   useLayoutEffect(() => {
@@ -89,16 +97,16 @@ export default function useCommunityArc({ enabled, active, initial, count, track
       return;
     }
     destination.current = target;
-    const distance = target - start;
-    const settleDuration = 185 + Math.min(65, Math.abs(distance) * 65);
-    const slope = restrict(velocity * settleDuration / distance, 1.5, 3);
+    const offset = start - target;
+    // A critically damped spring carries release speed toward the snap point without bounce.
+    const speed = restrict(-Math.sign(offset) * velocity, 0, springRate * Math.abs(offset));
+    const drift = springRate * offset - Math.sign(offset) * speed;
     const started = performance.now();
     function animate(now) {
-      const time = restrict((now - started) / settleDuration, 0, 1);
-      if (time < 1) {
-        // Ease from the finger's release speed to rest without overshooting the plate.
-        const progress = time ** 2 * (3 - 2 * time) + slope * time * (1 - time) ** 2;
-        paint(start + distance * progress);
+      const time = Math.max(0, now - started);
+      const remaining = (offset + drift * time) * Math.exp(-springRate * time);
+      if (Math.abs(remaining) > .001) {
+        paint(target + remaining);
         frame.current = requestAnimationFrame(animate);
       } else {
         frame.current = 0;
@@ -125,7 +133,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
       const final = drag.origin != null && released
         ? followFinger(drag, dx, step, time)
         : drag.origin == null ? live.current - dx / step : queued.current;
-      const velocity = released && drag.sample && time - drag.sample.time < 80 ? drag.velocity : 0;
+      const velocity = released && drag.sample ? drag.velocity * Math.max(0, 1 - (time - drag.sample.time) / 80) : 0;
       const glide = animated ? restrict(velocity * glideMs, -maxGlide, maxGlide) : 0;
       paint(resistEdge(final));
       snap(Math.round(final + glide), undefined, velocity);
@@ -179,7 +187,7 @@ export default function useCommunityArc({ enabled, active, initial, count, track
   }
 
   return {
-    size, position: clamp(position), snap, bind, animated,
+    size, current: clamp(current), getPosition, snap, bind,
     isCentered: index => live.current === index && destination.current == null,
     getTarget: () => destination.current ?? Math.round(live.current),
   };
