@@ -152,11 +152,14 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     await expect(picker.getByRole("button", { name: "Create or join a community, panel 4" })).toHaveAttribute("aria-current", "true");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await navigation.getByRole("button", { name: "Previous community" }).click();
-    await expect(crest).toBeInViewport({ ratio: .9 });
+    await expect(crest).toBeFocused();
   } else await expect(shield.locator(".bl-plate-meta")).toContainText(String(stats.players));
   const themes = page.getByRole("group", { name: "Ballers theme" });
   const avatar = page.getByRole("button", { name: "Ballers account" });
-  if (mobile) await avatar.tap();
+  if (mobile) {
+    await avatar.press("Enter");
+    await expect(themes).toBeVisible();
+  }
   await themes.getByRole("button", { name: "Gold" }).click();
   await expect(favicon).toHaveAttribute("href", "/ballers-arcade-crest-gold.v1.svg");
   await expect(mark.locator("img")).toHaveAttribute("src", "/ballers-arcade-crest-gold.v1.svg");
@@ -550,7 +553,9 @@ test("community pages use desktop Companion rails and keep them hidden on phones
   if (desktop) await page.getByRole("button", { name: "Create or join a community", exact: true }).click();
   else {
     await page.locator(".bl-community-plate[aria-current='true']").press("End");
-    await page.getByRole("button", { name: "Create or join a community, panel 5" }).press("Enter");
+    const join = page.getByRole("button", { name: "Create or join a community, panel 5" });
+    await expect(join).toBeFocused();
+    await join.press("Enter");
   }
   await page.getByLabel("Community name", { exact: true }).fill("Rail Test United");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
