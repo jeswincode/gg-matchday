@@ -178,7 +178,11 @@
 
   #matchday-content[data-mobile-ranking-feature] :is(button, input, select, summary, a):focus-visible,
   .bl-ranking-ballot :is(button, input):focus-visible { outline: 2px solid var(--bl-signal); outline-offset: -2px; }
-  html[data-theme] .gg-modal.bl-ranking-ballot { background: var(--bl-bg); color: var(--bl-ink); }
+  html[data-theme] .gg-modal.bl-ranking-ballot {
+    --bl-ballot-radius: 8px;
+    background: var(--bl-bg);
+    color: var(--bl-ink);
+  }
   html[data-theme] .bl-ranking-ballot .gg-modal-head { gap: 8px; align-items: center; border-color: var(--bl-feature-divider); }
   html[data-theme] .bl-ranking-ballot .gg-modal-head h2 { font-size: clamp(1.75rem, 8vw, 2.25rem); }
   .bl-ranking-ballot .gg-modal-head button { min-width: 44px; min-height: 44px; }
@@ -209,7 +213,12 @@
     color: var(--bl-ink);
     cursor: pointer;
   }
-  .bl-ranking-ballot .gg-vote-options label.selected { background: var(--bl-feature-selected); }
+  .bl-ranking-ballot .gg-vote-options label:is(.selected, :focus-within) { border-radius: var(--bl-ballot-radius); }
+  .bl-ranking-ballot .gg-vote-options label.selected {
+    border-block-end-color: transparent;
+    background: var(--bl-feature-selected);
+    box-shadow: inset 0 0 0 1px var(--bl-signal);
+  }
   html[data-theme] .bl-ranking-ballot .mc-ballot .gg-vote-options label:focus-within {
     outline: 2px solid var(--bl-signal);
     outline-offset: -2px;
@@ -221,6 +230,7 @@
   html[data-theme] .bl-ranking-ballot .mc-ballot .mc-action {
     width: 100%;
     min-height: 44px;
+    border-radius: var(--bl-ballot-radius);
     border-color: var(--bl-signal);
     background: var(--bl-signal);
     color: var(--bl-bg);

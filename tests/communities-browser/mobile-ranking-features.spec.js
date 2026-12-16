@@ -169,8 +169,13 @@ for (const width of [320, 390]) {
       await expect(main(page).getByText("Back to Rankings", { exact: true })).toBeVisible();
       const candidate = sheet.getByRole("radio", { name: new RegExp(members.at(-1).name) });
       await candidate.check();
-      await capture(page, info, "voting", width, theme);
       const submit = sheet.getByRole("button", { name: "Confirm final vote" });
+      const radius = await submit.evaluate(button => getComputedStyle(button).borderRadius);
+      expect(Number.parseFloat(radius)).toBeGreaterThan(0);
+      await submit.focus();
+      await expect(candidate.locator("..")).toHaveCSS("border-radius", radius);
+      await candidate.focus();
+      await capture(page, info, "voting", width, theme);
       expect((await submit.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await submit.click();
       await expect(sheet.getByRole("alert")).toHaveText("Could not save the vote. Please try again.");
