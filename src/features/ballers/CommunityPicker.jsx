@@ -60,16 +60,16 @@ function PlateArtwork({ community, totals, metadata, compact }) {
     </span>
     <span className="bl-plate-caption">
       <strong data-long-name={compact && community.brand.name.length > 44 || undefined}>{community.brand.name}</strong>
+      {compact && <span className="bl-plate-totals" id={metadata && metadata + "-totals"}>
+        {statLabels.map(([key, label]) =>
+          <span key={key}><b>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</b><small>{label}</small></span>)}
+      </span>}
       <span className="bl-plate-meta" id={metadata}>
         <small>{community.role}</small>
         {!compact && Number.isFinite(totals?.players) && <small>
           <BallersIcon name="players" />{formatTotal.format(totals.players)}<span className="sr-only"> players</span>
         </small>}
       </span>
-      {compact && <span className="bl-plate-totals" id={metadata && metadata + "-totals"}>
-        {statLabels.map(([key, label]) =>
-          <span key={key}><b>{Number.isFinite(totals?.[key]) ? formatTotal.format(totals[key]) : "—"}</b><small>{label}</small></span>)}
-      </span>}
     </span>
   </> : <span className="bl-plate-add" aria-hidden="true">
     <span className="bl-plate-crest"><BallersIcon name="record" /></span>
@@ -264,7 +264,7 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
             "--bl-compact-slot": compact - 1, "--bl-compact-depth": Math.abs(compact - 1) }}>
           <span className="bl-card-face">
             <span className="bl-card-surface">
-              {!mobile && <span className="bl-card-sweep" aria-hidden="true" />}
+              <span className="bl-card-sweep" aria-hidden="true" />
               <PlateArtwork community={community} totals={totals[key]} metadata={metadata} compact={mobile} />
             </span>
             <span className="bl-card-reflection" aria-hidden="true">

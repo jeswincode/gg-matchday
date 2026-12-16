@@ -5,7 +5,7 @@ const plateAngle = .48;
 
 export function communityRoomLens({ width, height, headroom }) {
   const arenaHeight = height + headroom;
-  const plateHeight = Math.min(388, Math.max(206, height * .475));
+  const plateHeight = Math.min(400, Math.max(210, height * .49));
   const focal = Math.max(arenaHeight * .72, width * .37);
   const centerY = arenaHeight * .511 - headroom;
   const centerDepth = .22 + floorRingCenter;

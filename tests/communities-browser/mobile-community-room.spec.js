@@ -93,6 +93,11 @@ for (const [width, height, theme] of [
     const arena = page.locator("#ballers-community-arena");
     const room = await arena.boundingBox();
     const initial = await card(page, previousName).boundingBox();
+    const front = card(page, previousName).locator(".bl-card-face > .bl-card-surface");
+    await expect(front.locator("strong")).toHaveCSS("font-family", /Ballers Display/);
+    await expect(front.locator(".bl-plate-totals b").first()).toHaveCSS("font-family", /Ballers Score/);
+    await expect(front.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
+    expect(await front.evaluate(node => getComputedStyle(node, "::after").backgroundImage)).toContain("154deg");
     const neighbor = await card(page, nextName).boundingBox();
     const floorCenter = height * .511 + Math.sin(.20) * height * .72 / (.22 + .43);
     expect(initial.y + initial.height).toBeCloseTo(floorCenter, 0);
