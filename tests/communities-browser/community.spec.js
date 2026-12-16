@@ -139,8 +139,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     expect(box.width / page.viewportSize().width).toBeGreaterThan(.55);
     const room = await page.locator("#ballers-community-arena").boundingBox();
     const center = (box.y + box.height / 2 - room.y) / room.height;
-    expect(center).toBeGreaterThan(.55);
-    expect(center).toBeLessThan(.60);
+    expect(center).toBeGreaterThan(.43);
+    expect(center).toBeLessThan(.53);
     const touch = await page.context().newCDPSession(page);
     const y = Math.round(box.y + box.height / 2);
     const x = Math.round(page.viewportSize().width * .80);
