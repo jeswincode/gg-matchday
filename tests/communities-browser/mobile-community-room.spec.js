@@ -117,16 +117,19 @@ for (const [width, height, theme] of [[390, 844, "dark"], [320, 568, "gold"]]) {
     await page.getByRole("button", { name: "Back to community picker" }).click();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 
+    await page.reload();
+    await expect(card(page, previousName)).toBeFocused();
     const roomNode = await arena.elementHandle();
     let release;
     const pending = new Promise(resolve => { release = resolve; });
     await page.route("**/api/auth/me", async route => { await pending; await route.continue(); });
     try {
-      await card(page, previousName).click();
+      await card(page, previousName).tap();
       await expect(handoff(page).getByRole("status")).toHaveText("Opening GG Matchday…");
       expect(await roomNode.evaluate(node => node === document.getElementById("ballers-community-arena"))).toBe(true);
       await expect(arena.locator(".bl-community-plate[aria-current='true']")).toBeVisible();
       await expect(workspace(page)).toHaveCSS("visibility", "hidden");
+      await expect(handoff(page).locator(".bl-arrival-status")).toHaveCSS("opacity", "1");
       await handoff(page).getByRole("button", { name: "Back to communities" }).tap();
       await expect(handoff(page)).toHaveCount(0);
       await expect(card(page, previousName)).toBeFocused();
