@@ -9,6 +9,26 @@ const seams = [
   [.309, 3.04, 3.12], [.309, -3.14, -3.08],
 ];
 
+export const floorFireClusters = [
+  { radius: .17, angle: -2.62, duration: "4.4s", delay: "-.6s" },
+  { radius: .183, angle: 2.28, duration: "5.3s", delay: "-2.4s" },
+  { radius: .17, angle: 2.91, duration: "4.9s", delay: "-3.7s" },
+  { radius: .29, angle: -3.045, duration: "6.1s", delay: "-1.3s" },
+];
+
+export function placeFloorFireClusters(clusters, height, arc) {
+  clusters.forEach((cluster, index) => {
+    const { radius, angle } = floorFireClusters[index];
+    const [anchor] = arc(radius, angle, angle + .01);
+    cluster.hidden = !anchor || anchor.y >= height - 64;
+    if (cluster.hidden) return;
+    const depth = Math.max(0, Math.min(1, (anchor.y / height - .65) / .25));
+    cluster.style.left = anchor.x + "px";
+    cluster.style.top = anchor.y + "px";
+    cluster.style.setProperty("--bl-cluster-size", (.74 + depth * .28).toFixed(2));
+  });
+}
+
 function noise(seed) {
   const value = Math.sin(seed * 18.79 + 2.31) * 43758.545;
   return value - Math.floor(value);

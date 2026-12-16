@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { domeTexture, stadiumWords } from "./stadiumWords";
 import { ballersThemes } from "./entryAppearance";
 import { floorRingCenter, floorLevel } from "./communityRoomProjection";
-import { paintFloorFire } from "./floorFire";
+import { floorFireClusters, paintFloorFire, placeFloorFireClusters } from "./floorFire";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const floorElevation = -.20;
@@ -76,7 +76,8 @@ export default function BallersArena({ interactive = false, floorFire = false })
     const canvas = wall.current;
     const mirror = glass.current;
     const wispElements = Array.from(lights.current.children);
-    const fireLayers = Array.from(fire.current?.children ?? []);
+    const fireLayers = Array.from(fire.current?.querySelectorAll("canvas") ?? []);
+    const clusters = Array.from(fire.current?.querySelectorAll(".bl-floor-flame") ?? []);
     const finishCanvas = document.createElement("canvas");
     const finishFace = finishCanvas.getContext("2d");
     const face = canvas.getContext("2d");
@@ -161,8 +162,9 @@ export default function BallersArena({ interactive = false, floorFire = false })
       }
       finishFace.restore();
       if (fireLayers.length) {
-        paintFloorFire(fireLayers, outline, height, colors,
-          (radius, start, end) => floorArc(project, radius, floorRingCenter, start, end));
+        const ringArc = (radius, start, end) => floorArc(project, radius, floorRingCenter, start, end);
+        paintFloorFire(fireLayers, outline, height, colors, ringArc);
+        placeFloorFireClusters(clusters, height, ringArc);
       }
       return floorSurface;
     }
@@ -356,6 +358,9 @@ export default function BallersArena({ interactive = false, floorFire = false })
         <canvas ref={glass} className="bl-glass-reflection" />
         {floorFire && <div ref={fire} className="bl-picker-floor-fire">
           <canvas /><canvas /><canvas />
+          {floorFireClusters.map(({ angle, duration, delay }) =>
+            <span key={angle} className="bl-floor-flame" hidden
+              style={{ "--bl-cluster-duration": duration, "--bl-cluster-delay": delay }} />)}
         </div>}
         <div className="bl-floor-lights" ref={lights}>
           {wisps.map(([x, , delay]) => <span key={x} hidden style={{ "--bl-beam-delay": delay + "s" }} />)}
