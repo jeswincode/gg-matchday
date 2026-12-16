@@ -120,6 +120,50 @@ test("a service that stays down can still be retried from the signed-in loader",
 for (const [width, height, theme] of [
   [320, 568, "dark"], [390, 844, "dark"], [320, 568, "gold"], [390, 844, "gold"],
 ]) {
+  test(`the Matchday preview shows only confirmed kickoffs at ${width}px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+    const fixture = {
+      status: "accepted",
+      fixtureDate: "2099-05-23",
+      scheduledAt: "2099-05-23T13:00:00.000Z",
+      clubAName: "Harbour FC",
+      clubBName: "North End",
+    };
+    await page.route("**/api/clubs/matches", route => route.fulfill({ json: [fixture] }));
+
+    const matchday = page.getByRole("region", { name: "Matchday", exact: true });
+    const kickoff = matchday.getByRole("heading", { name: "Next kickoff" });
+    const report = matchday.getByRole("heading", { name: "Inside a match report" });
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+    await page.goto(landing);
+    await expect(kickoff).toBeVisible();
+    await expect(matchday.getByText("Harbour FC vs North End")).toBeVisible();
+    await expect(matchday.locator("time")).toHaveAttribute("datetime", fixture.fixtureDate);
+    await expect(matchday.getByText(/6:30 pm IST/i)).toBeVisible();
+    await expect(report).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Latest result" })).toHaveCount(1);
+    await expect(matchday.getByRole("heading", { name: "Latest result" })).toHaveCount(0);
+    await expect(matchday.getByRole("link")).toHaveText(/Open Matchday/);
+    await expect(matchday.locator("img")).toHaveAttribute("src", new RegExp(`touchline-${theme}\\.png$`));
+    expect(await fits()).toBe(true);
+
+    fixture.scheduledAt = null;
+    await page.reload();
+    await expect(kickoff).toBeVisible();
+    await expect(matchday.getByText("Time to be agreed", { exact: false })).toBeVisible();
+
+    fixture.status = "pending";
+    await page.reload();
+    await expect(report).toBeVisible();
+    await expect(matchday.getByRole("listitem")).toHaveText(["Lineups", "Recorded scorers", "Player ratings"]);
+    await expect(kickoff).toHaveCount(0);
+    await expect(matchday.getByText("Harbour FC vs North End")).toHaveCount(0);
+    await expect(matchday.getByRole("link")).toHaveText(/Open Matchday/);
+    expect(await fits()).toBe(true);
+  });
+
   test(`the mobile landing fits at ${width}px in ${theme} and keeps install optional`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });

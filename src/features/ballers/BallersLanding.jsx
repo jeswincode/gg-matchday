@@ -54,11 +54,11 @@ function Invite({ onOpen }) {
   </details>;
 }
 
-function Score({ latest, featured = false }) {
+function Score({ latest }) {
   const result = latest?.value;
   const valid = result?.teamA?.label && result?.teamB?.label &&
     Number.isFinite(result.teamA.score) && Number.isFinite(result.teamB.score);
-  return <div className={featured ? "uf-scoreboard" : "uf-score-strip"}>
+  return <div className="uf-scoreboard">
     <div className="uf-score-bar">
       <h3>Latest result</h3>
       {valid && <span>Full time</span>}
@@ -80,17 +80,25 @@ function Score({ latest, featured = false }) {
 
 const kickoffTime = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: clubTimeZone });
 
-function Fixture({ next }) {
-  const fixture = next?.value;
-  const kickoff = fixture?.scheduledAt ? new Date(fixture.scheduledAt) : null;
+function MatchdayPreview({ next }) {
+  if (!next) return <p className="uf-matchday-loading">Checking for a confirmed fixture…</p>;
+
+  const fixture = next.value;
+  if (!fixture) return <div className="uf-matchday-preview">
+    <h3>Inside a match report</h3>
+    <ul>
+      <li>Lineups</li>
+      <li>Recorded scorers</li>
+      <li>Player ratings</li>
+    </ul>
+  </div>;
+
+  const kickoff = fixture.scheduledAt ? new Date(fixture.scheduledAt) : null;
   const time = kickoff && Number.isFinite(kickoff.getTime()) ? kickoffTime.format(kickoff) + " IST" : "Time to be agreed";
-  return <div className="uf-fixture">
+  return <div className="uf-matchday-preview">
     <h3>Next kickoff</h3>
-    {fixture ? <>
-      <strong>{fixture.clubAName || fixture.clubAId?.name || "Home club"} vs {fixture.clubBName || fixture.clubBId?.name || "Away club"}</strong>
-      <span>{fixtureDateLabel(fixture)} · {time}</span>
-    </> : <p className="uf-empty">{!next ? "Checking for a confirmed fixture…"
-      : next.unavailable ? "The public fixture list is temporarily unavailable." : "No upcoming fixtures are confirmed."}</p>}
+    <strong>{fixture.clubAName || fixture.clubAId?.name || "Home club"} vs {fixture.clubBName || fixture.clubBId?.name || "Away club"}</strong>
+    <span><time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time> · {time}</span>
   </div>;
 }
 
@@ -144,7 +152,7 @@ export default function BallersLanding({ preview, onOpen, openButtonRef, theme, 
         </div>
         <figure className="uf-stadium" aria-label="Floodlit pitch and public scoreboard">
           <div className="uf-stadium-art"><Art scene="floodlit-pitch" theme={theme} hero /></div>
-          <Score latest={preview?.result} featured />
+          <Score latest={preview?.result} />
         </figure>
       </section>
 
@@ -157,8 +165,7 @@ export default function BallersLanding({ preview, onOpen, openButtonRef, theme, 
           <div className="uf-example">
             <Art scene="touchline" theme={theme} />
             <div className="uf-example-content">
-              <Score latest={preview?.result} />
-              <Fixture next={preview?.fixture} />
+              <MatchdayPreview next={preview?.fixture} />
             </div>
           </div>
           <div className="uf-chapter-action">
