@@ -76,7 +76,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await expect(page.getByRole("heading", { name: "Your football. On the record." })).toBeVisible();
   await expect(dock).toHaveCount(0);
   expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
-  await page.getByRole("banner").getByRole("button", { name: "Open Ballers" }).click();
+  await page.getByRole("button", { name: "Open Ballers", exact: true }).first().click();
   await expect(page.getByRole("dialog", { name: "Sign in to Ballers" })).toBeVisible();
 
   await signIn(page, unlinked, { communities: "1" });

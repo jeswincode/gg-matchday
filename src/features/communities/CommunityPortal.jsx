@@ -477,23 +477,27 @@ export default function CommunityPortal({ Matchday }) {
     window.addEventListener("focus", refreshVerification);
     return () => window.removeEventListener("focus", refreshVerification);
   }, [unverifiedUser, completeVerification]);
-  const presence = useBallersPresence(Boolean(backend?.ready && sessionReady), accountKey);
+  const presence = useBallersPresence(Boolean(backend?.ready && accountKey), accountKey);
   const showHub = Boolean(backend?.ready && sessionReady && accountKey);
   const onHubReady = useCallback((arena = false) => setReadyAccount(current =>
     current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
-  const preview = useBallersPreview(Boolean(backend?.ready && sessionReady && !accountKey && !unverifiedUser));
+  const preview = useBallersPreview(Boolean(sessionReady && !accountKey && !unverifiedUser));
   const scene = accountKey ? "account:" + accountKey : unverifiedUser ? "verify:" + unverifiedUser.uid : "landing";
-  const destinationReady = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : unverifiedUser || preview));
+  const destinationReady = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : unverifiedUser));
   const painted = useBallersScenePaint(mobile && destinationReady ? `${attempt}:${scene}` : null);
   const ready = destinationReady && (!mobile || painted);
   const progress = ready ? 100 : !backend?.ready ? 24 : !sessionReady ? 58 : 82;
-  const showLaunch = shown !== scene;
+  const showLaunch = scene !== "landing" && shown !== scene;
+  useLayoutEffect(() => {
+    if (scene === "landing" && sessionReady) document.getElementById("bl-first-frame")?.remove();
+  }, [scene, sessionReady]);
   const launchError = backend?.error || (session?.attempt === attempt && session.error) ||
     (!auth && !testMode ? "Ballers sign-in is unavailable. Try again shortly." : "");
   const finishLaunch = useCallback(() => setShown(scene), [scene]);
 
   function openSignIn(event) {
-    authTrigger.current = event.currentTarget;
+    authTrigger.current = event.nativeEvent?.submitter || event.currentTarget;
+    setShown("landing");
     setSignInOpen(true);
   }
 
@@ -510,8 +514,8 @@ export default function CommunityPortal({ Matchday }) {
 
   return <>
     <BallersFullscreen />
-    {!accountKey && !unverifiedUser && preview && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={showLaunch || signInOpen || undefined}>
-      <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} presence={presence} />
+    {scene === "landing" && <div inert={signInOpen || undefined}>
+      <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} />
     </div>}
     {showHub && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={showLaunch || undefined}>
       {!showLaunch && <BallersAtmosphere />}
@@ -523,11 +527,11 @@ export default function CommunityPortal({ Matchday }) {
     {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
       fallbackArena={Boolean(accountKey && !readyAccount?.arena)}
       status={!backend?.ready ? "Connecting to Matchday…" : !sessionReady ? "Checking your Ballers session…"
-        : accountKey ? "Loading your Matchday access…" : "Preparing your Matchday preview…"}
+        : accountKey ? "Loading your Matchday access…" : "Preparing your account verification…"}
       error={launchError} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />}
     {(mobile || !showLaunch) && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
       sent={verificationSentTo === unverifiedUser.uid} onVerified={completeVerification} onSignOut={logout} deferDialog={showLaunch} />}
-    {!showLaunch && !accountKey && !unverifiedUser && signInOpen && <CommunitySignIn busy={busy} error={error}
+    {!showLaunch && !accountKey && !unverifiedUser && signInOpen && <CommunitySignIn busy={busy} error={error || session?.error}
       invited={Boolean(visibleRequest() || visibleInvite())} onGoogle={login} onClose={closeSignIn}
       onVerificationSent={setVerificationSentTo} />}
   </>;

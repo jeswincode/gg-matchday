@@ -65,9 +65,6 @@ export function useBallersScenePaint(key) {
   return Boolean(key && painted === key);
 }
 
-function fulfilled(result) {
-  return result.status === "fulfilled" ? result.value : null;
-}
 
 export function useBallersPreview(enabled) {
   const [preview, setPreview] = useState(null);
@@ -79,20 +76,17 @@ export function useBallersPreview(enabled) {
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]),
     });
     const year = new Date().getUTCFullYear();
-    void Promise.allSettled([
-      read("/matches?page=1&limit=1"),
-      read("/clubs/matches"),
-      read("/stats/leaderboard?year=" + year),
-    ]).then(([results, fixtures, rankings]) => {
-      if (!controller.signal.aborted) {
-        setPreview({
-          result: fulfilled(results)?.[0],
-          fixture: upcomingFixtures(fulfilled(fixtures))[0],
-          leaders: (fulfilled(rankings)?.leaderboard || []).filter(player => player.rank && player.ggRating != null).slice(0, 3),
-          unavailable: [results, fixtures, rankings].map(source => source.status === "rejected"),
-        });
+    function receive(name, path, map) {
+      function update(result) {
+        if (!controller.signal.aborted) setPreview(current => ({ ...current, [name]: result }));
       }
-    });
+      void read(path).then(data => update({ value: map(data) })).catch(() => update({ unavailable: true }));
+    }
+
+    receive("result", "/matches?page=1&limit=1", data => data?.[0]);
+    receive("fixture", "/clubs/matches", data => upcomingFixtures(data)[0]);
+    receive("leader", "/stats/leaderboard?year=" + year, data =>
+      data?.leaderboard?.find(player => player.rank && player.ggRating != null));
     return () => controller.abort();
   }, [enabled]);
   return preview;
