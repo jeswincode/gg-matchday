@@ -96,10 +96,17 @@ for (const [width, height, theme] of [
     const front = card(page, previousName).locator(".bl-card-face > .bl-card-surface");
     await expect(front.locator("strong")).toHaveCSS("font-family", /Ballers Display/);
     await expect(front.locator(".bl-plate-totals b").first()).toHaveCSS("font-family", /Ballers Score/);
-    await expect(front.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
-    expect(await front.evaluate(node => getComputedStyle(node, "::after").backgroundImage)).toContain("154deg");
+    await expect(front.locator(".bl-card-sweep")).toHaveCount(0);
+    const { rim, accent, surface } = await front.evaluate(node => ({
+      rim: getComputedStyle(node, "::before").backgroundColor,
+      accent: getComputedStyle(node).getPropertyValue("--bl-accent").trim(),
+      surface: getComputedStyle(node, "::after").backgroundImage,
+    }));
+    const expectedRim = theme === "gold" ? ["rgb(228, 186, 120)", "#e4ba78"] : ["rgb(195, 150, 255)", "#c396ff"];
+    expect([rim, accent]).toEqual(expectedRim);
+    expect(surface).toMatch(/^linear-gradient\(164deg,/);
     const neighbor = await card(page, nextName).boundingBox();
-    const floorCenter = height * .511 + Math.sin(.20) * height * .72 / (.22 + .43);
+    const floorCenter = height * .49 + Math.sin(.20) * height * .74 / (.22 + .366);
     expect(initial.y + initial.height).toBeCloseTo(floorCenter, 0);
     expect(neighbor.x).toBeLessThan(width);
     expect(neighbor.height).toBeLessThan(initial.height);
@@ -108,12 +115,16 @@ for (const [width, height, theme] of [
     expect(curveDrop).toBeLessThan(25);
     await expect(page.getByRole("group", { name: "Community navigation" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "View Ballers app download" })).toBeInViewport();
-    const player = arena.locator(".bl-picker-footballer");
-    const firstPose = await player.elementHandle();
-    if (height < 641) await expect(player).toBeHidden();
+    const flames = arena.locator(".bl-picker-flames");
+    const firstGlow = await flames.elementHandle();
+    await expect(arena.locator(".bl-picker-footballer")).toHaveCount(0);
+    if (height < 641) await expect(flames).toBeHidden();
     else {
-      await expect(player).toBeVisible();
-      expect((await player.boundingBox()).y).toBeGreaterThan(initial.y + initial.height);
+      await expect(flames).toBeVisible();
+      await expect(flames).toHaveCSS("color", theme === "gold" ? "rgb(184, 239, 136)" : "rgb(208, 159, 255)");
+      const ember = await flames.locator(".bl-flame-ember").first().boundingBox();
+      expect(Math.abs(ember.y - initial.y - initial.height)).toBeLessThan(14);
+      expect((await flames.locator(".bl-flame-ember").last().boundingBox()).x - ember.x).toBeGreaterThan(width * .5);
     }
     expect(await page.evaluate(async () => (await document.fonts.load('800 40px "Ballers Display"')).length)).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath(`room-${theme}.png`), scale: "css" });
@@ -129,15 +140,16 @@ for (const [width, height, theme] of [
       await send("touchMove", width - 38 - index * Math.round(width * .46 / 12), y);
     }
     await expect(card(page, nextName)).toHaveAttribute("aria-current", "true");
-    await expect(player).not.toHaveAttribute("data-playing", "true");
-    expect(await firstPose.evaluate(node => node.isConnected)).toBe(true);
+    await expect(flames).not.toHaveAttribute("data-playing", "true");
+    expect(await firstGlow.evaluate(node => node.isConnected)).toBe(true);
     expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(card(page, previousName)).toBeFocused();
     expect(Math.abs((await card(page, nextName).boundingBox()).x + (await card(page, nextName).boundingBox()).width / 2 - width / 2)).toBeGreaterThan(5);
     await send("touchEnd");
     await center(page, nextName, width);
-    await expect(player).toHaveAttribute("data-playing", "true");
-    expect(await firstPose.evaluate(node => node.isConnected)).toBe(false);
+    await expect(flames).toHaveAttribute("data-playing", "true");
+    expect(await firstGlow.evaluate(node => node.isConnected)).toBe(false);
+    await expect(flames.locator(".bl-flame-rise").first()).toHaveCSS("opacity", "0");
     expect(await roomPixels(page)).toEqual(originalRoom);
     await expect(page).not.toHaveURL(/community=/);
 
@@ -182,7 +194,7 @@ for (const [width, height, theme] of [
   });
 }
 
-test("the mobile footer stays flush when the browser viewport grows or shrinks", async ({ page }) => {
+test("the compact mobile footer stays fully reachable as the browser viewport changes", async ({ page }) => {
   await appearance(page, 390, 758, "dark", "reduce");
   await directoryFixture(page);
   await page.goto(pickerUrl);
@@ -195,11 +207,11 @@ test("the mobile footer stays flush when the browser viewport grows or shrinks",
   for (const height of [758, 844, 758]) {
     await page.setViewportSize({ width: 390, height });
     await cdp.send("Emulation.setSmallViewportHeightDifferenceOverride", { difference: height - 758 });
-    await expect.poll(() => panel.evaluate(element => {
-      const { top, bottom } = element.getBoundingClientRect();
-      return Math.max(Math.abs(top), Math.abs(bottom - window.innerHeight));
-    })).toBeLessThan(2);
-    await expect(down).not.toBeInViewport();
+    // A compact footer fits at the bottom and shares the viewport with the room above it.
+    await expect.poll(() => panel.evaluate(element => ({
+      reachesBottom: Math.abs(element.getBoundingClientRect().bottom - window.innerHeight) < 2,
+      fits: element.getBoundingClientRect().height < window.innerHeight * .65,
+    }))).toEqual({ reachesBottom: true, fits: true });
   }
 
   const back = panel.getByRole("button", { name: "Back to community picker" });
@@ -234,7 +246,8 @@ test("reduced motion keeps a one-community picker and explicit activation", asyn
   await page.evaluate(() => document.fonts.ready);
   const stationaryRoom = await roomPixels(page);
   const side = track(page).getByRole("button", { name: "Create or join a community", exact: true });
-  await expect(page.locator(".bl-footballer-ball")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".bl-flame-rise").first()).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".bl-flame-ember").first()).toHaveCSS("opacity", "0.3");
   await side.tap({ position: { x: 14, y: 110 } });
   await expect(side).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -250,15 +263,15 @@ test("the mobile account keeps live presence, theme and profile controls", async
   await page.route("**/api/presence", route => route.fulfill({ json: { count, windowSeconds: 60 } }));
   await page.goto(pickerUrl);
   await expect(card(page, previousName)).toBeFocused();
-  const player = page.locator(".bl-picker-footballer");
-  const originalPose = await player.elementHandle();
+  const flames = page.locator(".bl-picker-flames");
+  const originalGlow = await flames.elementHandle();
   const online = page.getByRole("button", { name: "1 user online" });
   await expect(online).toHaveText("1 online");
   count = 3;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   const updated = page.getByRole("button", { name: "3 users online" });
   await expect(updated).toHaveText("3 online");
-  expect(await originalPose.evaluate(node => node.isConnected)).toBe(true);
+  expect(await originalGlow.evaluate(node => node.isConnected)).toBe(true);
   await updated.tap();
   await expect(page.getByRole("dialog", { name: "Live Ballers" })).toContainText("3 accounts online");
   await page.keyboard.press("Escape");
