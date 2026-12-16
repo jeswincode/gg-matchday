@@ -329,7 +329,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       </div>
     </header>
     <div className="bl-picker-scene" id="ballers-community-arena" tabIndex={-1} data-mobile-room={mobile ? "" : undefined}>
-      <BallersArena interactive={!mobile} />
+      <BallersArena interactive={!mobile} floorFire={mobile} />
       {error && <p className="bl-picker-error" role="alert">{error} <button type="button" onClick={refresh}>Retry</button></p>}
       {identity && <CommunityPicker communities={communities} active={browsing} theme={theme} onEnter={openPlate}
         arrival={arrival} onAdd={() => setPanel("access")} onFooter={() => scrollCommunityPage(true)} />}
