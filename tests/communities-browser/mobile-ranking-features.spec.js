@@ -1,0 +1,212 @@
+import { expect, test } from "@playwright/test";
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+
+const viewer = "65a000000000000000000002";
+const id = value => value.toString(16).padStart(24, "0");
+const year = new Date().getUTCFullYear();
+const past = year - 1;
+const members = ["Sam Patel", "Alex Dias", "Taylor Fernandes", "Jordan Lee", "Cameron Reed",
+  "Amelia Costa", "Devon Carter", "Leah Shah", "Maya Thomas", "Rafael Santiago", "Noah Campbell",
+  "Ira Danielle de los Santos Fernandes"].map((name, index) => ({
+  _id: index === 0 ? viewer : id(850 + index),
+  name, position: ["Forward", "Midfielder", "Defender", "Goalkeeper"][index % 4],
+}));
+const match = {
+  _id: id(910), name: "Sunday league", date: `${year}-06-17`,
+  teamA: { label: "Northbank Athletic", score: 12 },
+  teamB: { label: "Kingsway United", score: 2 },
+  participants: [], events: [],
+};
+const awards = [
+  { _id: id(920), type: "golden-boot", year: past, player: viewer, playerName: members[0].name, value: 9, metric: "goals" },
+  { _id: id(921), type: "golden-boot", year: past, player: members[1]._id, playerName: members[1].name, value: 9, metric: "goals" },
+  { _id: id(922), type: "motm", year, month: 6, player: viewer, playerName: members[0].name, value: 3, metric: "votes" },
+];
+const destination = (params = {}) => "/?" + new URLSearchParams({
+  community: foundingCommunityId, e2eRole: "viewer", e2ePlayerId: viewer, tab: "rankings", ...params,
+});
+const dock = page => page.getByRole("navigation", { name: "Ballers mobile navigation" });
+const main = page => page.locator("#matchday-content");
+const ballot = page => page.getByRole("dialog", { name: "Player of the Match", exact: true });
+
+async function fixture(page, width, theme, { empty = false, closed = false } = {}) {
+  let submitted = "";
+  let attempts = 0;
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 690 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(palette => {
+    localStorage.setItem("gg-ballers-theme", palette);
+    localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: palette === "gold", companion: false }));
+  }, theme);
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?(?:players(?:\/[^/?]+)?|stats\/(?:hall-of-fame|awards|award-history)|matches\/(?:pending-votes|[a-f0-9]{24}(?:\/votes)?))(?:\?.*)?$/, async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path.endsWith("/players")) return route.fulfill({ json: empty ? [] : members });
+    const player = members.find(item => path.endsWith("/players/" + item._id));
+    if (player) return route.fulfill({ json: player });
+    if (path.endsWith("/stats/awards")) return route.fulfill({ json: {
+      winner: empty ? null : { player: viewer, name: members[0].name, value: 8.61 }, provisional: true,
+    } });
+    if (path.endsWith("/stats/award-history")) return route.fulfill({ json: {
+      years: empty ? [] : [year, past], awards: empty ? [] : awards.filter(award => award.year === Number(url.searchParams.get("year"))),
+    } });
+    if (path.endsWith("/stats/hall-of-fame")) return route.fulfill({ json: {
+      years: empty ? [] : [year, past], awards: empty ? [] : awards,
+      records: [{ key: "goals", player: empty ? null : { playerId: viewer, name: members[0].name, goals: 21 } }],
+      mostMotm: empty ? null : { player: members[0], count: 3 },
+    } });
+    if (path.endsWith("/pending-votes")) return route.fulfill({ json: empty || closed || submitted ? [] : [match] });
+    if (path.endsWith("/matches/" + match._id)) return route.fulfill({ json: {
+      match, voting: { closed, myVote: submitted, winner: closed ? viewer : null, counts: empty ? [] : [
+        { playerId: viewer, name: members[0].name, count: 2 },
+        { playerId: members.at(-1)._id, name: members.at(-1).name, count: 1 },
+      ] },
+    } });
+    if (path.endsWith("/matches/" + match._id + "/votes")) {
+      if (++attempts === 1) return route.fulfill({ status: 503, json: { message: "Could not save the vote. Please try again." } });
+      submitted = route.request().postDataJSON().playerId;
+      return route.fulfill({ status: 201, json: { message: "Your final vote has been recorded." } });
+    }
+    return route.fallback();
+  });
+  return () => ({ submitted, attempts });
+}
+
+async function openShortcut(page, name) {
+  await main(page).getByRole("button", { name, exact: true }).click();
+}
+
+async function checkScreen(page, title, width) {
+  const heading = main(page).getByRole("heading", { name: title, exact: true, level: 1 });
+  await expect(heading).toHaveCSS("font-family", /Ballers Display/);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await expect(dock(page).getByRole("button", { name: "Rankings" })).toHaveAttribute("aria-current", "page");
+}
+
+async function capture(page, info, file, width, theme) {
+  if (width !== 390) return;
+  await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
+    face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"))).toBe(true);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await page.screenshot({ path: info.outputPath(`${file}-${theme}.png`), scale: "css", animations: "disabled" });
+}
+
+test.skip(({ isMobile }) => !isMobile, "The Rankings destinations are polished on signed-in mobile only.");
+
+for (const width of [320, 390]) {
+  for (const theme of ["dark", "gold"]) {
+    test(`Squad, Awards, Hall of Fame and voting at ${width}px in ${theme}`, async ({ page }, info) => {
+      test.slow();
+      const vote = await fixture(page, width, theme);
+      await page.goto(destination());
+      await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
+      await openShortcut(page, "Squad");
+      await checkScreen(page, "Squad", width);
+      const roster = main(page).getByRole("list", { name: "Community players" });
+      await expect(roster.getByRole("button")).toHaveCount(members.length);
+      await capture(page, info, "squad", width, theme);
+
+      const search = main(page).getByRole("searchbox", { name: "Search players" });
+      await search.fill("a");
+      const player = roster.getByRole("button", { name: new RegExp(members.at(-1).name) });
+      await player.scrollIntoViewIfNeeded();
+      expect((await player.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      const top = await page.evaluate(() => scrollY);
+      expect(top).toBeGreaterThan(100);
+      await player.press("Enter");
+      await expect(page.getByRole("heading", { name: members.at(-1).name, exact: true })).toBeVisible();
+      await page.getByRole("button", { name: /Back to Squad$/ }).click();
+      await expect(search).toHaveValue("a");
+      await expect(player).toBeFocused();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
+      await main(page).getByRole("button", { name: "Back to Rankings", exact: true }).click();
+
+      await openShortcut(page, "Awards");
+      await checkScreen(page, "Awards", width);
+      await expect(main(page).getByText(/Current leader · Winner not announced/)).toHaveCount(2);
+      await capture(page, info, "awards", width, theme);
+      const season = main(page).getByLabel("Season", { exact: true });
+      await season.selectOption(String(past));
+      const winners = main(page).getByRole("region", { name: "Recorded awards" }).getByRole("button", { name: /Golden Boot/ });
+      await expect(winners).toHaveCount(2);
+      await winners.last().click();
+      await page.getByRole("button", { name: /Back to Awards$/ }).click();
+      await expect(season).toHaveValue(String(past));
+      await main(page).getByRole("button", { name: "Back to Rankings", exact: true }).click();
+
+      await openShortcut(page, "Hall of Fame");
+      await checkScreen(page, "Hall of Fame", width);
+      const archive = main(page).getByRole("region", { name: "Historic seasons" });
+      await expect(archive.getByRole("heading", { name: String(past), exact: true })).toBeVisible();
+      await expect(archive.getByRole("button", { name: /Golden Boot/ })).toHaveCount(2);
+      await capture(page, info, "hall-of-fame", width, theme);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const seasonAwards = main(page).locator("summary", { hasText: "Season awards" });
+      expect(await seasonAwards.evaluate(summary => summary.getBoundingClientRect().bottom))
+        .toBeLessThan((await dock(page).boundingBox()).y);
+      const record = archive.getByRole("button", { name: /Golden Boot/ }).last();
+      await record.scrollIntoViewIfNeeded();
+      await record.click();
+      await page.getByRole("button", { name: /Back to Hall of Fame$/ }).click();
+      await expect(record).toBeFocused();
+      await main(page).getByRole("button", { name: "Back to Rankings", exact: true }).click();
+
+      await openShortcut(page, "POTM voting");
+      await checkScreen(page, "Player of the Match voting", width);
+      const open = main(page).getByRole("button", { name: "Open ballot for Sunday league" });
+      const swipe = await page.context().newCDPSession(page);
+      const box = await open.boundingBox();
+      const press = { x: Math.floor(width * .75), y: Math.floor(box.y + box.height / 2) };
+      await swipe.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [press] });
+      await swipe.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...press, x: press.x - 135 }] });
+      await swipe.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(page).toHaveURL(/section=votes/);
+      await expect(ballot(page)).toHaveCount(0);
+      await open.click();
+      const sheet = ballot(page);
+      await expect(sheet.getByText("Open", { exact: true })).toBeVisible();
+      await expect(sheet.getByText("12–2", { exact: true })).toBeVisible();
+      await expect(main(page).getByText("Back to Rankings", { exact: true })).toBeVisible();
+      const candidate = sheet.getByRole("radio", { name: new RegExp(members.at(-1).name) });
+      await candidate.check();
+      const submit = sheet.getByRole("button", { name: "Confirm final vote" });
+      const radius = await submit.evaluate(button => getComputedStyle(button).borderRadius);
+      expect(Number.parseFloat(radius)).toBeGreaterThan(0);
+      await submit.focus();
+      await expect(candidate.locator("..")).toHaveCSS("border-radius", radius);
+      await candidate.focus();
+      await capture(page, info, "voting", width, theme);
+      expect((await submit.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      await submit.click();
+      await expect(sheet.getByRole("alert")).toHaveText("Could not save the vote. Please try again.");
+      await expect(candidate).toBeChecked();
+      await submit.click();
+      await expect(sheet.getByText("Your final vote has been recorded.", { exact: true })).toBeVisible();
+      await expect(sheet.getByText("Already voted", { exact: true })).toBeVisible();
+      expect(vote()).toEqual({ submitted: members.at(-1)._id, attempts: 2 });
+      await sheet.getByRole("button", { name: "Close dialog", exact: true }).click();
+      await expect(page).toHaveURL(url => url.searchParams.get("tab") === "rankings" && url.searchParams.get("section") === "votes" && !url.searchParams.has("ballot"));
+    });
+  }
+}
+
+test("direct links retain closed and unavailable voting, and honours distinguish empty states", async ({ page }) => {
+  await fixture(page, 320, "gold", { empty: true });
+  await page.goto(destination({ tab: "players", section: "roster" }));
+  await expect(main(page).getByText("No players yet")).toBeVisible();
+  await page.goto(destination({ section: "awards" }));
+  await expect(main(page).getByText(/Winner not announced/)).toHaveCount(2);
+  await expect(main(page).getByText("No recorded awards for this season.")).toBeVisible();
+  await page.goto(destination({ section: "honours" }));
+  await expect(main(page).getByText("No historic seasons yet.")).toBeVisible();
+
+  await page.goto(destination({ tab: "matches", section: "votes", ballot: match._id }));
+  await expect(ballot(page).getByText("Not eligible", { exact: true })).toBeVisible();
+  await expect(ballot(page).getByRole("button", { name: "Confirm final vote" })).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
+  await fixture(page, 320, "gold", { closed: true });
+  await page.reload();
+  await expect(ballot(page).getByText("Closed", { exact: true })).toBeVisible();
+  await expect(ballot(page).getByText("Official winner: Sam Patel", { exact: true })).toBeVisible();
+  await expect(ballot(page).getByRole("radio").first()).toBeDisabled();
+});

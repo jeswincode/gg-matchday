@@ -42,6 +42,7 @@ import HomeNextKickoff from "./features/home/HomeNextKickoff";
 import MobileMatchdayHome from "./features/home/MobileMatchdayHome";
 import MobileMatches from "./features/matches/MobileMatches";
 import MobileYou from "./features/matchday/MobileYou";
+import MobileRankingPage from "./features/matchday/MobileRankingPage";
 import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
 import MatchRecordForm from './features/matches/MatchRecordForm';
@@ -127,6 +128,14 @@ function mobileRankingCategory(route) {
   return rankingCategories.includes(category) ? category : null;
 }
 
+const rankingFeatureTitles = { honours: "Hall of Fame", awards: "Awards", votes: "Player of the Match voting" };
+function mobileRankingFeatureTitle(route) {
+  if (route.player || route.action || route.match) return null;
+  if (route.tab === "players") return "Squad";
+  if (route.tab === "rankings" || route.tab === "matches" && route.section === "votes") return rankingFeatureTitles[route.section];
+  return null;
+}
+
 function groupedTarget(route) {
   if (route.player || route.club || route.action) return null;
   return groupedSections[route.tab]?.some(item => item.key === route.section)
@@ -140,6 +149,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [rankingsView, setRankingsView] = useState("overall");
   const [lastMobileRanking, setLastMobileRanking] = useState(null);
   const [awardsVisited, setAwardsVisited] = useState(false);
+  const [mobileAwardSeason, setMobileAwardSeason] = useState(undefined);
+  const [mobileAwardHallOpen, setMobileAwardHallOpen] = useState(false);
+  const [mobileHallAwardsOpen, setMobileHallAwardsOpen] = useState(false);
   const [navigationId] = useState(() => window.crypto.randomUUID?.() || String(performance.timeOrigin));
   const [adminOpen, setAdminOpen] = useState(false);
   const activeTab = adminOpen ? TABS.ADMIN : route.tab === "clubs" ? TABS.HOME : route.tab;
@@ -229,9 +241,14 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     }
     const from = polishedMobileYou && route.panel === "account" ? "You"
       : polishedMobileYou && route.panel === "settings" ? "Settings"
+      : polishedMobileYou && mobileRankingFeatureTitle(route) ? mobileRankingFeatureTitle(route)
       : route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
       : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined;
-    const state = replace ? window.history.state : returnable ? { ggBack: navigationId, ggFrom: from } : null;
+    const voteOverlay = destination.ballot && from === rankingFeatureTitles.votes;
+    const state = replace ? window.history.state : returnable ? {
+      ggBack: navigationId, ggFrom: from,
+      ...(voteOverlay ? { ggFeatureFrom: window.history.state?.ggFrom } : {}),
+    } : null;
     window.history[replace ? "replaceState" : "pushState"](state, "", url);
     applyRoute(readMatchdayRoute(url), false, dockPosition, jump);
   }
@@ -246,6 +263,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     if (restoreScroll.current == null && !sectionScroll.current?.id) return;
     const top = restoreScroll.current;
     restoreScroll.current = null;
+    let waitForRankingRow;
+    let cancelRankingRestore;
     const frame = requestAnimationFrame(() => {
       if (top != null) window.scrollTo({ top, behavior: "instant" });
       if (focusHomeAfterVote.current && !route.ballot) {
@@ -253,13 +272,31 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         (document.getElementById("mc-home-fixture") || document.getElementById("mobile-home-result"))?.focus({ preventScroll: true });
       } else if (top || (!route.match && !route.player)) {
         const opener = returnFocus.current.get(routeHref.current);
-        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-club-return], [data-mobile-you-return]")
+        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-club-return], [data-mobile-you-return], [data-mobile-ranking-return]")
           ? document.getElementById(opener.id)
           : opener;
         restored?.focus({ preventScroll: true });
+        if (!restored && opener?.hasAttribute("data-mobile-ranking-return")) {
+          const surface = document.querySelector("#matchday-content[data-mobile-ranking-feature]");
+          if (!surface || route.ballot) return;
+          const interactions = ["pointerdown", "keydown", "wheel"];
+          cancelRankingRestore = () => {
+            waitForRankingRow.disconnect();
+            for (const event of interactions) document.removeEventListener(event, cancelRankingRestore, true);
+          };
+          waitForRankingRow = new MutationObserver(() => {
+            const row = document.getElementById(opener.id);
+            if (!row) return;
+            cancelRankingRestore();
+            if (top != null) window.scrollTo({ top, behavior: "instant" });
+            row.focus({ preventScroll: true });
+          });
+          waitForRankingRow.observe(surface, { childList: true, subtree: true });
+          for (const event of interactions) document.addEventListener(event, cancelRankingRestore, { capture: true, passive: true });
+        }
       }
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); cancelRankingRestore?.(); };
   }, [route]);
 
   useEffect(() => {
@@ -2344,7 +2381,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     <Clasico onPlayer={showPlayer} onMatch={openMatchDetail} refreshKey={refreshKey} isSignedIn={isSignedIn} />
   </Suspense>;
   const theme = readEntryTheme(ballersMobile);
-  const votesSection = <MatchdayVotes linked={Boolean(linkedPlayerId)} revision={refreshKey} onVote={openBallot} onArchive={browseResults} />;
+  const polishedVotes = polishedMobileYou && !adminOpen && !route.match && route.section === "votes" &&
+    ["rankings", "matches"].includes(route.tab);
+  const votesSection = <MatchdayVotes linked={Boolean(linkedPlayerId)} revision={refreshKey} onVote={openBallot} onArchive={browseResults}
+    polished={polishedVotes} checkingAccount={authLoading} />;
   const directoryProps = {
     players: rosterPlayers, leaderboard, loadingPlayers, playersError, isEditor, newPlayerName, setNewPlayerName, playerActionLoading,
     addPlayer: platform ? undefined : addPlayer, linkedRoster: platform,
@@ -2632,19 +2672,32 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     onNavigate={openFeature} onJump={jumpToHome} />;
   const homeJump = /^journal-(recent-results|matchday-moment|matchday-news|about)$/.test(route.section) ? route.section
     : /^#journal-(recent-results|matchday-moment|matchday-news|about)$/.test(window.location.hash) ? window.location.hash.slice(1) : null;
-  const rankingTitles = { honours: "Hall of Fame", awards: "Awards" };
-  const focusedFeature = platform && !adminOpen && (route.tab === "matches" && !route.match && route.section === "votes"
-    ? { title: "Player of the Match voting", content: votesSection }
-    : route.tab === "rankings" && rankingTitles[route.section]
-      ? { title: rankingTitles[route.section], content: <Suspense fallback={<p role="status">Loading rankings…</p>}>
+  const rankingFeatureTitle = polishedMobileYou && !adminOpen && mobileRankingFeatureTitle(route);
+  const rankingFeatureOrigin = window.history.state?.ggBack === navigationId &&
+    (polishedVotes && route.ballot ? window.history.state.ggFeatureFrom : window.history.state.ggFrom);
+  const rankingFeatureBack = rankingFeatureOrigin === "Match centre" ? "Home" : rankingFeatureOrigin || "Rankings";
+  const mobileAwardsOptions = rankingFeatureTitle ? {
+    polished: true, season: mobileAwardSeason, onSeason: setMobileAwardSeason,
+    hallOpen: mobileAwardHallOpen, onHallOpen: setMobileAwardHallOpen,
+  } : {};
+  const focusedFeature = platform && !adminOpen && (polishedVotes || route.tab === "matches" && !route.match && route.section === "votes"
+    ? { title: rankingFeatureTitles.votes, content: votesSection }
+    : route.tab === "rankings" && ["honours", "awards"].includes(route.section)
+      ? { title: rankingFeatureTitles[route.section], content: <Suspense fallback={<p role="status">{rankingFeatureTitle ? "Loading honours…" : "Loading rankings…"}</p>}>
         {route.section === "honours" ? <div className="bl-honours-content">
-          <HallOfFame embedded onPlayer={showPlayer} refreshKey={refreshKey} />
-          <RankingsAwards mobile={ballersMobile} active showHall={false} onPlayer={showPlayer} refreshKey={refreshKey} />
+          <HallOfFame embedded polished={Boolean(rankingFeatureTitle)} onPlayer={showPlayer} refreshKey={refreshKey} />
+          {rankingFeatureTitle ? <details className="bl-ranking-archive-awards" open={mobileHallAwardsOpen}
+            onToggle={event => setMobileHallAwardsOpen(event.currentTarget.open)}>
+            <summary data-no-tab-swipe>Season awards</summary>
+            {mobileHallAwardsOpen && <RankingsAwards mobile active showHall={false} onPlayer={showPlayer}
+              refreshKey={refreshKey} {...mobileAwardsOptions} />}
+          </details> : <RankingsAwards mobile={ballersMobile} active showHall={false} onPlayer={showPlayer} refreshKey={refreshKey} />}
         </div>
-          : <RankingsAwards mobile={ballersMobile} active onPlayer={showPlayer} refreshKey={refreshKey} />}
+          : <RankingsAwards mobile={ballersMobile} active onPlayer={showPlayer} refreshKey={refreshKey} {...mobileAwardsOptions} />}
       </Suspense> }
       : route.tab === "players" && !route.player && route.section === "squad"
-        ? { title: "Squad lineup", content: <Squad players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer} mobile={ballersMobile} ownPlayer={linkedPlayerId} /> }
+        ? { title: "Squad lineup", content: <Squad players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer}
+          mobile={ballersMobile} ownPlayer={linkedPlayerId} polished={Boolean(rankingFeatureTitle)} /> }
         : null);
 
   const signedInMobileDock = ballersMobile && platform && isSignedIn;
@@ -2664,7 +2717,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
       onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
-  const groupedContent = groupedRankings && !mobileRanking ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
+  const groupedContent = groupedRankings && !mobileRanking && !polishedVotes ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature}>
     {ballersMobile && <div className="bl-phone-quick-links bl-phone-ranking-links">
       <button className="secondary-button" type="button" onClick={() => openFeature({ tab: "players" })}>Squad</button>
@@ -2676,15 +2729,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         ownPlayer={linkedPlayerId} refreshKey={refreshKey} />
     </>} />
   </GroupedJournal> : groupedSquad && route.section !== "squad" ? <GroupedJournal key="squad" title="Squad" tab="players" brand={brand} theme={theme}
-    sections={squadSections} onNavigate={openFeature}>
+    sections={squadSections} onNavigate={openFeature} polished={Boolean(rankingFeatureTitle)}
+    backLabel={rankingFeatureBack} onBack={() => leaveDetail({ tab: "rankings" })}>
     <GroupedChapters tab="players" sections={squadSections} renderSection={key => {
       if (key === "comparison") return <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />;
       if (key === "ratings") return <GroupedPlayerRatings ratings={leaderboard} ratingName={brand.rating} onPlayer={showPlayer} />;
-      return <PlayersDirectory {...directoryProps} embedded
+      return <PlayersDirectory {...directoryProps} embedded polished={Boolean(rankingFeatureTitle)}
         directory={{ view: directoryView, search: directorySearch, setView: setDirectoryView, setSearch: setDirectorySearch }}
         onCompare={() => openFeature({ tab: "players", section: "comparison" })} />;
     }} />
-  </GroupedJournal> : route.tab === "rankings" && focusedFeature ? <GroupedJournal key={route.section} title={focusedFeature.title}
+  </GroupedJournal> : route.tab === "rankings" && focusedFeature && !rankingFeatureTitle ? <GroupedJournal key={route.section} title={focusedFeature.title}
     tab={route.section} brand={brand} theme={theme}>
     <div className="bl-grouped-honours" data-journal-reveal="">{focusedFeature.content}</div>
   </GroupedJournal> : null;
@@ -2695,6 +2749,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       hidden={ballersMobile && !matchdayActive || undefined}
       data-ballers-tab={ballersMobile ? activeTab : undefined}
       data-mobile-ranking={mobileRanking ? "" : undefined}
+      data-mobile-ranking-feature={rankingFeatureTitle || undefined}
       data-mobile-profile={signedInMobileDock && route.player && !adminOpen ? "" : undefined}
       data-page-swipes={!platform && !ballersMobile && activeTab !== TABS.ADMIN ? "" : undefined}>
       {!ballersMobile && <NotificationIndicator accountId={accountId} />}
@@ -2751,7 +2806,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         backLabel={window.history.state?.ggFrom === "Match centre" ? "Back to Matchday" : "Back to matches"}>{recordAccess}</FocusedWorkspace> :
       focusedComparison ? <FocusedWorkspace title="Compare players" onBack={backToJournal} backLabel="Back to Matchday">
         <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />
-      </FocusedWorkspace> : groupedContent || (focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
+      </FocusedWorkspace> : groupedContent || (focusedFeature && rankingFeatureTitle ? <MobileRankingPage
+        headingId={workspaceSectionId(route.tab, route.section)} title={route.section === "squad" ? "Squad" : focusedFeature.title}
+        community={route.section === "squad" ? brand.name : undefined} backLabel={rankingFeatureBack}
+        onBack={() => leaveDetail({ tab: route.tab === "players" ? "players" : "rankings" })}>{focusedFeature.content}</MobileRankingPage>
+        : focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
         onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : mobileHome ? <MobileMatchdayHome
           header={featureChrome} brand={brand} theme={theme} jump={homeJump} latest={latestMatch} loading={loadingMatches} error={archiveError}
           onRetry={() => { retryMatches(); refreshLiveTopics(["clubs"]); }}
@@ -2875,7 +2934,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     <Suspense fallback={<p role="status">Opening…</p>}>
       {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
         isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={signInForAction} refreshKey={refreshKey} mobile={ballersMobile}
-        onClose={closeBallot} onUpdated={result => updateBallot(route.ballot, result, true)} />}
+        polished={polishedVotes} onClose={closeBallot} onUpdated={result => updateBallot(route.ballot, result, !polishedVotes)} />}
       {showFixture && (fixture ? <FixturePreview fixture={fixture}
         teams={fixtureData.teamsFor(fixture)} revision={fixtureData.revision}
         fixturesLabel="All fixtures"

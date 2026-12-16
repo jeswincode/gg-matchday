@@ -1,4 +1,6 @@
 import Squad from "../../components/Squad";
+import BallersAvatar from "../ballers/BallersAvatar";
+import BallersIcon from "../ballers/BallersIcon";
 import PlayerComparisons from "../../components/PlayerComparisons";
 import { rating } from "../../lib/format";
 import { useState } from "react";
@@ -23,6 +25,7 @@ export default function PlayersDirectory({
   directory,
   onCompare,
   linkedRoster,
+  polished,
 }) {
   const [localView, setLocalView] = useState("directory");
   const [localSearch, setLocalSearch] = useState("");
@@ -55,7 +58,7 @@ export default function PlayersDirectory({
     <>
       {mobile && !showRatings ? <>
         {!embedded && <div className="mc-page-heading"><h1>Players</h1></div>}
-        <div className="mc-tabs mc-view-pills" role="group" aria-label="Players views" data-no-tab-swipe>
+        <div className={polished ? "bl-squad-view-tabs" : "mc-tabs mc-view-pills"} role="group" aria-label="Players views" data-no-tab-swipe>
           {[["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
             onClick={key === "Compare" && onCompare ? onCompare : () => setView(key)}>{label}</button>)}
         </div>
@@ -67,19 +70,19 @@ export default function PlayersDirectory({
       </details> : <section className="card" data-companion-surface="add-player">{addPlayerForm}</section>)}
 
       {!showRatings && <div className={mobile ? "ballers-lineup-screen" : undefined} hidden={mobile && view !== "Starting XI"}>
-        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} />
+        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} polished={polished} />
       </div>}
 
       {mobile && !onCompare && <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>}
 
-      <section className="section-block ballers-roster-directory" hidden={mobile && !showRatings && view !== "directory"}>
-        <div className="section-heading">
+      <section className={polished ? "bl-squad-roster" : "section-block ballers-roster-directory"} hidden={mobile && !showRatings && view !== "directory"}>
+        {!polished && <div className="section-heading">
           <div>
             {!mobile && <p className="eyebrow">ROSTER</p>}
             <h2>{linkedRoster ? "Community players" : "All Players"}</h2>
           </div>
           <span className="muted">{players.length}</span>
-        </div>
+        </div>}
         {mobile && <label className="ballers-player-search">Search players
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
         </label>}
@@ -88,12 +91,26 @@ export default function PlayersDirectory({
           <div className="loading-panel">Loading players...</div>
         ) : playersError && !players.length ? <p role="alert">{playersError} <button type="button" className="secondary-button" onClick={onRetry}>Retry players</button></p>
           : players.length === 0 ? (
-          <div className="empty-state">
-            <span>👥</span>
+          <div className={polished ? "bl-ranking-empty" : "empty-state"}>
+            {!polished && <span>👥</span>}
             <h3>No players yet</h3>
             {linkedRoster && <p>Players appear after joining with their Ballers account.</p>}
           </div>
-        ) : roster.length === 0 ? <p role="status">No matching players.</p> : (
+        ) : roster.length === 0 ? <p role="status">No matching players.</p> : polished ? (
+          <ul className="bl-ranking-feature-list" aria-label="Community players">
+            {roster.map(player => <li key={player._id}>
+              <button type="button" className="bl-ranking-feature-row bl-squad-player" id={`bl-squad-player-${player._id}`}
+                data-mobile-ranking-return data-no-tab-swipe onClick={event => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  onOpenPlayer(player);
+                }}>
+                <BallersAvatar player={player} lazy />
+                <span><strong>{player.name}</strong><small>{player.position || player.preferredPositions?.[0]}</small></span>
+                <BallersIcon name="right" />
+              </button>
+            </li>)}
+          </ul>
+        ) : (
           <div className="player-list">
             {roster.map(player => {
               const playerRating = ratings.get(String(player._id));

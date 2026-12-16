@@ -31,7 +31,7 @@ function PitchMarker({ player, position, onPlayer }) {
   </button>;
 }
 
-export default function Squad({ players, statistics = [], onPlayer, mobile, ownPlayer }) {
+export default function Squad({ players, statistics = [], onPlayer, mobile, ownPlayer, polished }) {
   const [formation, setFormation] = useState("4-3-3");
   const [view, setView] = useState("pitch");
   const formationId = useId();
@@ -58,7 +58,7 @@ export default function Squad({ players, statistics = [], onPlayer, mobile, ownP
       style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${7 + slot.y * .86}%` }}>{card}</div> : <li key={key}>{card}</li>;
   });
 
-  return <section className="gg-squad" aria-label="Starting XI">
+  return <section className="gg-squad" aria-label="Starting XI" data-no-tab-swipe={polished ? "" : undefined}>
     {mobile && representative && <button type="button" className="ballers-lineup-person" onClick={() => onPlayer(representative._id)}>
       <BallersAvatar player={representative} />
       <span><strong>{representative.name}</strong><small>{starting.length}/{slots.length} positions filled</small></span>

@@ -82,11 +82,11 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await expect(page.getByRole("region", { name: "Starting XI" })).toBeVisible();
   await page.getByRole("button", { name: "Roster", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search players" }).fill("E2E Player One");
-  await page.locator(".player-profile-row").filter({ hasText: "E2E Player One" }).click();
+  await page.getByRole("list", { name: "Community players" }).getByRole("button", { name: /E2E Player One/ }).click();
   await expect(page.getByRole("heading", { name: "E2E Player One", level: 2, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Stats & history", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recent match activity" })).toBeVisible();
-  await page.getByRole("button", { name: /Back to (Players|Match centre)/ }).click();
+  await page.getByRole("button", { name: /Back to Squad$/ }).click();
   await expect(page.getByRole("searchbox", { name: "Search players" })).toHaveValue("E2E Player One");
 
   for (const [label, heading] of [["Best offensive", "Attack rankings"], ["Best defensive", "Defense rankings"], ["Top player", "Player rankings"]]) {
@@ -95,8 +95,10 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   }
   await openFeature(page, "Hall of Fame");
   await expect(page.getByRole("heading", { name: "Historic seasons" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Player of the Month", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Player of the Year", exact: true })).toBeVisible();
+  await page.getByText("Season awards", { exact: true }).click();
+  const currentHonours = page.getByRole("region", { name: "Current honours" });
+  await expect(currentHonours.getByText("Player of the Month", { exact: true })).toBeVisible();
+  await expect(currentHonours.getByText("Player of the Year", { exact: true })).toBeVisible();
   await openFeature(page, "Squad", "Player ratings");
   await expect(page.getByRole("heading", { name: "Player ratings", exact: true })).toBeVisible();
   await openFeature(page, "Rankings", "POTM voting");
