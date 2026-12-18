@@ -292,6 +292,90 @@
   .uf-tunnel { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
 }
 
+@media (max-width: 767px) {
+  .uf-page .uf-desktop-only { display: none; }
+  .uf-invite summary .uf-phone-only { display: contents; }
+}
+
+@media (min-width: 768px) {
+  .uf-page .uf-phone-only { display: none; }
+  .uf-shell { width: min(100%, 1376px); }
+
+  .uf-header {
+    min-height: 64px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    border-bottom: 1px solid var(--uf-hairline);
+  }
+  .uf-header > .uf-outline { justify-self: end; }
+  .uf-header-nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 42px); }
+  .uf-header-nav a {
+    display: grid;
+    align-items: center;
+    min-height: 44px;
+    color: var(--bl-muted);
+    font-weight: 650;
+    font-size: .9375rem;
+  }
+  .uf-header-nav a:hover { color: var(--bl-ink); text-decoration: underline; text-underline-offset: 5px; }
+
+  .uf-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr);
+    gap: clamp(28px, 4.5vw, 68px);
+    padding-block: clamp(40px, 8vh, 80px) clamp(52px, 10vh, 92px);
+  }
+  .uf-page h1 { font-size: clamp(3rem, 7vw, 6.45rem); }
+  .uf-hero-copy > p { margin-block: 22px 26px; max-width: 39ch; }
+  .uf-hero-copy .uf-open { max-width: 265px; }
+  .uf-invite summary { font-size: .9375rem; }
+  .uf-stadium { box-shadow: 0 18px 60px color-mix(in srgb, var(--bl-bg) 65%, transparent); }
+  .uf-scoreboard { padding: 18px clamp(14px, 2vw, 28px); }
+  .uf-score { gap: clamp(8px, 1.5vw, 24px); font-size: clamp(.875rem, 1.4vw, 1.25rem); margin-block: 12px; }
+  .uf-score strong { font-size: clamp(2.2rem, 4.4vw, 4rem); }
+  .uf-score-meta, .uf-score-bar > span { font-size: .8125rem; }
+
+  .uf-chapter {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    column-gap: 10%;
+    row-gap: 14px;
+    padding-block: clamp(48px, 7vw, 96px);
+  }
+  .uf-chapter:nth-child(even) { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
+  .uf-chapter h2, .uf-install h2 {
+    font-size: clamp(2.75rem, 5.3vw, 4.75rem);
+    scroll-margin-block-start: 28px;
+  }
+  .uf-chapter-copy p, .uf-install-panel > div > p { font-size: 1.0625rem; line-height: 1.6; color: var(--bl-muted); }
+  .uf-chapter-action p { display: none; }
+  .uf-example > .uf-art { aspect-ratio: 2.2; object-fit: cover; }
+
+  .uf-install { padding-block: 12px 64px; scroll-margin-block-start: 24px; }
+  .uf-install-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(30px, 7vw, 96px);
+    padding: clamp(24px, 5vw, 64px);
+    border: 1px solid var(--uf-hairline);
+    border-radius: var(--uf-art-edge);
+    background: var(--uf-panel);
+  }
+  .uf-install-panel > div > p { margin-top: 12px; }
+  .uf-install-guide dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .uf-install-guide dd { font-size: .9375rem; }
+  .uf-install-qr {
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+    color: var(--bl-ink);
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .uf-install-qr img { display: block; }
+}
+
 @media (max-width: 360px) {
   .uf-page h1 { font-size: clamp(2.85rem, 14.8vw, 3.35rem); }
   .uf-demo-grid { gap: 7px; }

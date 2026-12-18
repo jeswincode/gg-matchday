@@ -35,7 +35,7 @@ async function loadMatchday(page, { matches = [result], fixtures = [linked, next
     if (path.endsWith("/news")) return route.fulfill({ json: stories });
     if (path.endsWith("/matches")) return route.fulfill({ json: matches });
     if (path.endsWith("/matches/" + result._id)) {
-      return route.fulfill({ json: { match: result, voting } });
+      return route.fulfill({ json: { match: matches[0] || result, voting } });
     }
     return route.fallback();
   });
@@ -60,7 +60,10 @@ for (const width of [320, 390]) {
       await page.goto(pageUrl + "&e2eRole=viewer");
       const title = page.getByRole("heading", { name: "Latest result" });
       await expect(title).toBeVisible();
-      await expect(page.getByRole("button", { name: /^Next kickoff/ })).toContainText("Time to be agreed");
+      const shortcuts = page.getByRole("region", { name: "Matchday shortcuts" });
+      await expect(shortcuts.getByRole("button")).toHaveText(["Next match", "Squad", "Rankings"]);
+      await expect(shortcuts.getByRole("button", { name: "Next match" })).toHaveAccessibleDescription(/Time to be agreed/);
+      await expect(page.getByRole("button", { name: /Vote for POTM/ })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "GG Companion" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", palette);
@@ -79,7 +82,7 @@ for (const width of [320, 390]) {
         face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"
       ))).toBe(true);
       const resultButton = field.getByRole("button", { name: "View result" });
-      expect((await resultButton.boundingBox()).height).toBe(52);
+      expect((await resultButton.locator(".bl-mobile-home-result-label").boundingBox()).height).toBe(52);
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
@@ -138,7 +141,7 @@ test("long team names fit and the real result and fixture routes return to Home"
   await expect(lead.locator(".ballers-team-badge img")).toHaveCount(2);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   const view = lead.getByRole("button", { name: "View result" });
-  expect((await view.boundingBox()).height).toBe(52);
+  expect((await view.locator(".bl-mobile-home-result-label").boundingBox()).height).toBe(52);
   const score = await lead.locator(".bl-mobile-home-score").boundingBox();
   const teamLabels = await lead.locator(".bl-mobile-home-teams").boundingBox();
   expect(score.y + score.height).toBeLessThan(teamLabels.y);
@@ -152,16 +155,25 @@ test("long team names fit and the real result and fixture routes return to Home"
   await view.press("Enter");
   await expect(page).toHaveURL(url => url.searchParams.get("match") === result._id);
   await expect(page.getByRole("heading", { name: result.name })).toBeVisible();
+  await expect(page.locator(".mc-match-detail")).toHaveCSS("animation-name", "none");
   await page.getByRole("button", { name: "← Back", exact: true }).tap();
   await expect(view).toBeInViewport();
   await expect(view).toBeFocused();
-  const row = page.getByRole("button", { name: /^Next kickoff/ });
+  const row = page.getByRole("button", { name: "Next match" });
   await row.tap();
   await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);
   const fixture = page.getByRole("dialog", { name: "Fixture preview" });
   await expect(fixture).toBeVisible();
   await fixture.getByRole("button", { name: "Close dialog" }).click();
   await expect(view).toBeVisible();
+  await expect(row).toBeFocused();
+  for (const [name, tab] of [["Squad", "players"], ["Rankings", "rankings"]]) {
+    await page.getByRole("region", { name: "Matchday shortcuts" }).getByRole("button", { name }).tap();
+    await expect(page).toHaveURL(url => url.searchParams.get("community") === foundingCommunityId &&
+      url.searchParams.get("tab") === tab);
+    await page.goBack();
+    await expect(view).toBeVisible();
+  }
   expect(errors).toEqual([]);
 });
 
@@ -187,7 +199,9 @@ test("confirmed fixture leads in an unplayed community, and empty Home respects 
   await page.goto(pageUrl + "&e2eRole=viewer");
   await expect(page.getByRole("button", { name: "View result" })).toBeVisible();
   await expect(page.getByText("No confirmed fixture", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Next kickoff/ })).toHaveCount(0);
+  await page.getByRole("region", { name: "Matchday shortcuts" }).getByRole("button", { name: "Next match" }).tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("section") === "fixtures" && !url.searchParams.has("fixture"));
+  await expect(page.getByText("No confirmed fixtures yet.", { exact: true })).toBeVisible();
 });
 
 test("the in-flow Companion opens the Club fixture and voting through their existing routes", async ({ page }) => {
@@ -209,9 +223,15 @@ test("the in-flow Companion opens the Club fixture and voting through their exis
   await expect(companion).toBeVisible();
   const stageBox = await stage.boundingBox();
   const companionBox = await companion.boundingBox();
-  const calendar = await page.getByRole("button", { name: "Calendar", exact: true }).boundingBox();
+  const shortcuts = await page.getByRole("region", { name: "Matchday shortcuts" }).boundingBox();
   expect(companionBox.y).toBeGreaterThanOrEqual(stageBox.y);
-  expect(companionBox.y).toBeGreaterThanOrEqual(calendar.y + calendar.height);
+  expect(companionBox.y).toBeGreaterThanOrEqual(shortcuts.y + shortcuts.height);
+  const homeVote = page.getByRole("button", { name: /Vote for POTM/ });
+  await expect(homeVote).toBeVisible();
+  await homeVote.tap();
+  await expect(page).toHaveURL(url => url.searchParams.get("ballot") === result._id);
+  await page.getByRole("dialog", { name: /Player of the Match/ }).getByRole("button", { name: "Close dialog" }).tap();
+  await expect(homeVote).toBeFocused();
   await expect(stage.getByRole("button", { name: "Open vote" })).toBeVisible({ timeout: 20_000 });
   await stage.getByRole("button", { name: "Open vote" }).tap();
   await expect(page).toHaveURL(url => url.searchParams.get("ballot") === result._id);
@@ -219,10 +239,44 @@ test("the in-flow Companion opens the Club fixture and voting through their exis
   await ballot.getByRole("radio", { name: /Sam Patel/ }).check();
   await ballot.getByRole("button", { name: "Confirm final vote" }).click();
   await expect(ballot).toHaveCount(0);
+  await expect(homeVote).toHaveCount(0);
   await expect(page.locator(".bl-mobile-home").getByRole("status").filter({ hasText: message })).toBeVisible();
   await loadMatchday(page, { home: { currentClub: teams[0], upcomingMatches: [{ ...next, clubBName: teams[1].name }] } });
   await page.goto(pageUrl + "&e2eRole=viewer");
   await expect(stage.getByRole("button", { name: "View fixture" })).toBeVisible({ timeout: 20_000 });
   await stage.getByRole("button", { name: "View fixture" }).tap();
   await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);
+});
+
+test("tapping the score opens detail with the dock fixed and restores Home", async ({ page }, info) => {
+  await phone(page, 390);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await loadMatchday(page, { pending: [result], voting: {
+    counts: [{ playerId: id(89), name: "Sam Patel", count: 0 }], total: 0, closed: false,
+  } });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const score = page.locator(".bl-mobile-home-score");
+  const opener = page.getByRole("button", { name: "View result" });
+  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  await expect(opener).toBeVisible();
+  const dockBox = await dock.boundingBox();
+  await page.evaluate(() => window.scrollTo({ top: 82, behavior: "instant" }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(82);
+  const scoreBox = await score.boundingBox();
+  await page.touchscreen.tap(scoreBox.x + scoreBox.width / 2, scoreBox.y + scoreBox.height / 2);
+  const detail = page.locator(".mc-match-detail[data-match-enter]");
+  await expect(detail.getByRole("heading", { name: result.name, exact: true })).toBeVisible();
+  await expect(detail).toHaveCSS("animation-duration", "0.14s");
+  await expect(detail.getByRole("button", { name: "Stats", exact: true })).toBeEnabled();
+  expect(await dock.boundingBox()).toEqual(dockBox);
+  await expect(detail.getByRole("heading", { name: "Player of the Match" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("mobile-match-detail.png"), scale: "css", animations: "disabled" });
+  await detail.getByRole("button", { name: "← Back" }).tap();
+  await expect(opener).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(82);
+  expect(await dock.boundingBox()).toEqual(dockBox);
+  await page.getByRole("button", { name: /Vote for POTM/ }).tap();
+  const ballot = page.getByRole("dialog", { name: /Player of the Match/ });
+  await expect(ballot.getByRole("radio", { name: /Sam Patel/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("mobile-open-potm.png"), scale: "css", animations: "disabled" });
 });

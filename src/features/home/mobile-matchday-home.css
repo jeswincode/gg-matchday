@@ -11,7 +11,7 @@
     background: var(--bl-bg);
   }
 
-  #matchday-content:has(.bl-mobile-home) .mobile-tab-stage > .global-message {
+  [data-mobile-matchday-home] .mobile-tab-stage > .global-message {
     margin-inline: var(--bl-home-inset);
   }
 
@@ -162,7 +162,7 @@
   }
   .bl-mobile-home-lead h1 + p { margin-top: 20px; }
 
-  .bl-mobile-home .bl-mobile-home-action {
+  .bl-mobile-home :is(.bl-mobile-home-action, .bl-mobile-home-result-label) {
     display: grid;
     place-items: center;
     width: 100%;
@@ -175,7 +175,61 @@
     font: 760 1rem/1.3 "Ballers Body", system-ui, sans-serif;
   }
 
-  .bl-mobile-home-rows { margin-block: 0; }
+  .bl-mobile-home-result-hit-area {
+    position: relative;
+    display: flow-root;
+    padding-block-end: 52px;
+  }
+  .bl-mobile-home .bl-mobile-home-action[data-home-score-action] {
+    position: absolute;
+    inset: 12px 0 0;
+    display: flex;
+    align-items: end;
+    padding: 0;
+    border-radius: 12px;
+    background: transparent;
+  }
+  .bl-mobile-home .bl-mobile-home-action:not([data-home-score-action]):active,
+  .bl-mobile-home-action:active .bl-mobile-home-result-label {
+    background: color-mix(in srgb, var(--bl-bg) 83%, var(--bl-on-accent));
+  }
+  .bl-mobile-home .bl-mobile-home-action[data-home-score-action]:active {
+    background: color-mix(in srgb, var(--bl-on-accent) 10%, transparent);
+  }
+
+  .bl-mobile-home-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding-block: 14px 8px;
+  }
+  .bl-mobile-home .bl-mobile-home-shortcut {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 5px;
+    min-height: 62px;
+    padding: 7px 3px;
+    border: 1px solid var(--bl-home-divider);
+    border-radius: 12px;
+    background: var(--bl-surface);
+    color: var(--bl-ink);
+    font: 710 .8125rem/1.2 "Ballers Body", system-ui, sans-serif;
+    text-align: center;
+  }
+  .bl-mobile-home-shortcut svg { width: 19px; height: 19px; color: var(--bl-accent); }
+  .bl-mobile-home .bl-mobile-home-shortcut:is(:hover, :focus-visible, :active) { border-color: var(--bl-accent); }
+  .bl-mobile-home .bl-mobile-home-shortcut:active {
+    background: color-mix(in srgb, var(--bl-signal) 14%, var(--bl-surface));
+  }
+  .bl-mobile-home p.bl-mobile-home-next-description {
+    margin: 0 0 8px;
+    padding: 0 2px 11px;
+    border-bottom: 1px solid var(--bl-home-divider);
+    color: var(--bl-muted);
+    font-size: .8125rem;
+    line-height: 1.4;
+  }
   .bl-mobile-home-vote-status {
     margin: 12px 4px 0;
     color: var(--bl-signal);
@@ -214,6 +268,15 @@
     overflow-wrap: anywhere;
   }
   .bl-mobile-home button.bl-mobile-home-row:is(:hover, :focus-visible) { background: var(--bl-surface); }
+  .bl-mobile-home button.bl-mobile-home-row:active { background: color-mix(in srgb, var(--bl-signal) 13%, var(--bl-surface)); }
+  .bl-mobile-home-ballot .bl-mobile-home-row {
+    padding-inline: 9px;
+    border: 1px solid var(--bl-home-divider);
+    border-radius: 12px;
+    background: var(--bl-surface);
+  }
+  .bl-mobile-home-ballot .bl-mobile-home-row > svg:first-child,
+  .bl-mobile-home-ballot strong { color: var(--bl-signal); }
   .bl-mobile-home :is(button, a):focus-visible { outline: 2px solid var(--bl-signal); outline-offset: -2px; }
   .bl-mobile-home-field .bl-mobile-home-header button:focus-visible { outline-color: var(--bl-on-accent); }
   .bl-mobile-home .bl-mobile-home-action:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: -5px; }
@@ -267,34 +330,13 @@
   }
   .bl-mobile-home .bl-app-footer-wordmark { display: none; }
 
-  [data-mobile-matchday-home] .bl-phone-dock {
-    inset-inline: max(17px, env(safe-area-inset-left, 0px)) max(17px, env(safe-area-inset-right, 0px));
-    gap: 0;
-    padding: 5px;
-    border: 1px solid var(--bl-home-divider);
-    border-radius: 999px;
-    background: var(--bl-surface);
-    box-shadow: 0 5px 18px rgb(0 0 0 / .17);
-  }
-  [data-mobile-matchday-home] .bl-phone-dock button {
-    min-height: 54px;
-    border-radius: 999px;
-    color: var(--bl-muted);
-    font-size: .6875rem;
-  }
-  [data-mobile-matchday-home] .bl-phone-dock button[aria-current] {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--bl-signal) 13%, var(--bl-surface));
-    color: var(--bl-signal);
-  }
-
   @media (max-width: 340px) {
     .bl-mobile-home-kickoff-time { display: block; }
     .bl-mobile-home-kickoff-time > span { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [data-mobile-matchday-home] :is(.bl-mobile-home, .bl-mobile-home-header, .bl-phone-dock) button {
+    [data-mobile-matchday-home] :is(.bl-mobile-home, .bl-mobile-home-header) button {
       transition: none;
     }
   }

@@ -248,7 +248,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           title={selectedDay ? `${monthName(calendarMonth)} ${selectedDay}` : mobile ? "Results" : "Select a date"}
         />}
 
-        {visibleMatches.length > 0 && polished ? <MatchResultRows matches={visibleMatches} clubsForMatch={clubsForMatch}
+        {visibleMatches.length > 0 && polished ? <MatchResultRows matches={visibleMatches} clubsForMatch={clubsForMatch} idPrefix="mobile-calendar-result"
           onOpen={onOpen} onEdit={canEdit ? onEdit : undefined} onDelete={canEdit ? onDelete : undefined} />
         : visibleMatches.length>0?(
           <div className={mobile ? "ballers-tile-stack" : "match-list"}>

@@ -269,10 +269,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       if (top != null) window.scrollTo({ top, behavior: "instant" });
       if (focusHomeAfterVote.current && !route.ballot) {
         focusHomeAfterVote.current = false;
-        (document.getElementById("mc-home-fixture") || document.getElementById("mobile-home-result"))?.focus({ preventScroll: true });
+        (document.getElementById("mobile-home-ballot") || document.getElementById("mobile-home-next")
+          || document.getElementById("mobile-home-result"))?.focus({ preventScroll: true });
       } else if (top || (!route.match && !route.player)) {
         const opener = returnFocus.current.get(routeHref.current);
-        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-club-return], [data-mobile-you-return], [data-mobile-ranking-return]")
+        const restored = opener && !opener.isConnected && opener.matches("[data-mobile-home-return], [data-mobile-match-return], [data-mobile-club-return], [data-mobile-you-return], [data-mobile-ranking-return]")
           ? document.getElementById(opener.id)
           : opener;
         restored?.focus({ preventScroll: true });
@@ -363,6 +364,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   function browseResults() { browseMatches("results"); }
 
   function openMatchDetail(matchId, detail = null, replace = false) {
+    if (ballersMobile && platform && isSignedIn && matchId) {
+      // Start reading while the lazy detail view loads. Its resource shares the same request.
+      void api(`/matches/${matchId}`).catch(() => {});
+    }
     go({ ...(route.tab === "matches" ? route : {}), tab: "matches", match: matchId, detail, action: null, fixture: null, panel: null, ballot: null, highlight: null }, { returnable: true, replace });
   }
 
@@ -2665,6 +2670,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   </>;
 
   const mobileHome = ballersMobile && matchdayActive && journal && !focusedComparison && !route.match && isSignedIn;
+  const mobileMatch = polishedMatches && Boolean(route.match);
+  const enteredMatch = mobileMatch && window.history.state?.ggBack === navigationId;
+  const keepMobileHome = mobileHome || enteredMatch && window.history.state.ggFrom === "Match centre";
+  const matchPreview = mobileMatch ? matches.find(match => sameId(match._id, route.match)) : undefined;
+  const closeMatchDetail = () => leaveDetail({ ...route, match: null, detail: null });
   const featureChrome = platform && (!route.match || ballersMobile) && <MatchdayChrome brand={brand} home={journal} theme={theme}
     compactHome={mobileHome} onCommunities={onCommunities}
     signedIn={authUser ? authUser.displayName || authUser.email || "U" : null} avatar={authUser?.photoURL}
@@ -2748,6 +2758,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       + (journal || groupedContent || platform && route.player ? " bl-journal-page" : "")} id="matchday-content"
       hidden={ballersMobile && !matchdayActive || undefined}
       data-ballers-tab={ballersMobile ? activeTab : undefined}
+      data-mobile-match-detail={mobileMatch || undefined}
       data-mobile-ranking={mobileRanking ? "" : undefined}
       data-mobile-ranking-feature={rankingFeatureTitle || undefined}
       data-mobile-profile={signedInMobileDock && route.player && !adminOpen ? "" : undefined}
@@ -2811,13 +2822,17 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         community={route.section === "squad" ? brand.name : undefined} backLabel={rankingFeatureBack}
         onBack={() => leaveDetail({ tab: route.tab === "players" ? "players" : "rankings" })}>{focusedFeature.content}</MobileRankingPage>
         : focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
-        onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : mobileHome ? <MobileMatchdayHome
-          header={featureChrome} brand={brand} theme={theme} jump={homeJump} latest={latestMatch} loading={loadingMatches} error={archiveError}
+        onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : keepMobileHome ? <MobileMatchdayHome
+          header={mobileHome ? featureChrome : null} brand={brand} theme={theme} jump={mobileHome ? homeJump : undefined}
+          latest={latestMatch} loading={loadingMatches} error={archiveError}
           onRetry={() => { retryMatches(); refreshLiveTopics(["clubs"]); }}
           fixtureData={fixtureData} organizer={isEditor} onRecord={startRecord} onFixtures={browseFixtures}
-          onSquad={() => openFeature({ tab: "players" })} onCalendar={() => browseMatches("calendar")}
+          onSquad={() => openFeature({ tab: "players" })} onRankings={() => openFeature({ tab: "rankings" })}
+          onCalendar={() => browseMatches("calendar")}
           onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison} onHome={openJournal}
-          companion={companion} analytics={homeAnalytics} voteNotice={currentVoteConfirmation?.message}
+          companion={mobileHome ? companion : null} analytics={homeAnalytics} onBallot={openBallot}
+          linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
+          savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError,
             onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); } }}
         /> : journal ? <MatchdayJournal
@@ -2877,8 +2892,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       </div>
 
       {!platform && !ballersMobile && activeTab !== TABS.ADMIN && <DesktopNavigation active={desktopTab} onNavigate={navigateDesktopTab} platform={platform} />}
-      {route.match && <Suspense fallback={<p role="status">Opening match…</p>}>
-        <MatchDetail key={route.match} matchId={route.match} onClose={() => leaveDetail({ ...route, match: null, detail: null })}
+      {route.match && <Suspense fallback={mobileMatch ? <article className="mc-match-detail" data-polished-detail aria-labelledby="match-opening-title">
+        <button type="button" className="text-button mc-detail-back" onClick={closeMatchDetail}>← Back</button>
+        <h1 id="match-opening-title">{matchPreview?.name || "Match details"}</h1>
+        <p role="status">Opening match…</p>
+      </article> : <p role="status">Opening match…</p>}>
+        <MatchDetail key={route.match} matchId={route.match} onClose={closeMatchDetail} initialMatch={matchPreview} enter={enteredMatch}
           onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={linkedPlayerId}
           onUpdated={updateBallot} shareEnabled onSignIn={signInForAction} mobile={ballersMobile} detail={route.detail} story={matchStory}
           polished={polishedMatches} clubs={polishedMatches ? fixtureData.clubsForMatch(route.match) : undefined}

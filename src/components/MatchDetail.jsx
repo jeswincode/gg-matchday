@@ -106,6 +106,8 @@ export default function MatchDetail({
   story,
   polished,
   clubs,
+  initialMatch,
+  enter,
 }) {
   const brand = useWorkspaceBrand();
   const [chosen, setChosen] = useState("");
@@ -181,15 +183,21 @@ export default function MatchDetail({
   const sortedParticipants = [...(match?.participants || [])]
     .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
   const expandedParticipant = sortedParticipants.find(participant => pid(participant.player) === expandedRatingPlayerId);
+  const visibleScore = polished && (match || initialMatch);
+  const detailViews = mobile && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
+    {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
+      onClick={() => onDetailChange(view === "Overview" ? null : view.toLowerCase())}>{view}</button>)}
+  </div>;
 
   const content = <>
+      {visibleScore && <MobileResultHeader match={visibleScore} clubs={clubs} shareEnabled={shareEnabled} />}
+      {polished && detailViews}
       {loading || error || !match ? <>
         <Status loading={loading} error={error} empty="Match unavailable." />
         {error && <button type="button" className="secondary-button" onClick={() => setRevision(value => value + 1)}>Retry loading match</button>}
       </> : (
         <>
-          {polished ? <MobileResultHeader match={match} clubs={clubs} shareEnabled={shareEnabled} />
-          : mobile ? <section className="mc-scoreboard" aria-label="Final score">
+          {polished ? null : mobile ? <section className="mc-scoreboard" aria-label="Final score">
             <div className="mc-card-top"><p className="mc-match-date">{date(match.date)}</p><span className="mc-status">Full time</span></div>
             <Scoreboard match={match} />
             <h2 className="sr-only">Scorers</h2>
@@ -205,10 +213,7 @@ export default function MatchDetail({
             {shareEnabled && <ShareMatch match={match} />}
           </>}
 
-          {mobile && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
-            {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
-              onClick={() => onDetailChange(view === "Overview" ? null : view.toLowerCase())}>{view}</button>)}
-          </div>}
+          {!polished && detailViews}
           {mobile && section === "Overview" && (polished
             ? <MobileResultSummary match={match} heading={recapHeading} story={story} scoresCovered={scoresCovered()}
               scorers={["A", "B"].map(side => [...scorerLine(side), ...ownGoalLine(side)])} />
@@ -330,9 +335,9 @@ export default function MatchDetail({
     </>;
 
   return mobile ? (
-    <article className="mc-match-detail" data-polished-detail={polished || undefined} aria-labelledby="match-detail-title">
+    <article className="mc-match-detail" data-polished-detail={polished || undefined} data-match-enter={enter || undefined} aria-labelledby="match-detail-title">
       <button type="button" className="text-button mc-detail-back" onClick={onClose}>← Back</button>
-      <h1 id="match-detail-title" ref={heading} tabIndex={-1}>{match?.name || "Match details"}</h1>
+      <h1 id="match-detail-title" ref={heading} tabIndex={-1}>{match?.name || initialMatch?.name || "Match details"}</h1>
       {content}
     </article>
   ) : <Modal title={match?.name || "Match details"} onClose={onClose}>{content}</Modal>;

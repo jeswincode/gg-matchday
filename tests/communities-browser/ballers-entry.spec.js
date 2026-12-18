@@ -71,7 +71,7 @@ test("an invite entered on the landing keeps the existing join destination throu
   await readyProfile(page);
   const code = "f".repeat(64) + "." + "a".repeat(43);
   await page.goto(landing);
-  await page.getByText("Join your community", { exact: true }).click();
+  await page.locator(".uf-invite summary").click();
   const invite = page.getByLabel("Invite link or code");
   await invite.fill("invalid");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -149,7 +149,7 @@ for (const [width, height, theme] of [
     await expect(matchday.locator("img")).toHaveAttribute("src", new RegExp(`touchline-${theme}\\.png$`));
     expect(await fits()).toBe(true);
 
-    fixture.scheduledAt = null;
+    fixture.scheduledAt = "2099-05-22T18:30:00.000Z";
     await page.reload();
     await expect(kickoff).toBeVisible();
     await expect(matchday.getByText("Time to be agreed", { exact: false })).toBeVisible();

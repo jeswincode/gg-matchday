@@ -511,7 +511,8 @@ html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop .gg-m
   }
 
   .bl-matchday-shell[data-ballers-phone-dock] .bl-app-footer,
-  .bl-matchday-shell[data-ballers-phone-dock] :is(#matchday-content, .clubs-app):not(:has(.bl-app-footer)) {
+  .bl-matchday-shell[data-ballers-phone-dock] :is(#matchday-content, .clubs-app):not(:has(.bl-app-footer)),
+  .bl-matchday-shell[data-ballers-phone-dock] #matchday-content[data-mobile-match-detail] {
     padding-block-end: var(--bl-phone-dock-clearance);
   }
 
@@ -559,23 +560,23 @@ html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop .gg-m
     outline-offset: -2px;
   }
 
-  .bl-matchday-shell[data-ballers-signed-in-dock]:not([data-mobile-matchday-home]) {
+  .bl-matchday-shell[data-ballers-signed-in-dock] {
     --bl-phone-dock-clearance: calc(92px + env(safe-area-inset-bottom, 0px));
   }
-  .bl-matchday-shell[data-ballers-signed-in-dock]:not([data-mobile-matchday-home]) .bl-phone-dock {
+  .bl-matchday-shell[data-ballers-signed-in-dock] .bl-phone-dock {
     inset-inline: max(17px, env(safe-area-inset-left, 0px)) max(17px, env(safe-area-inset-right, 0px));
     gap: 0;
     border-color: color-mix(in srgb, var(--bl-line) 70%, var(--bl-bg));
     border-radius: 999px;
     box-shadow: 0 5px 18px rgb(0 0 0 / .17);
   }
-  .bl-matchday-shell[data-ballers-signed-in-dock]:not([data-mobile-matchday-home]) .bl-phone-dock button {
+  .bl-matchday-shell[data-ballers-signed-in-dock] .bl-phone-dock button {
     min-height: 54px;
     border-radius: inherit;
     color: var(--bl-muted);
     font-size: .6875rem;
   }
-  .bl-matchday-shell[data-ballers-signed-in-dock]:not([data-mobile-matchday-home]) .bl-phone-dock button[aria-current] {
+  .bl-matchday-shell[data-ballers-signed-in-dock] .bl-phone-dock button[aria-current] {
     border-color: transparent;
     background: color-mix(in srgb, var(--bl-signal) 13%, var(--bl-surface));
     color: var(--bl-signal);

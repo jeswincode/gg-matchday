@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import useResource from "../../components/useResource";
 import { date } from "../../lib/format";
 import { matchDateKey } from "../../lib/date";
 import BallersIcon from "../ballers/BallersIcon";
@@ -25,10 +26,10 @@ function FixtureWhen({ fixture }) {
   </>;
 }
 
-function MatchTeams({ names, clubs, score }) {
+function MatchTeams({ names, clubs, score, descriptionId }) {
   const description = score ? `${names[0]} ${score[0]}, ${names[1]} ${score[1]}` : names.join(" versus ");
   return <div className="bl-mobile-home-scoreboard">
-    <span className="bl-sr-only">{description}</span>
+    <span className="bl-sr-only" id={descriptionId}>{description}</span>
     {score ? <b className="bl-mobile-home-score" aria-hidden="true" data-long-score={score.join("").length > 4 || undefined}>
       {score[0]}<span className="bl-mobile-home-score-dash">–</span>{score[1]}
     </b> : <b className="bl-mobile-home-versus" aria-hidden="true">vs</b>}
@@ -41,36 +42,54 @@ function MatchTeams({ names, clubs, score }) {
   </div>;
 }
 
-function HomeAction({ id, children, onClick }) {
+function HomeAction({ id, children, onClick, score = false }) {
   return <button className="bl-mobile-home-action" id={id} data-mobile-home-return={id ? "" : undefined}
-    type="button" onClick={onClick}>
-    {children}
+    aria-describedby={score ? "mobile-home-score-description" : undefined}
+    data-home-score-action={score || undefined} type="button" onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      onClick();
+    }}>
+    {score ? <span className="bl-mobile-home-result-label">{children}</span> : children}
   </button>;
 }
 
 function HomeRow({ id, icon, title, children, onClick }) {
-  const content = <><BallersIcon name={icon} /><span className="bl-mobile-home-row-copy">
-    <strong>{title}</strong>{children && <span>{children}</span>}
-  </span></>;
-  return onClick
-    ? <button type="button" className="bl-mobile-home-row" id={id} data-mobile-home-return={id ? "" : undefined}
-      onClick={onClick}>{content}<BallersIcon name="right" /></button>
-    : <div className="bl-mobile-home-row">{content}</div>;
+  return <button type="button" className="bl-mobile-home-row" id={id} data-mobile-home-return={id ? "" : undefined}
+    onClick={event => { event.currentTarget.focus({ preventScroll: true }); onClick(); }}>
+    <BallersIcon name={icon} /><span className="bl-mobile-home-row-copy">
+      <strong>{title}</strong>{children && <span>{children}</span>}
+    </span><BallersIcon name="right" />
+  </button>;
+}
+
+function HomeShortcut({ id, icon, title, onClick, description }) {
+  return <button type="button" className="bl-mobile-home-shortcut" id={id} data-mobile-home-return aria-describedby={description}
+    onClick={event => { event.currentTarget.focus({ preventScroll: true }); onClick(); }}>
+    <BallersIcon name={icon} /><span>{title}</span>
+  </button>;
 }
 
 export default function MobileMatchdayHome({ header, brand, theme, jump, latest, loading, error, onRetry, fixtureData, organizer,
-  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onCalendar, onCompare, onHome, news, companion, analytics, voteNotice }) {
+  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHome, onBallot,
+  news, companion, analytics, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
   const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
   const result = latest && [latest.teamA, latest.teamB];
   const resultClubs = latest && fixtureData.clubsForMatch(latest._id);
   const schedule = fixtureData.fixtures;
+  const votes = useResource(linkedPlayerId ? "/matches/pending-votes" : null, refreshKey);
+  const vote = votes.data?.find(match => !savedVotes?.has(String(match._id)));
+  const fixtureDescription = result ? "mobile-home-next-description" : undefined;
+  const previousJump = useRef(null);
 
   useEffect(() => {
-    if (!jump) return;
-    const frame = requestAnimationFrame(() => scrollMatchdaySection(jump, true));
-    return () => cancelAnimationFrame(frame);
+    if (jump === undefined || previousJump.current === jump) return;
+    previousJump.current = jump;
+    if (jump) {
+      const frame = requestAnimationFrame(() => scrollMatchdaySection(jump, true));
+      return () => cancelAnimationFrame(frame);
+    }
   }, [jump]);
 
   return <div className="bl-mobile-home">
@@ -79,9 +98,12 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
       <section className="bl-mobile-home-lead" aria-labelledby="journal-matchday-moment">
         {result ? <>
           <h1 id="journal-matchday-moment" tabIndex={-1}>Latest result</h1>
-          <MatchTeams names={result.map(team => team.label)} clubs={resultClubs} score={result.map(team => team.score)} />
-          <p><time dateTime={matchDateKey(latest.date)}>{date(latest.date)}</time> · Full time</p>
-          <HomeAction id="mobile-home-result" onClick={() => onMatch(latest._id)}>View result</HomeAction>
+          <div className="bl-mobile-home-result-hit-area">
+            <MatchTeams names={result.map(team => team.label)} clubs={resultClubs} score={result.map(team => team.score)}
+              descriptionId="mobile-home-score-description" />
+            <p><time dateTime={matchDateKey(latest.date)}>{date(latest.date)}</time> · Full time</p>
+            <HomeAction id="mobile-home-result" score onClick={() => onMatch(latest._id)}>View result</HomeAction>
+          </div>
         </> : fixture && !loading ? <>
           <h1 id="journal-matchday-moment" tabIndex={-1}>Next kickoff</h1>
           <MatchTeams names={fixtureNames} clubs={clubs} />
@@ -104,16 +126,22 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
     </div>
 
     <div className="bl-mobile-home-body">
-      <p className="bl-mobile-home-vote-status" role="status">{voteNotice}</p>
-      <section className="bl-mobile-home-rows" aria-label="Matchday shortcuts">
-        {result && <HomeRow id="mc-home-fixture" title="Next kickoff" icon="calendar"
-          onClick={fixture ? () => onFixture(fixture._id) : undefined}>
-          {fixture ? <FixtureWhen fixture={fixture} />
-            : schedule.loading ? "Loading fixtures…" : schedule.error ? "Fixtures unavailable" : "No confirmed fixture"}
-        </HomeRow>}
-        <HomeRow title="Squad" icon="players" onClick={onSquad} />
-        <HomeRow title="Calendar" icon="calendar" onClick={onCalendar} />
+      <section className="bl-mobile-home-shortcuts" aria-label="Matchday shortcuts">
+        <HomeShortcut id="mobile-home-next" title="Next match" icon="calendar" description={fixtureDescription}
+          onClick={fixture ? () => onFixture(fixture._id) : onFixtures} />
+        <HomeShortcut id="mobile-home-squad" title="Squad" icon="players" onClick={onSquad} />
+        <HomeShortcut id="mobile-home-rankings" title="Rankings" icon="leaderboard" onClick={onRankings} />
       </section>
+      {fixtureDescription && <p id={fixtureDescription} className="bl-mobile-home-next-description">
+        {fixture ? <FixtureWhen fixture={fixture} />
+          : schedule.loading ? "Loading fixtures…" : schedule.error ? "Fixtures unavailable" : "No confirmed fixture"}
+      </p>}
+      <p className="bl-mobile-home-vote-status" role="status">{voteNotice}</p>
+      {vote && <div className="bl-mobile-home-ballot">
+        <HomeRow id="mobile-home-ballot" title="Vote for POTM" icon="trophy" onClick={() => onBallot(vote._id)}>
+          {vote.name}
+        </HomeRow>
+      </div>}
 
       {companion && <section className="bl-mobile-home-companion" aria-label={brand.companion}>
         <div><h2>{brand.companion}</h2><p>Tap for a matchday tip</p></div>
@@ -127,6 +155,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <h2 id="journal-recent-results" tabIndex={-1}>More from Matchday</h2>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
+        <HomeRow title="Calendar" icon="calendar" onClick={onCalendar} />
         <HomeRow title="Compare players" icon="leaderboard" onClick={onCompare} />
         {organizer && (result || fixture) && <HomeRow title="Record a match" icon="record" onClick={onRecord} />}
         <details className="bl-mobile-home-stats">

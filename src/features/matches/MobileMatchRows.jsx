@@ -15,7 +15,7 @@ export function MatchTeam({ name, crest, side }) {
   </span>;
 }
 
-export function MatchResultRows({ matches, clubsForMatch, onOpen, onEdit, onDelete }) {
+export function MatchResultRows({ matches, clubsForMatch, onOpen, onEdit, onDelete, idPrefix = "mobile-match-result" }) {
   const byDate = new Map();
   for (const match of matches) {
     const key = matchDateKey(match.date);
@@ -30,7 +30,11 @@ export function MatchResultRows({ matches, clubsForMatch, onOpen, onEdit, onDele
           const clubs = clubsForMatch(match._id);
           const crests = [match.teamA, match.teamB].map((team, side) => clubs?.[side]?.logoUrl || team.logoUrl);
           return <li key={match._id} className="bl-match-result-entry">
-            <button type="button" className="bl-match-row bl-match-result-row" onClick={() => onOpen(match._id)}>
+            <button type="button" className="bl-match-row bl-match-result-row" id={idPrefix + "-" + match._id}
+              data-mobile-match-return onClick={event => {
+                event.currentTarget.focus({ preventScroll: true });
+                onOpen(match._id);
+              }}>
               <span className="bl-match-result-name">{match.name}</span>
               <span className="bl-match-result-teams" data-team-crests={crests.some(Boolean) || undefined}>
                 {[match.teamA, match.teamB].map((team, side) => <span className="bl-match-team-line" key={side}>
