@@ -126,7 +126,10 @@ test("Back restores both origins, including the Matches filters, scroll and focu
   await mockMatchday(page);
   await page.goto(url().replace("tab=matches", "tab=home"));
   const view = page.getByRole("button", { name: "View result", exact: true });
+  await expect(view).toBeVisible();
+  await expect(page.locator("[data-mobile-reveal-target][inert]")).toHaveCount(0);
   await view.focus();
+  await expect(view).toBeFocused();
   await view.press("Enter");
   await back(page).click();
   await expect(view).toBeFocused();

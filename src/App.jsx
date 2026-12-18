@@ -2675,6 +2675,13 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const keepMobileHome = mobileHome || enteredMatch && window.history.state.ggFrom === "Match centre";
   const matchPreview = mobileMatch ? matches.find(match => sameId(match._id, route.match)) : undefined;
   const closeMatchDetail = () => leaveDetail({ ...route, match: null, detail: null });
+  const canWarmMatchDetail = mobileHome && Boolean(latestMatch);
+  useEffect(() => {
+    if (!canWarmMatchDetail || !window.requestIdleCallback) return;
+    const idle = window.requestIdleCallback(() => { void loadMatchDetail().catch(() => {}); });
+    return () => window.cancelIdleCallback(idle);
+  }, [canWarmMatchDetail]);
+
   const featureChrome = platform && (!route.match || ballersMobile) && <MatchdayChrome brand={brand} home={journal} theme={theme}
     compactHome={mobileHome} onCommunities={onCommunities}
     signedIn={authUser ? authUser.displayName || authUser.email || "U" : null} avatar={authUser?.photoURL}
