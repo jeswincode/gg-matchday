@@ -7,6 +7,7 @@ import Modal from "../../components/Modal";
 import PlayerStyles from "../../components/PlayerStyles";
 import ProfileInsights, { RecentPlayerMatches } from "./ProfileInsights";
 import BallersAvatar from "../ballers/BallersAvatar";
+import MobileSegments from "../ballers/MobileSegments";
 import PlayerSeasonSnapshot from "./PlayerSeasonSnapshot";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
@@ -60,6 +61,7 @@ function ProfileInfoItem({label,value}){
 
 export default function PlayerProfile({
   player,
+  club,
   isEditor,
   editingProfile,
   profileForm,
@@ -160,13 +162,18 @@ export default function PlayerProfile({
         ← Back to {backLabel}
       </button>
     
-      {polished ? <section className="bl-profile-identity">
-        <BallersAvatar player={player} />
-        <div>
-          <h2 ref={profileHeading} tabIndex={-1}>{player.name}</h2>
-          <p>{player.position || player.preferredPositions?.join(" / ") || "Position not set"}</p>
+      {polished ? <div className="bl-profile-lead bl-mobile-feature">
+        <div className="bl-profile-identity">
+          <BallersAvatar player={player} />
+          <div>
+            <h2 ref={profileHeading} tabIndex={-1}>{player.name}</h2>
+            <p>{player.position || player.preferredPositions?.join(" / ") || "Position not set"}</p>
+            {club && <p>{club.name}</p>}
+          </div>
         </div>
-      </section> : <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
+        <PlayerSeasonSnapshot titleId="bl-profile-season-title" season={season} ratingName={profileBrand.rating}
+          loading={stats.loading} error={stats.error} />
+      </div> : <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
         <div className="profile-hero-backdrop" aria-hidden="true">
           {!mobile && visible && player.backgroundVideoUrl ? (
             <video
@@ -215,8 +222,6 @@ export default function PlayerProfile({
       </section>}
 
       {polished && <>
-        <PlayerSeasonSnapshot titleId="bl-profile-season-title" season={season} ratingName={profileBrand.rating}
-          loading={stats.loading} error={stats.error} />
         {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
         <div className="bl-profile-actions">
           <PlayerStyles profile={stats.data?.styles} />
@@ -236,7 +241,9 @@ export default function PlayerProfile({
         </div></div>}
         {profileLinkMenu}
       </section>}
-      {mobile && <div className={polished ? "bl-ranking-categories bl-profile-categories" : "ballers-segments ballers-profile-switch"}
+      {polished ? <MobileSegments className="bl-profile-categories" label="Player profile views"
+        value={profileView} onChange={setProfileView} options={["Overview", "Stats & history", "About"].map(view => [view, view])} />
+        : mobile && <div className="ballers-segments ballers-profile-switch"
         role="group" aria-label="Player profile views">
         {["Overview", "Stats & history", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}

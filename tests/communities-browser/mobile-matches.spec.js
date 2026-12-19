@@ -125,7 +125,7 @@ test("Back restores both origins, including the Matches filters, scroll and focu
   await appearance(page, 390, "dark");
   await mockMatchday(page);
   await page.goto(url().replace("tab=matches", "tab=home"));
-  const view = page.getByRole("button", { name: "View result", exact: true });
+  const view = page.getByRole("button", { name: "View match", exact: true });
   await expect(view).toBeVisible();
   await expect(page.locator("[data-mobile-reveal-target][inert]")).toHaveCount(0);
   await view.focus();
@@ -197,16 +197,16 @@ test("the same mobile dock stays fixed across navigation and yields focus to she
   await navigation.getByRole("button", { name: "You", exact: true }).click();
   const account = page.getByRole("dialog", { name: "You", exact: true });
   await expect(account).toBeVisible();
-  await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
-  await navigation.getByRole("button", { name: "Matches", exact: true }).evaluate(button => button.focus());
-  await expect(account.getByRole("button", { name: "Close dialog", exact: true })).toBeFocused();
+  await expect(account.getByRole("navigation", { name: "Ballers mobile navigation" })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: "You", exact: true })).toHaveAttribute("aria-current", "page");
+  expect(await navigation.boundingBox()).toEqual(initial);
   await account.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
   await settings.getByRole("button", { name: "Close dialog", exact: true }).click();
   await expect(navigation).toBeVisible();
-  expect(await navigation.evaluate((nav, first) => nav === first, fixedDock)).toBe(true);
+  expect(await navigation.boundingBox()).toEqual(initial);
 });
 
 test("fixture and result states stay readable and missing scorers are explicit", async ({ page }) => {

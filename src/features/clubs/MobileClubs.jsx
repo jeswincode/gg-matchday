@@ -1,6 +1,7 @@
 import { MatchFixtureRow, MatchTeam } from "../matches/MobileMatchRows";
 import BallersAvatar from "../ballers/BallersAvatar";
 import BallersIcon from "../ballers/BallersIcon";
+import MobileSegments from "../ballers/MobileSegments";
 import { ClubCrest } from "./ClubFixtures";
 import { fixtureDateLabel, upcomingFixtures } from "./clubPresentation";
 import "./mobile-clubs.css";
@@ -58,7 +59,7 @@ export function MobileClubsLanding({
       <h1 id="clubs-overview" tabIndex={-1}>Clubs</h1>
       <p>{community} community</p>
     </header>
-    {currentClub && <section className="bl-club-section" aria-labelledby="bl-clubs-my-club">
+    {currentClub && <section className="bl-club-section bl-kit-wall" aria-labelledby="bl-clubs-my-club">
       <h2 id="bl-clubs-my-club">My club</h2>
       <div className="bl-club-identity">
         <ClubIdentity club={currentClub} context={captain ? "Captain" : "Squad member"} />
@@ -70,8 +71,8 @@ export function MobileClubsLanding({
       </section>}
     </section>}
     <section className="bl-club-section" id="clubs-official-directory" aria-labelledby="bl-clubs-browse">
-      <div className="bl-club-section-heading">
-        <h2 id="bl-clubs-browse">Browse clubs</h2>
+      <div className={"bl-club-section-heading" + (currentClub ? "" : " bl-kit-wall")}>
+        <h2 id="bl-clubs-browse">{currentClub ? "Browse clubs" : "Find a club"}</h2>
         {canForm && <button type="button" className="bl-club-text-control" aria-expanded={formOpen}
           onClick={onForm}>{formOpen ? "Close formation" : "Form a club"}</button>}
       </div>
@@ -119,7 +120,7 @@ export function MobileClubDetail({
 
   return <>
     {back}
-    <header className="bl-clubs-heading bl-club-identity">
+    <header className="bl-clubs-heading bl-club-identity bl-kit-wall" key={club._id}>
       <ClubCrest club={club} name={club.name} />
       <div><h1>{club.name}</h1>{identity && <p>{identity}</p>}</div>
     </header>
@@ -139,10 +140,8 @@ export function MobileClubDetail({
         <button className="bl-club-text-control" type="button" onClick={onBookings}>{captain ? "Fixture actions" : "Club bookings"}</button>
       </div>
     </details>}
-    <div className="bl-ranking-categories" role="group" aria-label="Club detail views">
-      {[["squad", "Squad"], ["fixtures", "Fixtures"]].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key}
-        onClick={() => onView(key)}>{label}</button>)}
-    </div>
+    <MobileSegments label="Club detail views" value={view} onChange={onView}
+      options={[["squad", "Squad"], ["fixtures", "Fixtures"]]} />
     {view === "squad" ? <section className="bl-club-section" aria-label="Squad">
       {memberIds.length ? <ul className="bl-club-rows">{memberIds.map(id => {
         const player = players.find(item => String(item._id) === String(id));

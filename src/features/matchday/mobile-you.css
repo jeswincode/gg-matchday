@@ -25,17 +25,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  html[data-theme="golden"] .gg-modal.bl-mobile-you {
-    --bl-bg: var(--mc-bg);
-    --bl-ink: var(--mc-ink);
-    --bl-muted: var(--mc-muted);
-    --bl-line: var(--mc-line);
-    --bl-surface: var(--mc-surface);
-    --bl-signal: #51356b;
-    color-scheme: light;
-  }
-  html[data-theme="golden"][data-accent="gold"] .gg-modal.bl-mobile-you { --bl-signal: var(--mc-gold); }
-
   html[data-theme] body:has(.bl-matchday-shell) > .gg-backdrop > .bl-mobile-you > .gg-modal-head {
     position: static;
     display: grid;
@@ -79,7 +68,6 @@
     justify-content: center;
     gap: 4px;
   }
-  html[data-theme] .bl-mobile-you .gg-modal-head .bl-you-gear,
   html[data-theme] .bl-mobile-you .gg-modal-head .bl-you-back { color: var(--bl-signal); }
   html[data-theme] .bl-mobile-you .gg-modal-head .bl-you-back {
     grid-column: 1 / -1;

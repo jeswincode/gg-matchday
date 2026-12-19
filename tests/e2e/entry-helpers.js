@@ -5,7 +5,7 @@ export async function openFeature(page, category, label) {
   const mobile = isPhone(page);
   const activate = locator => mobile ? locator.tap({ timeout: 8000 }) : locator.click({ timeout: 8000 });
   if (mobile) {
-    const crest = page.getByRole("button", { name: /^Open .+ navigation$/ });
+    const crest = page.getByRole("button", { name: /^(Menu|Open .+ navigation)$/ });
     if (!(await nav.isVisible())) await activate(crest);
   } else {
     await nav.evaluate(element => element.scrollIntoView({ block: "nearest", behavior: "instant" }));

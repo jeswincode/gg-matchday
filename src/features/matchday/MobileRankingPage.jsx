@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef } from "react";
 import BallersIcon from "../ballers/BallersIcon";
 import "./mobile-ranking-features.css";
 
-export function HonourRow({ title, player, note, value, onPlayer, rowId, icon = "trophy" }) {
+export function HonourRow({ title, player, note, value, onPlayer, rowId, icon = "trophy", featured = false }) {
   const playerId = player?.playerId || player?._id;
   const name = player?.name || player?.playerName;
   const contents = <>
-    <BallersIcon name={icon} />
+    <span className="bl-honour-icon"><BallersIcon name={icon} /></span>
     <span className="bl-honour-copy">
       <strong>{title}</strong>
       {name && <span>{name}</span>}
@@ -16,7 +16,7 @@ export function HonourRow({ title, player, note, value, onPlayer, rowId, icon = 
     {playerId && <BallersIcon name="right" />}
   </>;
 
-  return <li>
+  return <li data-featured-honour={featured || undefined}>
     {playerId ? <button type="button" className="bl-ranking-feature-row bl-honour-row" id={rowId}
       data-mobile-ranking-return data-no-tab-swipe onClick={event => {
         event.currentTarget.focus({ preventScroll: true });

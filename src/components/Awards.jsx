@@ -7,16 +7,19 @@ export default function Awards({onClose,onPlayer,refreshKey}){const [year,setYea
 function MobileAwards({ year, onSeason, years, currentYear, monthLabel, monthly, yearly, history, showHall, hall, setHall, onPlayer, refreshKey, active }) {
   const seasonId = useId();
   const current = [["Player of the Month", monthly, monthLabel], ["Player of the Year", yearly, String(currentYear)]];
+  const featured = current.find(([, resource]) => resource.data?.winner);
   const currentHonours = <section className="bl-honours-section" aria-label="Current honours">
     <h2>Current honours</h2>
-    <ul className="bl-ranking-feature-list">
-      {current.map(([title, resource, period]) => {
+    <ul className="bl-ranking-feature-list bl-trophy-rail" data-no-tab-swipe
+      data-ballers-rail={monthly.data?.winner && yearly.data?.winner ? "" : undefined}>
+      {current.map(item => {
+        const [title, resource, period] = item;
         const winner = resource.data?.winner;
         const finalized = winner?.finalized || resource.data?.provisional === false;
         const state = resource.loading ? "Loading…" : resource.error || (finalized
           ? winner ? "Finalized winner" : "No result recorded"
           : winner ? "Current leader · Winner not announced" : "Winner not announced");
-        return <HonourRow key={title} rowId={`bl-current-award-${period}`} title={title}
+        return <HonourRow key={title} rowId={`bl-current-award-${period}`} title={title} featured={item === featured}
           player={winner && { ...winner, playerId: winner.playerId || winner.player }}
           value={winner && Number.isFinite(winner.value) ? rating(winner.value) : null}
           note={`${period} · ${state}`} onPlayer={onPlayer} />;

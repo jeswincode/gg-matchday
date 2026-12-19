@@ -4,7 +4,7 @@ import { date } from "../../lib/format";
 import { matchDateKey } from "../../lib/date";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
-import { TeamBadge } from "../ballers/FixtureSchedule";
+import BroadcastScore from "../ballers/BroadcastScore";
 import { fixtureDateLabel, upcomingFixtures } from "../clubs/clubPresentation";
 import { MatchdayNews } from "../matchday/MatchdayEditorial";
 import { scrollMatchdaySection } from "../matchday/scrollMatchdaySection";
@@ -24,22 +24,6 @@ function FixtureWhen({ fixture }) {
     </span>
     {fixture.venue ? " · " + fixture.venue : null}
   </>;
-}
-
-function MatchTeams({ names, clubs, score, descriptionId }) {
-  const description = score ? `${names[0]} ${score[0]}, ${names[1]} ${score[1]}` : names.join(" versus ");
-  return <div className="bl-mobile-home-scoreboard">
-    <span className="bl-sr-only" id={descriptionId}>{description}</span>
-    {score ? <b className="bl-mobile-home-score" aria-hidden="true" data-long-score={score.join("").length > 4 || undefined}>
-      {score[0]}<span className="bl-mobile-home-score-dash">–</span>{score[1]}
-    </b> : <b className="bl-mobile-home-versus" aria-hidden="true">vs</b>}
-    <div className="bl-mobile-home-teams" aria-hidden="true">
-      {names.map((name, side) => <div className="bl-mobile-home-team" key={side}>
-        <TeamBadge name={name} crest={clubs?.[side]?.logoUrl} side={side} />
-        <span>{name}</span>
-      </div>)}
-    </div>
-  </div>;
 }
 
 function HomeAction({ id, children, onClick, score = false }) {
@@ -93,20 +77,20 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
   }, [jump]);
 
   return <div className="bl-mobile-home">
+    {header}
     <div className="bl-mobile-home-field">
-      {header}
       <section className="bl-mobile-home-lead" aria-labelledby="journal-matchday-moment">
         {result ? <>
           <h1 id="journal-matchday-moment" tabIndex={-1}>Latest result</h1>
           <div className="bl-mobile-home-result-hit-area">
-            <MatchTeams names={result.map(team => team.label)} clubs={resultClubs} score={result.map(team => team.score)}
+            <BroadcastScore names={result.map(team => team.label)} clubs={resultClubs} score={result.map(team => team.score)} teams={result}
               descriptionId="mobile-home-score-description" />
             <p><time dateTime={matchDateKey(latest.date)}>{date(latest.date)}</time> · Full time</p>
-            <HomeAction id="mobile-home-result" score onClick={() => onMatch(latest._id)}>View result</HomeAction>
+            <HomeAction id="mobile-home-result" score onClick={() => onMatch(latest._id)}>View match</HomeAction>
           </div>
         </> : fixture && !loading ? <>
           <h1 id="journal-matchday-moment" tabIndex={-1}>Next kickoff</h1>
-          <MatchTeams names={fixtureNames} clubs={clubs} />
+          <BroadcastScore names={fixtureNames} clubs={clubs} />
           <p><FixtureWhen fixture={fixture} /></p>
           <HomeAction id="mc-home-fixture" onClick={() => onFixture(fixture._id)}>View fixture</HomeAction>
         </> : <>
@@ -143,15 +127,15 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
         </HomeRow>
       </div>}
 
+      <section className="bl-mobile-home-more" aria-labelledby="journal-matchday-news">
+        <h2 id="journal-matchday-news" tabIndex={-1}>Matchday moments</h2>
+        <MatchdayNews {...news} onMatch={onMatch} compact />
+      </section>
+
       {companion && <section className="bl-mobile-home-companion" aria-label={brand.companion}>
         <div><h2>{brand.companion}</h2><p>Tap for a matchday tip</p></div>
         {companion}
       </section>}
-
-      <section className="bl-mobile-home-more" aria-labelledby="journal-matchday-news">
-        <h2 id="journal-matchday-news" tabIndex={-1}>Match reports</h2>
-        <MatchdayNews {...news} onMatch={onMatch} compact />
-      </section>
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <h2 id="journal-recent-results" tabIndex={-1}>More from Matchday</h2>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />

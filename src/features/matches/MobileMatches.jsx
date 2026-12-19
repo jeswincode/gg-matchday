@@ -1,5 +1,6 @@
 import BallersIcon from "../ballers/BallersIcon";
-import { MatchFixtureRow, MatchResultRows } from "./MobileMatchRows";
+import MobileSegments from "../ballers/MobileSegments";
+import { FixtureGroups, MatchFixtureRow, MatchResultRows } from "./MobileMatchRows";
 import "./mobile-matches.css";
 
 export default function MobileMatches({
@@ -11,6 +12,7 @@ export default function MobileMatches({
   const calendarView = section === "calendar";
   const browse = view => onBrowse(view, { club, season });
   const clubOptions = [...fixtureData.clubs.values()];
+  const [next, ...later] = fixtures.items;
 
   return <section className="bl-mobile-matches tab-content" aria-labelledby="bl-mobile-matches-title">
     <header className="bl-matches-heading">
@@ -19,10 +21,12 @@ export default function MobileMatches({
         <BallersIcon name="record" /> Record match
       </button>}
     </header>
-    <div className="bl-matches-controls" role="group" aria-label="Matches views" data-no-tab-swipe>
-      <button type="button" aria-pressed={resultsView} onClick={() => browse("results")}>Results</button>
-      <button type="button" aria-pressed={fixturesView || calendarView} onClick={() => browse("fixtures")}>Fixtures</button>
-    </div>
+    {next && (fixturesView || resultsView) && <section className="bl-kickoff" aria-label="Next kickoff">
+      <h2>Next kickoff</h2>
+      <MatchFixtureRow fixture={next} teams={fixtureData.teamsFor(next)} onOpen={() => onFixture(next._id)} />
+    </section>}
+    <MobileSegments label="Matches views" value={section} onChange={browse}
+      options={[["results", "Results"], ["fixtures", "Fixtures"], ["calendar", "Calendar"]]} />
 
     <div className="bl-matches-tools">
       {resultsView && <label>Season<select value={season}
@@ -51,25 +55,22 @@ export default function MobileMatches({
 
     {fixturesView && <section className="bl-matches-collection" aria-labelledby="bl-confirmed-fixtures">
       <div className="bl-matches-subhead">
-        <h2 id="bl-confirmed-fixtures">Confirmed fixtures</h2>
-        <button type="button" className="bl-matches-text-control" onClick={() => browse("calendar")}>
-          <BallersIcon name="calendar" /> Calendar
-        </button>
+        <h2 id="bl-confirmed-fixtures" className={next && !later.length ? "sr-only" : undefined}>
+          {later.length ? "Later fixtures" : "Confirmed fixtures"}
+        </h2>
       </div>
       {fixtures.loading && <p role="status" className="bl-matches-status">Loading fixtures…</p>}
       {fixtures.error && <div><p role="alert" className="bl-matches-status">{fixtures.error}</p>
         <button type="button" className="bl-matches-text-control" onClick={fixtures.onRetry}>Retry fixtures</button>
       </div>}
-      {fixtures.items.length > 0 && <ul className="bl-match-rows">{fixtures.items.map(item => <li key={item._id}>
-        <MatchFixtureRow fixture={item} teams={fixtureData.teamsFor(item)} onOpen={() => onFixture(item._id)} />
-      </li>)}</ul>}
+      <FixtureGroups fixtures={later} teamsFor={fixtureData.teamsFor} onOpen={onFixture} />
       {!fixtures.items.length && !fixtures.loading && !fixtures.error && <div className="bl-matches-empty">
         <p>No confirmed fixtures yet.</p>
         <button type="button" className="bl-matches-text-control" onClick={() => browse("results")}>See recent results</button>
       </div>}
     </section>}
 
-    <div hidden={!calendarView}>{calendar}</div>
+    <div hidden={!calendarView} data-no-tab-swipe>{calendar}</div>
     {section === "clasico" && clasico}
 
     <div className="bl-matches-secondary" role="group" aria-label="More match views">

@@ -31,7 +31,24 @@ function FeatureLink({ label, target, className, onFollow, onPointerEnter }) {
   }}>{label}</a>;
 }
 
-export function MatchdaySidebar({ panel, id, brand, playerId, onNavigate, onJump, onClose }) {
+const mobileGroups = [
+  groups[0],
+  { name: "Matches", destination: { tab: "matches" }, entries: [
+    ["Results", { tab: "matches", section: "results" }],
+    ["Fixtures", { tab: "matches", section: "fixtures" }],
+    ["Calendar", { tab: "matches", section: "calendar" }],
+    ["Player of the Match", { tab: "rankings", section: "votes" }],
+    ["El Clásico", { tab: "matches", section: "clasico" }],
+  ] },
+  { ...groups[1], entries: [
+    ["Compare players", { tab: "players", action: "compare" }],
+    ["Awards", { tab: "rankings", section: "awards" }],
+    ...groups[1].entries,
+  ] },
+  ...groups.slice(2),
+];
+
+export function MatchdaySidebar({ panel, id, brand, playerId, signedIn, onNavigate, onJump, onClose }) {
   const title = useId();
   const listId = useId();
   const [expanded, setExpanded] = useState(null);
@@ -48,7 +65,7 @@ export function MatchdaySidebar({ panel, id, brand, playerId, onNavigate, onJump
         <button type="button" aria-label="Close navigation" onClick={() => panel.current.close()}><BallersIcon name="close" /></button>
       </header>
       <nav aria-label="Matchday features">
-        {groups.map(({ name, entries, destination }) => entries
+        {(signedIn ? mobileGroups : groups).map(({ name, entries, destination }) => entries
           ? <div className="bl-sidebar-group" key={name}>
             <div className="bl-sidebar-heading">
               <FeatureLink label={name} target={destination} onFollow={follow} />

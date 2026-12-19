@@ -27,18 +27,18 @@ test("native swipes follow the dock, preserve history and leave the account shee
   await expect(page.locator(".bl-launch")).toHaveCount(0);
   const swipe = await touchSwipe(page);
   const active = label => dock.getByRole("button", { name: label, exact: true });
-  const view = page.getByRole("button", { name: "View result", exact: true });
+  const view = page.getByRole("button", { name: "View match", exact: true });
   await expect(view).toBeVisible();
   const box = await view.boundingBox();
   await swipe(295, box.y + box.height / 2, -182);
   await expect(active("Matches")).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "matches" && !url.searchParams.has("match"));
 
-  await swipe(292, 305, -184);
+  await swipe(292, 97, -184);
   await expect(active("Rankings")).toHaveAttribute("aria-current", "page");
-  await swipe(292, 305, -184);
+  await swipe(292, 97, -184);
   await expect(active("Clubs")).toHaveAttribute("aria-current", "page");
-  await swipe(292, 305, -184);
+  await swipe(292, 97, -184);
   const account = page.getByRole("dialog", { name: "You", exact: true });
   await expect(account).toBeVisible();
 
@@ -46,7 +46,7 @@ test("native swipes follow the dock, preserve history and leave the account shee
   await swipe(96, sheet.y + 31, 185);
   await expect(account).toHaveCount(0);
   await expect(active("Clubs")).toHaveAttribute("aria-current", "page");
-  await swipe(96, 280, 185);
+  await swipe(96, 97, 185);
   await expect(active("Rankings")).toHaveAttribute("aria-current", "page");
   await page.goBack();
   await expect(active("Clubs")).toHaveAttribute("aria-current", "page");
@@ -105,5 +105,33 @@ test("mobile releases the workspace while results are still loading", async ({ p
     await expect(page.getByRole("heading", { name: "Rankings", level: 1 })).toBeVisible();
     await dock.getByRole("button", { name: "Home", exact: true }).tap();
   } finally { release(); }
-  await expect(page.getByRole("button", { name: "View result", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View match", exact: true })).toBeVisible();
+});
+
+test("match reports retain the rail gesture and scroll position when the report closes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const stories = ["A late winner", "Sunday cup recap", "A point on the road"].map((headline, index) => ({
+    _id: String(index + 1).padStart(24, "0"), headline, summary: "A report from the test fixture.", createdAt: "2026-12-13",
+  }));
+  await page.route(url => url.pathname.endsWith("/news"), route => route.fulfill({ json: stories }));
+  await page.goto(home);
+  const rail = page.getByRole("list", { name: "Recent match reports" });
+  await rail.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const bounds = await rail.boundingBox();
+  const swipe = await touchSwipe(page);
+  await swipe(bounds.x + bounds.width - 30, bounds.y + 40, -190);
+  const left = () => rail.evaluate(element => element.scrollLeft);
+  await expect.poll(left).toBeGreaterThan(60);
+  await expect(page.getByRole("navigation", { name: "Ballers mobile navigation" })
+    .getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+
+  const report = rail.getByRole("button", { name: /Sunday cup recap/ });
+  await report.focus();
+  const position = await left();
+  await report.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "Sunday cup recap" });
+  await sheet.getByRole("button", { name: "Close dialog" }).click();
+  await expect(report).toBeFocused();
+  await expect.poll(left).toBe(position);
 });

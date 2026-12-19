@@ -168,9 +168,9 @@
     text-align: start;
   }
   .bl-honour-copy > span { display: block; }
-  .bl-honour-row > svg:first-child { align-self: flex-start; margin-top: 3px; color: var(--bl-signal); }
+  .bl-honour-icon { align-self: flex-start; margin-top: 3px; color: var(--bl-signal); }
   .bl-honour-value { flex: none; color: var(--bl-signal); font-variant-numeric: tabular-nums; }
-  .bl-hall-archive .bl-honour-row > svg:first-child { display: none; }
+  .bl-hall-archive li:not([data-featured-honour]) .bl-honour-icon { display: none; }
   #matchday-content .bl-hall-season > h3 { margin: 13px 0 5px; color: var(--bl-signal); font: 800 1.5rem/1 var(--bl-display); }
   .bl-ranking-archive-awards { margin-block-start: 16px; border-block-start: 1px solid var(--bl-feature-divider); }
   .bl-ranking-archive-awards summary { min-height: 44px; align-content: center; color: var(--bl-signal); cursor: pointer; }
