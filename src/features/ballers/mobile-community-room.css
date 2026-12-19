@@ -1,9 +1,10 @@
 @media (max-width: 767px) {
-  #root:has(> .bl-launch[data-mobile-launch]) { --bl-room-reveal: 310ms; }
-  #root:has(> .bl-launch[data-mobile-launch][data-warm]) { --bl-room-reveal: 210ms; }
+  #root:has(> .bl-launch[data-mobile-launch]) { --bl-room-reveal: 180ms; }
+  #root:has(> .bl-launch[data-mobile-launch][data-warm]) { --bl-room-reveal: 140ms; }
 
   .bl-launch[data-mobile-launch][data-reveal] {
     visibility: visible;
+    pointer-events: none;
     animation: bl-mobile-launch-out var(--bl-room-reveal) ease-in-out both;
   }
   .bl-launch[data-mobile-launch][data-reveal] .bl-launch-blackout { animation: none; }

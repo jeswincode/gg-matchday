@@ -8,7 +8,7 @@ export default function BallersLaunch({ ready, warm, mobile, fallbackArena, stat
   const [minimumElapsed, setMinimumElapsed] = useState(false);
   const launch = useRef(null);
   const revealed = Boolean(ready && (mobile || minimumElapsed) && !error);
-  useRevealCompletion(launch, mobile && revealed, "bl-mobile-launch-out", 390, onComplete);
+  useRevealCompletion(launch, mobile && revealed, "bl-mobile-launch-out", 260, onComplete);
 
   useLayoutEffect(() => {
     document.getElementById("bl-first-frame")?.remove();

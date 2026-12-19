@@ -80,6 +80,7 @@ for (const [width, height, theme] of [
           target && getComputedStyle(target).animationName,
           getComputedStyle(room.querySelector(".bl-arena-world")).animationName,
         ].join(" ");
+        document.documentElement.dataset.testRevealInteractive = String(!target?.inert && getComputedStyle(loader).pointerEvents === "none");
         observer.disconnect();
       });
       observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
@@ -88,6 +89,7 @@ for (const [width, height, theme] of [
     await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
     await expect(launch(page)).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("data-test-reveal", "bl-mobile-launch-out bl-mobile-destination-in none");
+    await expect(page.locator("html")).toHaveAttribute("data-test-reveal-interactive", "true");
     await expect(card(page, previousName)).toBeFocused();
     await expect(track(page).getByRole("button")).toHaveCount(5);
     const face = card(page, previousName).locator(".bl-card-face > .bl-card-surface");

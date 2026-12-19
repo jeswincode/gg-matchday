@@ -497,6 +497,7 @@ export default function CommunityPortal({ Matchday }) {
     if (showLanding) document.getElementById("bl-first-frame")?.remove();
   }, [showLanding]);
   const launchError = session?.error || startupError;
+  const interactive = !showLaunch || (mobile && ready && !launchError);
   const finishLaunch = useCallback(() => {
     if (ready && !launchError) setShown(scene);
   }, [ready, launchError, scene]);
@@ -533,9 +534,9 @@ export default function CommunityPortal({ Matchday }) {
     {showLanding && <div inert={signInOpen || undefined}>
       <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} />
     </div>}
-    {showHub && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={showLaunch || undefined}>
+    {showHub && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={!interactive || undefined}>
       {!showLaunch && <BallersAtmosphere />}
-      <CommunityHub key={`${accountKey}:${accountAttempt}`} logout={logout} active={!showLaunch}
+      <CommunityHub key={`${accountKey}:${accountAttempt}`} logout={logout} active={interactive}
         Matchday={Matchday} account={user} accountKey={accountKey} mobile={mobile}
         onReady={onHubReady} onStartupError={setStartupError} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
       {error && <p role="alert">{error}</p>}

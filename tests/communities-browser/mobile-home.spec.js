@@ -259,6 +259,7 @@ test("tapping the score opens detail with the dock fixed and restores Home", asy
   const opener = page.getByRole("button", { name: "View result" });
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
   await expect(opener).toBeVisible();
+  await expect.poll(() => opener.evaluate(button => !button.closest("[inert]"))).toBe(true);
   const dockBox = await dock.boundingBox();
   await page.evaluate(() => window.scrollTo({ top: 82, behavior: "instant" }));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(82);
