@@ -31,7 +31,7 @@ test("the public landing and entry load independently of database health and art
     await expect(signIn(page)).toHaveCount(0);
     await enter(page).click();
     await expect(signIn(page)).toBeVisible();
-    await signIn(page).getByRole("button", { name: "Sign up" }).click();
+    await signIn(page).getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("dialog", { name: "Create your account" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(enter(page)).toBeFocused();
@@ -192,7 +192,7 @@ for (const [width, height, theme] of [
     await page.goto(landing);
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(enter(page)).toBeInViewport({ ratio: 1 });
-    await expect(page.getByText("Join your community", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Join with an invite", { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".uf-stadium img")).toHaveCSS("animation-name", "none");
     await expect(page.locator(".uf-tunnel .uf-door-left")).toHaveCSS("animation-name", "none");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -203,3 +203,55 @@ for (const [width, height, theme] of [
     await expect(signIn(page)).toBeVisible();
   });
 }
+
+test("entry closes with Back and a direct private link never paints the public landing", async ({ page }) => {
+  await page.goto(landing);
+  await enter(page).click();
+  await expect(signIn(page)).toBeVisible();
+  await page.goBack();
+  await expect(enter(page)).toBeFocused();
+  await page.goto(landing + "&community=" + "f".repeat(64) + "&match=" + "a".repeat(24));
+  await expect(signIn(page)).toContainText("Sign in to continue to this match");
+  await expect(page.locator(".uf-page")).toHaveCount(0);
+  await signIn(page).getByRole("button", { name: "Close sign-in" }).click();
+  await expect(enter(page)).toBeVisible();
+  expect(new URL(page.url()).searchParams.has("match")).toBe(false);
+});
+
+test("an incomplete invitation can be corrected before signing in", async ({ page }) => {
+  await page.goto(landing + "#invite=incomplete");
+  const retry = page.getByRole("dialog", { name: "Check your invite" });
+  await expect(retry).toBeVisible();
+  await retry.getByLabel("Invite link or code").fill("e".repeat(64));
+  await retry.getByRole("button", { name: "Continue" }).click();
+  await expect(signIn(page)).toContainText("your community invitation");
+});
+
+test("unknown private destinations wait for explicit access requests and reveal no workspace", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await readyProfile(page);
+  const id = "f".repeat(64);
+  const target = "/?" + viewer + "&community=" + id + "&match=" + "a".repeat(24);
+  let requests = 0;
+  let workspaceReads = 0;
+  await page.route("**/api/communities/" + id + "/join", route => {
+    requests++;
+    return route.fulfill({ json: { status: requests === 1 ? "pending" : "declined", name: "Private team" } });
+  });
+  await page.route("**/api/workspaces/" + id + "/**", route => {
+    workspaceReads++;
+    return route.abort();
+  });
+  await page.goto(target);
+  await expect(page.getByRole("dialog", { name: "Membership required" })).toBeVisible();
+  expect(requests).toBe(0);
+  await page.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByRole("dialog", { name: "Awaiting approval" })).toBeVisible();
+  await expect(page.getByText("Private team")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Request access" }).click();
+  await expect(page.getByRole("dialog", { name: "Request declined" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to communities" }).click();
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  expect(workspaceReads).toBe(0);
+});

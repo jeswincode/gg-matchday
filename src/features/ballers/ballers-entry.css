@@ -314,60 +314,12 @@ html[data-ballers-entry-theme="gold"] :is(.bl-page, .bl-community-page, .bl-laun
 .bl-finale-mark > strong { position: relative; font: inherit; }
 .bl-finale[data-entered] .bl-finale-mark > span { animation: bl-word-layer 850ms ease-out both; }
 
-html[data-theme] body .gg-modal.bl-auth-dialog {
-  padding: 0;
-  width: min(880px, 100%);
-  overflow: auto;
-  display: grid;
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  color: var(--bl-ink);
-  background: var(--bl-surface);
-  border: 1px solid var(--bl-line);
-  border-radius: 14px;
-}
-html[data-theme] .gg-modal.bl-auth-dialog > .gg-modal-head {
-  grid-column: 2;
-  justify-content: space-between;
-  align-items: center;
-  padding: 25px clamp(18px, 4vw, 46px) 0;
-  margin: 0;
-  border: 0;
-  background: var(--bl-surface);
-}
-.bl-auth-dialog .gg-modal-head h2 { color: var(--bl-ink); font: 800 clamp(2.25rem, 4.5vw, 4rem)/.9 var(--bl-display); text-transform: uppercase; }
-.bl-auth-dialog .gg-modal-head::after { display: none; }
-html[data-theme] .bl-auth-dialog .gg-modal-head button { min-width: 44px; min-height: 44px; color: var(--bl-ink); background: var(--bl-soft); border-color: var(--bl-line); }
-.bl-auth-visual {
-  grid-column: 1;
-  grid-row: 1 / 3;
-  min-height: 385px;
-  padding: 26px;
-  display: grid;
-  align-content: space-between;
-  background: radial-gradient(ellipse at 40% 40%, var(--bl-soft), transparent 75%), var(--bl-bg);
-  border-inline-end: 1px solid var(--bl-line);
-}
-.bl-auth-visual p { font: 800 clamp(2.1rem, 4vw, 4rem)/.85 var(--bl-display); color: var(--bl-accent); text-transform: uppercase; }
-.bl-auth-body { display: grid; align-content: start; grid-column: 2; min-width: 0; gap: 13px; padding: 14px clamp(18px, 4vw, 46px) 27px; }
-.bl-auth-body > p { margin: 0; color: var(--bl-muted); }
-.bl-auth-choices { display: flex; gap: 5px; padding: 4px; border: 1px solid var(--bl-line); border-radius: 7px; }
-.bl-auth-choices button { flex: 1; min-height: 44px; color: var(--bl-muted); background: transparent; border: 1px solid transparent; border-radius: 4px; }
-.bl-auth-choices button[aria-pressed="true"] { color: var(--bl-accent); background: var(--bl-soft); border-color: var(--bl-line); }
-.bl-auth-body .ballers-auth-text { min-height: 44px; color: var(--bl-accent); }
-.bl-auth-body .ballers-auth-provider { min-height: 48px; background: var(--bl-ink); color: var(--bl-on-accent); border-color: var(--bl-ink); }
-.bl-auth-body .ballers-auth-provider:hover { background: var(--bl-accent); color: var(--bl-on-accent); }
-.bl-auth-body .ballers-email-form input { min-height: 46px; color: var(--bl-ink); background: var(--bl-panel); border-color: var(--bl-line); }
-.bl-auth-body .ballers-feedback { color: #ffc0b2; }
-html[data-theme] .gg-backdrop:has(.bl-auth-dialog) { z-index: 300; background: color-mix(in srgb, var(--bl-bg, #060409) 82%, transparent); backdrop-filter: blur(12px); }
-html[data-theme] .gg-backdrop:not([data-closing]) .bl-auth-dialog { animation: bl-auth-enter 390ms cubic-bezier(.2,.8,.23,1) both; }
 body:has(.bl-page, .bl-community-page, .bl-launch) .pr-footer { display: none; }
 
 @keyframes bl-panel-enter { from { transform: perspective(860px) rotateY(-8deg) scale(.985); opacity: .55; } to { opacity: 1; transform: none; } }
 @keyframes bl-chapter-enter { from { transform: translateY(28px) rotateY(-18deg) scale(.88); opacity: .42; } to { opacity: 1; transform: none; } }
 @keyframes bl-type-enter { from { transform: translateY(25px); opacity: .52; } to { opacity: 1; transform: none; } }
 @keyframes bl-word-layer { from { transform: translateY(0); } to { transform: translateY(-.16em); } }
-@keyframes bl-auth-enter { from { opacity: 0; transform: perspective(850px) rotateX(9deg) translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 860px) {
   .bl-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -387,11 +339,6 @@ body:has(.bl-page, .bl-community-page, .bl-launch) .pr-footer { display: none; }
   .bl-preview-panel { min-height: 228px; }
   .bl-preview-toolbar button { padding-inline: 8px; }
   .bl-community dl { grid-template-columns: minmax(0, 1fr); }
-  html[data-theme] body .gg-modal.bl-auth-dialog { grid-template-columns: minmax(0, 1fr); max-height: 90dvh; }
-  html[data-theme] .gg-modal.bl-auth-dialog > .gg-modal-head { grid-column: 1; padding-top: 14px; }
-  .bl-auth-body { grid-column: 1; }
-  .bl-auth-visual { grid-column: 1; grid-row: 1; min-height: 88px; padding: 17px; border: 0; }
-  .bl-auth-visual p { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

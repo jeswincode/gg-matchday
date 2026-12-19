@@ -1,0 +1,272 @@
+/* Night League colours stay local to the public entry and its dialogs. */
+html[data-ballers-entry-theme] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog) {
+  --bl-bg: #0d0a16;
+  --bl-surface: #1a1427;
+  --bl-panel: #201831;
+  --bl-soft: #382450;
+  --bl-ink: #f6f1ff;
+  --bl-muted: #c6b9d6;
+  --bl-line: #483956;
+  --bl-accent: #c5a0ff;
+  --bl-signal: var(--bl-accent);
+  --bl-on-accent: #180f24;
+  --entry-pitch: url("/floodlights/floodlit-pitch-dark.png");
+}
+
+html[data-ballers-entry-theme="gold"] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog) {
+  --bl-bg: #110e0a;
+  --bl-surface: #211a12;
+  --bl-panel: #2b2015;
+  --bl-soft: #46301a;
+  --bl-ink: #fff2dd;
+  --bl-muted: #d4c1a6;
+  --bl-line: #59432b;
+  --bl-accent: #e9bc73;
+  --bl-signal: #c5f86a;
+  --bl-on-accent: #171207;
+  --entry-pitch: url("/floodlights/floodlit-pitch-gold.png");
+}
+
+.uf-page .uf-wordmark::before {
+  content: "";
+  width: 34px;
+  height: 38px;
+  margin-right: 8px;
+  background: var(--bl-mark) center / contain no-repeat;
+}
+
+.uf-header .uf-outline { white-space: nowrap; }
+@media (max-width: 360px) {
+  .uf-page .uf-header .uf-outline { padding-inline: 10px; gap: 6px; }
+  .uf-header .uf-wordmark { font-size: 1.5rem; }
+}
+.uf-page :is(.uf-outline, .uf-button, .uf-input-row input) { border-radius: 12px; }
+.uf-page .uf-button { background: var(--bl-signal); font-size: 1rem; }
+.uf-page .uf-invite summary { color: var(--bl-accent); font-size: .95rem; min-height: 50px; }
+.uf-page .uf-invite summary strong { text-decoration: none; }
+.bl-auth-dialog .bl-invite-form { display: grid; gap: 12px; }
+html[data-theme] .bl-auth-dialog .bl-invite-form button { background: var(--bl-signal); color: var(--bl-on-accent); }
+.uf-invite summary span { font-size: 1.25rem; line-height: 1; padding-bottom: 6px; }
+.uf-invite[open] summary span { transform: rotate(180deg); }
+.uf-page .uf-invite form {
+  background: var(--bl-surface);
+  border: 1px solid var(--bl-line);
+  border-radius: 16px;
+  padding: 14px;
+  gap: 10px;
+}
+.uf-page .uf-invite form label { color: var(--bl-ink); font-weight: 700; }
+html[data-theme] body .uf-page .uf-input-row input { font-size: 1rem; background: var(--bl-bg); color: var(--bl-ink); }
+.bl-invite-form input, .bl-access-dialog input[name="code"] { -webkit-text-security: disc; }
+.uf-page .uf-invite [role="alert"] { color: #ffbcae; }
+
+html[data-theme] body .gg-backdrop:has(.bl-auth-dialog) {
+  z-index: 300;
+  top: var(--entry-top, 0);
+  bottom: auto;
+  height: var(--entry-height, 100dvh);
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: #07050dab;
+  backdrop-filter: blur(6px);
+}
+html[data-theme] body .gg-backdrop:has(.bl-entry-standalone) { background: #0d0a16; }
+html[data-ballers-entry-theme="gold"] body .gg-backdrop:has(.bl-entry-standalone) { background: #110e0a; }
+
+html[data-theme] body .gg-modal.bl-auth-dialog {
+  --gutter: clamp(18px, 6vw, 34px);
+  /* Override the legacy mobile modal sizing in v1.2-polish.css. */
+  width: min(100%, 478px) !important;
+  max-width: 100%;
+  margin: 0;
+  max-height: 100% !important;
+  padding: 0 !important;
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 76px 0 20px;
+  border: 1px solid var(--bl-line);
+  border-radius: 25px;
+  background: var(--bl-surface);
+  color: var(--bl-ink);
+  box-shadow: 0 28px 96px #0008;
+  font-family: "Ballers Body", system-ui, sans-serif;
+  scrollbar-width: thin;
+}
+.bl-auth-dialog .bl-entry-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 10px var(--gutter);
+  background: var(--bl-surface);
+}
+.bl-entry-bar .bl-auth-mark { display: inline-flex; align-items: center; font-size: 1.7rem; }
+.bl-entry-bar .bl-auth-mark::before { width: 32px; height: 36px; margin-right: 9px; }
+.bl-auth-dialog .bl-entry-bar + .gg-modal-head::before {
+  content: "";
+  display: block;
+  height: clamp(62px, 11dvh, 96px);
+  margin: 0 calc(-1 * var(--gutter)) 23px;
+  background: var(--bl-panel) var(--entry-pitch) center 20% / 100% auto no-repeat;
+  image-rendering: pixelated;
+  border-block: 1px solid var(--bl-line);
+}
+html[data-theme] body .gg-modal.bl-auth-dialog > .gg-modal-head {
+  display: block;
+  position: static;
+  padding: 0 var(--gutter);
+  border: none;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+.bl-auth-dialog .gg-modal-head::after { display: none; }
+html[data-theme] .gg-modal.bl-auth-dialog h2 {
+  font: 800 clamp(2.2rem, 10.4vw, 3.32rem)/.98 var(--bl-display);
+  color: var(--bl-ink);
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+  margin: 0;
+}
+.bl-auth-dialog .bl-entry-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: 20px var(--gutter) 32px;
+}
+.bl-auth-dialog .bl-entry-content p {
+  margin: 0;
+  font-size: .94rem;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+  color: var(--bl-muted);
+}
+.bl-auth-dialog .bl-entry-content strong { color: var(--bl-ink); }
+.bl-auth-dialog .bl-entry-content .gg-account-setting { display: grid; gap: 12px; padding: 0; border: none; color: var(--bl-ink); }
+.bl-auth-dialog .community-fields small { color: var(--bl-muted); }
+.bl-auth-dialog .bl-entry-content [role="alert"] { color: #ffbcae; }
+.bl-auth-dialog .bl-entry-content [role="status"] { color: var(--bl-signal); }
+.bl-auth-dialog .bl-entry-destination {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px;
+  border: 1px dashed var(--bl-line);
+  background: var(--bl-panel);
+  border-radius: 12px;
+  color: var(--bl-ink);
+  font-size: .92rem;
+  line-height: 1.4;
+}
+.bl-entry-destination svg { flex: none; color: var(--bl-accent); }
+html[data-theme] .bl-auth-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  padding: 8px 12px;
+  color: var(--bl-ink);
+  background: transparent;
+  font: 700 .95rem/1.25 "Ballers Body", sans-serif;
+  cursor: pointer;
+}
+html[data-theme] .bl-auth-dialog .bl-entry-bar button {
+  font-size: .86rem;
+  padding-inline: 8px;
+  margin-right: -8px;
+  color: var(--bl-muted);
+}
+.bl-entry-bar button span { font: 400 1.6rem/1 sans-serif; }
+.bl-entry-tabs {
+  display: grid;
+  grid-template-columns: .9fr 1.1fr;
+  padding: 4px;
+  background: var(--bl-bg);
+  border-radius: 15px;
+  border: 1px solid var(--bl-line);
+}
+html[data-theme] .bl-auth-dialog .bl-entry-tabs button { padding-inline: 3px; color: var(--bl-muted); font-size: .9rem; }
+html[data-theme] .bl-auth-dialog .bl-entry-tabs button[aria-pressed="true"] {
+  color: var(--bl-accent);
+  background: var(--bl-soft);
+  border-color: var(--bl-line);
+  border-radius: 11px;
+}
+.bl-entry-options, .bl-entry-form, .bl-entry-field { display: grid; gap: 14px; min-width: 0; }
+.bl-entry-options { gap: 12px; padding-top: 4px; }
+.bl-entry-or { display: flex; align-items: center; gap: 14px; color: var(--bl-muted); font-size: .86rem; }
+.bl-entry-or::before, .bl-entry-or::after { content: ""; flex: 1; height: 1px; background: var(--bl-line); }
+html[data-theme] .bl-auth-dialog button:is(.bl-button, .bl-entry-google, .secondary-button) {
+  width: 100%;
+  min-height: 52px;
+  background: var(--bl-signal);
+  color: var(--bl-on-accent);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+html[data-theme] .bl-auth-dialog button.bl-entry-google { background: #fff; color: #202124; }
+html[data-theme] .bl-auth-dialog button.secondary-button { background: var(--bl-panel); color: var(--bl-ink); border-color: var(--bl-line); }
+.bl-auth-dialog .bl-entry-field { gap: 7px; color: var(--bl-ink); font-size: .91rem; font-weight: 650; }
+.bl-entry-field label span { margin-left: 9px; font-size: .8rem; font-weight: 450; color: var(--bl-muted); }
+html[data-theme] body .bl-auth-dialog input:not([type="checkbox"]), html[data-theme] body .bl-access-dialog .community-form input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 13px;
+  font: 400 1rem/1.4 "Ballers Body", sans-serif;
+  color: var(--bl-ink);
+  background: var(--bl-bg);
+  border: 1px solid var(--bl-line);
+  border-radius: 11px;
+}
+.bl-entry-password { position: relative; }
+html[data-theme] body .bl-auth-dialog .bl-entry-password input:not([type="checkbox"]) { padding-right: 72px; }
+html[data-theme] .bl-auth-dialog .bl-entry-password button { position: absolute; right: 3px; top: 2px; color: var(--bl-accent); font-size: .86rem; }
+.bl-entry-links { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: -6px; }
+html[data-theme] .bl-auth-dialog button.bl-entry-link { color: var(--bl-accent); padding-inline: 0; font-size: .87rem; }
+html[data-theme] .bl-auth-dialog .community-form button { color: var(--bl-on-accent); background: var(--bl-signal); }
+html[data-theme] .bl-auth-dialog button:disabled { opacity: .65; cursor: default; }
+html[data-theme] .bl-auth-dialog button:not(:disabled):hover { filter: brightness(1.08); }
+html[data-theme] :is(.bl-auth-dialog, .bl-access-dialog, .uf-page) :focus-visible { outline: 3px solid var(--bl-signal); outline-offset: 2px; }
+html[data-theme] .bl-access-dialog .ballers-membership-section { border: 1px solid var(--bl-line); border-radius: 15px; background: var(--bl-surface); padding: 16px; }
+html[data-theme] .bl-access-dialog .community-form button { min-height: 44px; border-radius: 10px; }
+html[data-theme] .bl-access-dialog .bl-join-first button { background: var(--bl-signal); color: var(--bl-on-accent); }
+
+@media (max-width: 600px) {
+  html[data-theme] body .gg-backdrop:has(.bl-auth-dialog) {
+    align-items: end;
+    padding: max(8px, env(safe-area-inset-top)) 0 0;
+  }
+  html[data-theme] body .gg-modal.bl-auth-dialog {
+    width: 100% !important;
+    margin: auto 0 0;
+    border-radius: 24px 24px 0 0;
+    border-bottom: none;
+  }
+  html[data-theme] body .gg-modal.bl-auth-dialog:has(.bl-entry-form) { height: min(100%, 790px); }
+  .bl-auth-dialog .bl-entry-content { padding-bottom: max(24px, env(safe-area-inset-bottom)); gap: 15px; }
+  html[data-theme] body .gg-backdrop:has(.bl-entry-standalone) { align-items: center; }
+  html[data-theme] body .gg-modal.bl-entry-standalone { border: none; border-radius: 0; box-shadow: none; height: 100%; }
+}
+@media (max-width: 360px), (max-height: 665px) {
+  .bl-auth-dialog .bl-entry-bar { padding-block: 5px; }
+  .bl-auth-dialog .bl-entry-bar + .gg-modal-head::before { height: 48px; margin-bottom: 14px; }
+  .bl-auth-dialog .bl-entry-content { gap: 12px; padding-top: 14px; }
+  .bl-entry-form { gap: 10px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme] .gg-backdrop:not([data-closing]) .gg-modal.bl-auth-dialog { animation: entry-lift 180ms ease-out both; }
+  .bl-entry-options, .bl-entry-form, .bl-entry-content > p:not([role]) { animation: entry-reveal 140ms ease-out; }
+  .bl-entry-tabs button { transition: background-color 150ms ease-out, color 150ms ease-out; }
+}
+@keyframes entry-lift { from { opacity: .1; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes entry-reveal { from { opacity: .25; } }

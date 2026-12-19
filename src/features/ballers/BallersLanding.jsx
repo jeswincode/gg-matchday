@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { date, rating } from "../../lib/format";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 import { clubTimeZone, fixtureDateLabel } from "../clubs/clubPresentation";
-import { invitationFromUrl, invitationParts, validCommunityCode } from "../communities/communityApi";
+import InviteForm from "../communities/InviteForm";
 import CompanionPlayer from "../companion/CompanionPlayer";
 import BallersEntryTheme from "./BallersEntryTheme";
 import "./floodlights.css";
@@ -14,49 +14,6 @@ function Art({ scene, theme, hero = false }) {
     src={"/floodlights/" + scene + "-" + theme + ".png"}
     alt="" width={hero ? 256 : 192} height={hero ? 150 : 112}
     loading={hero ? "eager" : "lazy"} fetchPriority={hero ? "high" : undefined} decoding="async" />;
-}
-
-function Invite({ onOpen }) {
-  const [error, setError] = useState("");
-  function join(event) {
-    event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get("invite")).trim();
-    let code = value;
-    let request = value;
-    if (URL.canParse(value)) {
-      const link = new URL(value);
-      code = invitationFromUrl(link);
-      request = link.searchParams.get("joinCommunity") || "";
-    }
-    const destination = new URL(window.location.href);
-    destination.searchParams.delete("joinCommunity");
-    if (invitationParts(code)) destination.hash = new URLSearchParams({ invite: code }).toString();
-    else if (validCommunityCode(request)) {
-      destination.hash = "";
-      destination.searchParams.set("joinCommunity", request);
-    } else {
-      setError("Paste a complete Ballers invite link, invitation code or community ID.");
-      return;
-    }
-    window.history.pushState(window.history.state, "", destination);
-    onOpen(event);
-  }
-
-  return <details className="uf-invite">
-    <summary>
-      <span className="uf-phone-only">Have an invite? <strong>Join your community</strong></span>
-      <strong className="uf-desktop-only">Join with an invite link</strong>
-    </summary>
-    <form onSubmit={join}>
-      <label htmlFor="uf-invite-code">Invite link or code</label>
-      <div className="uf-input-row">
-        <input id="uf-invite-code" name="invite" type="text" required maxLength={2048} spellCheck={false} autoComplete="off"
-          aria-describedby={error ? "uf-invite-error" : undefined} onChange={() => setError("")} />
-        <button type="submit" className="uf-button">Continue</button>
-      </div>
-      {error && <p id="uf-invite-error" role="alert">{error}</p>}
-    </form>
-  </details>;
 }
 
 function Score({ latest }) {
@@ -168,7 +125,10 @@ export default function BallersLanding({ preview, onOpen, openButtonRef, theme, 
           <p><span className="uf-phone-only">Record matches, build your club, and see how your squad stacks up.</span>
             <span className="uf-desktop-only">Ballers helps football communities record matches, run clubs, and track player rankings.</span></p>
           <button type="button" className="uf-button uf-open" ref={openButtonRef} onClick={onOpen} aria-haspopup="dialog">Open Ballers <span aria-hidden="true">↗</span></button>
-          <Invite onOpen={onOpen} />
+          <details className="uf-invite">
+            <summary><strong>Join with an invite</strong><span aria-hidden="true">⌄</span></summary>
+            <InviteForm onOpen={onOpen} />
+          </details>
         </div>
         <figure className="uf-stadium" aria-label="Floodlit pitch and public scoreboard">
           <div className="uf-stadium-art"><Art scene="floodlit-pitch" theme={theme} hero /></div>
