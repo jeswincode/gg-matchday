@@ -2322,11 +2322,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   };
   const jumpToHome = anchor => {
     const section = anchor.slice(1);
-    if (!journal || !scrollMatchdaySection(section)) go({ tab: "home", section }, { returnable: true });
+    if (route.panel || !journal || !scrollMatchdaySection(section)) go({ tab: "home", section }, { returnable: true });
   };
   const startComparison = () => go({ tab: "players", action: "compare" }, { returnable: true });
   const openJournal = () => {
-    if (!journal) go({ tab: "home" });
+    if (!journal || route.panel) go({ tab: "home" });
     else window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
 
@@ -2633,6 +2633,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               lockName={platform}
               key={ballersMobile ? selectedPlayer._id + ":" + profileFocusRequest?.version : selectedPlayer._id}
               player={selectedPlayer}
+              club={ballersMobile && Array.from(fixtureData.clubs.values()).find(club =>
+                club.memberIds?.some(id => sameId(id, selectedPlayer._id)))}
               mobile={ballersMobile}
               polished={ballersMobile && platform && isSignedIn}
               isEditor={isEditor}
@@ -2723,6 +2725,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const mobileRanking = signedInMobileDock && !adminOpen && mobileRankingCategory(route);
   const showMobileDock = signedInMobileDock ||
     (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
+  const mobileDock = showMobileDock && <BallersMobileDock
+    active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
+      ? "you" : route.tab === "players" ? "rankings" : route.tab}
+    signedIn={signedInMobileDock}
+    navigate={tab => tab === "matches" && isSignedIn ? navigateMatchdayTab(tab) : openFeature({ tab })}
+    swipe={swipeWorkspace || swipeAccount} onAccount={openPublicAccount} />;
   const kickoff = <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
     savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
     onBallot={openBallot} onClubAction={openClubAction} onFixture={openFixture} onFixtures={browseFixtures} />;
@@ -2822,7 +2830,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       <div hidden={(ballersMobile && Boolean(route.match)) || activeTab === TABS.ADMIN}>
       {mobileRanking ? null : fullRecord ? <FocusedWorkspace title={editingMatchId ? "Edit match" : "Record match"} onBack={closeRecord}
         backLabel={window.history.state?.ggFrom === "Match centre" ? "Back to Matchday" : "Back to matches"}>{recordAccess}</FocusedWorkspace> :
-      focusedComparison ? <FocusedWorkspace title="Compare players" onBack={backToJournal} backLabel="Back to Matchday">
+      focusedComparison ? <FocusedWorkspace title="Compare players" onBack={backToJournal}
+        backLabel={ballersMobile && window.history.state?.ggFrom === "Rankings" ? "Back to Rankings" : "Back to Matchday"}>
         <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />
       </FocusedWorkspace> : groupedContent || (focusedFeature && rankingFeatureTitle ? <MobileRankingPage
         headingId={workspaceSectionId(route.tab, route.section)} title={route.section === "squad" ? "Squad" : focusedFeature.title}
@@ -2952,10 +2961,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {platform && productMode === "clubs" && !groupedClub && <BallersAppFooter theme={theme} onArena={() => {
         window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       }} backLabel="Back to Clubs top" />}
-      {showMobileDock && <BallersMobileDock active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
-        ? "you" : route.tab === "players" ? "rankings" : route.tab}
-        navigate={tab => tab === "matches" && isSignedIn ? navigateMatchdayTab(tab) : openFeature({ tab })}
-        swipe={swipeWorkspace || swipeAccount} onAccount={openPublicAccount} />}
+      {!swipeAccount && mobileDock}
     </div>
     <Suspense fallback={<p role="status">Opening…</p>}>
       {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
@@ -2978,7 +2984,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         </Modal>)}
       {polishedMobileYou && !signingInOverlay && !modal && !profileRequestMode && showPanel &&
         ["account", "settings"].includes(route.panel) && <MobileYou key={route.panel} view={route.panel}
-          onClose={closeAccount} onSettings={showSettings} onBackToYou={backToYou} initialFocusId={mobileAccountFocus} dockSwipe={swipeAccount}
+          onClose={closeAccount} onSettings={showSettings} onBackToYou={backToYou} initialFocusId={mobileAccountFocus}
+          header={<MatchdayChrome brand={brand} theme={theme} signedIn={isSignedIn} playerId={linkedPlayerId}
+            onClose={closeAccount} onCommunities={onCommunities} onNavigate={openFeature} onJump={jumpToHome} />}
+          dockSwipe={swipeAccount} dock={swipeAccount ? mobileDock : null}
           profile={{
             account: authUser, identity, accountLoading: authLoading, opening: openingOwnProfile,
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,

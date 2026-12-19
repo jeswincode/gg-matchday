@@ -3,6 +3,7 @@ import Modal from "../../components/Modal";
 import useResource from "../../components/useResource";
 import PlayerSeasonSnapshot from "../players/PlayerSeasonSnapshot";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand";
+import { readEntryTheme } from "../ballers/entryAppearance";
 import { supportsBallersPassword } from "../communities/ballersPassword";
 import BallersIcon from "../ballers/BallersIcon";
 import "./mobile-you.css";
@@ -16,7 +17,8 @@ function ActionRow({ children, id, onClick, disabled, returnable }) {
 
 function ToggleRow({ children, label, value, onChange }) {
   return <label className="bl-you-row">
-    <span>{children}</span><input type="checkbox" aria-label={label} checked={value} onChange={event => onChange(event.target.checked)} />
+    <span>{children}</span><input type="checkbox" role="switch" aria-label={label} checked={value}
+      onChange={event => onChange(event.target.checked)} />
   </label>;
 }
 
@@ -28,7 +30,13 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
         <label className="bl-you-row">Theme <select value={preferences.mode} onChange={event => change("mode", event.target.value)}>
           <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
         </select></label>
-        <ToggleRow value={Boolean(preferences.gold)} onChange={value => change("gold", value)}>Club Gold accent</ToggleRow>
+        <div className="bl-kits" role="group" aria-label="Ballers theme">
+          {["Floodlights", "Club Gold"].map((name, index) => <button key={name} type="button"
+            aria-pressed={(readEntryTheme(true) === "gold") === Boolean(index)} onClick={() => change("gold", Boolean(index))}>
+            <img alt="" src={index ? "/floodlights/floodlit-pitch-gold.png" : "/floodlights/floodlit-pitch-dark.png"} />
+            <span>{name}</span>
+          </button>)}
+        </div>
         <ToggleRow value={preferences.gaffer !== false} onChange={value => change("gaffer", value)}>Show Home illustration</ToggleRow>
         <ToggleRow label="Show GG Companion when signed in" value={preferences.companion !== false}
           onChange={value => change("companion", value)}>Show GG Companion</ToggleRow>
@@ -62,7 +70,7 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
 function YouProfile({
   identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages,
   onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
-  onRequestEditor, onAdmin, message,
+  onRequestEditor, onAdmin, onSettings, message,
 }) {
   const [requesting, setRequesting] = useState(false);
   const { data, loading, error } = useResource(playerId ? "/stats/player/" + playerId : null, message.revision);
@@ -77,15 +85,19 @@ function YouProfile({
   }
 
   return <div className="bl-you-content">
-    <div className="bl-you-identity">
+    <div className="bl-player-pass">
+      <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b> Player pass</div>
+      <div className="bl-you-identity">
       {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
       <div><strong>{name}</strong><p>{brand.name}</p></div>
+      </div>
+      <div className="bl-pass-stub" aria-hidden="true" />
     </div>
     {playerId ? <>
-      <PlayerSeasonSnapshot titleId="bl-you-season-title" season={data?.seasons?.[0]} ratingName={brand.rating} loading={loading} error={error} />
       <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
         {opening ? "Opening profile…" : "View my player profile"}
       </ActionRow>
+      <PlayerSeasonSnapshot titleId="bl-you-season-title" season={data?.seasons?.[0]} ratingName={brand.rating} loading={loading} error={error} />
     </> : <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
       <h2 id="bl-you-link-heading">Player profile</h2>
       {accountLoading ? <p role="status">Checking your linked player profile…</p>
@@ -93,10 +105,15 @@ function YouProfile({
           : <p>No player profile is linked to your account in this community.</p>}
     </section>}
     {message.error && <p role="alert">{message.error}</p>}
+    <section className="bl-you-section" aria-label="Account actions">
+      <div className="bl-you-rows">
+        {onMessages && <ActionRow id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
+        <ActionRow id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
+      </div>
+    </section>
     <section className="bl-you-section" aria-labelledby="bl-you-community">
       <h2 id="bl-you-community">Community</h2>
       <div className="bl-you-rows">
-        {onMessages && <ActionRow id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
         {onCommunities && <ActionRow onClick={onCommunities}>Communities</ActionRow>}
         {onClubs && <ActionRow onClick={onClubs}>Clubs</ActionRow>}
         {onCalendar && <ActionRow onClick={onCalendar}>Calendar</ActionRow>}
@@ -113,17 +130,17 @@ function YouProfile({
   </div>;
 }
 
-export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe }) {
+export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe, dock, header }) {
   const brand = useWorkspaceBrand();
   const inSettings = view === "settings";
   return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
     showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
-    headerActions={!inSettings && <button className="bl-you-gear" id="bl-you-settings" type="button" onClick={onSettings} aria-label="Settings">
-      <BallersIcon name="settings" />
-    </button>}
+    topBar={inSettings ? null : header}
     headerLeading={inSettings && <button className="bl-you-back" type="button" onClick={onBackToYou}>
       <BallersIcon name="left" /> Back to You
     </button>}>
-    {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} />}
+
+    {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} onSettings={onSettings} />}
+    {dock}
   </Modal>;
 }

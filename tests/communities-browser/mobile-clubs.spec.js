@@ -114,8 +114,8 @@ for (const width of [320, 390]) {
       const player = page.locator("[data-mobile-profile-polished]");
       await expect(player.getByRole("heading", { name: "Sam Patel", exact: true, level: 2 })).toBeVisible();
       const selectedTab = player.getByRole("button", { name: "Overview", exact: true });
-      await expect(selectedTab).toHaveCSS("border-bottom-style", "solid");
-      await expect(selectedTab).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(selectedTab).toHaveAttribute("aria-pressed", "true");
+      await expect(selectedTab).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await player.getByRole("button", { name: /Back to club/ }).click();
       await expect(squadRow).toBeFocused();
 
@@ -141,7 +141,7 @@ for (const [width, theme] of [[320, "dark"], [320, "gold"], [390, "dark"], [390,
   test(`non-member, pending applicant, captain and organizer at ${width}px in ${theme}`, async ({ page }) => {
     const { home, away, writes } = await seedClubs(page, width, theme);
     await page.goto(route(visitor));
-    await expect(screen(page).getByRole("heading", { name: "Browse clubs" })).toBeVisible();
+    await expect(screen(page).getByRole("heading", { name: "Find a club" })).toBeVisible();
     await expect(screen(page).getByRole("heading", { name: "My club", exact: true })).toHaveCount(0);
     await screen(page).getByRole("button", { name: "Form a club" }).click();
     await expect(screen(page).getByRole("heading", { name: "Form a 4–6 player Club" })).toBeVisible();

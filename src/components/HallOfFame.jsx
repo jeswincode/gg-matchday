@@ -7,13 +7,15 @@ function HallArchive({ brand, data, onPlayer }) {
     goals: "Most goals", assists: "Most assists", wins: "Most wins",
     cleanSheets: "Most clean sheets", ggRating: `Highest ${brand.rating}`,
   };
+  const featured = data.records.find(record => record.player);
   return <div className="bl-hall-archive">
     <p className="bl-ranking-context">{brand.name} career records and historic honours.</p>
     <section className="bl-honours-section" aria-label="Career records">
       <h2>Career records</h2>
       <ul className="bl-ranking-feature-list">
         {data.records.map(record => <HonourRow key={record.key} rowId={`bl-record-${record.key}`}
-          icon="leaderboard" title={labels[record.key] || record.key} player={record.player}
+          featured={record === featured} icon={record === featured ? "trophy" : "leaderboard"}
+          title={labels[record.key] || record.key} player={record.player}
           value={record.player && (record.key === "ggRating" ? rating(record.player[record.key]) : record.player[record.key])}
           note={!record.player ? "No record yet" : undefined} onPlayer={onPlayer} />)}
         <HonourRow rowId="bl-record-motm" icon="leaderboard" title="Most Player of the Match awards"

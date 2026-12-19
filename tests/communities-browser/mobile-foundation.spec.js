@@ -6,6 +6,12 @@ const query = "e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
 test("a returning phone opens the remembered community and can still open the picker", async ({ page }, info) => {
   test.skip(info.project.name !== "chromium-mobile");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  // A returning member has already completed the mandatory profile setup.
+  await page.route("**/api/communities/me", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, profile: { ...data.profile, username: "returning_member" } } });
+  });
   await page.goto("/?community=" + foundingCommunityId + "&" + query);
 
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });

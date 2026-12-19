@@ -9,7 +9,7 @@ test("the crest keeps single-press navigation separate from fullscreen", async (
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   await openFeature(page, "Rankings", "Best offensive");
   const crest = page.getByRole("button", {
-    name: mobile ? "Open GG Matchday navigation" : "Back to GG Matchday home",
+    name: mobile ? "Menu" : "Back to GG Matchday home", exact: true,
   });
   const sidebar = page.getByRole("dialog", { name: "GG Matchday" });
   const rankings = page.locator("#rankings-offensive");

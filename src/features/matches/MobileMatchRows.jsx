@@ -58,14 +58,28 @@ export function MatchResultRows({ matches, clubsForMatch, onOpen, onEdit, onDele
   </div>;
 }
 
-export function MatchFixtureRow({ fixture, teams, onOpen, clubReturnId }) {
+export function FixtureGroups({ fixtures, teamsFor, onOpen }) {
+  const days = new Map();
+  for (const fixture of fixtures) {
+    if (!days.has(fixture.fixtureDate)) days.set(fixture.fixtureDate, []);
+    days.get(fixture.fixtureDate).push(fixture);
+  }
+  return [...days].map(([day, entries]) => <section key={day}>
+    <h3 className="bl-match-list-date"><time dateTime={day}>{fixtureDateLabel(entries[0])}</time></h3>
+    <ul className="bl-match-rows">{entries.map(item => <li key={item._id}>
+      <MatchFixtureRow grouped fixture={item} teams={teamsFor(item)} onOpen={() => onOpen(item._id)} />
+    </li>)}</ul>
+  </section>);
+}
+
+export function MatchFixtureRow({ fixture, teams, onOpen, clubReturnId, grouped }) {
   // scheduledAt alone represents the booking date and may be midnight with no kickoff time.
   const kickoff = fixture.kickoffAt ? new Date(fixture.kickoffAt) : null;
   const time = kickoff && Number.isFinite(kickoff.getTime()) ? kickoffFormat.format(kickoff) + " IST" : "Time to be agreed";
   return <button type="button" className="bl-match-row bl-match-fixture-row" onClick={onOpen}
     id={clubReturnId} data-mobile-club-return={clubReturnId ? "" : undefined}>
     <span className="bl-match-fixture-when">
-      <time dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
+      <time className={grouped ? "sr-only" : undefined} dateTime={fixture.fixtureDate}>{fixtureDateLabel(fixture)}</time>
       <span>{time}</span>
     </span>
     <span className="bl-match-fixture-teams" data-team-crests={teams.some(team => team?.logoUrl) || undefined}>

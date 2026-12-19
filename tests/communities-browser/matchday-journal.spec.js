@@ -65,7 +65,7 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       await expect(categories.getByRole("button", { name: "Overall" })).toHaveAttribute("aria-pressed", "true");
       await expect(workspace.getByRole("button", { name: "POTM voting", exact: true })).toBeVisible();
     } else if (mobileClubs) {
-      await expect(workspace.getByRole("heading", { name: "Browse clubs" })).toBeVisible();
+      await expect(workspace.getByRole("heading", { name: /^(Browse clubs|Find a club)$/ })).toBeVisible();
       await expect(workspace.getByRole("button", { name: "Club bookings" })).toBeVisible();
     } else {
       await expect(workspace.locator("[data-chapter]")).toHaveCount(entries.length);
@@ -232,7 +232,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const hero = page.locator(mobile ? ".bl-mobile-home-lead" : "[data-ballers-matchday-hero]");
   await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
-  const crestButton = page.getByRole("button", { name: mobile ? "Open GG Matchday navigation" : "Back to GG Matchday home" });
+  const crestButton = page.getByRole("button", { name: mobile ? "Menu" : "Back to GG Matchday home", exact: true });
   await expect(crestButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(crestButton).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   await expect((mobile ? crestButton : hero).locator(mobile ? "img" : "img.bl-matchday-crest"))

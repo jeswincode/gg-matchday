@@ -67,12 +67,17 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
   const selected = stories.find(story => story._id === selectedId);
 
   return <div className="bl-editorial-desk">
-    {!!featured.length && (compact ? <ul className="bl-mobile-home-reports">
-      {featured.map(story => <li key={story._id}>
-        <button className="bl-mobile-home-row" type="button" onClick={() => story.body || story.summary
+    {!!featured.length && (compact ? <ul className="bl-mobile-home-reports" aria-label="Recent match reports"
+      data-ballers-rail={featured.length > 1 ? "" : undefined} data-no-tab-swipe>
+      {featured.map((story, index) => <li key={story._id} data-art={index % 3}>
+        <button className="bl-mobile-home-row" type="button" id={"bl-report-" + story._id} data-mobile-home-return
+          aria-haspopup={story.body || story.summary ? "dialog" : undefined} onClick={() => story.body || story.summary
           ? setSelectedId(story._id) : onMatch(matchPlayerId(story.match))}>
           <BallersIcon name="recap" />
-          <strong>{story.headline}</strong>
+          <span className="bl-mobile-home-row-copy">
+            <strong>{story.headline}</strong>
+            {featured.length > 1 && <MatchDate value={story.createdAt || story.match?.date} />}
+          </span>
           <BallersIcon name="right" />
         </button>
       </li>)}
@@ -99,7 +104,8 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
             </li>)}
           </ol>
     </ScrollGallery>)}
-    {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog" onClose={() => setSelectedId(null)}>
+    {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog" bottomSheet={compact}
+      onClose={() => setSelectedId(null)}>
       <article>
         <MatchDate value={selected.createdAt} />
         <ReportBody body={selected.body || selected.summary || ""} />

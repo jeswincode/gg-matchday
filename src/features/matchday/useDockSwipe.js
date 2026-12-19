@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { isHorizontalScroller } from "../../lib/horizontalScroller";
 
-const noSwipe = "input, textarea, select, form, video, audio, [contenteditable]:not([contenteditable=false]), [role=slider], [data-no-tab-swipe], [inert], [role=dialog]:not([data-dock-swipe])";
+const noSwipe = "input, textarea, select, form, video, audio, [contenteditable]:not([contenteditable=false]), [role=slider], [data-no-tab-swipe], [inert], [role=dialog]:not([data-dock-swipe]), dialog, .bl-ranking-filters, .bl-ranking-options, .bl-matches-tools, .mc-bottom-sheet";
 
 export default function useDockSwipe(enabled, tabs, active, onNavigate) {
   const currentTab = useEffectEvent(() => active);

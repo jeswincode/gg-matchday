@@ -29,7 +29,7 @@ function SheetBody({ children }) {
 
 export default function Modal({
   title, onClose, children, className = "", closeLabel = "Close dialog", closeIcon, showBrand = true,
-  headerActions, headerLeading, titleAs: Title = "h2", initialFocusId, bottomSheet = false, dockSwipe = false,
+  topBar, headerActions, headerLeading, titleAs: Title = "h2", initialFocusId, bottomSheet = false, dockSwipe = false,
 }) {
   const { name } = useWorkspaceBrand();
   const dialogRef = useRef(null);
@@ -69,6 +69,7 @@ export default function Modal({
     } else dialog?.querySelector("button")?.focus();
 
     function handleKey(event) {
+      if (dialog.querySelector("dialog[open]")) return;
       if (event.key === "Escape") closeFromKeyboard();
       if (event.key !== "Tab" || !dialog) return;
       const controls = [...dialog.querySelectorAll(tabbable)].filter(node => node.offsetParent !== null);
@@ -101,10 +102,11 @@ export default function Modal({
         onAnimationEnd={event => {
           if (closing && event.target === event.currentTarget && event.animationName === "signature-dialog-out") completeClose();
         }}>
+        {topBar}
         <header className="gg-modal-head">
           {headerLeading}
           <div>{showBrand && <p className="eyebrow">{name.toUpperCase()}</p>}<Title id={heading}>{title}</Title></div>
-          {headerActions ? <div className="ballers-modal-actions">
+          {topBar ? null : headerActions ? <div className="ballers-modal-actions">
             <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (bottomSheet ? "Close" : "×")}</button>
             {headerActions}
           </div> : <button type="button" className="secondary-button" aria-label={closeLabel} onClick={dismiss}>{closeIcon ?? (closeLabel === "Close dialog" ? (bottomSheet ? "Close" : "×") : closeLabel)}</button>}

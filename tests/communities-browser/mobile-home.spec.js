@@ -68,25 +68,25 @@ for (const width of [320, 390]) {
       await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", palette);
       const field = page.locator(".bl-mobile-home-field");
-      await expect(field).toHaveCSS("background-color", palette === "dark" ? "rgb(195, 150, 255)" : "rgb(228, 186, 120)");
-      await expect(field).toHaveCSS("background-image", "none");
-      await expect(field.getByRole("button", { name: /^Switch community/ })).toBeVisible();
+      await expect(field).toHaveCSS("background-color", palette === "dark" ? "rgb(13, 10, 22)" : "rgb(17, 14, 10)");
+      await expect.poll(() => field.evaluate(node => getComputedStyle(node, "::before").backgroundImage)).toContain("floodlit-pitch-" + palette);
+      await expect(page.getByRole("button", { name: /^Switch community/ })).toBeVisible();
       const fieldBox = await field.boundingBox();
       expect(fieldBox.x).toBe(0);
       expect(fieldBox.width).toBe(width);
       await expect(title).toHaveCSS("font-family", /Ballers Display/);
-      await expect(title).toHaveCSS("text-align", "start");
+      await expect(title).toHaveCSS("text-align", "center");
       expect((await title.boundingBox()).x).toBe(20);
-      await expect(page.locator(".bl-mobile-home-score")).toHaveCSS("font-family", /Ballers Display/);
+      await expect(page.locator(".bl-mobile-home-score")).toHaveCSS("font-family", /Ballers Score/);
       await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
         face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"
       ))).toBe(true);
-      const resultButton = field.getByRole("button", { name: "View result" });
+      const resultButton = field.getByRole("button", { name: "View match" });
       expect((await resultButton.locator(".bl-mobile-home-result-label").boundingBox()).height).toBe(52);
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
-      expect((await dock.boundingBox()).x).toBeGreaterThanOrEqual(16);
+      expect((await dock.boundingBox()).x).toBeGreaterThanOrEqual(12);
       const path = info.outputPath(`ballers-home-${width}-${palette}.png`);
       await page.screenshot({ path, scale: "css", animations: "disabled" });
       await info.attach(`Ballers Home ${width} ${palette}`, { path, contentType: "image/png" });
@@ -107,18 +107,18 @@ test("Home follows the existing Club Gold setting", async ({ page }) => {
   await page.goto(pageUrl + "&e2eRole=viewer");
   const field = page.locator(".bl-mobile-home-field");
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
-  await expect(field).toHaveCSS("background-color", "rgb(195, 150, 255)");
+  await expect(field).toHaveCSS("background-color", "rgb(13, 10, 22)");
   await dock.getByRole("button", { name: "You" }).tap();
   await page.getByRole("button", { name: "Settings", exact: true }).tap();
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
-  await settings.getByLabel("Club Gold accent").check();
+  await settings.getByRole("button", { name: "Club Gold" }).click();
   await settings.getByRole("combobox", { name: "Theme", exact: true }).selectOption("light");
   await settings.getByRole("button", { name: "Close dialog" }).tap();
-  await expect(field).toHaveCSS("background-color", "rgb(228, 186, 120)");
-  await expect(dock.getByRole("button", { name: "Home" })).toHaveCSS("color", "rgb(184, 239, 136)");
-  await expect(dock.getByRole("button", { name: "Home" })).not.toHaveCSS("background-color", "rgb(184, 239, 136)");
+  await expect(field).toHaveCSS("background-color", "rgb(17, 14, 10)");
+  await expect(dock.getByRole("button", { name: "Home" })).toHaveCSS("color", "rgb(197, 248, 106)");
+  await expect(dock.getByRole("button", { name: "Home" })).not.toHaveCSS("background-color", "rgb(197, 248, 106)");
   await page.reload();
-  await expect(field).toHaveCSS("background-color", "rgb(228, 186, 120)");
+  await expect(field).toHaveCSS("background-color", "rgb(17, 14, 10)");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
 });
 
@@ -140,12 +140,14 @@ test("long team names fit and the real result and fixture routes return to Home"
   await expect(lead.getByText(longNames[1], { exact: true })).toBeVisible();
   await expect(lead.locator(".ballers-team-badge img")).toHaveCount(2);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  const view = lead.getByRole("button", { name: "View result" });
+  const view = lead.getByRole("button", { name: "View match" });
   expect((await view.locator(".bl-mobile-home-result-label").boundingBox()).height).toBe(52);
   const score = await lead.locator(".bl-mobile-home-score").boundingBox();
-  const teamLabels = await lead.locator(".bl-mobile-home-teams").boundingBox();
-  expect(score.y + score.height).toBeLessThan(teamLabels.y);
-  expect(teamLabels.width).toBeGreaterThan(250);
+  const sides = lead.locator(".bl-broadcast-side");
+  const left = await sides.first().boundingBox();
+  const right = await sides.last().boundingBox();
+  expect(left.x + left.width).toBeLessThanOrEqual(score.x);
+  expect(score.x + score.width).toBeLessThanOrEqual(right.x);
   expect(await view.evaluate(button => {
     const durations = getComputedStyle(button).transitionDuration.split(",").map(Number.parseFloat);
     return Math.max(...durations);
@@ -197,7 +199,7 @@ test("confirmed fixture leads in an unplayed community, and empty Home respects 
   await expect(empty.getByRole("button", { name: "Record a match" })).toBeVisible();
   await loadMatchday(page, { fixtures: [], stories: [] });
   await page.goto(pageUrl + "&e2eRole=viewer");
-  await expect(page.getByRole("button", { name: "View result" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View match" })).toBeVisible();
   await expect(page.getByText("No confirmed fixture", { exact: true })).toBeVisible();
   await page.getByRole("region", { name: "Matchday shortcuts" }).getByRole("button", { name: "Next match" }).tap();
   await expect(page).toHaveURL(url => url.searchParams.get("section") === "fixtures" && !url.searchParams.has("fixture"));
@@ -256,7 +258,7 @@ test("tapping the score opens detail with the dock fixed and restores Home", asy
   } });
   await page.goto(pageUrl + "&e2eRole=viewer");
   const score = page.locator(".bl-mobile-home-score");
-  const opener = page.getByRole("button", { name: "View result" });
+  const opener = page.getByRole("button", { name: "View match" });
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
   await expect(opener).toBeVisible();
   await expect.poll(() => opener.evaluate(button => !button.closest("[inert]"))).toBe(true);

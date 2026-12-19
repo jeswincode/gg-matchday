@@ -1,9 +1,12 @@
 import Squad from "../../components/Squad";
 import BallersAvatar from "../ballers/BallersAvatar";
 import BallersIcon from "../ballers/BallersIcon";
+import MobileSegments from "../ballers/MobileSegments";
 import PlayerComparisons from "../../components/PlayerComparisons";
 import { rating } from "../../lib/format";
 import { useState } from "react";
+
+const playerViews = [["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]];
 
 export default function PlayersDirectory({
   players,
@@ -33,6 +36,7 @@ export default function PlayersDirectory({
   const query = search.trim().toLowerCase();
   const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(leaderboard.map(row => [String(row.playerId), row.ggRating]));
+  const changeView = key => key === "Compare" && onCompare ? onCompare() : setView(key);
   const addPlayerForm = (
     <form onSubmit={addPlayer}>
       <label>
@@ -58,10 +62,11 @@ export default function PlayersDirectory({
     <>
       {mobile && !showRatings ? <>
         {!embedded && <div className="mc-page-heading"><h1>Players</h1></div>}
-        <div className={polished ? "bl-squad-view-tabs" : "mc-tabs mc-view-pills"} role="group" aria-label="Players views" data-no-tab-swipe>
-          {[["directory", "Roster"], ["Starting XI", "Starting XI"], ["Compare", "Compare"]].map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
-            onClick={key === "Compare" && onCompare ? onCompare : () => setView(key)}>{label}</button>)}
-        </div>
+        {polished ? <MobileSegments label="Players views" value={view} options={playerViews} onChange={changeView} />
+          : <div className="mc-tabs mc-view-pills" role="group" aria-label="Players views" data-no-tab-swipe>
+            {playerViews.map(([key, label]) => <button type="button" key={key} aria-pressed={view === key}
+              onClick={() => changeView(key)}>{label}</button>)}
+          </div>}
       </> : !embedded && <div className="page-title">
         <p className="eyebrow">SQUAD</p><h2>Players</h2><p>Profiles, player details and career statistics.</p>
       </div>}

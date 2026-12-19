@@ -3,6 +3,7 @@ import MatchHistoryCard from "../../components/ui/MatchHistoryCard";
 import SectionHeading from "../../components/ui/SectionHeading";
 import useResource from "../../components/useResource";
 import MobileMatchTile from "../ballers/MobileMatchTile";
+import MobileSegments from "../ballers/MobileSegments";
 import { FixtureCard, FixturePreview } from "../ballers/FixtureSchedule";
 import { clubDateKey } from "../clubs/clubPresentation";
 import { matchDateKey } from "../../lib/date";
@@ -112,10 +113,16 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
     if (key && (key > todayKey || (scheduledDays.has(key) && !matchesForDay(day).length))) setSection("upcoming");
     else if (day && matchesForDay(day).length) setSection("results");
   }
-  const calendarEntries = mobile && <div className={polished ? "bl-matches-controls bl-matches-calendar-entries" : "ballers-flow-switch"}
+  function changeEntries(value) {
+    setSection(value);
+    setSelectedDay(null);
+  }
+  const calendarEntries = polished ? <MobileSegments label="Calendar entries" value={section}
+    options={[["results", "Results"], ["upcoming", "Upcoming"]]} onChange={changeEntries} />
+    : mobile && <div className="ballers-flow-switch"
     role="group" aria-label="Calendar entries">
-    <button type="button" aria-pressed={section === "results"} onClick={() => { setSection("results"); setSelectedDay(null); }}>Results</button>
-    <button type="button" aria-pressed={section === "upcoming"} onClick={() => { setSection("upcoming"); setSelectedDay(null); }}>Upcoming</button>
+    <button type="button" aria-pressed={section === "results"} onClick={() => changeEntries("results")}>Results</button>
+    <button type="button" aria-pressed={section === "upcoming"} onClick={() => changeEntries("upcoming")}>Upcoming</button>
   </div>;
   return (
     <section className="tab-content ballers-matches" data-polished-calendar={polished || undefined}>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import MobileSegments from "../features/ballers/MobileSegments";
 import useResource from "./useResource";
 import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
@@ -20,6 +21,21 @@ function ratingStatus(player) {
   if (player.matches < player.minimumMatches) return `${player.matches}/${player.minimumMatches} matches`;
   if (player.defensiveRatedMatches < player.minimumDefensiveMatches) return `${player.defensiveRatedMatches}/${player.minimumDefensiveMatches} defensive records`;
   return "Unrated";
+}
+
+function Podium({ rows, score, onPlayer }) {
+  const leaders = rows.slice(0, 3).filter(row => row[score] != null && (score !== "ggRating" || row.rank));
+  if (!leaders.length) return null;
+  return <ol className="bl-podium" aria-label="Leading players">
+    {leaders.map((player, index) => <li key={player.playerId}>
+      <button type="button" onClick={() => onPlayer(player.playerId)}>
+        <BallersAvatar player={player} />
+        <span>{player.name}</span>
+        <strong>{rating(player[score])}</strong>
+        <b>{score === "ggRating" ? player.rank : index + 1}</b>
+      </button>
+    </li>)}
+  </ol>;
 }
 
 function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating", polished }) {
@@ -94,7 +110,7 @@ export default function Leaderboard({
       <label>{polished ? "Season" : "Period"}<select value={period} onChange={event => setPeriod(event.target.value)}>
         <option value="all">All Time</option><option value="month">Current Month</option>
         {[...new Set([year, ...(history.data?.years || [])])].map(season => <option key={season} value={season}>
-          {season === year ? "Current Season" : `${season} Season`}
+          {season === year ? (polished ? "Current" : "Current Season") : `${season} Season`}
         </option>)}
       </select></label>
       <label>Position<select value={position} onChange={event => setPosition(event.target.value)}>
@@ -120,33 +136,37 @@ export default function Leaderboard({
       const canShowUnrated = combined && eligible.length > 0 && eligible.length !== rows.length;
       return <section className="bl-mobile-rankings tab-content" aria-label="Rankings">
         <h1 id={visible ? workspaceSectionId("rankings", category.key) : undefined} tabIndex={-1}>Rankings</h1>
-        <div className="bl-ranking-categories" role="group" aria-label="Ranking categories">
-          {mobileRankings.map(item => <button type="button" key={item.key} aria-pressed={item.key === category.key}
-            onClick={() => onCategory(item.key)}>{item.key === "defensive" ? "Defence" : item.label}</button>)}
+        <Podium rows={ranked} score={category.score} onPlayer={onPlayer} />
+        <div className="bl-ranking-shortcuts" role="group" aria-label="More rankings" data-no-tab-swipe>
+          <button type="button" onClick={() => onNavigate({ tab: "players", action: "compare" })}>Compare players</button>
+          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "awards" })}>Awards</button>
+          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "honours" })}>Hall of Fame</button>
         </div>
+        <MobileSegments label="Ranking categories" value={category.key} onChange={onCategory}
+          options={mobileRankings.map(item => [item.key, item.key === "defensive" ? "Defence" : item.label])} />
         {filters}
-        <details className="bl-ranking-options">
-          <summary>Filters{(clasico || (combined && showUnrated)) && " · active"}</summary>
-          <label><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
-          {canShowUnrated && <label>
-            <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
-          </label>}
-        </details>
-        <h2 className="sr-only">{categoryTitle}</h2>
-        <details className="bl-ranking-explanation">
-          <summary>How {brand.rating} works</summary>
-          {ratingExplanation}
-        </details>
+        <div className="bl-ranking-help">
+          <details className="bl-ranking-options">
+            <summary>Filters{(clasico || (combined && showUnrated)) && " · active"}</summary>
+            <label><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
+            {canShowUnrated && <label>
+              <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
+            </label>}
+          </details>
+          <h2 className="sr-only">{categoryTitle}</h2>
+          <details className="bl-ranking-explanation">
+            <summary>How {brand.rating} works</summary>
+            {ratingExplanation}
+          </details>
+        </div>
         <div className="bl-ranking-columns" aria-hidden="true"><span>Rank</span><span>Player</span><span>{ratingLabel}</span></div>
         {updating && <span className="sr-only" role="status">Updating rankings…</span>}
         <div aria-busy={updating}>
           {ranked.length ? <MobileRankings polished rows={ranked} onPlayer={onPlayer} ratingName={ratingLabel} scoreKey={category.score} />
             : <Status loading={loading} error={error} empty="No eligible players yet." />}
         </div>
-        <div className="bl-ranking-shortcuts" role="group" aria-label="More rankings">
+        <div className="bl-ranking-shortcuts" role="group" aria-label="Squad and voting">
           <button type="button" onClick={() => onNavigate({ tab: "players" })}>Squad</button>
-          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "awards" })}>Awards</button>
-          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "honours" })}>Hall of Fame</button>
           <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "votes" })}>POTM voting</button>
         </div>
       </section>;
