@@ -519,8 +519,8 @@ export default function CommunityPortal({ Matchday }) {
   const onHubReady = useCallback((arena = false) => setReadyAccount(current =>
     current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
   const showLanding = sessionReady && !accountKey && !unverifiedUser;
-  const landingVisible = showLanding && !(standalone && signInOpen);
-  const preview = useBallersPreview(landingVisible);
+  const standaloneEntry = standalone && signInOpen;
+  const preview = useBallersPreview(showLanding && !standaloneEntry);
   const scene = accountKey ? "account:" + accountKey
     : unverifiedUser ? "verify:" + unverifiedUser.uid : showLanding ? "landing" : "session";
   const destinationReady = accountReady || Boolean(unverifiedUser);
@@ -601,8 +601,9 @@ export default function CommunityPortal({ Matchday }) {
 
   return <>
     <BallersFullscreen />
-    {landingVisible && <div inert={signInOpen || undefined}>
-      <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} />
+    {showLanding && <div inert={signInOpen || undefined}>
+      {!standaloneEntry && <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton}
+        theme={theme} onTheme={changeTheme} />}
     </div>}
     {showHub && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={!interactive || undefined}>
       {!showLaunch && <BallersAtmosphere />}
