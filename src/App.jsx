@@ -736,8 +736,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         if (active) void accountSync.sync(user);
       });
 
-      // Consume a pending redirect result when the auth observer is delayed.
-      getRedirectResult(auth)
+      // The Ballers entry handles its own provider return before mounting Matchday.
+      if (!platform) void getRedirectResult(auth)
         .then(result => {
           if (active && result?.user && result.user.uid === auth.currentUser?.uid) {
             return accountSync.sync(result.user);
@@ -765,7 +765,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       window.removeEventListener("online", retryWhenAvailable);
       document.removeEventListener("visibilitychange", retryWhenAvailable);
     };
-  }, []);
+  }, [platform]);
 
   const accountId = isSignedIn ? backendUser?.id : null;
   const matchdayActive = productMode === "matchday";

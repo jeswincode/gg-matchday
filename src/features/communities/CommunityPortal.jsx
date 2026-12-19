@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { getIdToken, getRedirectResult, isSignInWithEmailLink, onIdTokenChanged, reload, signInWithPopup, signInWithRedirect, signOut } from "firebase/auth";
 import { auth, googleProvider } from "../../firebase";
 import { invalidateResources, setMatchdayWorkspace } from "../../lib/api";
@@ -29,7 +29,7 @@ import BallersPresence from "../ballers/BallersPresence";
 import CommunityPicker from "../ballers/CommunityPicker";
 import MobilePickerAccount from "../ballers/MobilePickerAccount";
 import { applyEntryTheme, readEntryTheme, saveEntryTheme } from "../ballers/entryAppearance";
-import { useBallersBoot, useBallersPreview, useBallersScenePaint } from "../ballers/useBallersBoot";
+import { useBallersPreview, useBallersScenePaint } from "../ballers/useBallersBoot";
 import useBallersPresence from "../ballers/useBallersPresence";
 import { WorkspaceBrand, foundingBrand, platformBrand } from "./WorkspaceBrand.jsx";
 import { communityPages, communityRequest, invitationFromUrl, validCommunityCode } from "./communityApi";
@@ -103,7 +103,7 @@ function CommunityAccountSettings(props) {
   return <AccountProfileSettings {...props} appearance={<AppearanceSettings preferences={preferences} change={change} />} />;
 }
 
-function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, active, theme, onTheme, syncTheme, presence }) {
+function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, onStartupError, active, theme, onTheme, syncTheme, presence }) {
   const crestPress = useCrestPress(() => scrollCommunityPage(false));
   const [identity, setIdentity] = useState(null);
   const [communities, setCommunities] = useState([]);
@@ -118,7 +118,6 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   const [arrival, setArrival] = useState(null);
   const arrivalRef = useRef(null);
   const roomStage = useRef(null);
-  const selectionVersion = useRef(0);
   const resumePending = useRef(true);
   const refresh = () => setRevision(value => value + 1);
   const updateArrival = useCallback(next => {
@@ -126,37 +125,40 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     setArrival(next);
   }, []);
 
+  const acceptMemberships = useEffectEvent((me, memberships) => {
+    setIdentity(me);
+    setCommunities(memberships);
+    setError("");
+    // A membership response can arrive after the user navigates somewhere else.
+    const requested = requestedWorkspace();
+    const resumed = resumePending.current && !requested &&
+      memberships.find(community => community.id === resumeId);
+    resumePending.current = false;
+    if (resumed) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("community", resumed.id);
+      window.history.replaceState(window.history.state, "", url);
+    }
+    const active = resumed?.id || (requested === "founding" ? me.foundingCommunityId : requested);
+    setSelected(memberships.find(community => community.id === active) || null);
+  });
+
   useEffect(() => {
     const controller = new AbortController();
-    const options = { signal: controller.signal };
     let checking = false;
     async function load() {
       if (checking) return;
       checking = true;
-      const version = selectionVersion.current;
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
       try {
-        const me = await communityRequest("/me", options);
-        const memberships = await communityPages("/directory", controller.signal);
-        if (controller.signal.aborted) return;
-        setIdentity(me);
-        setCommunities(memberships);
-        setError("");
-        if (selectionVersion.current !== version) return;
-        const resumed = resumePending.current && !initialId &&
-          memberships.find(community => community.id === resumeId);
-        resumePending.current = false;
-        if (resumed) {
-          const url = new URL(window.location.href);
-          url.searchParams.set("community", resumed.id);
-          window.history.replaceState(window.history.state, "", url);
-        }
-        setSelected(current => {
-          if (selectionVersion.current !== version) return current;
-          const active = current?.id || resumed?.id || (initialId === "founding" ? me.foundingCommunityId : initialId);
-          return memberships.find(community => community.id === active) || null;
-        });
+        // The account read synchronizes founding membership before the directory is queried.
+        const me = await communityRequest("/me", { signal });
+        const memberships = await communityPages("/directory", signal);
+        signal.throwIfAborted();
+        acceptMemberships(me, memberships);
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure.message);
+        if (!controller.signal.aborted) setError(signal.aborted || failure.retryable
+          ? "Ballers is taking longer to connect. Try again in a moment." : failure.message);
       } finally {
         checking = false;
       }
@@ -165,8 +167,14 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     function check() { if (!document.hidden) void load(); }
     const timer = window.setInterval(check, 20_000);
     window.addEventListener("focus", check);
-    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", check); };
-  }, [revision, initialId, resumeId]);
+    window.addEventListener("online", check);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("online", check);
+    };
+  }, [revision]);
 
   useEffect(() => {
     function restore() {
@@ -175,7 +183,6 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       if (id && id === selected?.id && !arrivalRef.current) return;
       updateArrival(null);
       resumePending.current = false;
-      selectionVersion.current += 1;
       if (!id) syncTheme();
       setSelected(communities.find(community => community.id === id) || null);
       setPanel(null);
@@ -194,7 +201,6 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   const select = useCallback((community, push = false) => {
     if (!community) syncTheme();
     resumePending.current = false;
-    selectionVersion.current += 1;
     invalidateResources();
     const url = clearMatchdayRoute(new URL(window.location.href));
     if (community) url.searchParams.delete("communities");
@@ -259,8 +265,9 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     catch { /* Browsing still works when storage is unavailable. */ }
   }, [accountKey, arrival, mobile, needsProfile, selected]);
   useEffect(() => {
-    if (error || (identity && (!selected || needsProfile))) onReady(!needsProfile);
-  }, [selected, identity, error, needsProfile, onReady]);
+    onStartupError(identity ? "" : error);
+    if (identity && (!selected || needsProfile)) onReady(!needsProfile);
+  }, [selected, identity, error, needsProfile, onReady, onStartupError]);
 
   const browsing = Boolean(active && identity && !selected && !panel && !arrival && !needsProfile);
   useEffect(() => {
@@ -377,8 +384,8 @@ export default function CommunityPortal({ Matchday }) {
     saveEntryTheme(next);
     setTheme(next);
   }
-  const [attempt, setAttempt] = useState(0);
-  const backend = useBallersBoot(attempt);
+  const [accountAttempt, setAccountAttempt] = useState(0);
+  const [startupError, setStartupError] = useState("");
   const [readyAccount, setReadyAccount] = useState(null);
   const [signInOpen, setSignInOpen] = useState(needsSignIn);
   const [session, setSession] = useState(null);
@@ -392,38 +399,33 @@ export default function CommunityPortal({ Matchday }) {
   useEffect(() => {
     if (!auth || testMode) return;
     let active = true;
-    let redirectReady = false;
-    let known = false;
-    let currentUser = null;
-    function publish() {
-      if (!active || !redirectReady || !known) return;
-      window.clearTimeout(timeout);
-      setSession({ attempt, user: currentUser });
-      if (currentUser) setSignInOpen(false);
-    }
     const timeout = window.setTimeout(() => {
-      if (active) setSession({ attempt, error: "Ballers couldn’t verify your session. Check your connection and retry." });
+      if (active) setSession({ error: "Ballers couldn’t verify your session. Check your connection and retry." });
     }, 20000);
     const unsubscribe = onIdTokenChanged(auth, value => {
+      window.clearTimeout(timeout);
+      if (!active) return;
       invalidateResources();
-      currentUser = value;
-      known = true;
-      publish();
+      setSession({ user: value });
+      if (value) setSignInOpen(false);
+      else {
+        setReadyAccount(null);
+        setStartupError("");
+        setShown("landing");
+      }
     }, () => {
       window.clearTimeout(timeout);
-      if (active) setSession({ attempt, error: "Sign-in could not load. Try again to reconnect." });
+      if (active) setSession({ error: "Sign-in could not load. Try again to reconnect." });
     });
+    // The auth observer waits for Firebase's initial redirect and persisted session.
     void getRedirectResult(auth).catch(() => {
-      if (active) {
+      if (active && !auth.currentUser) {
         setSignInOpen(true);
         setError("Sign-in was interrupted. Try again.");
       }
-    }).finally(() => {
-      redirectReady = true;
-      publish();
     });
     return () => { active = false; window.clearTimeout(timeout); unsubscribe(); };
-  }, [attempt]);
+  }, []);
 
   async function login() {
     setBusy(true);
@@ -454,7 +456,7 @@ export default function CommunityPortal({ Matchday }) {
     } catch { setError("Sign-out was interrupted. Try again."); }
   }
 
-  const sessionReady = testMode || (session?.attempt === attempt && !session.error);
+  const sessionReady = testMode || !auth || Boolean(session && !session.error);
   const user = sessionReady ? session?.user : null;
   const unverifiedUser = user && !user.emailVerified ? user : null;
   const accountKey = (user?.emailVerified ? user.uid : null) || (testIdentity ? "test-account" : null);
@@ -477,23 +479,37 @@ export default function CommunityPortal({ Matchday }) {
     window.addEventListener("focus", refreshVerification);
     return () => window.removeEventListener("focus", refreshVerification);
   }, [unverifiedUser, completeVerification]);
-  const presence = useBallersPresence(Boolean(backend?.ready && accountKey), accountKey);
-  const showHub = Boolean(backend?.ready && sessionReady && accountKey);
+  const showHub = Boolean(accountKey);
+  const accountReady = showHub && readyAccount?.key === accountKey;
+  const presence = useBallersPresence(accountReady, accountKey);
   const onHubReady = useCallback((arena = false) => setReadyAccount(current =>
     current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
-  const preview = useBallersPreview(Boolean(sessionReady && !accountKey && !unverifiedUser));
-  const scene = accountKey ? "account:" + accountKey : unverifiedUser ? "verify:" + unverifiedUser.uid : "landing";
-  const destinationReady = Boolean(backend?.ready && sessionReady && (accountKey ? readyAccount?.key === accountKey : unverifiedUser));
-  const painted = useBallersScenePaint(mobile && destinationReady ? `${attempt}:${scene}` : null);
+  const showLanding = sessionReady && !accountKey && !unverifiedUser;
+  const preview = useBallersPreview(showLanding);
+  const scene = accountKey ? "account:" + accountKey
+    : unverifiedUser ? "verify:" + unverifiedUser.uid : showLanding ? "landing" : "session";
+  const destinationReady = accountReady || Boolean(unverifiedUser);
+  const painted = useBallersScenePaint(mobile && destinationReady ? scene : null);
   const ready = destinationReady && (!mobile || painted);
-  const progress = ready ? 100 : !backend?.ready ? 24 : !sessionReady ? 58 : 82;
-  const showLaunch = scene !== "landing" && shown !== scene;
+  const progress = ready ? 100 : sessionReady ? 58 : 24;
+  const showLaunch = !showLanding && shown !== scene;
   useLayoutEffect(() => {
-    if (scene === "landing" && sessionReady) document.getElementById("bl-first-frame")?.remove();
-  }, [scene, sessionReady]);
-  const launchError = backend?.error || (session?.attempt === attempt && session.error) ||
-    (!auth && !testMode ? "Ballers sign-in is unavailable. Try again shortly." : "");
-  const finishLaunch = useCallback(() => setShown(scene), [scene]);
+    if (showLanding) document.getElementById("bl-first-frame")?.remove();
+  }, [showLanding]);
+  const launchError = session?.error || startupError;
+  const finishLaunch = useCallback(() => {
+    if (ready && !launchError) setShown(scene);
+  }, [ready, launchError, scene]);
+
+  function retryLaunch() {
+    if (!sessionReady) {
+      window.location.reload();
+      return;
+    }
+    setError("");
+    setStartupError("");
+    setAccountAttempt(value => value + 1);
+  }
 
   function openSignIn(event) {
     authTrigger.current = event.nativeEvent?.submitter || event.currentTarget;
@@ -514,24 +530,24 @@ export default function CommunityPortal({ Matchday }) {
 
   return <>
     <BallersFullscreen />
-    {scene === "landing" && <div inert={signInOpen || undefined}>
+    {showLanding && <div inert={signInOpen || undefined}>
       <BallersLanding preview={preview} onOpen={openSignIn} openButtonRef={openButton} theme={theme} onTheme={changeTheme} />
     </div>}
     {showHub && <div data-mobile-reveal-target={mobile ? "" : undefined} inert={showLaunch || undefined}>
       {!showLaunch && <BallersAtmosphere />}
-      <CommunityHub key={accountKey} logout={logout} active={!showLaunch}
+      <CommunityHub key={`${accountKey}:${accountAttempt}`} logout={logout} active={!showLaunch}
         Matchday={Matchday} account={user} accountKey={accountKey} mobile={mobile}
-        onReady={onHubReady} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
+        onReady={onHubReady} onStartupError={setStartupError} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
       {error && <p role="alert">{error}</p>}
     </div>}
-    {showLaunch && <BallersLaunch key={scene} ready={ready} progress={progress} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
+    {showLaunch && <BallersLaunch ready={ready} progress={progress} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
       fallbackArena={Boolean(accountKey && !readyAccount?.arena)}
-      status={!backend?.ready ? "Connecting to Matchday…" : !sessionReady ? "Checking your Ballers session…"
+      status={!sessionReady ? "Checking your Ballers session…"
         : accountKey ? "Loading your Matchday access…" : "Preparing your account verification…"}
-      error={launchError} onRetry={() => { setError(""); setAttempt(value => value + 1); }} />}
+      error={launchError && (error || launchError)} onRetry={retryLaunch} onSignOut={showHub ? logout : undefined} />}
     {(mobile || !showLaunch) && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
       sent={verificationSentTo === unverifiedUser.uid} onVerified={completeVerification} onSignOut={logout} deferDialog={showLaunch} />}
-    {!showLaunch && !accountKey && !unverifiedUser && signInOpen && <CommunitySignIn busy={busy} error={error || session?.error}
+    {showLanding && signInOpen && <CommunitySignIn busy={busy} error={error}
       invited={Boolean(visibleRequest() || visibleInvite())} onGoogle={login} onClose={closeSignIn}
       onVerificationSent={setVerificationSentTo} />}
   </>;

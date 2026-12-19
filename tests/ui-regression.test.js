@@ -73,7 +73,9 @@ test('The Ballers landing owns sign-in and only mounts Matchday for an account',
   const app=read('src/App.jsx');
   const portal=read('src/features/communities/CommunityPortal.jsx');
   assert.doesNotMatch(app,/<StartupScreen|<WelcomeScreen|<MobileFullscreenScreen/);
-  assert.match(portal,/const showHub = Boolean\(backend\?\.ready && sessionReady && accountKey\)/);
+  assert.match(portal,/const showLanding = sessionReady && !accountKey && !unverifiedUser/);
+  assert.match(portal,/\{showLanding && <div/);
+  assert.match(portal,/const showHub = Boolean\(accountKey\)/);
   assert.match(portal,/<BallersLanding preview=\{preview\} onOpen=\{openSignIn\}/);
   assert.doesNotMatch(portal,/showGuest|onGuestSignIn|browsePublic/);
 });

@@ -103,18 +103,39 @@ test("a signed-out legacy match link waits for login and the member reaches the 
   await expect(page).toHaveURL(new RegExp("match=" + match._id));
 });
 
-test("a service that stays down can still be retried from the signed-in loader", async ({ page }) => {
+test("the signed-in loader can retry when the account request is unavailable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await readyProfile(page);
   let restored = false;
-  await page.route("**/api/health", route => restored ? route.continue() :
-    route.fulfill({ status: 503, json: { communities: true, database: "disconnected", clubsDatabase: "connected" } }));
+  await page.route("**/api/communities/me", route => restored ? route.fallback() :
+    route.fulfill({ status: 503, json: { message: "Unavailable" } }));
   await page.goto(picker);
   const retry = page.getByRole("button", { name: "Retry connection" });
   await expect(retry).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".uf-page")).toHaveCount(0);
   restored = true;
   await retry.click();
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+});
+
+test("returning members can open the picker without a health preflight or a public landing", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await readyProfile(page);
+  const health = [];
+  await page.route("**/api/health", route => {
+    health.push(route.request().url());
+    return route.fulfill({ status: 503, json: { communities: true } });
+  });
+  let release;
+  const directory = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/communities/directory", async route => { await directory; await route.continue(); });
+  try {
+    await page.goto(picker);
+    await expect(page.getByRole("status").filter({ hasText: "Loading your Matchday access" })).toBeVisible();
+    await expect(page.locator(".uf-page")).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  expect(health).toEqual([]);
 });
 
 for (const [width, height, theme] of [

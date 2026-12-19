@@ -4,7 +4,7 @@ import useRevealCompletion from "./useRevealCompletion";
 
 const reduceMotion = "(prefers-reduced-motion: reduce)";
 
-export default function BallersLaunch({ ready, warm, mobile, fallbackArena, status, progress, error, onRetry, onComplete }) {
+export default function BallersLaunch({ ready, warm, mobile, fallbackArena, status, progress, error, onRetry, onComplete, onSignOut }) {
   const [minimumElapsed, setMinimumElapsed] = useState(false);
   const launch = useRef(null);
   const revealed = Boolean(ready && (mobile || minimumElapsed) && !error);
@@ -59,6 +59,7 @@ export default function BallersLaunch({ ready, warm, mobile, fallbackArena, stat
     <div className="bl-launch-feedback">
       <p role={error ? "alert" : "status"}>{error || status}</p>
       {error && <button className="bl-button" type="button" onClick={onRetry}>Retry connection</button>}
+      {error && onSignOut && <button className="bl-button" type="button" onClick={onSignOut}>Sign out</button>}
     </div>
   </div>;
 }
