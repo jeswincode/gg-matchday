@@ -31,11 +31,18 @@ This document is the implementation checklist for the Clubs mode. The source of 
 - A player may have only one active club at a time.
 - Contracts renew on the first day every other month.
 - Example: a club formed on September 20 has its first renewal boundary on November 1, then January 1, March 1, and so on.
-- At renewal, all current members are retained by default: four-member Clubs retain four, and five-member Clubs retain five.
-- Captains may deselect players. Retaining four or five renews the Club; retaining fewer than four archives it and releases all contracts.
+- A fresh draft selects the current squad in the UI only. The server requires an explicit list of 4–6 distinct members including at least one current captain. Missing or invalid choices change nothing. Renewal never archives a club. There is no separate archive action.
+- Each current captain approves the same proposed list for the same roster and boundary, even if a captain will leave. All changes take effect together on final approval, using the original effective date.
 - Released players return to the auction/player pool.
 - Players may transfer or join another club only when their active contract ends.
 - Club fixture dates and renewal boundaries use `Asia/Kolkata` as the canonical timezone, with date-only fixtures stored at midnight IST.
+
+### Renewal decisions and audit
+
+- Open Contracts from My club or the club detail. GET /clubs/:clubId/renewal returns a member's own dates or, for captains, the active squad, date, rosterVersion, proposalVersion and any pending proposal. The versions bind the reviewed IDs, leadership, contract identities and dates, and decision state to the current workspace. The versions are concurrency checks. Authorization always comes from the authenticated profile and current approved club.
+- Select and Review are local. Review checks the snapshot again. Confirm sends retainedPlayerIds, boundaryAt, rosterVersion and proposalVersion. A mismatch returns 409. A pending proposal is read-only until a captain explicitly chooses Replace proposal and submits with replaceProposal set to true. Legacy pending approvals without a matching roster version require replacement.
+- The unique club and boundary row records pendingCaptainApproval or applied. A replacement or restart after cancellation snapshots the previous row (excluding its earlier snapshots) in previousAttempts, increments revision and starts with only the submitting captain. Reading a cancelled attempt never changes it. An applied row is final.
+- A workspace transaction serializes on the club, expires old retained contracts and marks leavers released before inserting new active contracts. It updates membership, captains, history and decision together. No migration, index change, automatic renewal or record repair is part of this release.
 
 ### Auctions and signing
 - Clubs bid money to sign an uncontracted player.
@@ -147,7 +154,7 @@ This document is the implementation checklist for the Clubs mode. The source of 
 
 ### Finalized product decisions
 - Auction offers expire after 48 hours; minimum bid is 25 credits; each subsequent active bid must be at least 5 credits higher.
-- At renewal, captains may jointly retain 0, 1 or 2 players. Retaining fewer than 2 archives/dissolves the Club at the boundary and releases all contracts.
+- The contracts and membership rules above supersede the old dissolution rules.
 - A requested Club Match request expires 24 hours after creation; fixture scheduling itself is date-only.
 - Betting is 10–100 credits per user per fixture, one active bet per user, with full-pool winner payout proportional to winning stakes and refunds on draw/cancellation/no valid winner.
 - Prediction weighting is 30% OVR, 25% recent form, 20% average Match rating, 15% record and 10% head-to-head.

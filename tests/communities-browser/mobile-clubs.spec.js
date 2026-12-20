@@ -184,3 +184,149 @@ for (const [width, theme] of [[320, "dark"], [320, "gold"], [390, "dark"], [390,
     expect(writes).toEqual([]);
   });
 }
+
+async function seedContracts(page, width, theme, two = false) {
+  const { home } = await seedClubs(page, width, theme);
+  home.name = "Northbank Athletic";
+  home.memberIds.push(visitor);
+  if (two) home.captainIds.push(member);
+  const writes = [];
+  const boundaryAt = "2026-11-30T18:30:00.000Z";
+  const state = {
+    club: home, boundaryAt, nextEndAt: "2027-01-31T18:30:00.000Z", due: true,
+    rosterVersion: "squad-1", proposalVersion: "draft", proposal: null,
+    contracts: home.memberIds.map(playerId => ({ playerId, status: "active", startAt: "2026-10-10T10:00:00Z", endAt: boundaryAt })),
+  };
+  await page.route("**/clubs/" + home._id + "/renewal", async interception => {
+    const request = interception.request();
+    const player = await request.headerValue("x-e2e-test-player-id");
+    const isCaptain = home.captainIds.includes(player);
+    if (request.method() === "GET") return interception.fulfill({ json: {
+      ...state, isCaptain, contracts: state.contracts.filter(c => isCaptain || c.playerId === player),
+    } });
+    const body = request.postDataJSON();
+    writes.push(body);
+    if (state.proposalVersion !== body.proposalVersion) return interception.fulfill({ status: 409, json: { message: "Proposal changed. Reload contracts." } });
+    if (two && !state.proposal) {
+      state.proposal = { retainedPlayerIds: body.retainedPlayerIds, captainApprovalIds: [player] };
+      state.proposalVersion = "proposal-1";
+      return interception.fulfill({ json: { status: "pendingCaptainApproval" } });
+    }
+    state.due = false;
+    state.proposal = null;
+    return interception.fulfill({ json: { status: "applied", retainedPlayerIds: body.retainedPlayerIds } });
+  });
+  await page.goto(route(editor));
+  await screen(page).getByRole("button", { name: "Open club", exact: true }).click();
+  const contracts = screen(page).getByRole("button", { name: "Contracts", exact: true });
+  await expect(screen(page).getByRole("heading", { name: home.name, exact: true })).toBeVisible();
+  await contracts.click();
+  const dialog = page.locator("dialog.club-contracts[open]");
+  await expect(dialog.getByText("Squad contracts")).toBeVisible();
+  return { state, writes, home, dialog };
+}
+
+for (const width of [320, 390]) {
+  for (const theme of ["dark", "gold"]) {
+    test(`contract renewal keeps five at ${width}px in ${theme}`, async ({ page }, info) => {
+      const { home, writes, dialog } = await seedContracts(page, width, theme);
+      const button = name => dialog.getByRole("button", { name, exact: true });
+      async function capture(step) {
+        await page.evaluate(() => document.fonts.ready.then(() => true));
+        expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await page.screenshot({ path: info.outputPath(`contracts-${step}-${width}-${theme}.png`), animations: "disabled", scale: "css" });
+      }
+      await capture("overview");
+      await button("Select players").click();
+      const all = dialog.getByRole("checkbox");
+      await expect(all).toHaveCount(5);
+      await expect(dialog.getByText("Keeping", { exact: true })).toHaveCount(5);
+      await dialog.getByRole("checkbox", { name: "Keep Alex Dias" }).uncheck();
+      await expect(dialog.getByText("Keep at least one current captain.")).toBeVisible();
+      await expect(button("Review renewal")).toBeDisabled();
+      await button("Keep all").click();
+      await all.nth(1).uncheck();
+      await all.nth(2).uncheck();
+      await expect(button("Review renewal")).toBeDisabled();
+      await expect(dialog.getByRole("alert")).toContainText("Keep at least 4");
+      await capture("blocked");
+      for (const checkbox of await all.all()) await checkbox.uncheck();
+      await expect(button("Review renewal")).toBeDisabled();
+      await button("Keep all").click();
+      await button("Review renewal").click();
+      await expect(dialog.getByText("5 staying · 0 leaving")).toBeVisible();
+      await button("Back").click();
+      await expect(dialog.locator("input:checked")).toHaveCount(5);
+      await button("Review renewal").click();
+      await expect(button("Confirm renewal")).toBeVisible();
+      await capture("review");
+      expect(writes).toEqual([]);
+      await button("Confirm renewal").click();
+      await expect(dialog.getByText(/Renewal completed/)).toBeVisible();
+      expect(writes).toEqual([{ boundaryAt: "2026-11-30T18:30:00.000Z", retainedPlayerIds: home.memberIds,
+        rosterVersion: "squad-1", proposalVersion: "draft", replaceProposal: false }]);
+    });
+  }
+}
+
+test("contract renewal needs a matching second captain and preserves the proposed release", async ({ page }, info) => {
+  const { dialog, home, writes } = await seedContracts(page, 390, "gold", true);
+  const button = name => dialog.getByRole("button", { name, exact: true });
+  await button("Select players").click();
+  await dialog.getByRole("checkbox", { name: "Keep Cameron Reed" }).uncheck();
+  await button("Review renewal").click();
+  await expect(dialog.getByText("4 staying · 1 leaving")).toBeVisible();
+  await button("Submit renewal for approval").click();
+  await expect(dialog.getByText("Pending captain approval")).toBeVisible();
+  await expect(button("Confirm renewal")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("contracts-pending-390-gold.png"), animations: "disabled", scale: "css" });
+  await page.goto("about:blank");
+  await page.goto(route(member, home._id));
+  await screen(page).getByRole("button", { name: "Contracts", exact: true }).click();
+  await button("Review proposal").click();
+  await expect(dialog.getByRole("checkbox", { name: "Keep Cameron Reed" })).not.toBeChecked();
+  await button("Review renewal").click();
+  await button("Confirm renewal").click();
+  await expect(dialog.getByText(/Renewal completed/)).toBeVisible();
+  expect(writes[1].retainedPlayerIds).toEqual(writes[0].retainedPlayerIds);
+});
+
+test("contract renewal rejects stale review, member sees own dates and outsider has no entry", async ({ page }) => {
+  const { state, dialog, writes, home } = await seedContracts(page, 320, "dark");
+  const button = name => dialog.getByRole("button", { name, exact: true });
+  await button("Select players").click();
+  state.rosterVersion = "new";
+  await button("Review renewal").click();
+  await expect(button("Reload contracts")).toBeVisible();
+  expect(writes).toHaveLength(0);
+  await button("Reload contracts").click();
+  await button("Select players").click();
+  await button("Review renewal").click();
+  state.proposalVersion = "changed";
+  await button("Confirm renewal").click();
+  await expect(dialog.getByRole("alert")).toContainText("Proposal changed");
+  await expect(dialog.getByText(/Renewal completed/)).toHaveCount(0);
+  await page.goto(route(member, home._id));
+  await screen(page).getByRole("button", { name: "Contracts", exact: true }).click();
+  await expect(dialog.getByText("Sam Patel", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/10 Oct 2026/)).toBeVisible();
+  await expect(button("Select players")).toHaveCount(0);
+  await page.goto(route(applicant, home._id));
+  await expect(screen(page).getByRole("heading", { name: home.name })).toBeVisible();
+  await expect(screen(page).getByRole("button", { name: "Contracts", exact: true })).toHaveCount(0);
+});
+
+test("captain opens contracts from grouped Club actions", async ({ page }, info) => {
+  const { dialog } = await seedContracts(page, 390, "dark");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await screen(page).getByRole("button", { name: "Club actions", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Club actions", exact: true });
+  await expect(panel.getByText("Squad and contracts")).toBeVisible();
+  await expect(panel.getByText("Requests and invitations")).toBeVisible();
+  await expect(panel.getByText("Club settings")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("contracts-actions-390-dark.png"), animations: "disabled", scale: "css" });
+  await panel.getByText("Requests and invitations").click();
+  await expect(panel.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Contracts", exact: true }).click();
+  await expect(dialog.getByText("Squad contracts")).toBeVisible();
+});

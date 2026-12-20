@@ -130,16 +130,16 @@ test("captain approval helper requires every active captain", () => {
   assert.equal(activeCaptainApprovalComplete(["a", "b"], ["b", "a", "b"]), true);
 });
 
-test("renewal retention supports a 4–6 player active Club and archives smaller outcomes", () => {
+test("renewal retention supports a 4–6 player active Club and rejects smaller outcomes", () => {
   const four = ["a", "b", "c", "d"];
   const five = ["a", "b", "c", "d", "e"];
   assert.deepEqual(validateRetention(four, four, ["a"]), four);
-  assert.deepEqual(validateRetention(four, undefined, ["a"]), four);
-  assert.deepEqual(validateRetention(five, null, ["a"]), five);
+  assert.throws(() => validateRetention(four, undefined, ["a"]));
+  assert.throws(() => validateRetention(five, null, ["a"]));
   assert.deepEqual(validateRetention(five, ["a", "b", "c", "d"], ["a"]), ["a", "b", "c", "d"]);
   assert.deepEqual(validateRetention(five, five, ["a"]), five);
-  assert.deepEqual(validateRetention(five, [], ["a"]), []);
-  assert.deepEqual(validateRetention(five, ["a", "b", "c"], ["a"]), ["a", "b", "c"]);
+  assert.throws(() => validateRetention(five, [], ["a"]));
+  assert.throws(() => validateRetention(five, ["a", "b", "c"], ["a"]));
   assert.throws(() => validateRetention(five, ["b", "c", "d", "e"], []), /captain/i);
   assert.throws(() => validateRetention(five, ["a", "b", "c", "d", "e", "f"], ["a"]), /active squad/i);
 });
@@ -224,8 +224,8 @@ test("V3 renewal preserves the 4–6 active Club minimum", () => {
   assert.deepEqual(validateRetention(four, ["a", "b", "c", "d"], ["a"]), four);
   assert.deepEqual(validateRetention(five, ["a", "b", "c", "d"], ["a"]), ["a", "b", "c", "d"]);
   assert.deepEqual(validateRetention(five, ["a", "b", "c", "d", "e"], ["a"]), five);
-  assert.deepEqual(validateRetention(five, [], ["a"]), []);
-  assert.deepEqual(validateRetention(five, ["a", "b", "c"], ["a"]), ["a", "b", "c"]);
+  assert.throws(() => validateRetention(five, [], ["a"]));
+  assert.throws(() => validateRetention(five, ["a", "b", "c"], ["a"]));
   assert.throws(() => validateRetention(five, ["b", "c", "d", "e"], []), /captain/i);
   assert.throws(() => validateRetention(five, ["a", "b", "c", "d", "e", "f"], ["a"]), /active squad/i);
 });
