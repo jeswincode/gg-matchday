@@ -37,7 +37,7 @@ import PlayerWallet from "../models/clubs/PlayerWallet.js";
 import ClubHistory from "../models/clubs/ClubHistory.js";
 import PlayerReview from "../models/clubs/PlayerReview.js";
 import AuctionOffer from "../models/clubs/AuctionOffer.js";
-import ClubRenewalDecision from "../models/clubs/ClubRenewalDecision.js";
+import { readContracts, RenewalError, renewalSnapshot, submitRenewal } from "../services/clubRenewal.js";
 import ClubMatch from "../models/clubs/ClubMatch.js";
 import ClubMatchBet from "../models/clubs/ClubMatchBet.js";
 import { ClubCreditBet } from "../models/clubs/ClubCreditBet.js";
@@ -55,7 +55,6 @@ import { CREDIT_MARKETS, loadCreditMarkets } from "../services/clubCreditMarkets
 import { ensureCreditBank, placeCreditBet, quoteCreditBet, settleCreditBets } from "../services/clubCreditBetting.js";
 import {
   activeCaptainApprovalComplete,
-  validateRetention,
   debitClubWallet,
   reserveClubWallet,
   releaseClubCommitment,
@@ -437,25 +436,15 @@ router.get("/home", requireAuth, async (req, res) => {
       }
     }
 
-    if (!nextAction && currentClub) {
-      const activeContracts = await ClubContract.find({ clubId: currentClub._id, status: "active" }).sort({ endAt: 1 }).lean();
-      const boundaryAt = activeContracts[0]?.endAt || null;
-      if (boundaryAt && new Date() >= new Date(boundaryAt) && currentClub.captainIds?.some(id => String(id) === String(playerId))) {
-        const decision = await ClubRenewalDecision.findOne({ clubId: currentClub._id, boundaryAt }).lean();
-        const approvedBy = decision?.captainApprovalIds || [];
-        const awaiting = currentClub.captainIds.some(id => !approvedBy.some(approved => String(approved) === String(id)));
-        if (!decision || awaiting) {
-          nextAction = {
-            type: "renewal",
-            section: "myClub",
-            subsection: "squad",
-            eyebrow: "CONTRACT CONTROL",
-            title: "Club renewal is due",
-            description: "Keep 4–6 players to renew the Club, or retain fewer to archive it.",
-            actionLabel: "OPEN RENEWAL →",
-            entityId: currentClub._id,
-          };
-        }
+    if (!nextAction && currentClub?.captainIds?.some(id => String(id) === String(playerId))) {
+      const { due, blocked, stale, approvals } = await renewalSnapshot(currentClub);
+      if (due && !blocked && (stale || !approvals.includes(String(playerId)))) {
+        nextAction = {
+          type: "renewal", section: "myClub", subsection: "squad", eyebrow: "CONTRACT CONTROL",
+          title: "Club renewal is due",
+          description: "Review who stays and who leaves. Keep 4–6 players including a captain.",
+          actionLabel: "OPEN CONTRACTS →", entityId: currentClub._id,
+        };
       }
     }
 
@@ -820,8 +809,8 @@ router.post("/formation/:id/name", requireAuth, async (req, res) => {
   }
 });
 
-async function getUserClubCaptainState(playerId, clubId) {
-  const club = await Club.findOne({ _id: clubId, status: "approved" }).lean();
+async function getUserClubCaptainState(playerId, clubId, session = null) {
+  const club = await Club.findOne({ _id: clubId, status: "approved" }).session(session).lean();
   if (!club) return null;
   const isCaptain = club.captainIds.some(id => String(id) === String(playerId));
   return { club, isCaptain };
@@ -1012,7 +1001,7 @@ router.post("/auction/offers", requireAuth, async (req, res) => {
   try {
     let offer;
     await session.withTransaction(async () => {
-      const state = await getUserClubCaptainState(req.user.playerProfile, clubId);
+      const state = await getUserClubCaptainState(req.user.playerProfile, clubId, session);
       if (!state?.isCaptain) throw new Error("Only a club captain can make a signing offer.");
       if (state.club.memberIds.length >= CLUB_MAX_MEMBERS) throw new Error("Your Club roster is full.");
       if (state.club.memberIds.some(id => String(id) === String(playerId))) throw new Error("That player is already in your club.");
@@ -1106,6 +1095,7 @@ router.post("/auction/offers/:offerId/approve", requireAuth, async (req, res) =>
       if (club.memberIds.length >= CLUB_MAX_MEMBERS) throw new Error("The Club roster is full.");
       const activeContract = await ClubContract.findOne({ playerId: offer.playerId, status: "active" }).session(session);
       if (activeContract) throw new Error("That player is already in an active club.");
+      if (offer.captainApprovalIds.map(String).includes(String(playerId))) throw new Error("You already approved this signing.");
       const approvalIds = [...new Set([...offer.captainApprovalIds.map(String), String(playerId)])];
       offer.captainApprovalIds = approvalIds;
       if (!activeCaptainApprovalComplete(club.captainIds, approvalIds)) {
@@ -1206,7 +1196,8 @@ router.post("/join-requests/:requestId/respond", requireAuth, async (req, res) =
       const club = await Club.findOne({ _id: request.clubId, status: "approved" }).session(session);
       if (!club) throw new Error("Club not found.");
       if (!club.captainIds.some(id => String(id) === String(captainId))) throw new Error("Only a club captain can approve or reject join requests.");
-      if (req.body?.accept !== true) {
+      if (typeof req.body?.accept !== "boolean") throw new Error("Choose approve or decline.");
+      if (!req.body.accept) {
         request.status = "rejected";
         request.rejectionReason = String(req.body?.reason || "The club declined the join request.").trim().slice(0, 500);
         await request.save({ session });
@@ -1216,6 +1207,7 @@ router.post("/join-requests/:requestId/respond", requireAuth, async (req, res) =
       if (club.memberIds.length >= CLUB_MAX_MEMBERS) throw new Error("The Club roster is full.");
       const activeContract = await ClubContract.findOne({ playerId: request.playerId, status: "active" }).session(session);
       if (activeContract) throw new Error("That player already has an active club contract.");
+      if (request.captainApprovalIds.map(String).includes(String(captainId))) throw new Error("You already approved this request.");
       request.captainApprovalIds = [...new Set([...request.captainApprovalIds.map(String), String(captainId)])];
       if (!activeCaptainApprovalComplete(club.captainIds, request.captainApprovalIds)) {
         await request.save({ session });
@@ -1259,167 +1251,24 @@ router.post("/join-requests/:requestId/respond", requireAuth, async (req, res) =
   }
 });
 
-router.get("/:clubId/renewal", requireAuth, async (req, res) => {
-  if (!ensureClubsDatabase(res)) return;
-  const playerId = requireLinkedPlayer(req, res);
-  if (!playerId) return;
-  try {
-    const club = await Club.findOne({ _id: req.params.clubId, status: "approved" })
-      .select("_id name memberIds captainIds")
-      .lean();
-    if (!club) return res.status(404).json({ message: "Club not found." });
-    if (!club.memberIds.some(id => String(id) === String(playerId))) {
-      return res.status(403).json({ message: "You are not a member of this club." });
-    }
-    const contracts = await ClubContract.find({ clubId: club._id, status: "active" })
-      .sort({ endAt: 1 })
-      .lean();
-    const boundaryAt = contracts[0]?.endAt || null;
-    const decision = boundaryAt
-      ? await ClubRenewalDecision.findOne({ clubId: club._id, boundaryAt }).lean()
-      : null;
-    return res.json({ club, contracts, boundaryAt, decision, isCaptain: club.captainIds.some(id => String(id) === String(playerId)) });
-  } catch (error) {
-    console.error("Load club renewal state error:", error);
-    return res.status(500).json({ message: "Failed to load club renewal state." });
-  }
-});
-
-router.post("/:clubId/renewal", requireAuth, async (req, res) => {
-  if (!ensureClubsDatabase(res)) return;
-  const playerId = requireLinkedPlayer(req, res);
-  if (!playerId) return;
-  const clubId = req.params.clubId;
-  try {
-    const state = await getUserClubCaptainState(playerId, clubId);
-    if (!state?.isCaptain) return res.status(403).json({ message: "Only club captains can decide renewals." });
-    if (state.club.memberIds.length < CLUB_MIN_MEMBERS || state.club.memberIds.length > CLUB_MAX_MEMBERS) {
-      return res.status(409).json({ message: "Renewal requires a 4–6 player Club." });
-    }
-
-    const requestedRetention = req.body?.retainedPlayerIds;
-    if (requestedRetention !== undefined && !Array.isArray(requestedRetention)) {
-      return res.status(400).json({ message: "Retained players must be submitted as a list." });
-    }
-    const retained = validateRetention(state.club.memberIds, requestedRetention, state.club.captainIds);
-    const activeContracts = await ClubContract.find({ clubId, status: "active" }).sort({ endAt: 1 }).lean();
-    if (activeContracts.length < CLUB_MIN_MEMBERS || activeContracts.length > CLUB_MAX_MEMBERS) {
-      return res.status(409).json({ message: "The Club must have 4–6 active contracts to renew." });
-    }
-    const storedBoundaryAt = activeContracts[0].endAt;
-    const boundaryAt = clubDateStartUtc(clubDateKey(storedBoundaryAt));
-    if (new Date() < boundaryAt) return res.status(409).json({ message: "This club's renewal boundary has not arrived yet." });
-
-    let decision = await ClubRenewalDecision.findOne({ clubId, boundaryAt });
-    if (!decision && new Date(storedBoundaryAt).getTime() !== boundaryAt.getTime()) {
-      decision = await ClubRenewalDecision.findOne({ clubId, boundaryAt: storedBoundaryAt });
-    }
-    if (!decision) {
-      decision = await ClubRenewalDecision.create({
-        clubId,
-        boundaryAt,
-        retainedPlayerIds: retained,
-        captainApprovalIds: [playerId],
-      });
-    } else {
-      if (JSON.stringify(decision.retainedPlayerIds.map(String).sort()) !== JSON.stringify(retained.map(String).sort())) {
-        return res.status(409).json({ message: "Both captains must approve the same retained players." });
-      }
-      decision.captainApprovalIds = [...new Set([...decision.captainApprovalIds.map(String), String(playerId)])];
-      await decision.save();
-    }
-
-    if (!activeCaptainApprovalComplete(state.club.captainIds, decision.captainApprovalIds)) {
-      return res.json({ status: decision.status, decision });
-    }
-
-    const connection = getClubsWorkspaceConnection();
-    const session = await connection.startSession();
+function renewalHandler(operation) {
+  return async (req, res) => {
+    if (!ensureClubsDatabase(res)) return;
+    const playerId = requireLinkedPlayer(req, res);
+    if (!playerId) return;
+    if (!mongoose.isValidObjectId(req.params.clubId)) return res.status(400).json({ message: "Invalid club id." });
     try {
-      let updated;
-      await session.withTransaction(async () => {
-        const club = await Club.findById(clubId).session(session);
-        if (!club) throw new Error("Club not found.");
-        const contracts = await ClubContract.find({ clubId, status: "active" }).session(session);
-        const retainedSet = new Set(retained);
-
-        for (const contract of contracts) {
-          contract.status = retainedSet.has(String(contract.playerId)) ? "expired" : "released";
-          await contract.save({ session });
-        }
-
-        if (retained.length < CLUB_MIN_MEMBERS) {
-          club.memberIds = [];
-          club.captainIds = [];
-          club.status = "archived";
-          await club.save({ session });
-          for (const releasedId of contracts.map(contract => contract.playerId)) {
-            await ClubHistory.create([{
-              clubId,
-              playerId: releasedId,
-              eventType: "memberReleased",
-              description: "Player contract ended at renewal; Club dissolved because fewer than four players were jointly retained.",
-              metadata: { boundaryAt, retainedPlayerIds: retained },
-            }], { session });
-          }
-          await ClubHistory.create([{
-            clubId,
-            eventType: "archived",
-            description: "Club archived at contract renewal because fewer than four players were jointly retained.",
-            metadata: { boundaryAt, retainedPlayerIds: retained },
-          }], { session });
-          decision.status = "applied";
-          decision.appliedAt = new Date();
-          await decision.save({ session });
-          updated = club;
-          return;
-        }
-
-        const nextEnd = nextRenewalBoundary(boundaryAt);
-        const newContracts = retained.map(retainedId => ({
-          clubId,
-          playerId: retainedId,
-          startAt: boundaryAt,
-          endAt: nextEnd,
-          signingAmount: 0,
-          source: "renewal",
-          renewalNumber: (contracts.find(c => String(c.playerId) === String(retainedId))?.renewalNumber || 0) + 1,
-        }));
-        await ClubContract.create(newContracts, { session, ordered: true });
-        club.memberIds = retained;
-        club.captainIds = club.captainIds.filter(id => retainedSet.has(String(id)));
-        if (!club.captainIds.length) throw new Error("At least one captain must remain for renewal.");
-        await club.save({ session });
-
-        for (const releasedId of contracts.filter(c => !retainedSet.has(String(c.playerId))).map(c => c.playerId)) {
-          await ClubHistory.create([{
-            clubId,
-            playerId: releasedId,
-            eventType: "memberReleased",
-            description: "Player released at contract renewal.",
-            metadata: { boundaryAt, retainedPlayerIds: retained },
-          }], { session });
-        }
-        await ClubHistory.create([{
-          clubId,
-          eventType: "formationChanged",
-          description: "Club roster renewed with retained players.",
-          metadata: { boundaryAt, retainedPlayerIds: retained },
-        }], { session });
-
-        decision.status = "applied";
-        decision.appliedAt = new Date();
-        await decision.save({ session });
-        updated = club;
-      });
-      return res.json({ status: "applied", club: updated, decision });
-    } finally {
-      await session.endSession();
+      return res.json(await operation(req.params.clubId, String(playerId), req.body));
+    } catch (error) {
+      if (error instanceof RenewalError) return res.status(error.status).json({ message: error.message });
+      console.error("Club contracts error:", error);
+      return res.status(500).json({ message: "Could not confirm contract status. Reload contracts before trying again." });
     }
-  } catch (error) {
-    return res.status(400).json({ message: error.message || "Failed to apply club renewal." });
-  }
-});
+  };
+}
+
+router.get("/:clubId/renewal", requireAuth, renewalHandler(readContracts));
+router.post("/:clubId/renewal", requireAuth, renewalHandler(submitRenewal));
 
 router.post("/matches/:matchId/settle", requireAuth, requireAdmin, async (req, res) => {
   if (!ensureClubsDatabase(res)) return;
@@ -2093,6 +1942,7 @@ router.get("/:clubId/history", async (req, res) => {
     if (!clubExists) return res.status(404).json({ message: "Club not found." });
 
     const history = await ClubHistory.find({ clubId: req.params.clubId })
+      .select("-metadata.signingAmount")
       .sort({ occurredAt: -1, createdAt: -1 })
       .limit(100)
       .lean();

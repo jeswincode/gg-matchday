@@ -28,20 +28,21 @@ export function activeCaptainApprovalComplete(captainIds, approvalIds) {
 
 export function validateRetention(memberIds, retainedPlayerIds, captainIds) {
   const members = new Set((memberIds || []).map(String));
-  const retained = [...new Set((retainedPlayerIds == null ? [...members] : retainedPlayerIds).map(String))];
-  if (members.size < CLUB_MIN_MEMBERS || members.size > CLUB_MAX_MEMBERS) {
-    throw new Error("An active Club must contain 4–6 members.");
+  if (!Array.isArray(retainedPlayerIds) || retainedPlayerIds.some(id => typeof id !== "string") ||
+      new Set(retainedPlayerIds).size !== retainedPlayerIds.length) {
+    throw new Error("Choose a list of distinct player IDs.");
   }
-  if (retained.length > members.size || retained.some(id => !members.has(id))) {
+  if (members.size !== memberIds.length || members.size < CLUB_MIN_MEMBERS || members.size > CLUB_MAX_MEMBERS ||
+      retainedPlayerIds.some(id => !members.has(id))) {
     throw new Error("A Club renewal can retain only players from the active squad.");
   }
-  if (retained.length >= CLUB_MIN_MEMBERS) {
-    const retainedCaptains = (captainIds || []).filter(id => retained.includes(String(id)));
-    if (retainedCaptains.length === 0) {
-      throw new Error("At least one existing captain must be retained when a Club remains active.");
-    }
+  if (retainedPlayerIds.length < CLUB_MIN_MEMBERS || retainedPlayerIds.length > CLUB_MAX_MEMBERS) {
+    throw new Error("Keep 4–6 players to renew.");
   }
-  return retained;
+  if (!captainIds.some(id => retainedPlayerIds.includes(String(id)))) {
+    throw new Error("At least one existing captain must be retained.");
+  }
+  return [...members].filter(id => retainedPlayerIds.includes(id));
 }
 
 async function createClubLedgerEntry({ clubId, type, amount, balanceAfter, description, session, mainMatchId = null, clubMatchId = null, auctionOfferId = null, idempotencyKey = null }) {

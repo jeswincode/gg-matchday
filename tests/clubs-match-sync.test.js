@@ -79,7 +79,7 @@ test("Clubs mode exposes a functional Matches panel", async () => {
 test("Club renewal frontend paths match the mounted Clubs router", async () => {
   const [routeSource, uiSource] = await Promise.all([
     readFile("server/routes/clubs.js", "utf8"),
-    readFile("src/features/clubs/ClubsMode.jsx", "utf8"),
+    readFile("src/features/clubs/ClubContracts.jsx", "utf8"),
   ]);
   assert.match(routeSource, /router\.get\("\/:clubId\/renewal"/);
   assert.match(routeSource, /router\.post\("\/:clubId\/renewal"/);

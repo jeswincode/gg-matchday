@@ -62,6 +62,17 @@ test("clubs form, book and settle an official Matchday result inside their commu
 
   const home = await formClub(prefix + " Athletic", players.slice(0, 4));
   const away = await formClub(prefix + " Rovers", players.slice(4));
+  const renewalPath = clubs + "/" + home.club._id + "/renewal";
+  const contracts = await call("GET", renewalPath, home.captain);
+  expect(contracts.contracts).toHaveLength(4);
+  expect(contracts.isCaptain).toBe(true);
+  expect(contracts.due).toBe(false);
+  await call("GET", renewalPath, away.captain, undefined, 403);
+  await call("POST", renewalPath, home.captain, {
+    boundaryAt: contracts.boundaryAt, rosterVersion: contracts.rosterVersion,
+    proposalVersion: contracts.proposalVersion, retainedPlayerIds: contracts.club.memberIds,
+  }, 409);
+  expect(await call("GET", renewalPath, home.captain)).toEqual(contracts);
   const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   const fixture = await call("POST", clubs + "/matches", home.captain, {
     clubAId: home.club._id, clubBId: away.club._id, fixtureDate: day(2),

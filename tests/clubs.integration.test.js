@@ -14,6 +14,7 @@ const { default: app } = await import("../server/app.js");
 const { connectClubsDatabase, disconnectClubsDatabase } = await import("../server/config/clubsDatabase.js");
 const { default: Player } = await import("../server/models/Player.js");
 const { default: User } = await import("../server/models/User.js");
+const { default: RenewalDecision } = await import("../server/models/clubs/ClubRenewalDecision.js");
 const { default: Club } = await import("../server/models/clubs/Club.js");
 const { default: ClubContract } = await import("../server/models/clubs/ClubContract.js");
 const { default: AuctionOffer } = await import("../server/models/clubs/AuctionOffer.js");
@@ -1093,4 +1094,148 @@ test("maintenance cancels legacy active offers without expiry and releases their
   assert.ok(result.expiredAuctionOffers >= 1);
   assert.equal(Number(reconciledClub.balance), 300);
   assert.equal(Number(reconciledClub.committedBalance), 0);
+});
+
+async function renewalFixture(captains = 1) {
+  await RenewalDecision.init();
+  const ids = Array.from({ length: 5 }, () => String(new mongoose.Types.ObjectId()));
+  const club = await Club.create({ name: "Test " + ids[0], memberIds: ids, captainIds: ids.slice(0, captains), status: "approved" });
+  const endAt = new Date("2024-11-30T18:30:00Z");
+  await ClubContract.create(ids.map(playerId => ({
+    clubId: club._id, playerId, source: "formation", startAt: new Date("2024-10-10T08:00:00Z"), endAt,
+  })));
+  const url = "/clubs/" + club._id + "/renewal";
+  const read = async (playerId = ids[0]) => request(url, { playerId });
+  const draft = async () => {
+    const { status, data } = await read();
+    assert.equal(status, 200, JSON.stringify(data));
+    const { boundaryAt, rosterVersion, proposalVersion } = data;
+    return { boundaryAt, rosterVersion, proposalVersion, retainedPlayerIds: ids };
+  };
+  const post = (body, playerId = ids[0]) => request(url, { playerId, method: "POST", body });
+  const filter = { clubId: club._id };
+  const snapshot = async () => JSON.stringify(await Promise.all([
+    Club.findById(club._id).lean(), ...[ClubContract, RenewalDecision, ClubHistory].map(m => m.find(filter).sort("_id").lean()),
+  ]));
+  const reject = async (body, playerId, expected) => {
+    const before = await snapshot();
+    const response = await post(body, playerId);
+    assert.equal(response.status, expected, JSON.stringify(response.data));
+    assert.equal(await snapshot(), before);
+  };
+  return { ids, filter, read, draft, post, reject, endAt };
+}
+
+test("renewal rejects incomplete, stale and unauthorized reviews without any writes", async () => {
+  const { ids, filter, read, draft, reject } = await renewalFixture();
+  const body = await draft();
+  assert.equal((await read(ids[1])).data.contracts.length, 1);
+  assert.equal((await read(ids[1])).data.proposalVersion, undefined);
+  assert.equal((await read(players[0]._id)).status, 403);
+  for (const retainedPlayerIds of [undefined, null, "all", [], ids.slice(0, 3), ids.slice(1), [...ids, ids[0]],
+    [ids[0], ...ids.slice(1, 4), String(players[0]._id)], [ids[0], ids[1], ids[2], {}]]) {
+    await reject({ ...body, retainedPlayerIds }, ids[0], 400);
+  }
+  await reject(undefined, ids[0], 409);
+  await reject({ retainedPlayerIds: ids }, ids[0], 409);
+  await reject(body, ids[1], 403);
+  await reject({ ...body, boundaryAt: "2025-01-01" }, ids[0], 409);
+  await ClubContract.updateOne(filter, { $inc: { renewalNumber: 1 } });
+  await reject(body, ids[0], 409);
+  const refreshed = await draft();
+  await ClubContract.updateOne(filter, { $set: { endAt: new Date("2035-01-01") } });
+  await reject(refreshed, ids[0], 409);
+});
+
+test("renewal restarts a cancelled empty attempt, keeps all five and cannot replay", async () => {
+  const { ids, filter, endAt, draft, read, post, reject } = await renewalFixture();
+  const incident = await RenewalDecision.create({ ...filter, status: "cancelled", boundaryAt: endAt,
+    retainedPlayerIds: [], captainApprovalIds: [ids[0]] });
+  const event = await ClubHistory.create({ ...filter, eventType: "archived", description: "Prior incident" });
+  assert.equal((await read()).data.proposal, null);
+  const body = await draft();
+  const results = await Promise.all([post(body), post(body)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409], JSON.stringify(results));
+  assert.equal(results.find(r => r.status === 200).data.status, "applied");
+  await reject(body, ids[0], 409);
+  const club = await Club.findById(filter.clubId);
+  assert.equal(club.status, "approved");
+  assert.deepEqual(club.memberIds.map(String), ids);
+  assert.deepEqual(club.captainIds.map(String), [ids[0]]);
+  const decisions = await RenewalDecision.find(filter);
+  assert.equal(decisions.length, 1);
+  assert.equal(decisions[0].id, incident.id);
+  const [previous] = decisions[0].previousAttempts;
+  assert.equal(previous.status, "cancelled");
+  assert.deepEqual(previous.retainedPlayerIds, []);
+  assert.deepEqual(previous.captainApprovalIds.map(String), [ids[0]]);
+  assert.ok(await ClubHistory.exists({ _id: event._id }));
+  assert.equal(await ClubContract.countDocuments({ ...filter, status: "expired" }), 5);
+  assert.equal(await ClubContract.countDocuments({ ...filter, status: "active", startAt: endAt, endAt: nextRenewalBoundary(endAt) }), 5);
+});
+
+test("renewal needs independent matching votes, resets replacements and releases only reviewed players", async () => {
+  const { ids, filter, draft, read, post, reject, endAt } = await renewalFixture(2);
+  await RenewalDecision.create({ ...filter, boundaryAt: endAt, status: "cancelled", retainedPlayerIds: [], captainApprovalIds: [ids[1]] });
+  const original = await draft();
+  const first = await post(original);
+  assert.equal(first.data.status, "pendingCaptainApproval", JSON.stringify(first));
+  assert.deepEqual(first.data.captainApprovalIds, [ids[0]]);
+  assert.deepEqual((await read(ids[1])).data.proposal.retainedPlayerIds, ids);
+  await reject(original, ids[1], 409);
+  const vote = await draft();
+  await reject(vote, ids[0], 409);
+  const changed = { ...vote, retainedPlayerIds: ids.slice(0, 4) };
+  await reject(changed, ids[1], 409);
+  const replacement = await post({ ...changed, replaceProposal: true }, ids[1]);
+  assert.equal(replacement.data.status, "pendingCaptainApproval");
+  assert.deepEqual(replacement.data.captainApprovalIds, [ids[1]]);
+  const final = { ...await draft(), retainedPlayerIds: ids.slice(0, 4).reverse() };
+  const concurrent = await Promise.all([post(final), post(final)]);
+  assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 409], JSON.stringify(concurrent));
+  assert.equal(await ClubContract.countDocuments({ ...filter, status: "active" }), 4);
+  assert.equal(await ClubContract.countDocuments({ ...filter, status: "released" }), 1);
+  assert.ok(await ClubContract.exists({ ...filter, status: "released", playerId: ids[4] }));
+  assert.equal(await ClubHistory.countDocuments({ ...filter, eventType: "memberReleased", playerId: ids[4] }), 1);
+  assert.equal((await read(ids[4])).status, 403);
+});
+
+test("renewal rolls back contract, club and decision changes on a late history write failure", async () => {
+  const { ids, filter, draft, post, reject } = await renewalFixture(2);
+  assert.equal((await post(await draft())).data.status, "pendingCaptainApproval");
+  const original = ClubHistory.create;
+  try {
+    ClubHistory.create = async () => { throw new Error("Simulated history failure"); };
+    await reject(await draft(), ids[1], 500);
+  } finally {
+    ClubHistory.create = original;
+  }
+  await ClubContract.updateOne(filter, { $inc: { renewalNumber: 1 } });
+  await reject(await draft(), ids[1], 409);
+});
+
+test("renewal never reopens an applied boundary or trusts a changed roster", async () => {
+  const { filter, endAt, ids, draft, reject } = await renewalFixture();
+  const original = await draft();
+  await Club.updateOne({ _id: filter.clubId }, { $set: { captainIds: [ids[0], ids[1]] } });
+  await reject(original, ids[0], 409);
+  await RenewalDecision.create({ ...filter, boundaryAt: endAt, status: "applied",
+    retainedPlayerIds: ids, captainApprovalIds: ids.slice(0, 2) });
+  await reject(await draft(), ids[0], 409);
+});
+
+test("join request requires an explicit decision and two distinct approvals", async () => {
+  const { ids, filter } = await renewalFixture(2);
+  const playerId = String(new mongoose.Types.ObjectId());
+  const created = await request("/clubs/join-requests", { method: "POST", playerId, body: filter });
+  assert.equal(created.status, 201);
+  const respond = (captain, body) => request("/clubs/join-requests/" + created.data._id + "/respond",
+    { playerId: captain, method: "POST", body });
+  assert.equal((await respond(ids[0], {})).status, 400);
+  assert.equal((await respond(ids[0], { accept: true })).data.pendingCaptainApproval, true);
+  assert.equal((await respond(ids[0], { accept: true })).status, 400);
+  assert.equal(await ClubContract.countDocuments({ ...filter, playerId }), 0);
+  assert.equal((await respond(ids[1], { accept: true })).data.pendingCaptainApproval, false);
+  assert.equal(await ClubContract.countDocuments({ ...filter, playerId }), 1);
+  assert.equal(await ClubHistory.countDocuments({ ...filter, playerId, eventType: "memberJoined" }), 1);
 });

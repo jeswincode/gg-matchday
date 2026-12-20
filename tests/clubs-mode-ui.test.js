@@ -76,16 +76,14 @@ test("Clubs UI supports flexible 4–6 member formation and admin control center
 
 
 
-test("Clubs renewal policy allows 4–6 retained players and archives smaller outcomes", () => {
-  const component = fs.readFileSync("src/features/clubs/ClubsMode.jsx", "utf8");
-  const routes = fs.readFileSync("server/routes/clubs.js", "utf8");
-  const economy = fs.readFileSync("server/services/clubsEconomy.js", "utf8");
-
-  assert.match(component, /Retain 4–6 players to renew/);
-  assert.doesNotMatch(component, /current\.length < 2/);
-  assert.doesNotMatch(component, /fewer than 2 dissolves/);
-  assert.match(routes, /retained\.length < CLUB_MIN_MEMBERS/);
-  assert.match(economy, /At least one existing captain must be retained/);
+test("Clubs renewal has no implicit archive path or default submission", () => {
+  const component = fs.readFileSync("src/features/clubs/ClubContracts.jsx", "utf8");
+  const service = fs.readFileSync("server/services/clubRenewal.js", "utf8");
+  assert.match(component, /Keep all/);
+  assert.match(component, /Leaving at renewal/);
+  assert.match(component, /Confirm renewal/);
+  assert.doesNotMatch(service, /archived/);
+  assert.match(service, /validateRetention/);
 });
 
 test("Club public responses do not expose Club wallet balance and auction offers are authenticated", () => {
@@ -177,7 +175,7 @@ test("Mobile My Club owns formation and the desktop Hub retains its workflow", (
   const hubEnd = component.indexOf(') : pane === "matches"', hubStart);
   assert.match(component.slice(hubStart, hubEnd), /clubs-hub-stat-grid/);
   assert.match(component.slice(hubStart, hubEnd), /!touchline && <>{clubNextAction}{clubFormation}/);
-  assert.match(component, /pane === "myClub"[\s\S]*?touchline && <>{clubNextAction}{clubFormation}/);
+  assert.match(component, /pane === "myClub"[\s\S]*?touchline && !currentClub && <>{clubNextAction}{clubFormation}/);
 
   assert.match(styles, /\.clubs-hub-stat-grid\s*\{/);
   assert.match(styles, /\.clubs-hub-next-step\s*\{/);

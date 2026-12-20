@@ -5,6 +5,7 @@ import { pushTab, readTab, useTabHistory } from "../../lib/tabHistory";
 import { api, invalidateResources } from "../../lib/api";
 import { useLiveRevision } from "../../lib/liveData";
 import ClubPlayerAnalytics from "./ClubPlayerAnalytics";
+import ClubContracts from "./ClubContracts";
 import ClubFixtures, { ClubCrest, FixtureTeams } from "./ClubFixtures";
 import ClubBetting from "./ClubBetting";
 import ClubsPlayerDesk from "./ClubsPlayerDesk";
@@ -263,10 +264,10 @@ export default function ClubsMode({
   const [auctionState, setAuctionState] = useState(null);
   const [auctionLoading, setAuctionLoading] = useState(false);
   const [joinDecisionReason, setJoinDecisionReason] = useState({});
-  const [renewalState, setRenewalState] = useState(null);
-  const [retainedPlayers, setRetainedPlayers] = useState(null);
-  const [renewalDraftClubId, setRenewalDraftClubId] = useState(null);
-  const [renewalLoading, setRenewalLoading] = useState(false);
+  const [contractsOpen, setContractsOpen] = useState(false);
+  const [requestsOpen, setRequestsOpen] = useState(false);
+  const [requestsError, setRequestsError] = useState("");
+  const [clubReceipt, setClubReceipt] = useState("");
   const [reviewCandidates, setReviewCandidates] = useState([]);
   const [reviewForm, setReviewForm] = useState({ candidateKey: "", stars: 5, observation: "" });
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -330,9 +331,10 @@ export default function ClubsMode({
       api("/clubs/join-requests/me").then(data => {
         if (active && Array.isArray(data)) {
           setJoinRequests(data);
+          setRequestsError("");
           setJoinRequestsAccount(String(authUser.playerProfile));
         }
-      }).catch(() => {});
+      }).catch(() => { if (active) setRequestsError("Unable to load join requests."); });
     }
 
     if (polishedMobile && !adminOnlyView) {
@@ -571,6 +573,8 @@ export default function ClubsMode({
 
   const openCommandAction = action => {
     if (!action) return;
+    if (action.type === "join-request") setRequestsOpen(true);
+    if (action.type === "renewal") return setContractsOpen(true);
     if (action.section === "myClub" && action.subsection === "auctions") {
       navigatePrimaryTab("market");
     } else if (action.section === "myClub" && !touchline) {
@@ -586,9 +590,7 @@ export default function ClubsMode({
     }
     window.setTimeout(() => {
       const target = document.getElementById(
-        action.type === "renewal"
-          ? "clubs-renewal-room"
-          : action.type === "auction-choose" || action.type === "auction-approve"
+        action.type === "auction-choose" || action.type === "auction-approve"
             ? "clubs-auction-desk"
             : action.type === "match-today" || action.type === "match-upcoming" || action.type === "match-respond"
               ? "clubs-match-center"
@@ -660,48 +662,6 @@ export default function ClubsMode({
     void Promise.allSettled([refreshClubMatches(), refreshCommandCenter()]);
   }
 
-  const refreshRenewalState = async clubId => {
-    if (!clubId || !authUser) return;
-    try {
-      setRenewalLoading(true);
-      const data = await api("/clubs/" + clubId + "/renewal");
-      setRenewalState(data || null);
-      if (data?.club?.memberIds && renewalDraftClubId !== String(data.club._id)) {
-        setRetainedPlayers((data.decision?.retainedPlayerIds || data.club.memberIds).map(String));
-        setRenewalDraftClubId(String(data.club._id));
-      }
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setRenewalLoading(false);
-    }
-  };
-
-  const submitRenewal = async () => {
-    if (!currentClub?._id) {
-      setError("Your Club is no longer active.");
-      return;
-    }
-    setError("");
-    try {
-      setBusyId("renewal");
-      await api("/clubs/" + currentClub._id + "/renewal", {
-        method: "POST",
-        body: { retainedPlayerIds: retainedPlayers },
-      });
-      await refreshRenewalState(currentClub._id);
-      await refreshCommandCenter();
-      announce("Renewal decision submitted.");
-      const clubsData = await api("/clubs");
-      setClubs(Array.isArray(clubsData) ? clubsData : []);
-      await refreshCommandCenter();
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const refreshAuctionState = async () => {
     if (!authUser) return;
     try {
@@ -717,12 +677,13 @@ export default function ClubsMode({
 
   const chooseAuctionOffer = async offerId => {
     setError("");
+    setClubReceipt("");
     try {
       setBusyId("auction-" + offerId);
       await api("/clubs/auction/offers/" + offerId + "/choose", { method: "POST" });
       await refreshAuctionState();
       await refreshCommandCenter();
-      announce("Auction offer selected.");
+      setClubReceipt("Offer selected. Waiting for captain approval.");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -732,12 +693,15 @@ export default function ClubsMode({
 
   const respondToJoinRequest = async (requestId, accept) => {
     setError("");
+    setClubReceipt("");
     try {
       setBusyId("join-" + requestId);
-      await api("/clubs/join-requests/" + requestId + "/respond", {
+      const result = await api("/clubs/join-requests/" + requestId + "/respond", {
         method: "POST",
         body: { accept, reason: joinDecisionReason[requestId] || "" },
       });
+      const affected = players.find(p => String(p._id) === String(result.request.playerId))?.name || "Player";
+      setClubReceipt(affected + (result.pendingCaptainApproval ? " · Waiting for the other captain." : accept ? " joined the squad." : " · Request declined."));
       const data = await api("/clubs/join-requests/me");
       setJoinRequests(Array.isArray(data) ? data : []);
       const clubsData = await api("/clubs");
@@ -751,14 +715,15 @@ export default function ClubsMode({
 
   const approveAuctionOffer = async offerId => {
     setError("");
+    setClubReceipt("");
     try {
       setBusyId("auction-" + offerId);
-      await api("/clubs/auction/offers/" + offerId + "/approve", { method: "POST" });
+      const result = await api("/clubs/auction/offers/" + offerId + "/approve", { method: "POST" });
       const clubsData = await api("/clubs");
       setClubs(Array.isArray(clubsData) ? clubsData : []);
       await refreshAuctionState();
       await refreshCommandCenter();
-      announce("Signing approval recorded.");
+      setClubReceipt(result.pendingCaptainApproval ? "Signing awaits the other captain." : "Signing complete. Squad updated.");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -797,7 +762,7 @@ export default function ClubsMode({
       });
       setOfferPlayer("");
       setOfferAmount("");
-      announce("Signing offer sent.");
+      setClubReceipt("Offer sent. The player must choose your club before captain approval.");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -1264,26 +1229,7 @@ export default function ClubsMode({
     };
   }, [authUser, activeSection, clubsRevision]);
 
-  useEffect(() => {
-    if (!currentPlayerId || !captainClubKey || (!grouped && activeSection !== "myClub") || myClubSubsection !== "squad" || !currentClub?._id) return undefined;
-    let active = true;
-    api("/clubs/" + currentClub._id + "/renewal")
-      .then(data => {
-        if (!active) return;
-        setRenewalState(data || null);
-        if (data?.club?.memberIds && renewalDraftClubId !== String(data.club._id)) {
-          setRetainedPlayers((data.decision?.retainedPlayerIds || data.club.memberIds).map(String));
-          setRenewalDraftClubId(String(data.club._id));
-        }
-      })
-      .catch(e => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [currentPlayerId, captainClubKey, activeSection, grouped, myClubSubsection, currentClub?._id, renewalDraftClubId, clubsRevision]);
-
+  const pendingJoinCount = joinRequests.filter(req => req.status === "pending" && String(req.clubId) === String(currentClub?._id)).length;
   const clubOvrValues = (currentClub?.memberIds || [])
     .map(id => Number(playerAttributes[String(id)]?.currentOvr ?? playerAttributes[String(id)]?.ovr))
     .filter(Number.isFinite);
@@ -1571,14 +1517,15 @@ export default function ClubsMode({
               const requester = players.find(player => String(player._id) === String(request.playerId));
               const club = clubs.find(item => String(item._id) === String(request.clubId));
               const isCaptain = club?.captainIds?.some(id => String(id) === currentPlayerId);
+              const approved = request.captainApprovalIds?.map(String).includes(currentPlayerId);
               return (
                 <article className="clubs-application" key={request._id}>
                   <div>
                     <p className="clubs-eyebrow">{isCaptain ? "CAPTAIN ACTION" : "YOUR REQUEST"}</p>
                     <h3>{requester?.name || "Player"} · {club?.name || "Club"}</h3>
-                    <span>{isCaptain ? "Player wants to join your club." : request.status}</span>
+                    <span>{isCaptain && request.status === "pending" ? approved ? "Waiting for the other captain." : club.captainIds.some(id => String(id) !== currentPlayerId && !request.captainApprovalIds?.includes(String(id))) ? "Both captains must approve before this player joins." : "Approval adds this player immediately." : request.status}</span>
                   </div>
-                  {isCaptain && request.status === "pending" && (
+                  {isCaptain && !approved && request.status === "pending" && (
                     <div className="clubs-application-actions">
                       <input
                         value={joinDecisionReason[request._id] || ""}
@@ -1663,6 +1610,7 @@ export default function ClubsMode({
             const requested = joinRequests.some(request => String(request.clubId) === String(club._id) && String(request.playerId) === currentPlayerId && request.status === "pending");
             const opened = String(club._id) === activeClubId;
             const detail = opened && <section className="mc-club-detail">
+              {isMember && <button type="button" className="secondary-button" onClick={() => setContractsOpen(true)}>Contracts</button>}
               <h4>Squad</h4>
               <ul>{(club.memberIds || []).map(id => <li key={id}><button className="text-button" type="button" onClick={() => onPublicPlayer(id)}>
                 {players.find(player => String(player._id) === String(id))?.name || "Player profile"}
@@ -1678,7 +1626,7 @@ export default function ClubsMode({
                 aria-haspopup={grouped ? "dialog" : undefined}>Club details</button>}{isMember ? <span className="clubs-hub-membership-state">Your Club</span> :
                 !full && currentPlayerId && !currentClub && (requested ? <span className="clubs-hub-membership-state">Request pending</span> :
                   <button type="button" className="clubs-primary-button" disabled={busyId === club._id} onClick={() => sendJoinRequest(club._id)}>{busyId === club._id ? "Sending…" : "Request to Join"}</button>)}</div>
-              {opened && (grouped ? <Modal title={club.name} onClose={onCloseClub} showBrand={false} bottomSheet={mobile} className="bl-club-detail-dialog">
+              {opened && !contractsOpen && (grouped ? <Modal title={club.name} onClose={onCloseClub} showBrand={false} bottomSheet={mobile} className="bl-club-detail-dialog">
                 {detail}
               </Modal> : detail)}
             </article>;
@@ -1780,7 +1728,7 @@ export default function ClubsMode({
                   <div className="clubs-application-list">
                     {auctionState.ownOffers.map(offer => (
                       <article className="clubs-application" key={offer._id}>
-                        <div><p className="clubs-eyebrow">{offer.status}</p><h3>{offer.amount} credits</h3><span>{clubName(offer.clubId)} · {offer.status === "active" ? "Your decision is required" : "Offer selected"}</span></div>
+                        <div><p className="clubs-eyebrow">{offer.status}</p><h3>{offer.amount} credits</h3><span>{clubName(offer.clubId)} · {offer.status === "active" ? "Choosing this club declines other offers and requests captain approval." : offer.status === "approved" ? "Signing complete" : "Waiting for captain approval"}{offer.status !== "approved" && offer.expiresAt && " · Expires " + new Date(offer.expiresAt).toLocaleString()}</span></div>
                         {offer.status === "active" && <button type="button" className="clubs-primary-button" disabled={busyId === "auction-" + offer._id} onClick={() => chooseAuctionOffer(offer._id)}>Choose this club</button>}
                       </article>
                     ))}
@@ -1796,7 +1744,7 @@ export default function ClubsMode({
                       const club = auctionState.captainClubs?.find(item => String(item._id) === String(offer.clubId));
                       const approved = (offer.captainApprovalIds || []).some(id => String(id) === currentPlayerId);
                       return <article className="clubs-application" key={offer._id}>
-                        <div><p className="clubs-eyebrow">{player?.position || "PLAYER"}</p><h3>{player?.name || "Player"} · {offer.amount} credits</h3><span>{club?.name || clubName(offer.clubId)} · {approved ? "Your approval recorded" : "Captain approval needed"}</span></div>
+                        <div><p className="clubs-eyebrow">{player?.position || "PLAYER"}</p><h3>{player?.name || "Player"} · {offer.amount} credits</h3><span>{club?.name || clubName(offer.clubId)} · {approved ? "Waiting for the other captain" : club?.captainIds?.some(id => String(id) !== currentPlayerId && !offer.captainApprovalIds?.includes(String(id))) ? "Another captain must also approve" : "Approval adds the player immediately"}{offer.expiresAt && " · Expires " + new Date(offer.expiresAt).toLocaleString()}</span></div>
                         {!approved && <button type="button" className="clubs-primary-button" disabled={busyId === "auction-" + offer._id} onClick={() => approveAuctionOffer(offer._id)}>Approve signing</button>}
                       </article>;
                     })}
@@ -2336,7 +2284,7 @@ export default function ClubsMode({
         </section>
       ) : pane === "myClub" && currentPlayerId && myClubSubsection === "squad" ? (
         <>
-        {touchline && <>{clubNextAction}{clubFormation}{clubFormationForm}{clubJoinRequests}</>}
+        {touchline && !currentClub && <>{clubNextAction}{clubFormation}{clubFormationForm}{clubJoinRequests}</>}
       <section className="clubs-section clubs-my-club-panel">
           {!currentClub ? (
             <div className="clubs-empty clubs-empty--hero clubs-myclub-empty">
@@ -2363,6 +2311,32 @@ export default function ClubsMode({
             </div>
           ) : (
             <>
+              <section className="cc-actions" aria-label="Club actions">
+                <div className="cc-club">
+                  <ClubCrest club={currentClub} name={currentClub.name} />
+                  <div><h2>{currentClub.name}</h2>
+                    <p>{myCaptainClubs.length ? "Captain" : "Squad member"} · {squadSize}/6 players</p></div>
+                </div>
+                <h3>Squad and contracts</h3>
+                <p>{commandCenter?.nextAction?.type === "renewal" ? "Renewal due. Review the squad before confirming." : "Check contract dates and renewal status."}</p>
+                <button type="button" className="cc-primary" onClick={() => setContractsOpen(true)}>Contracts</button>
+                <details open={requestsOpen} onToggle={event => setRequestsOpen(event.currentTarget.open)}>
+                  <summary><span>Requests and invitations</span>{pendingJoinCount > 0 && <small> · {pendingJoinCount} pending</small>}</summary>
+                  {touchline && <>{clubFormation}{clubFormationForm}{clubJoinRequests}</>}
+                  {!touchline && joinRequests.length > 0 && <button type="button" onClick={() => openCommandAction({ type: "join-request" })}>Join requests</button>}
+                  {requestsError ? <p role="alert">{requestsError} <button type="button" onClick={() => setAdminRefresh(n => n + 1)}>Retry</button></p>
+                    : joinRequestsAccount !== currentPlayerId ? <p role="status">Checking requests…</p>
+                    : !joinRequests.some(request => request.status === "pending") && <p>No pending join requests.</p>}
+                  <button type="button" onClick={() => navigatePrimaryTab("market")}>{myCaptainClubs.length ? "Signing offers and approvals" : "My signing offers"}</button>
+                  <button type="button" onClick={() => navigatePrimaryTab("matches")}>Fixture invitations</button>
+                </details>
+                <details><summary>Club settings</summary>
+                  <p>Squad formation · Changes your field view only.</p>
+                  <div className="cc-formations">{formations.map(value => <button type="button" key={value}
+                    aria-pressed={safeFormation === value} onClick={() => setFormation(value)}>{value}</button>)}</div>
+                </details>
+              </section>
+              {touchline && commandCenter?.nextAction?.type !== "renewal" && clubNextAction}
               <header className="clubs-command-header">
                 <div className="clubs-command-title">
                   <p className="clubs-eyebrow">MY CLUB / DASHBOARD</p>
@@ -2586,60 +2560,6 @@ export default function ClubsMode({
               </div>
 
               <div className="clubs-myclub-lower-grid">
-                {myCaptainClubs.some(club => String(club._id) === String(currentClub._id)) && <section id="clubs-renewal-room" className="clubs-subsection clubs-renewal-panel">
-                  <div className="clubs-section-heading">
-                    <div><p className="clubs-eyebrow">CONTRACT CONTROL</p><h3>Renewal room</h3></div>
-                    <span>{renewalLoading ? "Loading…" : renewalState?.boundaryAt ? new Date(renewalState.boundaryAt).toLocaleDateString() : "—"}</span>
-                  </div>
-                  {renewalLoading ? (
-                    <div className="clubs-empty">Loading renewal state…</div>
-                  ) : !renewalState?.boundaryAt ? (
-                    <div className="clubs-empty">No active renewal boundary is available.</div>
-                  ) : (
-                    <>
-                      <div className="clubs-renewal-copy">
-                        <strong>{renewalState.isCaptain ? "Captain control" : "Squad view"}</strong>
-                        <span>Captains jointly decide who is retained at the contract boundary.</span>
-                      </div>
-                      <div className="clubs-renewal-list">
-                        {(currentClub.memberIds || []).map(playerId => {
-                          const player = players.find(item => String(item._id) === String(playerId));
-                          const retained = retainedPlayers?.includes(String(playerId));
-                          return (
-                            <article className="clubs-renewal-row" key={String(playerId)}>
-                              <span>{playerInitials(player?.name)}</span>
-                              <div><strong>{player?.name || "Club player"}</strong><small>{retained ? "Selected to retain" : "Selected for release if captains agree"}</small></div>
-                              {renewalState.isCaptain && (
-                                <button
-                                  type="button"
-                                  className={retained ? "clubs-primary-button is-retained" : "clubs-secondary-button"}
-                                  onClick={() => setRetainedPlayers(current => retained ? (current || []).filter(id => id !== String(playerId)) : (current || []).length < 6 ? [...(current || []), String(playerId)] : current)}
-                                >
-                                  {retained ? "Retain" : "Select"}
-                                </button>
-                              )}
-                            </article>
-                          );
-                        })}
-                      </div>
-                      {renewalState.isCaptain && (
-                        <div className="clubs-renewal-action">
-                          <span>{(retainedPlayers || []).length >= 4 ? "Ready to renew with " + retainedPlayers.length + " players." : "Retain 4–6 players to renew. Fewer than 4 archives the Club."}</span>
-                          <button type="button" className="clubs-primary-button" disabled={busyId === "renewal"} onClick={submitRenewal}>
-                            {busyId === "renewal" ? "Submitting…" : "Submit Renewal Decision"}
-                          </button>
-                        </div>
-                      )}
-                      {renewalState.decision && (
-                        <div className="clubs-empty">
-                          <strong>{renewalState.decision.status === "applied" ? "Renewal applied." : "Renewal decision recorded."}</strong>
-                          <span>Captain approvals: {renewalState.decision.captainApprovalIds?.length || 0}/{currentClub.captainIds?.length || 0}</span>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </section>}
-
                 <section className="clubs-subsection">
                   <div className="clubs-section-heading">
                     <div><p className="clubs-eyebrow">PERMANENT HISTORY</p><h3>Club timeline</h3></div>
@@ -2666,7 +2586,17 @@ export default function ClubsMode({
       ) : null}
   </>;
 
-  const playerAnalytics = <>
+  const clubDialogs = <>
+      {contractsOpen && currentClub && <ClubContracts key={currentClub._id + currentPlayerId}
+        currentClub={currentClub} playerId={currentPlayerId} players={players}
+        onClose={() => setContractsOpen(false)}
+        onSaved={async result => {
+          if (result?.status === "applied" && !result.retainedPlayerIds.includes(currentPlayerId)) setClubReceipt("Renewal completed for " + currentClub.name + " · " + result.retainedPlayerIds.length + " players kept.");
+          const directory = await api("/clubs", { signal: AbortSignal.timeout(15000), cache: "no-store" });
+          setClubs(directory);
+          setMyClubLoadKey(n => n + 1);
+          await refreshCommandCenter();
+        }} />}
       {selectedAnalyticsPlayerId && (
         <ClubPlayerAnalytics
           playerId={selectedAnalyticsPlayerId}
@@ -2674,6 +2604,12 @@ export default function ClubsMode({
           onClose={() => setSelectedAnalyticsPlayerId(null)}
         />
       )}
+  </>;
+
+  const clubTools = <>
+    {clubReceipt && !contractsOpen && <p role="status" className="cc-receipt">{clubReceipt}
+      <button type="button" onClick={() => setClubReceipt("")}>Dismiss</button></p>}
+    {clubDialogs}
   </>;
 
   if (polishedMobile && !adminOnlyView && (!requestedSection || ["overview", "directory"].includes(requestedSection))) {
@@ -2697,6 +2633,7 @@ export default function ClubsMode({
         view={mobileDetailView?.id === activeClubId ? mobileDetailView.view : "squad"}
         onView={view => setMobileDetailView({ id: activeClubId, view })}
         onBack={onCloseClub} onJoin={() => sendJoinRequest(activeClubId)}
+        onContracts={() => setContractsOpen(true)}
         onClubTools={() => { setMyClubSubsection("squad"); navigatePrimaryTab("myClub"); }}
         onBookings={() => navigatePrimaryTab("matches")}
         onJoinRequests={() => openCommandAction({ section: "myClub", type: "join-request" })}
@@ -2705,11 +2642,13 @@ export default function ClubsMode({
         <MobileClubsLanding community={brand.name} clubs={clubs} loading={loading} currentClub={currentClub}
           captain={myCaptainClubs.includes(currentClub)} ownRequests={ownRequests}
           nextFixture={confirmedFixtures(currentClubMatches)[0]} clubDirectory={clubMap} onFixture={onOpenFixture}
+          nextAction={commandCenter?.nextAction} onContracts={() => setContractsOpen(true)}
           onClub={onClub} onNavigate={navigatePrimaryTab} links={navigationItems}
           form={clubFormationForm} canForm={Boolean(!loading && currentPlayerId && !currentClub && !activeFormationApplication)}
           onForm={() => setShowFormationForm(open => !open)} formOpen={showFormationForm}
           showApplications={Boolean(currentPlayerId && !currentClub)} guide={!currentClub && clubGuide}
         />}
+      {clubTools}
       {mobileFooter}
     </main>;
   }
@@ -2729,7 +2668,7 @@ export default function ClubsMode({
         <button key={item.key} className="secondary-button" type="button" data-primary-tab={item.key}
           onClick={() => navigatePrimaryTab(item.key)}>{item.label}</button>)}
     </div>)}
-    {playerAnalytics}
+    {clubTools}
   </main>;
 
   return (
@@ -2795,7 +2734,7 @@ export default function ClubsMode({
       </footer>}
         </div>
       </div>
-      {playerAnalytics}
+      {clubTools}
     </main>
   );
 }
