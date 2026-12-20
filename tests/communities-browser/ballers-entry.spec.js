@@ -118,6 +118,42 @@ test("the signed-in loader can retry when the account request is unavailable", a
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
 });
 
+test("startup fills the pixel word and plays the device reveal before handing off", async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await readyProfile(page);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/communities/me", async route => {
+    await gate;
+    await route.fallback();
+  });
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const launch = document.querySelector(".bl-launch[data-reveal]");
+      if (!launch) return;
+      const motion = selector => getComputedStyle(document.querySelector(selector)).animationName;
+      document.documentElement.dataset.launchMotion = [
+        motion(".bl-launch-word"), motion(".bl-launch-light"), motion(".bl-launch-blackout"),
+        motion(".bl-arena-world"), motion(".bl-picker-track"),
+      ].join(" ");
+      observer.disconnect();
+    });
+    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["data-reveal"] });
+  });
+  try {
+    await page.goto(picker);
+    const fill = page.locator(".bl-launch .bl-pixel-fill");
+    await expect(fill).toHaveCSS("animation-name", "bl-loading-sheen");
+    await expect(fill).toHaveCSS("clip-path", "inset(0px 42% 0px 0px)");
+    await expect(page.locator(".bl-community-page")).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.locator("html")).toHaveAttribute("data-launch-motion", isMobile
+    ? "bl-mobile-word-out bl-mobile-glow none none bl-mobile-plates-in"
+    : "bl-word-out bl-floodlight bl-uncover bl-camera-land bl-deck-reveal");
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+});
+
 test("a slow first read and directory have independent deadlines and open automatically", async ({ page }) => {
   await readyProfile(page);
   await page.clock.install();

@@ -242,7 +242,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     catch { /* Browsing still works when storage is unavailable. */ }
   }, [accountKey, arrival, mobile, needsProfile, selected]);
   useEffect(() => {
-    if (identity && (!selected || needsProfile)) onReady();
+    if (identity && (!selected || needsProfile)) onReady(!needsProfile);
   }, [selected, identity, needsProfile, onReady]);
 
   const blocked = identity && !selected && initialId && !hasInvitation(new URL(window.location.href));
@@ -480,9 +480,10 @@ export default function CommunityPortal({ Matchday }) {
     return () => window.removeEventListener("focus", refreshVerification);
   }, [unverifiedUser, completeVerification]);
   const showHub = Boolean(accountKey);
-  const accountReady = showHub && readyAccount === accountKey;
+  const accountReady = showHub && readyAccount?.key === accountKey;
   const presence = useBallersPresence(accountReady, accountKey);
-  const onHubReady = useCallback(() => setReadyAccount(accountKey), [accountKey]);
+  const onHubReady = useCallback((arena = false) => setReadyAccount(current =>
+    current?.key === accountKey && current.arena === arena ? current : { key: accountKey, arena }), [accountKey]);
   const showLanding = sessionReady && !accountKey && !unverifiedUser;
   const standaloneEntry = standalone && signInOpen;
   const preview = useBallersPreview(showLanding && !standaloneEntry);
@@ -497,7 +498,7 @@ export default function CommunityPortal({ Matchday }) {
     if (showLanding || unverifiedUser) document.getElementById("bl-first-frame")?.remove();
   }, [showLanding, unverifiedUser]);
   const launchError = session?.error || (startup?.phase === "failed" || startup?.phase === "offline");
-  const interactive = !showLaunch || (ready && !launchError);
+  const interactive = !showLaunch || (mobile && ready && !launchError);
   const finishLaunch = useCallback(() => {
     if (ready && !launchError) setShown(scene);
   }, [ready, launchError, scene]);
@@ -592,7 +593,8 @@ export default function CommunityPortal({ Matchday }) {
         onReady={onHubReady} onStartup={handleStartup} theme={theme} onTheme={changeTheme} syncTheme={syncTheme} presence={presence} />
       {error && !showLaunch && <p role="alert">{error}</p>}
     </div>}
-    {showLaunch && <BallersLaunch ready={ready} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
+    {showLaunch && <BallersLaunch sessionReady={sessionReady} fallbackArena={!readyAccount?.arena}
+      ready={ready} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
       phase={session?.error ? "failed" : startup?.phase}
       stage={startup?.stage} checking={startup?.checking} error={error || session?.error} onRetry={retryLaunch} onSignOut={showHub ? logout : undefined} />}
     {(mobile || !showLaunch) && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
