@@ -180,21 +180,17 @@
 .bl-auth-visual { position: relative; isolation: isolate; overflow: hidden; }
 .bl-auth-visual .bl-arena { opacity: .72; }
 
-#root { --bl-transition: 4650ms; }
-#root:has(> .bl-launch[data-warm]) { --bl-transition: 3200ms; }
 .bl-launch {
   position: fixed;
   z-index: 1100;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   isolation: isolate;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bl-bg);
   text-align: center;
-}
-.bl-launch .bl-arena {
-  z-index: -4;
-  background: radial-gradient(ellipse at 50% 52%, var(--bl-soft), transparent 75%), var(--bl-bg);
 }
 .bl-launch-blackout, .bl-launch-light { position: absolute; inset: 0; z-index: -3; pointer-events: none; }
 .bl-launch-blackout { background: var(--bl-bg); }
@@ -220,7 +216,7 @@
     linear-gradient(159deg, transparent 49.75%, var(--bl-ray) 50%, transparent 50.4%);
 }
 .bl-launch-word {
-  width: clamp(224px, 40vw, 630px);
+  width: min(76%, 268px);
   aspect-ratio: 41 / 7;
   filter: drop-shadow(0 0 10px color-mix(in srgb, var(--bl-glow) 60%, transparent));
   transform-origin: center;
@@ -235,77 +231,88 @@
 .bl-pixel-fill {
   width: 100%;
   height: 100%;
-  clip-path: inset(0 calc(100% - var(--bl-progress)) 0 0);
   background:
     linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--bl-ink) 18%, transparent) 48%, transparent 62%) 0 0 / 210% 100%,
     linear-gradient(0deg, var(--bl-signal) 0 20%, var(--bl-accent) 21% 82%, var(--bl-ink) 83%);
-  transition: clip-path 360ms cubic-bezier(.21,.65,.27,1);
   animation: bl-loading-sheen 2.4s linear infinite;
 }
-.bl-launch-feedback {
-  position: absolute;
-  top: calc(50% + clamp(34px, 6vw, 87px));
-  inset-inline: 18px;
+.bl-launch-content {
+  position: relative;
+  width: min(100%, 372px);
+  margin: auto;
   display: grid;
   justify-items: center;
+  gap: clamp(22px, 4svh, 34px);
+}
+.bl-launch-feedback {
+  margin: 0;
+  max-width: 32ch;
+  min-height: 3em;
+  font-size: .96rem;
+  line-height: 1.5;
   color: var(--bl-muted);
-  font-size: .88rem;
 }
-.bl-launch-feedback > p { margin: 0 0 14px; }
-.bl-launch[data-reveal] .bl-launch-word { animation: bl-word-out var(--bl-transition) both; }
-.bl-launch[data-reveal] .bl-launch-feedback { visibility: hidden; }
-.bl-launch[data-reveal] .bl-launch-blackout { animation: bl-uncover var(--bl-transition) both; }
-.bl-launch[data-reveal] .bl-launch-light { animation: bl-floodlight var(--bl-transition) ease-out both; }
-.bl-launch[data-reveal] .bl-arena { animation: bl-hand-off var(--bl-transition) linear both; }
-:is(.bl-launch[data-reveal], #root:has(> .bl-launch[data-reveal]) :is(.bl-hero, .bl-picker-scene)) .bl-arena-world {
-  animation: bl-camera-land var(--bl-transition) both;
+.bl-launch[data-recovery] .bl-pixel-fill { animation: none; }
+.bl-recovery {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(20px, 6vw, 28px);
+  border: 1px solid var(--bl-line);
+  border-radius: 22px;
+  background: linear-gradient(155deg, var(--bl-panel), var(--bl-surface) 75%);
+  text-align: left;
 }
-:is(.bl-launch[data-reveal], #root:has(> .bl-launch[data-reveal]) :is(.bl-hero, .bl-picker-scene)) .bl-arena-floor {
-  animation: bl-floor-arrive var(--bl-transition) both;
+.bl-recovery h1 {
+  margin: 0;
+  color: var(--bl-ink);
+  font: 800 clamp(2rem, 9.7vw, 2.55rem)/1 var(--bl-display);
+  letter-spacing: -.01em;
+  text-transform: uppercase;
 }
-#root:has(> .bl-launch[data-reveal]) :is(.bl-page, .bl-community-page) > .bl-header,
-#root:has(> .bl-launch[data-reveal]) :is(.bl-hero-inner, .bl-picker-feature) {
-  animation: bl-ground-reveal var(--bl-transition) both;
+.bl-recovery p {
+  margin: 12px 0 24px;
+  color: var(--bl-muted);
+  font: 450 1rem/1.5 "Ballers Body", sans-serif;
+  overflow-wrap: anywhere;
 }
-#root:has(> .bl-launch[data-reveal]) .bl-picker-track {
-  animation: bl-deck-reveal var(--bl-transition) both;
+html[data-theme] .bl-launch .bl-recovery button {
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--bl-signal);
+  color: var(--bl-on-accent);
+  font: 750 1rem/1.25 "Ballers Body", sans-serif;
+  cursor: pointer;
 }
-#root:has(> .bl-launch[data-reveal]) .bl-picker-toolbar {
-  animation: bl-controls-reveal var(--bl-transition) both;
+html[data-theme] .bl-launch .bl-recovery .bl-recovery-signout {
+  margin-top: 12px;
+  min-height: 46px;
+  background: transparent;
+  color: var(--bl-ink);
+  border-color: var(--bl-line);
+  font-size: .94rem;
 }
+html[data-theme] .bl-launch .bl-recovery button[aria-disabled] {
+  cursor: default;
+  background: var(--bl-soft);
+  color: var(--bl-ink);
+}
+.bl-launch .bl-recovery button:focus-visible { outline: 3px solid var(--bl-signal); outline-offset: 3px; }
+.bl-launch .bl-recovery button:not([aria-disabled]):active { filter: brightness(.84); }
+@media (prefers-reduced-motion: no-preference) {
+  .bl-recovery { animation: bl-recovery-in 180ms ease-out both; }
+}
+@keyframes bl-recovery-in { from { opacity: 0; transform: translateY(6px); } }
+.bl-launch[data-reveal] { pointer-events: none; animation: bl-mobile-launch-out 160ms ease-out both; }
+.bl-launch[data-reveal] :is(.bl-launch-feedback, .bl-recovery) { visibility: hidden; }
 #root:has(> .bl-launch) .bl-floor-lights span,
 #root:has(> .bl-launch) .bl-floor-lights span::before,
 #root:has(> .bl-launch) .bl-floor-lights span::after { animation-play-state: paused; }
 
-@keyframes bl-floodlight {
-  0%, 5% { opacity: 0; transform: scale(.46); }
-  18% { opacity: .96; transform: scale(1.14); }
-  41% { opacity: .62; transform: translate3d(0,-2vh,0) scale(1.54); }
-  61% { opacity: .32; transform: translate3d(-3vw,-9vh,0) scale(1.44); }
-  93%, 100% { opacity: 0; transform: translate3d(-10vw,-54vh,0) scale(1.08); }
-}
-@keyframes bl-uncover { 0%, 22% { opacity: 1; } 40%, 100% { opacity: 0; } }
 @keyframes bl-loading-sheen { from { background-position: 105% 0, 0 0; } to { background-position: -90% 0, 0 0; } }
-@keyframes bl-word-out {
-  0%, 38% { transform: translate3d(0,0,0) scale(1); animation-timing-function: cubic-bezier(.53,.01,.67,.7); }
-  53% { transform: translate3d(-11vw,-2vh,0) scale(3.1); animation-timing-function: cubic-bezier(.36,.02,.68,.75); }
-  68%, 100% { transform: translate3d(-200vw,-14vh,0) scale(6); }
-}
-@keyframes bl-camera-land {
-  0%, 44% { --bl-camera-pitch: .86; --bl-camera-roll: -.16; animation-timing-function: cubic-bezier(.32,0,.42,1); }
-  100% { --bl-camera-pitch: 0; --bl-camera-roll: 0; }
-}
-@keyframes bl-floor-arrive { 0%, 71% { opacity: 0; } 93%, 100% { opacity: 1; } }
-@keyframes bl-hand-off { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes bl-ground-reveal {
-  0%, 77% { opacity: 0; translate: 0 16px; }
-  96%, 100% { opacity: 1; translate: 0 0; }
-}
-@keyframes bl-deck-reveal {
-  0%, 85% { opacity: 0; translate: 0 25px; }
-  100% { opacity: 1; translate: 0 0; }
-}
-@keyframes bl-controls-reveal { 0%, 93% { opacity: 0; } 100% { opacity: 1; } }
 
 html:has(.bl-community-page #ballers-app) {
   --bl-picker-header-height: 73px;
