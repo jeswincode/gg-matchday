@@ -36,6 +36,17 @@ test("native swipes follow the dock, preserve history and leave the account shee
 
   await swipe(292, 97, -184);
   await expect(active("Rankings")).toHaveAttribute("aria-current", "page");
+  // Exercise the populated header as well as the title while data is loading.
+  const search = page.getByRole("button", { name: "Find player", exact: true });
+  await expect(search).toBeVisible();
+  await search.tap();
+  const directory = page.getByRole("dialog", { name: "Find player" });
+  const input = await directory.getByRole("searchbox").boundingBox();
+  await swipe(292, input.y + input.height / 2, -184);
+  await expect(directory).toBeVisible();
+  await directory.getByRole("button", { name: "Close dialog" }).click();
+  await expect(directory).toHaveCount(0);
+  await expect(active("Rankings")).toHaveAttribute("aria-current", "page");
   await swipe(292, 97, -184);
   await expect(active("Clubs")).toHaveAttribute("aria-current", "page");
   await swipe(292, 97, -184);
