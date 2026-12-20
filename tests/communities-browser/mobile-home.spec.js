@@ -61,7 +61,7 @@ for (const width of [320, 390]) {
       const title = page.getByRole("heading", { name: "Latest result" });
       await expect(title).toBeVisible();
       const shortcuts = page.getByRole("region", { name: "Matchday shortcuts" });
-      await expect(shortcuts.getByRole("button")).toHaveText(["Next match", "Squad", "Rankings"]);
+      await expect(shortcuts.getByRole("button")).toHaveText(["Next match", "Squad", "Rankings", "Calendar", "Compare players"]);
       await expect(shortcuts.getByRole("button", { name: "Next match" })).toHaveAccessibleDescription(/Time to be agreed/);
       const fixtureCard = shortcuts.locator(".bl-next-match");
       await expect(fixtureCard).toContainText("vs");

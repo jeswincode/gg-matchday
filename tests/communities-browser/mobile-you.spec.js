@@ -174,3 +174,23 @@ for (const [label, options] of [["unlinked", { unlinked: true, pending: true }],
     expect(reads).toEqual([]);
   });
 }
+
+test("season summaries switch locally without leaving You or fetching extra data", async ({ page }) => {
+  await phone(page, 320, "dark");
+  let reads = 0;
+  await page.route("**/stats/player/" + playerId, route => {
+    reads++;
+    return route.fulfill({ json: { seasons: [
+      { year: 2026, ggRating: 8.61, matches: 12, goals: 6, assists: 3 },
+      { year: 2025, ggRating: 7.19, matches: 10, goals: 2, assists: 4 },
+    ] } });
+  });
+  await page.goto(url({ panel: "account" }));
+  const sheet = you(page);
+  await sheet.getByRole("button", { name: "Next season summary" }).click();
+  await expect(sheet.getByRole("region", { name: "2025 season" })).toBeVisible();
+  await expect(sheet.getByText("7.19", { exact: true })).toBeInViewport();
+  await sheet.getByRole("button", { name: "Previous season summary" }).click();
+  await expect(sheet.getByRole("region", { name: "2026 season" })).toBeVisible();
+  expect(reads).toBe(1);
+});

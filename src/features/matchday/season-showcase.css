@@ -1,0 +1,103 @@
+@media (max-width: 767px) {
+  #matchday-content .bl-season-awards :is(.bl-open-vote, .bl-trophy-ticket) {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    margin-top: 12px;
+    min-height: 54px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    text-align: start;
+    overflow-wrap: anywhere;
+    color: var(--bl-on-accent);
+    background: var(--bl-signal);
+    border: 0;
+  }
+  #matchday-content .bl-season-awards .bl-open-vote { flex-direction: column; align-items: start; gap: 4px; }
+  .bl-open-vote span { font-size: .82rem; font-weight: 560; }
+  #matchday-content .bl-season-awards .bl-trophy-ticket {
+    justify-content: space-between;
+    min-height: 116px;
+    background: linear-gradient(90deg, var(--bl-panel) 1%, transparent 115%), var(--night-trophy) center right / cover no-repeat;
+    border: 1px solid var(--bl-control-edge);
+    color: var(--bl-ink);
+    image-rendering: pixelated;
+    text-shadow: 0 2px 4px #000;
+  }
+  .bl-trophy-ticket strong { display: block; font: 800 1.5rem/1.12 var(--bl-display); max-width: 10ch; }
+  .bl-trophy-ticket small { display: block; margin-top: 6px; font-size: .81rem; }
+  .bl-trophy-ticket svg { background: var(--bl-bg); padding: 6px; width: 32px; height: 32px; border-radius: 50%; }
+  body:has(.bl-trophy-room[open]) { overflow: hidden; }
+  #matchday-content dialog.bl-trophy-room[open] {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    display: grid;
+    grid-template: auto minmax(94px, 1fr) auto auto / minmax(0, 1fr);
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    max-width: none;
+    margin: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background: var(--night-light), var(--bl-bg);
+    color: var(--bl-ink);
+    border: none;
+    overscroll-behavior: contain;
+    font: 650 1rem/1.4 "Ballers Body", system-ui, sans-serif;
+  }
+  .bl-trophy-room::backdrop { background: #09070e; }
+  .bl-trophy-room :is(header, footer) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px max(18px, env(safe-area-inset-right)) 16px max(18px, env(safe-area-inset-left));
+  }
+  #matchday-content .bl-trophy-room button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 24px;
+    padding: 0 14px;
+    color: var(--bl-ink);
+    background: var(--bl-surface);
+    border: 1px solid var(--bl-line);
+  }
+  #matchday-content .bl-trophy-room button[aria-disabled=true] { opacity: .38; }
+  .bl-trophy-room footer span { margin: auto; font-variant-numeric: tabular-nums; }
+  .bl-trophy-stage {
+    background: linear-gradient(var(--bl-bg), transparent 20% 72%, var(--bl-bg)), var(--night-trophy) center / cover;
+    image-rendering: pixelated;
+  }
+  .bl-trophy-slides {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+  .bl-trophy-slides article {
+    flex: 0 0 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    text-align: center;
+    padding: 24px 20px;
+    scroll-snap-align: center;
+    overflow-wrap: anywhere;
+  }
+  #matchday-content .bl-trophy-room h2 {
+    margin: 8px 0 14px;
+    color: var(--bl-accent);
+    font: 800 clamp(2.1rem, 11vw, 3.75rem)/1.02 var(--bl-display);
+    text-wrap: balance;
+  }
+  .bl-trophy-slides strong { font-size: 1.18rem; }
+  .bl-trophy-slides :is(p, small) { margin: 6px 0 0; color: var(--bl-muted); }
+  @media (prefers-reduced-motion: no-preference) {
+    .bl-trophy-room[open] .bl-trophy-stage { animation: bl-reveal-cup 360ms ease-out; }
+    @keyframes bl-reveal-cup { from { opacity: .4; transform: translateY(8px) scale(.96); } }
+  }
+}

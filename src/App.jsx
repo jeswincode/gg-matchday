@@ -41,12 +41,13 @@ import HomeAnalyticsHub from "./components/HomeAnalyticsHub";
 import HomeNextKickoff from "./features/home/HomeNextKickoff";
 import MobileMatchdayHome from "./features/home/MobileMatchdayHome";
 import MobileMatches from "./features/matches/MobileMatches";
-import MobileYou from "./features/matchday/MobileYou";
 import MobileRankingPage from "./features/matchday/MobileRankingPage";
 import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
 import MatchRecordForm from './features/matches/MatchRecordForm';
 // Heavier destinations stay split, but suspend only inside their own view.
+const loadMobileYou = () => import("./features/matchday/MobileYou");
+const MobileYou = lazy(loadMobileYou);
 const MobileHighlights = lazy(() => import("./features/home/MobileHighlights"));
 const Clasico = lazy(() => import('./components/Clasico'));
 const AdminPage = lazy(() => import('./features/admin/AdminPage'));
@@ -245,7 +246,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       : polishedMobileYou && mobileRankingFeatureTitle(route) ? mobileRankingFeatureTitle(route)
       : route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
       : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined;
-    const voteOverlay = destination.ballot && from === rankingFeatureTitles.votes;
+    const voteOverlay = destination.ballot && [rankingFeatureTitles.votes, rankingFeatureTitles.awards].includes(from);
     const state = replace ? window.history.state : returnable ? {
       ggBack: navigationId, ggFrom: from,
       ...(ballersMobile && destination.match ? { matchParent: route.player ? "Player" : from === "Match centre" ? "Home"
@@ -2391,6 +2392,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const theme = readEntryTheme(ballersMobile);
   const polishedVotes = polishedMobileYou && !adminOpen && !route.match && route.section === "votes" &&
     ["rankings", "matches"].includes(route.tab);
+  const polishedBallot = polishedVotes || (polishedMobileYou && !adminOpen && !route.match &&
+    route.tab === "rankings" && route.section === "awards");
   const votesSection = <MatchdayVotes linked={Boolean(linkedPlayerId)} revision={refreshKey} onVote={openBallot} onArchive={browseResults}
     polished={polishedVotes} checkingAccount={authLoading} />;
   const directoryProps = {
@@ -2680,6 +2683,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const keepMobileHome = mobileHome || enteredMatch && window.history.state.ggFrom === "Match centre";
   const matchPreview = mobileMatch ? matches.find(match => sameId(match._id, route.match)) : undefined;
   const closeMatchDetail = () => leaveDetail({ ...route, match: null, detail: null });
+  useEffect(() => {
+    if (!polishedMobileYou || !window.requestIdleCallback || navigator.connection?.saveData) return;
+    const idle = window.requestIdleCallback(() => { void loadMobileYou().catch(() => {}); });
+    return () => window.cancelIdleCallback(idle);
+  }, [polishedMobileYou]);
   const canWarmMatchDetail = mobileHome && Boolean(latestMatch);
   useEffect(() => {
     if (!canWarmMatchDetail || !window.requestIdleCallback) return;
@@ -2696,9 +2704,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     : /^#journal-(recent-results|matchday-moment|matchday-news|about)$/.test(window.location.hash) ? window.location.hash.slice(1) : null;
   const rankingFeatureTitle = polishedMobileYou && !adminOpen && mobileRankingFeatureTitle(route);
   const rankingFeatureOrigin = window.history.state?.ggBack === navigationId &&
-    (polishedVotes && route.ballot ? window.history.state.ggFeatureFrom : window.history.state.ggFrom);
+    (polishedBallot && route.ballot ? window.history.state.ggFeatureFrom : window.history.state.ggFrom);
   const rankingFeatureBack = rankingFeatureOrigin === "Match centre" ? "Home" : rankingFeatureOrigin || "Rankings";
   const mobileAwardsOptions = rankingFeatureTitle ? {
+    voting: { linked: Boolean(linkedPlayerId), onVote: openBallot, saved: currentVoteConfirmation?.matchIds },
     polished: true, season: mobileAwardSeason, onSeason: setMobileAwardSeason,
     hallOpen: mobileAwardHallOpen, onHallOpen: setMobileAwardHallOpen,
   } : {};
@@ -2970,7 +2979,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     <Suspense fallback={<p role="status">Opening…</p>}>
       {showBallot && <MatchBallotDialog key={route.ballot} matchId={route.ballot}
         isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={signInForAction} refreshKey={refreshKey} mobile={ballersMobile}
-        polished={polishedVotes} onClose={closeBallot} onUpdated={result => updateBallot(route.ballot, result, !polishedVotes)} />}
+        polished={polishedBallot} onClose={closeBallot} onUpdated={result => updateBallot(route.ballot, result, !polishedBallot)} />}
       {showFixture && (fixture ? <FixturePreview fixture={fixture}
         teams={fixtureData.teamsFor(fixture)} revision={fixtureData.revision}
         fixturesLabel="All fixtures"

@@ -1,4 +1,4 @@
-import { SectionHeader, StateCard } from "../ballers/MobileUI";
+import { HighlightRail, SectionHeader, StateCard } from "../ballers/MobileUI";
 import { useEffect, useRef } from "react";
 import useResource from "../../components/useResource";
 import { date } from "../../lib/format";
@@ -123,9 +123,14 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
           </div>}
           <BallersIcon name="right" />
         </div>
-        <HomeShortcut id="mobile-home-squad" title="Squad" icon="players" onClick={onSquad} />
-        <HomeShortcut id="mobile-home-rankings" title="Rankings" icon="leaderboard" onClick={onRankings} />
+        <HighlightRail label="Quick actions" className="bl-quick-actions" count={4}>
+          <li><HomeShortcut id="mobile-home-squad" title="Squad" icon="players" onClick={onSquad} /></li>
+          <li><HomeShortcut id="mobile-home-rankings" title="Rankings" icon="leaderboard" onClick={onRankings} /></li>
+          <li><HomeShortcut id="mobile-home-calendar" title="Calendar" icon="calendar" onClick={onCalendar} /></li>
+          <li><HomeShortcut id="mobile-home-compare" title="Compare players" icon="profile" onClick={onCompare} /></li>
+        </HighlightRail>
       </section>
+      {organizer && (result || fixture) && <HomeRow id="mobile-home-record" title="Record a match" icon="record" onClick={onRecord} />}
       <p className="bl-mobile-home-vote-status" role="status">{voteNotice}</p>
       {vote && <div className="bl-mobile-home-ballot">
         <HomeRow id="mobile-home-ballot" title="Vote for POTM" icon="trophy" onClick={() => onBallot(vote._id)}>
@@ -145,9 +150,6 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
-        <HomeRow title="Calendar" icon="calendar" onClick={onCalendar} />
-        <HomeRow title="Compare players" icon="leaderboard" onClick={onCompare} />
-        {organizer && (result || fixture) && <HomeRow title="Record a match" icon="record" onClick={onRecord} />}
         <details className="bl-mobile-home-stats">
           <summary className="bl-mobile-home-row">
             <BallersIcon name="leaderboard" /><strong>Season and player stats</strong><BallersIcon name="down" />
