@@ -276,6 +276,11 @@ test("contract renewal needs a matching second captain and preserves the propose
   await dialog.getByRole("checkbox", { name: "Keep Cameron Reed" }).uncheck();
   await button("Review renewal").click();
   await expect(dialog.getByText("4 staying · 1 leaving")).toBeVisible();
+  const departing = dialog.locator(".cc-summary [data-leaving=true]");
+  await expect(departing.locator("dt")).toHaveText("Leaving · 1");
+  await expect(departing.locator("dd")).toHaveText("Cameron Reed");
+  expect(writes).toHaveLength(0);
+  await page.screenshot({ path: info.outputPath("contracts-named-review-390-gold.png"), animations: "disabled", scale: "css" });
   await button("Submit renewal for approval").click();
   await expect(dialog.getByText("Pending captain approval")).toBeVisible();
   await expect(button("Confirm renewal")).toHaveCount(0);
@@ -329,4 +334,20 @@ test("captain opens contracts from grouped Club actions", async ({ page }, info)
   await expect(panel.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Contracts", exact: true }).click();
   await expect(dialog.getByText("Squad contracts")).toBeVisible();
+});
+
+test("directory search uses visible clubs and restores its trigger on dismiss", async ({ page }) => {
+  const { away, writes } = await seedClubs(page, 320, "dark");
+  await page.goto(route(visitor));
+  const search = screen(page).getByRole("button", { name: "Search clubs" });
+  await search.click();
+  const sheet = page.getByRole("dialog", { name: "Search clubs" });
+  await expect(sheet.getByRole("button", { name: /Northbank International/ })).toBeVisible();
+  await sheet.getByRole("button", { name: "Close dialog" }).click();
+  await expect(search).toBeFocused();
+  await search.click();
+  await sheet.getByRole("searchbox").fill("kings");
+  await sheet.getByRole("button", { name: away.name }).click();
+  await expect(screen(page).getByRole("heading", { name: away.name })).toBeVisible();
+  expect(writes).toEqual([]);
 });

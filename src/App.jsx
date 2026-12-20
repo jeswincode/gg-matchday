@@ -9,7 +9,7 @@ import SwipePager from "./components/SwipePager";
 import { useTabHistory } from "./lib/tabHistory";
 import { matchdayUrl, readMatchdayRoute } from "./lib/matchdayRoutes";
 import BallersIcon from "./features/ballers/BallersIcon";
-import MobileHighlights from "./features/home/MobileHighlights";
+import { StateCard } from "./features/ballers/MobileUI";
 import { useMatchClubs } from "./features/ballers/useMatchClubs";
 import NotificationIndicator from './components/NotificationIndicator';
 // Keep the five primary navigation destinations in the initial JS graph.
@@ -47,6 +47,7 @@ import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
 import MatchRecordForm from './features/matches/MatchRecordForm';
 // Heavier destinations stay split, but suspend only inside their own view.
+const MobileHighlights = lazy(() => import("./features/home/MobileHighlights"));
 const Clasico = lazy(() => import('./components/Clasico'));
 const AdminPage = lazy(() => import('./features/admin/AdminPage'));
 const ProfileRequests = lazy(() => import('./ProfileRequests'));
@@ -247,6 +248,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     const voteOverlay = destination.ballot && from === rankingFeatureTitles.votes;
     const state = replace ? window.history.state : returnable ? {
       ggBack: navigationId, ggFrom: from,
+      ...(ballersMobile && destination.match ? { matchParent: route.player ? "Player" : from === "Match centre" ? "Home"
+        : from || (route.section === "calendar" ? "Calendar" : "Matches") } : {}),
       ...(voteOverlay ? { ggFeatureFrom: window.history.state?.ggFrom } : {}),
     } : null;
     window.history[replace ? "replaceState" : "pushState"](state, "", url);
@@ -2914,6 +2917,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <p role="status">Opening match…</p>
       </article> : <p role="status">Opening match…</p>}>
         <MatchDetail key={route.match} matchId={route.match} onClose={closeMatchDetail} initialMatch={matchPreview} enter={enteredMatch}
+          matchParent={enteredMatch ? window.history.state.matchParent : "Matches"}
           onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={linkedPlayerId}
           onUpdated={updateBallot} shareEnabled onSignIn={signInForAction} mobile={ballersMobile} detail={route.detail} story={matchStory}
           polished={polishedMatches} clubs={polishedMatches ? fixtureData.clubsForMatch(route.match) : undefined}
@@ -3074,10 +3078,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             if (opener) requestAnimationFrame(() => opener.focus({ preventScroll: true }));
           }} />}
       </Suspense>
-    {showHighlights && <MobileHighlights key={route.highlight} highlight={route.highlight}
+    {showHighlights && <Suspense fallback={<StateCard loading>Loading highlights…</StateCard>}>
+      <MobileHighlights key={route.highlight} highlight={route.highlight}
       news={news} newsLoading={newsLoading} newsError={newsError} refreshKey={refreshKey}
       onClose={() => leaveDetail({ ...route, highlight: null })}
-      onMatch={(id, detail) => openMatchDetail(id, detail, true)} onPlayer={showPlayer} />}
+      onMatch={(id, detail) => openMatchDetail(id, detail, true)} onPlayer={showPlayer} />
+    </Suspense>}
     {!mobileHome && companion}
     </div>;
 }

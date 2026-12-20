@@ -91,10 +91,9 @@
 
   .bl-mobile-home-shortcuts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-block: 6px 8px;
-    padding: 10px 0;
-    background: var(--bl-surface);
+    background: var(--bl-quiet);
     border-radius: 16px;
   }
   .bl-mobile-home .bl-mobile-home-shortcut {
@@ -117,14 +116,43 @@
   .bl-mobile-home .bl-mobile-home-shortcut:active {
     background: color-mix(in srgb, var(--bl-signal) 14%, var(--bl-surface));
   }
-  .bl-mobile-home p.bl-mobile-home-next-description {
-    margin: 0 0 8px;
-    padding: 0 2px 11px;
-    border-bottom: 1px solid var(--bl-home-divider);
-    color: var(--bl-muted);
-    font-size: .8125rem;
-    line-height: 1.4;
+  .bl-next-match {
+    position: relative;
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--bl-edge);
+    border-radius: var(--bl-round);
+    background: var(--bl-surface);
   }
+  .bl-next-match > svg { width: 16px; flex: none; color: var(--bl-accent); }
+  .bl-next-match .bl-mobile-home-shortcut { position: static; flex: none; padding: 0; min-height: 44px; }
+  .bl-next-match .bl-mobile-home-shortcut::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--bl-round);
+  }
+  .bl-next-match:has(:focus-visible) { outline: 2px solid var(--bl-signal); }
+  .bl-next-copy {
+    flex: 1;
+    min-width: 0;
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--bl-edge);
+    overflow-wrap: anywhere;
+    color: var(--bl-muted);
+    font: 540 .8125rem/1.45 "Ballers Body", system-ui, sans-serif;
+  }
+  .bl-next-copy .bl-mobile-home-kickoff-time { display: block; }
+  .bl-next-copy .bl-mobile-home-kickoff-time > span { display: none; }
+  .bl-next-copy strong { display: block; color: var(--bl-ink); font-size: .9375rem; }
+  .bl-next-copy strong span { color: var(--bl-muted); font-weight: 500; }
+  .bl-mobile-home .bl-mobile-home-shortcuts > button { display: flex; justify-content: center; gap: 9px; min-height: 52px; }
+  .bl-mobile-home .bl-mobile-home-shortcuts > button svg { width: 19px; }
+  .bl-mobile-home .bl-next-match:not(:has(.bl-next-copy)) button { display: flex; flex: 1; gap: 9px; }
+  .bl-mobile-home .bl-next-match:not(:has(.bl-next-copy)) { padding-block: 2px; }
   .bl-mobile-home-vote-status {
     margin: 12px 4px 0;
     color: var(--bl-signal);

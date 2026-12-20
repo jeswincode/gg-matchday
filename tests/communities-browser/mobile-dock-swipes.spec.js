@@ -118,6 +118,12 @@ test("match reports retain the rail gesture and scroll position when the report 
   await page.goto(home);
   const rail = page.getByRole("list", { name: "Recent match reports" });
   await rail.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const first = rail.getByRole("button").first();
+  await first.focus();
+  await first.press("ArrowRight");
+  await expect(rail.getByRole("button").nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(first).toBeFocused();
   const bounds = await rail.boundingBox();
   const swipe = await touchSwipe(page);
   await swipe(bounds.x + bounds.width - 30, bounds.y + 40, -190);

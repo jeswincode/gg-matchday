@@ -1,3 +1,4 @@
+import { DirectorySearch } from "../features/ballers/MobileUI";
 import { useState } from "react";
 import MobileSegments from "../features/ballers/MobileSegments";
 import useResource from "./useResource";
@@ -135,7 +136,12 @@ export default function Leaderboard({
       const ratingLabel = combined ? brand.rating : category.key === "offensive" ? "Attack rating" : "Defence rating";
       const canShowUnrated = combined && eligible.length > 0 && eligible.length !== rows.length;
       return <section className="bl-mobile-rankings tab-content" aria-label="Rankings">
-        <h1 id={visible ? workspaceSectionId("rankings", category.key) : undefined} tabIndex={-1}>Rankings</h1>
+        <header className="bl-page-heading">
+          <h1 id={visible ? workspaceSectionId("rankings", category.key) : undefined} tabIndex={-1}>Rankings</h1>
+          {visible && <DirectorySearch id="bl-search-ranked" data-mobile-ranking-return label="Find player"
+            items={ranked.map(row => ({ id: row.playerId, name: row.name, note: row.position }))}
+            onOpen={onPlayer} />}
+        </header>
         <Podium rows={ranked} score={category.score} onPlayer={onPlayer} />
         <div className="bl-ranking-shortcuts" role="group" aria-label="More rankings" data-no-tab-swipe>
           <button type="button" onClick={() => onNavigate({ tab: "players", action: "compare" })}>Compare players</button>

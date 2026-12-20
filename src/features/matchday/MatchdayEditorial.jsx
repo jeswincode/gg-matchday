@@ -1,3 +1,4 @@
+import { HighlightRail } from "../ballers/MobileUI";
 import { useEffect, useRef, useState } from "react";
 import { matchPerformers, matchPlayerId } from "../../../shared/matchPerformers.js";
 import Modal from "../../components/Modal";
@@ -67,8 +68,7 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
   const selected = stories.find(story => story._id === selectedId);
 
   return <div className="bl-editorial-desk">
-    {!!featured.length && (compact ? <ul className="bl-mobile-home-reports" aria-label="Recent match reports"
-      data-ballers-rail={featured.length > 1 ? "" : undefined} data-no-tab-swipe>
+    {!!featured.length && (compact ? <HighlightRail className="bl-mobile-home-reports" label="Recent match reports" count={featured.length}>
       {featured.map((story, index) => <li key={story._id} data-art={index % 3}>
         <button className="bl-mobile-home-row" type="button" id={"bl-report-" + story._id} data-mobile-home-return
           aria-haspopup={story.body || story.summary ? "dialog" : undefined} onClick={() => story.body || story.summary
@@ -81,7 +81,7 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
           <BallersIcon name="right" />
         </button>
       </li>)}
-    </ul> : <ScrollGallery active={featured.length > 3}>
+    </HighlightRail> : <ScrollGallery active={featured.length > 3}>
           <ol className="bl-editorial-stories">
             {featured.map(story => <li key={story._id}>
               <article className="bl-editorial-story" data-journal-reveal="">
