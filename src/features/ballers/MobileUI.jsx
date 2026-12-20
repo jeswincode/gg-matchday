@@ -54,6 +54,7 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
   const [open, setOpen] = useState(false);
   const input = useId();
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(12);
   const [alphabetical, setAlphabetical] = useState(false);
   const active = open && items.length > 0;
   useLayoutEffect(() => {
@@ -65,21 +66,31 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
       backdrop.style.setProperty("--bl-visible-top", viewport.offsetTop + "px");
     }
     fitKeyboard();
+    const trigger = document.getElementById(id).getBoundingClientRect();
+    const sheet = backdrop.querySelector(".bl-directory");
+    const box = sheet.getBoundingClientRect();
+    sheet.style.setProperty("--bl-from", `translate(${trigger.left - box.left}px, ${trigger.top - box.top}px) scale(${trigger.width / box.width}, ${trigger.height / box.height})`);
     viewport.addEventListener("resize", fitKeyboard);
     viewport.addEventListener("scroll", fitKeyboard);
     return () => {
       viewport.removeEventListener("resize", fitKeyboard);
       viewport.removeEventListener("scroll", fitKeyboard);
     };
-  }, [active, input]);
+  }, [active, id, input]);
   if (!items.length) return null;
   const term = query.trim().toLocaleLowerCase();
   const matches = open ? items.filter(item => item.name?.toLocaleLowerCase().includes(term)) : [];
   if (alphabetical) matches.sort((a, b) => a.name.localeCompare(b.name));
   function close() {
+    setLimit(12);
     setOpen(false);
     setQuery("");
     setAlphabetical(false);
+  }
+  function choose(item) {
+    close();
+    document.getElementById(id)?.focus({ preventScroll: true });
+    onOpen(item.id);
   }
   return <>
     <button type="button" id={id} className="bl-search-trigger" aria-haspopup="dialog"
@@ -90,16 +101,23 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
     </button>
     {open && <Modal title={label} bottomSheet showBrand={false} onClose={close} className="bl-directory" initialFocusId={input}>
       <input id={input} aria-label={label} type="search" placeholder="Type a name" autoComplete="off"
-        value={query} onChange={event => setQuery(event.target.value)} />
+        value={query} enterKeyHint="search" onChange={event => { setQuery(event.target.value); setLimit(12); }}
+        onKeyDown={event => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing && term && matches.length === 1) {
+            event.preventDefault();
+            choose(matches[0]);
+          }
+        }} />
       <SectionHeader action={<button type="button" aria-pressed={alphabetical} onClick={() => setAlphabetical(!alphabetical)}>A–Z</button>}>
         {term ? `Results (${matches.length})` : alphabetical ? "All names" : "Suggestions"}
       </SectionHeader>
       {!matches.length && <StateCard>No matches. Try a shorter name.</StateCard>}
-      {matches.map(item => <ActionRow key={item.id} onClick={() => {
-        close();
-        document.getElementById(id)?.focus({ preventScroll: true });
-        onOpen(item.id);
-      }}>{item.name}{item.note && <small>{item.note}</small>}</ActionRow>)}
+      {matches.slice(0, limit).map(item => <ActionRow key={item.id} onClick={() => choose(item)}>
+        {item.name}{item.note && <small>{item.note}</small>}
+      </ActionRow>)}
+      {matches.length > limit && <button type="button" className="bl-show-results" onClick={() => setLimit(limit + 12)}>
+        Show more · {matches.length - limit} remaining
+      </button>}
     </Modal>}
   </>;
 }

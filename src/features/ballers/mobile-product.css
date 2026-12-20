@@ -125,9 +125,19 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .bl-directory input { animation: bl-open-search 170ms ease-out; }
+    html[data-ballers] body:has(.bl-matchday-shell) > .mc-sheet-backdrop:not([data-closing]) > .mc-bottom-sheet.bl-directory {
+      transform-origin: top left;
+      animation: bl-search-in 195ms cubic-bezier(.18,.8,.25,1);
+    }
+    html[data-ballers] body > .mc-sheet-backdrop[data-closing] > .mc-bottom-sheet.bl-directory {
+      transform-origin: top left;
+      animation: bl-search-in var(--signature-dialog-exit) ease-in reverse both;
+    }
+    @keyframes bl-search-in {
+      from { transform: var(--bl-from); opacity: .12; border-radius: 44px; }
+      to { transform: none; opacity: 1; }
+    }
     .bl-skeleton { animation: bl-wait 950ms ease-in-out infinite alternate; }
-    @keyframes bl-open-search { from { transform: scaleX(.85); opacity: .65; } }
     @keyframes bl-wait { to { opacity: .4; } }
     html[data-ballers] :is(.bl-action-row, .bl-search-trigger, .bl-actions button, .bl-back-bar, .bl-mobile-segments button):active {
       scale: .98;
@@ -445,4 +455,60 @@
   @media (max-height: 520px) {
     html[data-ballers] .bl-auth-dialog:focus-within .bl-entry-content { padding-block-start: 12px; }
   }
+
+  .bl-mobile-you .bl-player-pass { position: relative; }
+  html[data-ballers] .bl-mobile-you .bl-player-pass #bl-you-player {
+    width: 100%;
+    border-radius: 0;
+    border: none;
+    border-top: 1px solid var(--bl-control-edge);
+    padding-inline: 16px;
+    position: static;
+    margin: 0;
+  }
+  #bl-you-player::after { content: ""; position: absolute; inset: 0; }
+  .bl-player-pass:has(:focus-visible) { outline: 2px solid var(--bl-accent); outline-offset: 3px; }
+  .bl-player-pass[data-linked] .bl-pass-stub { padding-block: 7px; }
+  .bl-player-pass[data-linked] .bl-pass-stub::before { height: 12px; }
+  .bl-season-heading, .bl-season-controls { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .bl-season-heading { flex-wrap: wrap; }
+  .bl-season-controls { font-size: .8rem; font-variant-numeric: tabular-nums; }
+  html[data-ballers] .bl-season-controls button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--bl-edge);
+    background: var(--bl-quiet);
+    color: var(--bl-signal);
+  }
+  .bl-season-controls button:disabled { opacity: .45; }
+  .bl-season-strip {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .bl-season-strip > div { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; }
+  html[data-ballers] .bl-directory .bl-show-results {
+    min-height: 46px;
+    margin-top: 12px;
+    width: 100%;
+    color: var(--bl-signal);
+    background: var(--bl-selected);
+    border: 1px solid var(--bl-control-edge);
+    border-radius: 14px;
+  }
+  .bl-mobile-clubs .bl-member-crest .clubs-fixture-crest {
+    width: 64px;
+    height: 64px;
+    border: 2px solid var(--bl-control-edge);
+    box-shadow: 0 0 0 4px var(--bl-bg);
+  }
+  .bl-mobile-clubs .bl-member-crest { gap: 16px; padding-inline: 4px; }
+  .bl-mobile-clubs .bl-member-crest .bl-club-identity-text strong { font: 800 1.65rem/1.04 var(--bl-display); }
+  .bl-mobile-clubs .bl-club-guidance { margin-block: 12px; color: var(--bl-muted); font-size: .9rem; line-height: 1.45; }
 }

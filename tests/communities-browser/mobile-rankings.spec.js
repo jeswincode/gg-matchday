@@ -168,6 +168,9 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   await expect(input).toBeFocused();
   await expect(sheet.getByText("Suggestions")).toBeVisible();
   await page.setViewportSize({ width: 430, height: 390 });
+  await expect(sheet.locator(".bl-action-row")).toHaveCount(12);
+  await sheet.getByRole("button", { name: /Show more/ }).click();
+  await expect(sheet.locator(".bl-action-row").nth(12)).toBeVisible();
   await input.fill("no such player");
   await expect(sheet.getByRole("status")).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole("status")).toContainText("No matches");
@@ -178,7 +181,8 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   await expect(input).toHaveValue("");
   await sheet.getByRole("button", { name: "A–Z" }).click();
   await input.fill("sam pat");
-  await sheet.getByRole("button", { name: /Sam Patel/ }).click();
+  await expect(sheet.getByRole("button", { name: /Sam Patel/ })).toBeVisible();
+  await input.press("Enter");
   await profile(page).getByRole("button", { name: /Back to Rankings/ }).click();
   await expect(opener).toBeFocused();
   await expect(rankings(page).getByLabel("Season")).toHaveValue(season);

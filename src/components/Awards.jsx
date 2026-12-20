@@ -1,17 +1,21 @@
+import SeasonShowcase from "../features/matchday/SeasonShowcase";
+import { HighlightRail } from "../features/ballers/MobileUI";
 import {useId,useState} from 'react';import Modal from './Modal';import useResource from './useResource';import {PlayerButton,Status} from './common';import {rating} from '../lib/format';
 import HallOfFame from './HallOfFame';
 import {awardName} from '../lib/awards';
 import { HonourRow } from "../features/matchday/MobileRankingPage";
 export default function Awards({onClose,onPlayer,refreshKey}){const [year,setYear]=useState(new Date().getUTCFullYear()),{data,error,loading}=useResource(`/stats/award-history?year=${year}`,refreshKey);return <Modal title="Awards" onClose={onClose}><label>Season <select value={year} onChange={e=>setYear(Number(e.target.value))}>{[...new Set([new Date().getUTCFullYear(),...(data?.years||[])])].map(y=><option key={y}>{y}</option>)}</select></label>{loading||error?<Status loading={loading} error={error}/>:!data?.awards.length?<Status empty="No finalized awards for this season yet."/>:<div className="gg-award-grid">{data.awards.map(a=><article key={a._id} className="card gg-award"><span className="gg-medal">★</span><p className="eyebrow">{a.month?new Date(Date.UTC(a.year,a.month-1,1)).toLocaleString(undefined,{month:'long',timeZone:'UTC'}):`${a.year} Season`}</p><h3>{awardName(a.type,a.month)}</h3><PlayerButton player={{playerId:a.player,name:a.playerName}} onPlayer={onPlayer}/><strong>{rating(a.value)} <small>{a.metric}</small></strong></article>)}</div>}</Modal>;}
 
-function MobileAwards({ year, onSeason, years, currentYear, monthLabel, monthly, yearly, history, showHall, hall, setHall, onPlayer, refreshKey, active }) {
+function MobileAwards({ voting, year, onSeason, years, currentYear, monthLabel, monthly, yearly, history, showHall, hall, setHall, onPlayer, refreshKey, active }) {
   const seasonId = useId();
+  const ballots = useResource(active && voting?.linked && year === currentYear ? "/matches/pending-votes" : null, refreshKey);
+  const pending = ballots.data?.filter(match => !voting.saved?.has(String(match._id)));
   const current = [["Player of the Month", monthly, monthLabel], ["Player of the Year", yearly, String(currentYear)]];
   const featured = current.find(([, resource]) => resource.data?.winner);
   const currentHonours = <section className="bl-honours-section" aria-label="Current honours">
     <h2>Current honours</h2>
-    <ul className="bl-ranking-feature-list bl-trophy-rail" data-no-tab-swipe
-      data-ballers-rail={monthly.data?.winner && yearly.data?.winner ? "" : undefined}>
+    <HighlightRail className="bl-ranking-feature-list bl-trophy-rail" label="Current leaders"
+      count={monthly.data?.winner && yearly.data?.winner ? 2 : 1}>
       {current.map(item => {
         const [title, resource, period] = item;
         const winner = resource.data?.winner;
@@ -24,7 +28,7 @@ function MobileAwards({ year, onSeason, years, currentYear, monthLabel, monthly,
           value={winner && Number.isFinite(winner.value) ? rating(winner.value) : null}
           note={`${period} · ${state}`} onPlayer={onPlayer} />;
       })}
-    </ul>
+    </HighlightRail>
   </section>;
   return <div className="bl-season-awards">
     <div className="bl-ranking-season">
@@ -33,6 +37,15 @@ function MobileAwards({ year, onSeason, years, currentYear, monthLabel, monthly,
         {years.map(value => <option key={value}>{value}</option>)}
       </select>
     </div>
+    {pending?.length > 0 && <button type="button" className="bl-open-vote" id="bl-awards-vote"
+      data-mobile-ranking-return onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        voting.onVote(pending[0]._id);
+      }}>
+      <strong>Vote for Player of the Match</strong>
+      <span>{pending[0].name}{pending.length > 1 && " · " + pending.length + " open ballots"}</span>
+    </button>}
+    <SeasonShowcase key={year} year={year} awards={history.data?.awards} />
     {year === currentYear && currentHonours}
     <section className="bl-honours-section" aria-label="Recorded awards">
       <h2>Recorded awards</h2>
@@ -56,7 +69,7 @@ function MobileAwards({ year, onSeason, years, currentYear, monthLabel, monthly,
   </div>;
 }
 
-export function SquadAwards({onPlayer, refreshKey, active, mobile, polished, season, onSeason, hallOpen, onHallOpen, showHall = true}) {
+export function SquadAwards({voting, onPlayer, refreshKey, active, mobile, polished, season, onSeason, hallOpen, onHallOpen, showHall = true}) {
   const now = new Date();
   const currentYear = now.getUTCFullYear();
   const month = now.getUTCMonth() + 1;
@@ -71,7 +84,7 @@ export function SquadAwards({onPlayer, refreshKey, active, mobile, polished, sea
   const history = useResource(active ? `/stats/award-history?year=${year}` : null, refreshKey);
   const historyYears = [...new Set([currentYear, year, ...(history.data?.years || [])])].sort((a,b) => b-a);
   const monthLabel = now.toLocaleString(undefined, { month: "long", timeZone: "UTC" });
-  if (polished) return <MobileAwards year={year} onSeason={setYear} years={historyYears} currentYear={currentYear}
+  if (polished) return <MobileAwards voting={voting} year={year} onSeason={setYear} years={historyYears} currentYear={currentYear}
     monthLabel={monthLabel} monthly={monthly} yearly={yearly} history={history} showHall={showHall} hall={hall}
     setHall={setHall} onPlayer={onPlayer} refreshKey={refreshKey} active={active} />;
   const current = (title, resource, period) => {

@@ -13,7 +13,7 @@ Baseline `5aedfa4` • community web at 767 CSS px and below. Route sources are 
 | Create or join | Picker access | Account | Find, apply or create | Invite, directory, no community, pending, access required |
 | Community settings | You, membership | Authorized member or manager | Manage access, invitations and previous submissions | Founding vs other, approval, denied |
 | Navigation | Menu, brand, dock, Career | Workspace | Change screen or return | Accordion, focused link, scroll, closed sheet, swipe exclusion |
-| Home | Dock, journal anchors | Member | Open result or next action | Populated, no result, no fixture, provisional time, eligible vote, record permission |
+| Home | Dock, journal anchors | Member | Open result or next action | Populated, no result, no fixture, provisional time, eligible vote, record permission, swipe shortcuts separately from stories |
 | Matchday moments, recent, featured, news, POTM | Rail, highlight link, Discover | Workspace | Read story or open match | Single, multiple, missing story, Back, About |
 | Analytics | Home goals, seasons, season-YYYY | Workspace | Read season and goal detail | Empty, loading, history, Back |
 | Results | Matches, record alias | Workspace | Filter or open report | Season, club, status, empty, pagination, error |
@@ -23,8 +23,8 @@ Baseline `5aedfa4` • community web at 767 CSS px and below. Route sources are 
 | Recording and edit | Record match, result edit, fixture | Organizer | Review and save result | Restricted, validation, lineups, saving, completion, delete confirmation |
 | Match report | Result, match ID, share URL | Public where allowed, otherwise member | Read score and share | Loading, denied, overview, scorers, stats, lineups, recap, share fallback, commentary, Back |
 | Voting | Vote, rankings/votes, matches/votes, ballot | Linked eligible member, read-only otherwise | Review or cast once | Open, submitted, closed, no winner, unavailable |
-| Rankings | Dock, leaderboard alias | Workspace | Compare rank and rating | Overall, attack, defence, season, position, filters, ties, explanation |
-| Awards and Hall of Fame | Rankings, honours link | Workspace | Read season honours and records | No results, previous season, award detail, player |
+| Rankings | Dock, leaderboard alias | Workspace | Compare rank and rating | Overall, attack, defence, season, position, filters, ties, explanation, instant suggestions, more results, Enter on one match |
+| Awards and Hall of Fame | Rankings, honours link | Workspace | Review leaders or open an eligible ballot | No results, previous season, recorded winners and ties, showcase swipe and keyboard return, failed and confirmed votes |
 | Squad, archive, ratings | Home, Menu, players sections | Workspace | Find player or inspect lineup | Search, empty, long names, missing data |
 | Compare players | Rankings, Home, players/compare or comparison | Workspace | Select two and compare | Incomplete, same player, values, Back |
 | Profile, performance and history | Player ID, Career, pass, roster | Workspace, own player or editor for changes | Inspect season, attributes, OVR, style and matches | Missing, long name, review, edit request, dispute |
@@ -37,7 +37,7 @@ Baseline `5aedfa4` • community web at 767 CSS px and below. Route sources are 
 | Market, auctions, betting | Existing club tools | Existing role gates only | Inspect existing tools | Locked, inactive, existing limits, no transactions |
 | Discovery and reviews | Club players, reviews | Member, eligible participant | View availability or review | No history, eligible, submitted |
 | Club administration | Club admin access | Admin | Dashboard, applications, clubs, matches, queue, activity and audit | Empty queue, pending approval, restricted |
-| You and pass | Dock, account panel | Account | Open profile and season summary | Linked, unlinked, missing stats, lifetime pass |
+| You and pass | Dock, account panel | Account | Open profile and season summary | Linked, unlinked, missing stats, lifetime pass, switch seasons locally by swipe or button |
 | Settings and account | You, settings panel, picker | Account | Appearance, identity, access and help | Both themes, toggles, saved feedback, pending edit, sign out |
 | Messages and notifications | You, indicator | Account | Find and read conversations or alerts | Unread, empty, error, keyboard, return |
 | Admin | Account admin entry | Admin | Review profiles, editor requests, editors, attributes, media, audit, disputes, health and permissions | Restricted, empty, errors, form disabled |

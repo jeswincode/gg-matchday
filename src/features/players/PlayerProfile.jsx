@@ -171,7 +171,7 @@ export default function PlayerProfile({
             {club && <p>{club.name}</p>}
           </div>
         </div>
-        <PlayerSeasonSnapshot titleId="bl-profile-season-title" season={season} ratingName={profileBrand.rating}
+        <PlayerSeasonSnapshot titleId="bl-profile-season-title" seasons={stats.data?.seasons} ratingName={profileBrand.rating}
           loading={stats.loading} error={stats.error} />
       </div> : <section className={`profile-hero card profile-hero-media${!mobile && player.backgroundVideoUrl ? " has-profile-video" : ""}`}>
         <div className="profile-hero-backdrop" aria-hidden="true">

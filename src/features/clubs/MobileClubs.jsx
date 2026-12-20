@@ -62,7 +62,7 @@ export function MobileClubsLanding({
     </header>
     {currentClub && <section className="bl-club-section bl-kit-wall" data-renewal={nextAction?.type === "renewal" || undefined} aria-labelledby="bl-clubs-my-club">
       <h2 id="bl-clubs-my-club">My club</h2>
-      <div className="bl-club-identity">
+      <div className="bl-club-identity bl-member-crest">
         <ClubIdentity club={currentClub} context={captain ? "Captain" : "Squad member"} />
       </div>
       <p>{playerCount(currentClub.memberIds.length)} · {nextAction?.type === "renewal" ? "Renewal due" :
@@ -81,6 +81,9 @@ export function MobileClubsLanding({
         {canForm && <button type="button" className="bl-club-text-control" aria-expanded={formOpen}
           onClick={onForm}>{formOpen ? "Close formation" : "Form a club"}</button>}
       </div>
+      {!currentClub && <p className="bl-club-guidance">
+        {showApplications ? "Check your invitations and formation requests, or browse the clubs below." : "Open a club to see its squad, fixtures and available actions."}
+      </p>}
       {form}
       {loading && !clubs.length && <StateCard loading>Loading clubs…</StateCard>}
       {!loading && !clubs.length && <StateCard>No official clubs yet.</StateCard>}

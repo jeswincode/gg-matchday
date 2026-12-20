@@ -83,19 +83,19 @@ function YouProfile({
   }
 
   return <div className="bl-you-content">
-    <div className="bl-player-pass">
+    <div className="bl-player-pass" data-linked={playerId ? "" : undefined}>
       <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b> Player pass</div>
       <div className="bl-you-identity">
       {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
       <div><strong>{name}</strong><p>{brand.name}</p></div>
       </div>
       <div className="bl-pass-stub" aria-hidden="true" />
+      {playerId && <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
+        {opening ? "Opening profile…" : "View my player profile"}
+      </ActionRow>}
     </div>
     {playerId ? <>
-      <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
-        {opening ? "Opening profile…" : "View my player profile"}
-      </ActionRow>
-      <PlayerSeasonSnapshot titleId="bl-you-season-title" season={data?.seasons?.[0]} ratingName={brand.rating} loading={loading} error={error} />
+      <PlayerSeasonSnapshot titleId="bl-you-season-title" seasons={data?.seasons} ratingName={brand.rating} loading={loading} error={error} />
     </> : <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
       <h2 id="bl-you-link-heading">Player profile</h2>
       {accountLoading ? <p role="status">Checking your linked player profile…</p>
