@@ -167,10 +167,13 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   const input = sheet.getByRole("searchbox");
   await expect(input).toBeFocused();
   await expect(sheet.getByText("Suggestions")).toBeVisible();
+  await page.setViewportSize({ width: 430, height: 390 });
   await input.fill("no such player");
+  await expect(sheet.getByRole("status")).toBeInViewport({ ratio: 1 });
   await expect(sheet.getByRole("status")).toContainText("No matches");
   await input.press("Escape");
   await expect(opener).toBeFocused();
+  await page.setViewportSize({ width: 430, height: 844 });
   await opener.click();
   await expect(input).toHaveValue("");
   await sheet.getByRole("button", { name: "A–Z" }).click();

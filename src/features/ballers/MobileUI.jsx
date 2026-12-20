@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import Modal from "../../components/Modal";
 import BallersIcon from "./BallersIcon";
 
@@ -55,6 +55,23 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
   const input = useId();
   const [query, setQuery] = useState("");
   const [alphabetical, setAlphabetical] = useState(false);
+  const active = open && items.length > 0;
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const backdrop = active && document.getElementById(input)?.closest(".mc-sheet-backdrop");
+    if (!viewport || !backdrop) return;
+    function fitKeyboard() {
+      backdrop.style.setProperty("--bl-visible-height", viewport.height + "px");
+      backdrop.style.setProperty("--bl-visible-top", viewport.offsetTop + "px");
+    }
+    fitKeyboard();
+    viewport.addEventListener("resize", fitKeyboard);
+    viewport.addEventListener("scroll", fitKeyboard);
+    return () => {
+      viewport.removeEventListener("resize", fitKeyboard);
+      viewport.removeEventListener("scroll", fitKeyboard);
+    };
+  }, [active, input]);
   if (!items.length) return null;
   const term = query.trim().toLocaleLowerCase();
   const matches = open ? items.filter(item => item.name?.toLocaleLowerCase().includes(term)) : [];

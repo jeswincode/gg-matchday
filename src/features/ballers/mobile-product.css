@@ -17,9 +17,10 @@
     min-height: 44px;
   }
   html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] {
-    color: var(--bl-bg);
-    background: var(--bl-signal);
-    border-color: transparent;
+    color: var(--bl-signal);
+    background: var(--bl-control-tint);
+    border-color: var(--bl-signal);
+    box-shadow: inset 0 -2px var(--bl-signal);
   }
   html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] svg { color: inherit; }
   html[data-ballers] .bl-mobile-segments > button[aria-pressed=true] {
@@ -75,7 +76,6 @@
   .bl-directory .bl-action-row small { display: block; color: var(--bl-muted); font-weight: 500; }
   .bl-directory .bl-action-row svg { width: 18px; flex: none; color: var(--bl-signal); }
   html[data-ballers] .bl-directory .bl-section-head { margin: 14px 0 4px; }
-  html[data-ballers] .bl-directory .bl-section-head h2 { font-size: 1rem; font-family: "Ballers Body", sans-serif; }
   html[data-ballers] .bl-directory .bl-section-head button[aria-pressed=true] { color: var(--bl-bg); background: var(--bl-signal); }
   html[data-ballers] .bl-directory input {
     width: 100%;
@@ -87,8 +87,24 @@
     border: 1px solid var(--bl-signal);
     color: var(--bl-ink);
   }
-  html[data-ballers] .bl-directory .mc-sheet-body { max-height: min(60dvh, 540px); overscroll-behavior: contain; }
-  html[data-ballers] .gg-backdrop:has(.bl-directory) { backdrop-filter: blur(9px); }
+  html[data-ballers] body .gg-backdrop.mc-sheet-backdrop:has(.bl-directory) {
+    top: var(--bl-visible-top, 0);
+    bottom: auto;
+    height: var(--bl-visible-height, 100dvh);
+    backdrop-filter: blur(9px);
+  }
+  /* Keep the input still when a query narrows the results or the keyboard opens. */
+  html[data-ballers] body .gg-modal.mc-bottom-sheet.bl-directory {
+    height: min(650px, 94%);
+    max-height: calc(100% - env(safe-area-inset-top));
+  }
+  .bl-directory .mc-sheet-expand { display: none; }
+  .bl-directory .mc-sheet-body { overscroll-behavior: contain; }
+  html[data-ballers] .bl-directory .bl-section-head h2 {
+    font-family: "Ballers Body", system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
   html[data-ballers] .bl-state-card {
     display: grid;
     gap: 10px;
@@ -427,7 +443,6 @@
   html[data-ballers] .bl-recovery .bl-recovery-signout { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
   html[data-ballers] .bl-community-page .bl-plate-caption { overflow-wrap: anywhere; }
   @media (max-height: 520px) {
-    html[data-ballers] .bl-directory .mc-sheet-body { max-height: 52dvh; }
     html[data-ballers] .bl-auth-dialog:focus-within .bl-entry-content { padding-block-start: 12px; }
   }
 }
