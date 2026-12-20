@@ -2338,16 +2338,7 @@ export default function ClubsMode({
               </section>
               {touchline && commandCenter?.nextAction?.type !== "renewal" && clubNextAction}
               <header className="clubs-command-header">
-                <div className="clubs-command-title">
-                  <p className="clubs-eyebrow">MY CLUB / DASHBOARD</p>
-                  <div className="clubs-title-row">
-                    <div className="clubs-club-crest" aria-hidden="true">{brand.monogram}</div>
-                    <div>
-                      <h2>{currentClub.name}</h2>
-                      <span>{currentClub.memberIds?.length || 0}/6 players · {currentClub.captainIds?.length || 0} captain(s)</span>
-                    </div>
-                  </div>
-                </div>
+                <p className="clubs-eyebrow">MY CLUB / DASHBOARD</p>
                 <div className="clubs-command-balance">
                   <div className="clubs-budget-title-row">
                     <span>AVAILABLE CLUB BUDGET</span>
