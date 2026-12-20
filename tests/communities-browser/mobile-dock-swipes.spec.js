@@ -128,7 +128,16 @@ test("match reports retain the rail gesture and scroll position when the report 
 
   const report = rail.getByRole("button", { name: /Sunday cup recap/ });
   await report.focus();
-  const position = await left();
+  // Both touch momentum and keyboard focus can scroll this snapping rail.
+  // Compare the settled position before and after opening the report.
+  let position = await left();
+  let stable = 0;
+  await expect.poll(async () => {
+    const offset = await left();
+    stable = offset === position && offset > 60 ? stable + 1 : 0;
+    position = offset;
+    return stable;
+  }, { intervals: [80] }).toBe(3);
   await report.press("Enter");
   const sheet = page.getByRole("dialog", { name: "Sunday cup recap" });
   await sheet.getByRole("button", { name: "Close dialog" }).click();
