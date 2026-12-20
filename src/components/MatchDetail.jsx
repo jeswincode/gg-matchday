@@ -99,6 +99,7 @@ export default function MatchDetail({
   onDetailChange,
   story,
   polished,
+  matchParent,
   clubs,
   initialMatch,
   enter,
@@ -344,7 +345,10 @@ export default function MatchDetail({
 
   return mobile ? (
     <article className="mc-match-detail" data-polished-detail={polished || undefined} data-match-enter={enter || undefined} aria-labelledby="match-detail-title">
-      <button type="button" className="text-button mc-detail-back" onClick={onClose}>← Back</button>
+      <button type="button" className="text-button mc-detail-back" onClick={onClose}
+        aria-label={polished ? "← Back" : undefined} aria-describedby={polished ? "bl-match-parent" : undefined}>
+        ← Back{polished && <span id="bl-match-parent"> to {matchParent || "Matches"}</span>}
+      </button>
       <h1 id="match-detail-title" ref={heading} tabIndex={-1}>{match?.name || initialMatch?.name || "Match details"}</h1>
       {content}
     </article>

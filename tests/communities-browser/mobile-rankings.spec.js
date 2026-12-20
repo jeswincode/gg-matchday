@@ -155,3 +155,52 @@ test("an empty rankings category keeps controls, explanation and shortcuts avail
   await rankings(page).getByRole("button", { name: "Awards", exact: true }).click();
   await expect(page).toHaveURL(/section=awards/);
 });
+
+test("Find player keeps the selected ranking, keyboard focus and scroll on return", async ({ page }) => {
+  await setup(page, 430, "gold");
+  await seed(page);
+  await page.goto(pageUrl({ section: "defensive" }));
+  await rankings(page).getByLabel("Season").selectOption(season);
+  const opener = rankings(page).getByRole("button", { name: "Find player" });
+  const sheet = page.getByRole("dialog", { name: "Find player" });
+  await opener.click();
+  const input = sheet.getByRole("searchbox");
+  await expect(input).toBeFocused();
+  await expect(sheet.getByText("Suggestions")).toBeVisible();
+  await page.setViewportSize({ width: 430, height: 390 });
+  await input.fill("no such player");
+  await expect(sheet.getByRole("status")).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole("status")).toContainText("No matches");
+  await input.press("Escape");
+  await expect(opener).toBeFocused();
+  await page.setViewportSize({ width: 430, height: 844 });
+  await opener.click();
+  await expect(input).toHaveValue("");
+  await sheet.getByRole("button", { name: "A–Z" }).click();
+  await input.fill("sam pat");
+  await sheet.getByRole("button", { name: /Sam Patel/ }).click();
+  await profile(page).getByRole("button", { name: /Back to Rankings/ }).click();
+  await expect(opener).toBeFocused();
+  await expect(rankings(page).getByLabel("Season")).toHaveValue(season);
+  await expect(rankings(page).getByRole("button", { name: "Defence" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Rankings opens a labelled comparison and returns to the same category", async ({ page }) => {
+  await setup(page, 320, "dark");
+  await page.goto(pageUrl({ section: "offensive" }));
+  await rankings(page).getByRole("button", { name: "Compare players" }).click();
+  const compare = page.getByRole("region", { name: "Compare players" });
+  for (let slot = 1; slot <= 3; slot++) {
+    const select = compare.getByRole("combobox").nth(slot - 1);
+    await expect(select).toBeEnabled();
+    await select.selectOption({ index: slot });
+  }
+  await compare.getByRole("button", { name: "Compare 3 players" }).click();
+  const dialog = page.getByRole("dialog", { name: "Player Comparison" });
+  const table = dialog.getByRole("table", { name: "All-time player comparison" });
+  await expect(table.getByRole("row", { name: /Goals/ }).getByRole("cell")).toHaveCount(3);
+  expect(await table.evaluate(element => element.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  await dialog.getByRole("button", { name: "Close dialog" }).click();
+  await compare.getByRole("button", { name: "Back to Rankings" }).click();
+  await expect(rankings(page).getByRole("button", { name: "Attack", exact: true })).toHaveAttribute("aria-pressed", "true");
+});

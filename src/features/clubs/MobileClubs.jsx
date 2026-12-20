@@ -1,3 +1,4 @@
+import { ActionGroup, BackBar, DirectorySearch, StateCard } from "../ballers/MobileUI";
 import { MatchFixtureRow, MatchTeam } from "../matches/MobileMatchRows";
 import BallersAvatar from "../ballers/BallersAvatar";
 import BallersIcon from "../ballers/BallersIcon";
@@ -59,16 +60,16 @@ export function MobileClubsLanding({
       <h1 id="clubs-overview" tabIndex={-1}>Clubs</h1>
       <p>{community} community</p>
     </header>
-    {currentClub && <section className="bl-club-section bl-kit-wall" aria-labelledby="bl-clubs-my-club">
+    {currentClub && <section className="bl-club-section bl-kit-wall" data-renewal={nextAction?.type === "renewal" || undefined} aria-labelledby="bl-clubs-my-club">
       <h2 id="bl-clubs-my-club">My club</h2>
       <div className="bl-club-identity">
         <ClubIdentity club={currentClub} context={captain ? "Captain" : "Squad member"} />
       </div>
       <p>{playerCount(currentClub.memberIds.length)} · {nextAction?.type === "renewal" ? "Renewal due" :
         nextAction?.type === "join-request" ? "Review join requests" : "View squad and contracts"}</p>
-      <div className="cc-shortcuts">
+      <ActionGroup className="cc-shortcuts">
       <button className="bl-club-primary" id="bl-open-my-club" data-mobile-club-return type="button" onClick={() => onClub(currentClub._id)}>Open club</button>
-      <button className="bl-club-primary" type="button" onClick={onContracts}>Contracts</button></div>
+      <button className="bl-club-primary" type="button" onClick={onContracts}>Contracts</button></ActionGroup>
       {nextFixture && <section className="bl-club-next" aria-label="Next club fixture">
         <h3>Next club fixture</h3>
         <ClubFixture fixture={nextFixture} clubs={clubDirectory} onOpen={onFixture} idPrefix="bl-club-next-" />
@@ -81,8 +82,10 @@ export function MobileClubsLanding({
           onClick={onForm}>{formOpen ? "Close formation" : "Form a club"}</button>}
       </div>
       {form}
-      {loading && !clubs.length && <p role="status">Loading clubs…</p>}
-      {!loading && !clubs.length && <p>No official clubs yet.</p>}
+      {loading && !clubs.length && <StateCard loading>Loading clubs…</StateCard>}
+      {!loading && !clubs.length && <StateCard>No official clubs yet.</StateCard>}
+      <DirectorySearch label="Search clubs" id="bl-club-search" data-mobile-club-return onOpen={onClub}
+        items={clubs.map(club => ({ id: club._id, name: club.name, note: requestLabels[ownRequests.get(String(club._id))] }))} />
       <ul className="bl-club-rows">
         {clubs.map(club => {
           const status = requestLabels[ownRequests.get(String(club._id))];
@@ -100,7 +103,8 @@ export function MobileClubsLanding({
     <div className="bl-club-links" role="group" aria-label="Club sections">
       {links.filter(link => link.key !== "overview").map(link => <button key={link.key} type="button"
         className="bl-club-text-control" onClick={() => onNavigate(link.key)}>
-        {shortcutLabels[link.key] || link.label}{link.badge ? " (" + link.badge + ")" : ""}
+        <span>{shortcutLabels[link.key] || link.label}{link.badge ? " (" + link.badge + ")" : ""}</span>
+        <BallersIcon name="right" />
       </button>)}
     </div>
     {guide && <details className="bl-club-manage"><summary>How clubs work</summary>{guide}</details>}
@@ -111,8 +115,8 @@ export function MobileClubDetail({
   club, loading, players, clubs, publicFixtures, status, member, captain, organizer, canJoin, joining, pendingRequests,
   view, onView, onBack, onJoin, onContracts, onClubTools, onBookings, onJoinRequests, onPlayer, onFixture, onMatch, onPublicFixtures, onPublicResults,
 }) {
-  const back = <button className="bl-club-text-control bl-club-back" type="button" onClick={onBack}><BallersIcon name="left" /> Back to Clubs</button>;
-  if (!club) return <>{back}<p role="status">{loading ? "Loading club…" : "Club unavailable."}</p></>;
+  const back = <BackBar className="bl-club-text-control bl-club-back" onBack={onBack}>Back to Clubs</BackBar>;
+  if (!club) return <>{back}<StateCard loading={loading}>{loading ? "Loading club…" : "Club unavailable."}</StateCard></>;
 
   const memberIds = club.memberIds ?? [];
   const isCaptain = id => (club.captainIds ?? []).some(captainId => String(captainId) === String(id));
@@ -130,9 +134,9 @@ export function MobileClubDetail({
     </header>
     {club.description && <p className="bl-club-description">{club.description}</p>}
     {(member || canJoin || requestLabels[status]) && <div className="bl-club-action">
-      {member ? <div className="cc-shortcuts">
+      {member ? <ActionGroup className="cc-shortcuts">
           <button className="bl-club-primary" type="button" onClick={onClubTools}>Club actions</button>
-          <button className="bl-club-primary" type="button" onClick={onContracts}>Contracts</button></div>
+          <button className="bl-club-primary" type="button" onClick={onContracts}>Contracts</button></ActionGroup>
         : status === "pending" ? <p role="status">Request pending</p>
         : canJoin && <button className="bl-club-primary" type="button" disabled={joining} onClick={onJoin}>
           {joining ? "Sending request…" : "Request to join"}

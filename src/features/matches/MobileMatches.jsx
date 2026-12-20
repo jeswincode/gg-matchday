@@ -1,3 +1,4 @@
+import { StateCard } from "../ballers/MobileUI";
 import BallersIcon from "../ballers/BallersIcon";
 import MobileSegments from "../ballers/MobileSegments";
 import { FixtureGroups, MatchFixtureRow, MatchResultRows } from "./MobileMatchRows";
@@ -43,12 +44,12 @@ export default function MobileMatches({
     </div>
 
     {resultsView && <section aria-label="Results" className="bl-matches-collection">
-      {results.error && <p role="alert" className="bl-matches-status">{results.error}</p>}
+      {results.error && <StateCard error>{results.error}</StateCard>}
       {results.items.length > 0 && <MatchResultRows matches={results.items} clubsForMatch={fixtureData.clubsForMatch}
         onOpen={onMatch} onEdit={organizer?.onEdit} onDelete={organizer?.onDelete} />}
-      {!results.items.length && !results.error && <p role="status" className="bl-matches-status">
+      {!results.items.length && !results.error && <StateCard loading={results.loading}>
         {results.loading ? "Loading matches…" : "No results for these filters."}
-      </p>}
+      </StateCard>}
       {(results.error || results.hasMore) && <button type="button" className="bl-matches-text-control" disabled={results.loading}
         onClick={results.onMore}>{results.loading ? "Loading matches…" : results.error ? "Retry loading matches" : "Load more matches"}</button>}
     </section>}
@@ -59,8 +60,8 @@ export default function MobileMatches({
           {later.length ? "Later fixtures" : "Confirmed fixtures"}
         </h2>
       </div>
-      {fixtures.loading && <p role="status" className="bl-matches-status">Loading fixtures…</p>}
-      {fixtures.error && <div><p role="alert" className="bl-matches-status">{fixtures.error}</p>
+      {fixtures.loading && <StateCard loading>Loading fixtures…</StateCard>}
+      {fixtures.error && <div><StateCard error>{fixtures.error}</StateCard>
         <button type="button" className="bl-matches-text-control" onClick={fixtures.onRetry}>Retry fixtures</button>
       </div>}
       <FixtureGroups fixtures={later} teamsFor={fixtureData.teamsFor} onOpen={onFixture} />

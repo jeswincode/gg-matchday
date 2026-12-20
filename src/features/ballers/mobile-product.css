@@ -1,0 +1,448 @@
+/* Shared by community pages and their portalled phone sheets. Keep desktop and legacy Matchday independent. */
+@media (max-width: 767px) {
+  html[data-ballers] {
+    --bl-row-height: 52px;
+    --bl-round: 16px;
+  }
+  html[data-ballers] :is(.bl-page, .bl-matchday-shell, .bl-community-page, .bl-launch, .bl-auth-dialog, .bl-access-dialog, body:has(.bl-matchday-shell) > .gg-backdrop) {
+    --bl-edge: color-mix(in srgb, var(--bl-ink) 16%, var(--bl-bg));
+    --bl-quiet: color-mix(in srgb, var(--bl-ink) 5%, var(--bl-bg));
+    --bl-selected: color-mix(in srgb, var(--bl-signal) 14%, var(--bl-bg));
+  }
+
+  html[data-ballers] [data-night-bar] .bl-community-title {
+    background: var(--bl-quiet);
+    border-radius: 24px;
+    padding-inline: 12px;
+    min-height: 44px;
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] {
+    color: var(--bl-signal);
+    background: var(--bl-control-tint);
+    border-color: var(--bl-signal);
+    box-shadow: inset 0 -2px var(--bl-signal);
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] svg { color: inherit; }
+  html[data-ballers] .bl-mobile-segments > button[aria-pressed=true] {
+    box-shadow: inset 0 -3px var(--bl-signal);
+  }
+  html[data-ballers] :is(.bl-back-bar, .bl-search-trigger, .bl-directory .bl-section-head button) {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 44px;
+    gap: 7px;
+    border: 0;
+    padding: 0;
+    color: var(--bl-signal);
+    background: none;
+    font: 720 .875rem/1.3 "Ballers Body", system-ui, sans-serif;
+    box-shadow: none;
+  }
+  .bl-back-bar svg { width: 17px; height: 17px; }
+  html[data-ballers] #matchday-content .bl-search-trigger, html[data-ballers] .bl-mobile-clubs button.bl-search-trigger, html[data-ballers] .bl-directory .bl-section-head button {
+    border-radius: 30px;
+    padding-inline: 14px;
+    background: var(--bl-quiet);
+    border: 1px solid var(--bl-edge);
+    font-size: .8125rem;
+  }
+  .bl-section-head, .bl-actions, .bl-page-heading {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .bl-section-head > h2 { margin: 0; }
+  .bl-actions > button { flex: 1 1 110px; min-height: 46px; }
+  html[data-ballers] .bl-directory .bl-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: var(--bl-row-height);
+    padding: 10px 2px;
+    text-align: left;
+    font: 680 .97rem/1.35 "Ballers Body", system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    color: var(--bl-ink);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid var(--bl-edge);
+  }
+  .bl-directory .bl-action-row small { display: block; color: var(--bl-muted); font-weight: 500; }
+  .bl-directory .bl-action-row svg { width: 18px; flex: none; color: var(--bl-signal); }
+  html[data-ballers] .bl-directory .bl-section-head { margin: 14px 0 4px; }
+  html[data-ballers] .bl-directory .bl-section-head button[aria-pressed=true] { color: var(--bl-bg); background: var(--bl-signal); }
+  html[data-ballers] .bl-directory input {
+    width: 100%;
+    font-size: 16px;
+    min-height: 48px;
+    border-radius: 24px;
+    padding-inline: 16px;
+    background: var(--bl-bg);
+    border: 1px solid var(--bl-signal);
+    color: var(--bl-ink);
+  }
+  html[data-ballers] body .gg-backdrop.mc-sheet-backdrop:has(.bl-directory) {
+    top: var(--bl-visible-top, 0);
+    bottom: auto;
+    height: var(--bl-visible-height, 100dvh);
+    backdrop-filter: blur(9px);
+  }
+  /* Keep the input still when a query narrows the results or the keyboard opens. */
+  html[data-ballers] body .gg-modal.mc-bottom-sheet.bl-directory {
+    height: min(650px, 94%);
+    max-height: calc(100% - env(safe-area-inset-top));
+  }
+  .bl-directory .mc-sheet-expand { display: none; }
+  .bl-directory .mc-sheet-body { overscroll-behavior: contain; }
+  html[data-ballers] .bl-directory .bl-section-head h2 {
+    font-family: "Ballers Body", system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  html[data-ballers] .bl-state-card {
+    display: grid;
+    gap: 10px;
+    margin: 12px 0;
+    padding: 16px;
+    color: var(--bl-muted);
+    background: var(--bl-quiet);
+    border-radius: var(--bl-round);
+    font-size: .92rem;
+    line-height: 1.45;
+  }
+  .bl-state-card[role=alert] { border-inline-start: 3px solid var(--bl-danger); }
+  .bl-skeleton {
+    height: 32px;
+    border-radius: 6px;
+    background: linear-gradient(var(--bl-edge) 0 0) top left / 70% 12px no-repeat,
+      linear-gradient(var(--bl-edge) 0 0) bottom left / 43% 9px no-repeat;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bl-directory input { animation: bl-open-search 170ms ease-out; }
+    .bl-skeleton { animation: bl-wait 950ms ease-in-out infinite alternate; }
+    @keyframes bl-open-search { from { transform: scaleX(.85); opacity: .65; } }
+    @keyframes bl-wait { to { opacity: .4; } }
+    html[data-ballers] :is(.bl-action-row, .bl-search-trigger, .bl-actions button, .bl-back-bar, .bl-mobile-segments button):active {
+      scale: .98;
+      transition: scale 90ms ease-out;
+    }
+  }
+  html[data-ballers] :is(.bl-action-row, .bl-search-trigger, .bl-actions button, .bl-back-bar, .bl-sidebar-inner a):focus-visible {
+    outline: 2px solid var(--bl-signal);
+    outline-offset: -2px;
+  }
+
+  /* Match centre and reports */
+  #matchday-content .bl-mobile-home-more .bl-section-head h2 {
+    margin-bottom: 8px;
+    font: 800 1.55rem/1.1 var(--bl-display);
+  }
+  .bl-mobile-home-reports[data-ballers-rail] { scroll-padding-inline-end: 12px; }
+  .bl-mobile-home-reports[data-ballers-rail] button:focus-visible { outline-offset: -3px; }
+  html[data-ballers] .mc-match-detail[data-polished-detail] .mc-detail-back {
+    color: var(--bl-signal);
+    font-weight: 700;
+    min-height: 44px;
+  }
+  .bl-result-meta .gg-match-sharing summary {
+    list-style: none;
+    padding-inline: 12px;
+    border-radius: 22px;
+    background: var(--bl-control-tint);
+    border: 1px solid var(--bl-control-edge);
+    font-weight: 700;
+  }
+  .bl-result-meta .gg-match-sharing[open] summary { background: var(--bl-signal); color: var(--bl-bg); }
+  .bl-result-meta .gg-match-sharing summary::-webkit-details-marker { display: none; }
+  #matchday-content .bl-result-scorers {
+    padding: 14px;
+    border-radius: var(--bl-round);
+    background: var(--bl-quiet);
+    margin-top: 10px;
+    gap: 12px;
+  }
+  #matchday-content .bl-result-scorers > div + div { border-inline-start: 1px solid var(--bl-edge); padding-left: 12px; }
+  .bl-result-section, .bl-result-summary, .ballers-match-lineups { overflow-wrap: anywhere; }
+  .bl-result-section + .bl-result-section:not([hidden]) { padding-top: 16px; border-top: 1px solid var(--bl-edge); }
+  .bl-result-section .gg-match-player-card, .bl-result-section .mc-match-story {
+    background: var(--bl-quiet);
+    border: 1px solid var(--bl-edge);
+    border-radius: var(--bl-round);
+  }
+  .bl-match-result-teams, .bl-match-fixture-when, .bl-ranking-list, .bl-podium, .cc-summary, .compare-grid {
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-ballers] .bl-matches-heading button.bl-matches-text-control {
+    padding-inline: 12px;
+    border-radius: 22px;
+    background: var(--bl-signal);
+    color: var(--bl-bg);
+  }
+  .bl-mobile-matches .bl-match-result-name small {
+    display: inline-block;
+    padding: 2px 5px;
+    margin-left: 7px;
+    border: 1px solid var(--bl-edge);
+    border-radius: 5px;
+    color: var(--bl-muted);
+    font: 700 .6875rem/1.1 "Ballers Body", sans-serif;
+  }
+  .bl-mobile-matches .bl-matches-tools select, .bl-mobile-rankings .bl-ranking-filters select {
+    max-width: 100%;
+    min-height: 44px;
+    background-color: var(--bl-quiet);
+    border-color: var(--bl-edge);
+    border-radius: 12px;
+  }
+  .bl-matchday-shell :is(.ballers-record-step, .gg-clasico, .calendar-header, .gg-performance-row) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .bl-matchday-shell .ballers-record-step :is(input:not([type=checkbox],[type=radio]), select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+    scroll-margin-block: 72px 130px;
+  }
+
+  /* Rankings and player tools */
+  .bl-page-heading { margin-bottom: 10px; }
+  #matchday-content .bl-mobile-rankings .bl-podium {
+    padding-top: 12px;
+    border-radius: 18px 18px 6px 6px;
+    background: radial-gradient(ellipse at 50% 0%, var(--bl-control-tint), transparent 78%), var(--bl-quiet);
+  }
+  html[data-ballers] .bl-ranking-help summary { min-height: 44px; align-content: center; }
+  .bl-ranking-help details[open] { padding: 0 12px 10px; background: var(--bl-quiet); border-radius: 12px; }
+  .bl-matchday-shell :is(.bl-honours-section, .bl-hall-season) + section { border-top: 1px solid var(--bl-edge); padding-top: 18px; }
+  .bl-ranking-feature .bl-ranking-feature-list [data-featured-honour] {
+    background: var(--bl-quiet);
+    border-radius: var(--bl-round);
+    padding-inline: 10px;
+  }
+  .bl-ranking-votes .bl-ranking-text-action, .bl-ballot-status strong {
+    padding: 6px 10px;
+    border-radius: 16px;
+    background: var(--bl-selected);
+    color: var(--bl-signal);
+  }
+  .bl-ranking-ballot .gg-vote-options label { min-height: var(--bl-row-height); }
+  .bl-ranking-ballot .gg-vote-options label.selected { box-shadow: inset 3px 0 var(--bl-signal); }
+  .bl-ranking-ballot .gg-vote-options label:has(:disabled):not(.selected) { color: var(--bl-muted); }
+  .bl-matchday-shell :is(.bl-profile-identity, .bl-ranking-feature-row, .ballers-radar-values, .gg-squad, .season-detail) {
+    overflow-wrap: anywhere;
+  }
+
+  /* Club identity and renewal */
+  html[data-ballers] .bl-actions.cc-shortcuts .bl-club-primary {
+    min-height: 46px;
+    border-radius: 13px;
+    background: var(--bl-signal);
+    color: var(--bl-bg);
+  }
+  html[data-ballers] :is(.bl-club-section:not([data-renewal]), .bl-club-action) .bl-actions .bl-club-primary:last-child,
+  html[data-ballers] [data-renewal] .bl-actions .bl-club-primary:first-child {
+    border: 1px solid var(--bl-control-edge);
+    background: var(--bl-quiet);
+    color: var(--bl-signal);
+  }
+  html[data-ballers] .bl-mobile-clubs #bl-club-search { width: 100%; justify-content: start; margin: 0 0 12px; color: var(--bl-muted); }
+  html[data-ballers] .bl-club-links {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    background: var(--bl-quiet);
+    border-radius: var(--bl-round);
+    padding-inline: 14px;
+  }
+  .bl-matchday-shell .bl-club-links .bl-club-text-control {
+    display: flex;
+    min-height: var(--bl-row-height);
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 0;
+    color: var(--bl-ink);
+  }
+  .bl-club-links button + button { border-top: 1px solid var(--bl-edge); }
+  .bl-club-links button svg { width: 18px; flex: none; color: var(--bl-muted); }
+  .bl-matchday-shell .club-contracts .cc-summary > div { padding: 10px; border-inline-start: 3px solid var(--bl-signal); }
+  .bl-matchday-shell .club-contracts :is(.cc-summary > div, .cc-list label)[data-leaving=true] {
+    background: color-mix(in srgb, var(--bl-danger) 9%, var(--bl-bg));
+    border-inline-start: 3px solid var(--bl-danger);
+  }
+  .club-contracts .cc-summary dd, .club-contracts .cc-notice, .club-contracts .cc-list { overflow-wrap: anywhere; }
+  .club-contracts .cc-summary dd { line-height: 1.55; }
+
+  /* Pass, preferences and management rows */
+  html[data-ballers] .bl-mobile-you .bl-you-rows {
+    padding-inline: 14px;
+    border-radius: var(--bl-round);
+    background: var(--bl-quiet);
+    border: 1px solid var(--bl-edge);
+  }
+  html[data-ballers] .bl-you-rows .bl-you-row {
+    min-height: var(--bl-row-height);
+    border-color: var(--bl-edge);
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] .bl-you-rows .bl-you-row:last-child { border-bottom: 0; }
+  .bl-mobile-you .bl-kits button[aria-pressed=true] span::before { content: "✓ "; }
+  .bl-mobile-you .bl-you-section h2 { margin-block-end: 10px; }
+  .bl-mobile-you .bl-player-pass { box-shadow: 0 10px 26px #0003; }
+
+  .bl-matchday-shell .bl-profile-season dl, .bl-mobile-you .bl-profile-season dl {
+    border-radius: 12px;
+    background: var(--bl-quiet);
+    padding-inline: 12px;
+  }
+  .bl-matchday-shell .bl-profile-lead .bl-profile-identity { padding-bottom: 4px; }
+  html[data-ballers] .bl-stat-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    border-collapse: collapse;
+    background: transparent;
+    font: 600 .875rem/1.35 "Ballers Body", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--bl-ink);
+  }
+  html[data-ballers] .bl-stat-table :is(td, th) {
+    text-align: center;
+    padding: 10px 2px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    border-bottom: 1px solid var(--bl-edge);
+  }
+  html[data-ballers] .bl-stat-table th:first-child { width: 30%; text-align: left; font-size: .78rem; }
+  .bl-stat-table small { color: var(--bl-muted); font-weight: 500; display: block; }
+  .bl-stat-table .compare-avatar { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto 6px; }
+  .bl-stat-table tr[data-rating] { background: var(--bl-selected); color: var(--bl-signal); }
+  .bl-comparison-style { display: grid; gap: 6px; padding-block: 10px; border-top: 1px solid var(--bl-edge); }
+  .bl-comparison-style .compare-styles { flex-wrap: wrap; }
+  .bl-matchday-shell :is(.compare-selector-footer, .compare-selector-grid, .ballers-player-search, .gg-match-player-search) {
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .bl-matchday-shell :is(.season-card, .goal-leader-row, .bl-profile-recent button, .bl-ranking-feature-row) {
+    min-height: var(--bl-row-height);
+    border-color: var(--bl-edge);
+  }
+
+  /* Existing gated tools. Keep transactions, disabled states and destructive actions distinct. */
+  html[data-ballers] .bl-matchday-shell :is(.clubs-section, .clubs-application, .clubs-match-card,
+    .admin-workspace .card, .community-request, .gg-clasico .card, .ballers-record-step) {
+    border-radius: var(--bl-round);
+    border-color: var(--bl-edge);
+    background: var(--bl-quiet);
+    box-shadow: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .bl-matchday-shell :is(.clubs-application-actions, .clubs-section-heading, .clubs-hub-pipeline-actions,
+    .gg-lineup-controls, .gg-account-setting-actions, .admin-mobile-bar) {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bl-matchday-shell :is(.clubs-application-actions, .clubs-hub-pipeline-actions, .admin-mobile-bar,
+    .admin-sidebar-nav, .bl-sidebar-heading, .gg-lineup-controls) :is(button, a) {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] :is(.bl-matchday-shell, .bl-mobile-you, .bl-auth-dialog, .bl-access-dialog)
+    :is(.clubs-empty, .gg-lineup-empty, .bl-ranking-empty, .global-message:not(:empty), .bl-picker-error) {
+    padding: 14px;
+    border: 1px solid var(--bl-edge);
+    border-radius: var(--bl-round);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] :is(.clubs-app, .admin-workspace, .bl-mobile-you, .bl-auth-dialog, .bl-access-dialog,
+    .community-grid, .gg-chat, .ballers-account-body, .pr-backdrop, .ballers-player-search, .gg-match-player-search)
+    :is(input:not([type=radio],[type=checkbox],[type=range],[type=color]), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+    scroll-margin-block: 72px 110px;
+  }
+  html[data-ballers] :is(.clubs-app, .admin-workspace, .bl-mobile-you, .bl-auth-dialog, .bl-access-dialog, .gg-chat, .ballers-record-step)
+    :is(button, input, select):disabled { opacity: .63; cursor: default; }
+
+  /* Chat, public entry, room and recovery */
+  html[data-ballers] body:has(.bl-matchday-shell) .gg-modal:has(.gg-chat) {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+    overscroll-behavior: contain;
+    scroll-padding-block-end: 18px;
+  }
+  html[data-ballers] .gg-chat-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--bl-round);
+    background: var(--bl-quiet);
+  }
+  html[data-ballers] .gg-chat-tabs button {
+    flex: 1;
+    min-height: 44px;
+    min-width: 0;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] .gg-chat-tabs button[aria-selected=true] {
+    background: var(--bl-selected);
+    box-shadow: inset 0 -3px var(--bl-signal);
+    color: var(--bl-signal);
+  }
+  .gg-chat :is(.gg-chat-message, .gg-chat-empty, .gg-notification-empty, .gg-notification-card) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    background: var(--bl-quiet);
+    border-radius: var(--bl-round);
+    border-color: var(--bl-edge);
+    padding: 14px;
+  }
+  .gg-chat .gg-chat-composer-footer { gap: 10px; flex-wrap: wrap; }
+  .gg-chat .gg-tab-dot { outline: 2px solid var(--bl-bg); }
+  html[data-ballers] :is(.bl-entry-options, .bl-entry-links, .bl-entry-form, .bl-entry-tabs, .bl-access-dialog, .bl-entry-bar) button {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] .bl-entry-tabs button[aria-pressed=true] { box-shadow: inset 0 -3px var(--bl-signal); }
+  html[data-ballers] :is(.bl-auth-dialog, .bl-access-dialog) {
+    overscroll-behavior: contain;
+    scroll-padding-block: 68px max(24px, env(safe-area-inset-bottom));
+  }
+  html[data-ballers] :is(.bl-entry-content, .bl-access-dialog, .ballers-account-body, .bl-community-page)
+    :is(p[role=alert], p[role=status], .bl-entry-destination, .community-request, .bl-picker-error) {
+    border-radius: 14px;
+    background: var(--bl-quiet);
+    padding: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] :is(.bl-entry-content, .bl-access-dialog, .ballers-account-body) p[role=alert] {
+    border-inline-start: 3px solid var(--bl-danger, #ff9aab);
+  }
+  html[data-ballers] .uf-page :is(.uf-scoreboard, .uf-example, .uf-install-guide) { border-radius: 18px; }
+  html[data-ballers] .uf-page :is(.uf-chapter-link, .uf-chapter-action button) {
+    min-height: 46px;
+    align-content: center;
+  }
+  html[data-ballers] .bl-launch .bl-recovery { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  html[data-ballers] .bl-recovery .bl-retry { min-height: var(--bl-row-height); border-radius: var(--bl-round); }
+  html[data-ballers] .bl-recovery .bl-recovery-signout { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+  html[data-ballers] .bl-community-page .bl-plate-caption { overflow-wrap: anywhere; }
+  @media (max-height: 520px) {
+    html[data-ballers] .bl-auth-dialog:focus-within .bl-entry-content { padding-block-start: 12px; }
+  }
+}

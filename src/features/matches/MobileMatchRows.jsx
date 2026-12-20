@@ -35,7 +35,7 @@ export function MatchResultRows({ matches, clubsForMatch, onOpen, onEdit, onDele
                 event.currentTarget.focus({ preventScroll: true });
                 onOpen(match._id);
               }}>
-              <span className="bl-match-result-name">{match.name}</span>
+              <span className="bl-match-result-name">{match.name}<small aria-hidden="true">FT</small></span>
               <span className="bl-match-result-teams" data-team-crests={crests.some(Boolean) || undefined}>
                 {[match.teamA, match.teamB].map((team, side) => <span className="bl-match-team-line" key={side}>
                   <MatchTeam name={team.label} crest={crests[side]} side={side} />

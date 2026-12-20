@@ -1,3 +1,4 @@
+import { SectionHeader, StateCard } from "../ballers/MobileUI";
 import { useEffect, useRef } from "react";
 import useResource from "../../components/useResource";
 import { date } from "../../lib/format";
@@ -95,9 +96,9 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
           <HomeAction id="mc-home-fixture" onClick={() => onFixture(fixture._id)}>View fixture</HomeAction>
         </> : <>
           <h1 id="journal-matchday-moment" tabIndex={-1}>Matchday</h1>
-          {loading || schedule.loading ? <p role="status">Loading matches…</p>
+          {loading || schedule.loading ? <StateCard loading>Loading matches…</StateCard>
             : error || schedule.error ? <>
-              <p role="alert">Matchday is temporarily unavailable.</p>
+              <StateCard error>Matchday is temporarily unavailable.</StateCard>
               <HomeAction onClick={onRetry}>Try again</HomeAction>
             </> : <>
               <p>No results or confirmed fixtures yet.</p>
@@ -111,15 +112,20 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
 
     <div className="bl-mobile-home-body">
       <section className="bl-mobile-home-shortcuts" aria-label="Matchday shortcuts">
-        <HomeShortcut id="mobile-home-next" title="Next match" icon="calendar" description={fixtureDescription}
-          onClick={fixture ? () => onFixture(fixture._id) : onFixtures} />
+        <div className="bl-next-match">
+          <HomeShortcut id="mobile-home-next" title="Next match" icon="calendar" description={fixtureDescription}
+            onClick={fixture ? () => onFixture(fixture._id) : onFixtures} />
+          {fixtureDescription && <div id={fixtureDescription} className="bl-next-copy">
+            {fixture ? <>
+              <strong>{fixtureNames[0]} <span>vs</span> {fixtureNames[1]}</strong>
+              <span><FixtureWhen fixture={fixture} /></span>
+            </> : schedule.loading ? "Loading fixtures…" : schedule.error ? "Fixtures unavailable" : "No confirmed fixture"}
+          </div>}
+          <BallersIcon name="right" />
+        </div>
         <HomeShortcut id="mobile-home-squad" title="Squad" icon="players" onClick={onSquad} />
         <HomeShortcut id="mobile-home-rankings" title="Rankings" icon="leaderboard" onClick={onRankings} />
       </section>
-      {fixtureDescription && <p id={fixtureDescription} className="bl-mobile-home-next-description">
-        {fixture ? <FixtureWhen fixture={fixture} />
-          : schedule.loading ? "Loading fixtures…" : schedule.error ? "Fixtures unavailable" : "No confirmed fixture"}
-      </p>}
       <p className="bl-mobile-home-vote-status" role="status">{voteNotice}</p>
       {vote && <div className="bl-mobile-home-ballot">
         <HomeRow id="mobile-home-ballot" title="Vote for POTM" icon="trophy" onClick={() => onBallot(vote._id)}>
@@ -128,7 +134,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
       </div>}
 
       <section className="bl-mobile-home-more" aria-labelledby="journal-matchday-news">
-        <h2 id="journal-matchday-news" tabIndex={-1}>Matchday moments</h2>
+        <SectionHeader id="journal-matchday-news" tabIndex={-1}>Matchday moments</SectionHeader>
         <MatchdayNews {...news} onMatch={onMatch} compact />
       </section>
 
@@ -137,7 +143,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
         {companion}
       </section>}
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
-        <h2 id="journal-recent-results" tabIndex={-1}>More from Matchday</h2>
+        <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
         <HomeRow title="Calendar" icon="calendar" onClick={onCalendar} />
         <HomeRow title="Compare players" icon="leaderboard" onClick={onCompare} />

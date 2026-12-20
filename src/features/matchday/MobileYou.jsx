@@ -1,3 +1,4 @@
+import { ActionRow as Row, BackBar } from "../ballers/MobileUI";
 import { useState } from "react";
 import Modal from "../../components/Modal";
 import useResource from "../../components/useResource";
@@ -8,11 +9,8 @@ import { supportsBallersPassword } from "../communities/ballersPassword";
 import BallersIcon from "../ballers/BallersIcon";
 import "./mobile-you.css";
 
-function ActionRow({ children, id, onClick, disabled, returnable }) {
-  return <button type="button" className="bl-you-row" id={id} onClick={onClick} disabled={disabled}
-    data-mobile-you-return={returnable ? "" : undefined}>
-    <span>{children}</span><BallersIcon name="right" />
-  </button>;
+function ActionRow({ children, returnable, ...props }) {
+  return <Row className="bl-you-row" data-mobile-you-return={returnable ? "" : undefined} {...props}>{children}</Row>;
 }
 
 function ToggleRow({ children, label, value, onChange }) {
@@ -32,7 +30,7 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
         </select></label>
         <div className="bl-kits" role="group" aria-label="Ballers theme">
           {["Floodlights", "Club Gold"].map((name, index) => <button key={name} type="button"
-            aria-pressed={(readEntryTheme(true) === "gold") === Boolean(index)} onClick={() => change("gold", Boolean(index))}>
+            aria-label={name} aria-pressed={(readEntryTheme(true) === "gold") === Boolean(index)} onClick={() => change("gold", Boolean(index))}>
             <img alt="" src={index ? "/floodlights/floodlit-pitch-gold.png" : "/floodlights/floodlit-pitch-dark.png"} />
             <span>{name}</span>
           </button>)}
@@ -136,9 +134,7 @@ export default function MobileYou({ view, profile, settings, onClose, onSettings
   return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
     showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
     topBar={inSettings ? null : header}
-    headerLeading={inSettings && <button className="bl-you-back" type="button" onClick={onBackToYou}>
-      <BallersIcon name="left" /> Back to You
-    </button>}>
+    headerLeading={inSettings && <BackBar className="bl-you-back" onBack={onBackToYou}>Back to You</BackBar>}>
 
     {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} onSettings={onSettings} />}
     {dock}

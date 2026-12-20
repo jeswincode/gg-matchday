@@ -1,3 +1,4 @@
+import { BackBar } from "../ballers/MobileUI";
 import { useLayoutEffect, useRef } from "react";
 import BallersIcon from "../ballers/BallersIcon";
 import "./mobile-ranking-features.css";
@@ -29,9 +30,7 @@ export default function MobileRankingPage({ title, headingId, community, onBack,
   const heading = useRef(null);
   useLayoutEffect(() => { heading.current.focus({ preventScroll: true }); }, [headingId]);
   return <section className="bl-ranking-feature" aria-labelledby={headingId}>
-    <button className="bl-ranking-back" type="button" onClick={onBack} data-no-tab-swipe>
-      <BallersIcon name="left" /> Back to {backLabel}
-    </button>
+    <BackBar className="bl-ranking-back" onBack={onBack}>Back to {backLabel}</BackBar>
     <h1 id={headingId} ref={heading} tabIndex={-1}>{title}</h1>
     {community && <p className="bl-ranking-context">{community}</p>}
     <div className="bl-ranking-feature-content">{children}</div>

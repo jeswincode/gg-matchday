@@ -1,3 +1,4 @@
+import { ConfirmationSheet } from "../ballers/MobileUI";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useLiveRevision } from "../../lib/liveData";
 import { api } from "../../lib/api";
@@ -135,10 +136,7 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
     onSaved().catch(e => setError(e.message));
   }
 
-  return <dialog className="club-contracts" ref={sheet} aria-labelledby="cc-title" onCancel={event => {
-    event.preventDefault();
-    if (!busy) onClose();
-  }}>
+  return <ConfirmationSheet className="club-contracts" sheet={sheet} labelledBy="cc-title" busy={busy} onClose={onClose}>
     <header>
       <div><small>{currentClub.name}</small>
         <h2 id="cc-title" ref={heading} tabIndex={-1}>{reviewing ? "Review renewal" : selecting ? "Select players" : "Contracts"}</h2>
@@ -224,5 +222,5 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
           </div>
         </>}
     </footer>
-  </dialog>;
+  </ConfirmationSheet>;
 }
