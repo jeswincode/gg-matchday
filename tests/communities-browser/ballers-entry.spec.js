@@ -118,6 +118,150 @@ test("the signed-in loader can retry when the account request is unavailable", a
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
 });
 
+test("a slow first read and directory have independent deadlines and open automatically", async ({ page }) => {
+  await readyProfile(page);
+  await page.clock.install();
+  let accounts = 0;
+  let directories = 0;
+  let releaseAccount, releaseDirectory;
+  const account = new Promise(resolve => { releaseAccount = resolve; });
+  const directory = new Promise(resolve => { releaseDirectory = resolve; });
+  await page.route("**/api/communities/me", async route => {
+    accounts++;
+    await account;
+    await route.fallback();
+  });
+  await page.route("**/api/communities/directory", async route => {
+    directories++;
+    await directory;
+    await route.continue();
+  });
+  try {
+    await page.goto(picker);
+    await expect.poll(() => accounts).toBe(1);
+    await expect(page.getByRole("status")).toHaveText("Connecting to Ballers…");
+    await page.clock.fastForward(62_000);
+    await expect(page.getByRole("status")).toContainText("server may be starting");
+    await expect(page.locator(".bl-community-page, .bl-matchday-shell, .bl-recovery")).toHaveCount(0);
+    expect(directories).toBe(0);
+    releaseAccount();
+    await expect.poll(() => directories).toBe(1);
+    await page.clock.fastForward(7500);
+    await expect(page.locator(".bl-recovery")).toHaveCount(0);
+    releaseDirectory();
+    await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+    expect([accounts, directories]).toEqual([1, 1]);
+  } finally { releaseAccount(); releaseDirectory(); }
+});
+
+test("temporary API failures recover within their stage without a tap", async ({ page }) => {
+  await readyProfile(page);
+  let accounts = 0;
+  let directories = 0;
+  await page.route("**/api/communities/me", route => ++accounts === 1
+    ? route.fulfill({ status: 503, json: {} }) : route.fallback());
+  await page.route("**/api/communities/directory", route => ++directories === 1
+    ? route.abort("connectionreset") : route.continue());
+  await page.goto(picker);
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  expect([accounts, directories]).toEqual([2, 2]);
+});
+
+test("a bounded failure and repeated retry events keep one request and resume the exact match", async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 285 });
+  const response = await request.get("http://127.0.0.1:5000/api/matches");
+  const match = (await response.json()).find(entry => entry.name === "E2E Rating Explanation Match");
+  let calls = 0;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/communities/me", async route => {
+    if (++calls <= 3) return route.fulfill({ status: 503, json: {} });
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto("/?tab=calendar&match=" + match._id + "&" + viewer);
+    const panel = page.locator(".bl-recovery");
+    await expect(panel.getByRole("heading")).toHaveText("Can’t connect yet", { timeout: 15000 });
+    await expect(page.locator(".bl-matchday-shell, .uf-page")).toHaveCount(0);
+    expect(calls).toBe(3);
+    const retry = panel.locator(".bl-retry");
+    const signOut = panel.getByRole("button", { name: "Sign out" });
+    const primary = await retry.boundingBox();
+    const secondary = await signOut.boundingBox();
+    expect(primary.height).toBeGreaterThanOrEqual(44);
+    expect(secondary.height).toBeGreaterThanOrEqual(44);
+    expect(secondary.y - primary.y - primary.height).toBeGreaterThanOrEqual(10);
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByRole("heading")).toHaveText("Reconnecting…");
+    await expect(retry).toBeDisabled();
+    await expect(retry).toBeFocused();
+    await expect.poll(() => calls).toBe(4);
+    await retry.evaluate(button => {
+      for (let i = 0; i < 4; i++) {
+        button.click();
+        window.dispatchEvent(new Event("focus"));
+        window.dispatchEvent(new Event("online"));
+      }
+    });
+    await page.keyboard.press("Tab");
+    await expect(signOut).toBeFocused();
+    await expect(signOut).toBeInViewport();
+    await expect(page).toHaveURL(new RegExp("match=" + match._id));
+    release();
+    await expect(page.getByRole("heading", { name: match.name, exact: true }).last()).toBeVisible();
+    expect(calls).toBe(4);
+  } finally { release(); }
+});
+
+test("a directory timeout keeps the recovery panel available until a visible check succeeds", async ({ page }) => {
+  await readyProfile(page);
+  await page.clock.install();
+  let directories = 0;
+  await page.route("**/api/communities/directory", route => {
+    if (++directories > 1) return route.continue();
+  });
+  await page.goto(picker);
+  await expect.poll(() => directories).toBe(1);
+  await page.clock.fastForward(13_000);
+  await expect(page.getByRole("status")).toContainText("couldn’t load your communities");
+  await page.clock.fastForward(12_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  expect(directories).toBe(2);
+});
+
+test("offline startup resumes on reconnect without dropping the invitation", async ({ page }) => {
+  await readyProfile(page);
+  let attempts = 0;
+  await page.route("**/api/communities/me", async route => {
+    if (++attempts > 1) return route.fallback();
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await route.abort();
+  });
+  await page.goto("/?" + viewer + "&joinCommunity=" + "a".repeat(64));
+  await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByRole("dialog", { name: "Create or join a community" })).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+for (const status of [401, 403]) {
+  test(`HTTP ${status} does not enter the connection retry loop`, async ({ page }) => {
+    let attempts = 0;
+    await page.route("**/api/communities/me", route => {
+      attempts++;
+      return route.fulfill({ status, json: {} });
+    });
+    await page.goto("/?" + viewer + "&tab=matches");
+    await expect(page.getByRole("dialog", { name: status === 401 ? "Sign in to Ballers" : "Access required" })).toBeVisible();
+    await expect(page.locator(".bl-recovery, .bl-matchday-shell, .bl-community-page")).toHaveCount(0);
+    expect(attempts).toBe(1);
+  });
+}
+
 test("returning members can open the picker without a health preflight or a public landing", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await readyProfile(page);
@@ -131,7 +275,7 @@ test("returning members can open the picker without a health preflight or a publ
   await page.route("**/api/communities/directory", async route => { await directory; await route.continue(); });
   try {
     await page.goto(picker);
-    await expect(page.getByRole("status").filter({ hasText: "Loading your Matchday access" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Connecting to Ballers" })).toBeVisible();
     await expect(page.locator(".uf-page")).toHaveCount(0);
   } finally { release(); }
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();

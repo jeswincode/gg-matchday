@@ -1,5 +1,5 @@
 /* Night League colours stay local to the public entry and its dialogs. */
-html[data-ballers-entry-theme] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog) {
+html[data-ballers-entry-theme] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog, .bl-launch) {
   --bl-bg: #0d0a16;
   --bl-surface: #1a1427;
   --bl-panel: #201831;
@@ -13,7 +13,7 @@ html[data-ballers-entry-theme] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog)
   --entry-pitch: url("/floodlights/floodlit-pitch-dark.png");
 }
 
-html[data-ballers-entry-theme="gold"] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog) {
+html[data-ballers-entry-theme="gold"] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog, .bl-launch) {
   --bl-bg: #110e0a;
   --bl-surface: #211a12;
   --bl-panel: #2b2015;
@@ -26,6 +26,9 @@ html[data-ballers-entry-theme="gold"] :is(.uf-page, .bl-auth-dialog, .bl-access-
   --bl-on-accent: #171207;
   --entry-pitch: url("/floodlights/floodlit-pitch-gold.png");
 }
+
+html[data-ballers-entry-theme] .bl-launch { --bl-muted: #b9acc9; }
+html[data-ballers-entry-theme="gold"] .bl-launch { --bl-muted: #c9b79d; }
 
 .uf-page .uf-wordmark::before {
   content: "";

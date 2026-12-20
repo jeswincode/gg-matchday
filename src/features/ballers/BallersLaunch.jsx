@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import BallersArena from "./BallersArena";
 import useRevealCompletion from "./useRevealCompletion";
 
-const reduceMotion = "(prefers-reduced-motion: reduce)";
-
-export default function BallersLaunch({ ready, warm, mobile, fallbackArena, status, progress, error, onRetry, onComplete, onSignOut }) {
-  const [minimumElapsed, setMinimumElapsed] = useState(false);
+export default function BallersLaunch({ ready, warm, mobile, phase, stage, checking, error, onRetry, onComplete, onSignOut }) {
   const launch = useRef(null);
-  const revealed = Boolean(ready && (mobile || minimumElapsed) && !error);
-  useRevealCompletion(launch, mobile && revealed, "bl-mobile-launch-out", 260, onComplete);
+  const [slow, setSlow] = useState(false);
+  const offline = phase === "offline";
+  const retrying = phase === "retrying";
+  const pending = retrying || checking;
+  const recovery = offline || retrying || phase === "failed";
+  const revealed = ready && !recovery;
+  useRevealCompletion(launch, revealed, "bl-mobile-launch-out", 260, onComplete);
 
   useLayoutEffect(() => {
     document.getElementById("bl-first-frame")?.remove();
@@ -18,48 +19,34 @@ export default function BallersLaunch({ ready, warm, mobile, fallbackArena, stat
   }, []);
 
   useEffect(() => {
-    if (mobile) return;
-    let active = true;
-    const reduced = matchMedia(reduceMotion).matches;
-    let floorTimer;
-    let fontTimer;
-    const minimum = new Promise(resolve => { floorTimer = window.setTimeout(resolve, reduced ? 0 : warm ? 440 : 1130); });
-    const typography = reduced ? null : Promise.race([
-      document.fonts?.load('800 24px "Ballers Display"'),
-      new Promise(resolve => { fontTimer = window.setTimeout(resolve, 1350); }),
-    ]);
-    void Promise.allSettled([minimum, typography]).then(() => { if (active) setMinimumElapsed(true); });
-    return () => {
-      active = false;
-      window.clearTimeout(floorTimer);
-      window.clearTimeout(fontTimer);
-    };
-  }, [mobile, warm]);
-
-  useEffect(() => {
-    if (!revealed || mobile) return;
-    const duration = getComputedStyle(launch.current).getPropertyValue("--bl-transition").trim();
-    const milliseconds = Number.parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
-    const fallback = Number.isFinite(milliseconds) ? milliseconds + 150 : 5000;
-    const timer = window.setTimeout(onComplete, matchMedia(reduceMotion).matches ? 0 : fallback);
+    const timer = window.setTimeout(() => setSlow(true), 6000);
     return () => window.clearTimeout(timer);
-  }, [revealed, mobile, onComplete]);
+  }, []);
+
+  const heading = offline ? "You’re offline" : retrying ? "Reconnecting…" : "Can’t connect yet";
+  const explanation = error || (offline ? "We’ll try again when you’re back online."
+    : retrying ? "We’ll open Ballers as soon as your access is confirmed."
+    : stage === "directory" ? "We couldn’t load your communities. Try again to continue."
+    : "We couldn’t reach Ballers. Check your connection and try again.");
+  const status = phase === "ready" ? "Opening Ballers…"
+    : slow ? "The server may be starting. We’ll keep trying." : "Connecting to Ballers…";
 
   return <div className="bl-launch" ref={launch} data-reveal={revealed || undefined} data-warm={warm || undefined}
-    data-mobile-launch={mobile || undefined}>
-    {revealed && fallbackArena && !mobile && <BallersArena />}
-    <div className="bl-launch-blackout" aria-hidden="true"
-      onAnimationEnd={event => { if (!mobile && event.animationName === "bl-uncover") onComplete(); }} />
+    data-mobile-launch={mobile || undefined} data-recovery={recovery || undefined}>
+    <div className="bl-launch-blackout" aria-hidden="true" />
     <div className="bl-launch-light" aria-hidden="true" />
-    <div className="bl-launch-word" role="img" aria-label="Ballers">
-      <div className="bl-pixel-mask" aria-hidden="true">
-        <div className="bl-pixel-fill" style={{ "--bl-progress": (revealed ? 100 : progress) + "%" }} />
+    <div className="bl-launch-content">
+      <div className="bl-launch-word" role="img" aria-label="Ballers">
+        <div className="bl-pixel-mask" aria-hidden="true"><div className="bl-pixel-fill" /></div>
       </div>
-    </div>
-    <div className="bl-launch-feedback">
-      <p role={error ? "alert" : "status"}>{error || status}</p>
-      {error && <button className="bl-button" type="button" onClick={onRetry}>Retry connection</button>}
-      {error && onSignOut && <button className="bl-button" type="button" onClick={onSignOut}>Sign out</button>}
+      <div className={recovery ? "bl-recovery" : "bl-launch-feedback"}>
+        <div role="status" aria-atomic="true">
+          {recovery ? <><h1>{heading}</h1><p>{explanation}</p></> : status}
+        </div>
+        {recovery && <button className="bl-retry" type="button" aria-disabled={pending || offline || undefined}
+          onClick={pending || offline ? undefined : onRetry}>{checking ? "Reconnecting…" : "Retry connection"}</button>}
+        {recovery && onSignOut && <button className="bl-recovery-signout" type="button" onClick={onSignOut}>Sign out</button>}
+      </div>
     </div>
   </div>;
 }
