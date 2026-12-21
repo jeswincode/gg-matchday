@@ -98,10 +98,10 @@ for (const width of [320, 390]) {
       if (width === 390) await shot("detail");
       await score.getByText("Share match", { exact: true }).click();
       await expect(score.getByLabel("Match link")).toHaveValue(new RegExp("match=" + base._id));
-      await page.getByRole("button", { name: "Stats", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Player performances" })).toBeVisible();
-      await page.getByRole("button", { name: "Lineups", exact: true }).click();
-      await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeVisible();
+      await page.getByRole("button", { name: "Match stats", exact: true }).click();
+      await expect(page.locator("#bl-report-recap")).toBeInViewport();
+      await page.getByRole("button", { name: "Ratings", exact: true }).click();
+      await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeInViewport();
       await back(page).click();
       await list(page).getByRole("button", { name: "Fixtures", exact: true }).click();
       const rows = list(page).locator(".bl-match-fixture-row");
@@ -145,7 +145,7 @@ test("Back restores both origins, including the Matches filters, scroll and focu
   await entry.focus();
   await entry.press("Enter");
   await expect(page.getByRole("heading", { name: "League round 8", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Stats", exact: true }).click();
+  await page.getByRole("button", { name: "Match stats", exact: true }).click();
   await back(page).click();
   await expect(list(page).getByLabel("Season")).toHaveValue("2026");
   await expect(list(page).getByLabel("Club")).toHaveValue(home._id);
@@ -234,4 +234,34 @@ test("fixture and result states stay readable and missing scorers are explicit",
   await mockMatchday(page, { matches: [complete] });
   await page.goto(url() + "&match=" + base._id);
   await expect(page.getByRole("heading", { name: "Scorers", exact: true })).toBeVisible();
+});
+
+test("report jumps keep player ratings and the ballot scoped to this match", async ({ page }) => {
+  await appearance(page, 390, "gold");
+  const game = {
+    ...base,
+    participants: base.participants.map(p => ({ ...p, ownGoals: 1 })),
+    events: base.events.map((event, i) => ({ ...event, minute: [9, 43, 77][i] })),
+  };
+  await mockMatchday(page, { matches: [game] });
+  await page.goto(url() + "&match=" + game._id);
+  await expect(page.getByRole("button", { name: "Sam Patel (2)" })).toContainText("9′, 43′");
+  await expect(page.getByRole("button", { name: "Alex Dias (OG 1)" })).toBeVisible();
+  const article = page.locator(".mc-match-detail");
+  await expect(article.getByRole("button", { name: /^(Overview|Stats|Lineups)$/ })).toHaveCount(0);
+  await article.getByRole("button", { name: "Ratings", exact: true }).tap();
+  const pitch = page.locator("#bl-report-pitch");
+  await expect(pitch).toBeInViewport();
+  await pitch.getByRole("button", { name: /Sam Patel, rating 7.80/ }).tap();
+  const dialog = page.getByRole("dialog", { name: /Sam Patel/ });
+  await expect(dialog).toContainText("3 – 2");
+  await expect(dialog).toContainText("7.80");
+  await expect(dialog.locator("dd")).toHaveText(["2", "0", "1", "Not recorded"]);
+  await dialog.getByRole("button", { name: "Close player stats" }).tap();
+  await expect(dialog).toHaveCount(0);
+  await article.getByRole("button", { name: "POTM", exact: true }).tap();
+  await expect(page.locator("#bl-result-ballot")).toBeInViewport();
+  await expect(article.getByRole("button", { name: "Generate AI Commentary" })).toBeVisible();
+  await page.goto(url() + "&match=" + game._id + "&detail=lineups");
+  await expect(pitch).toBeInViewport();
 });

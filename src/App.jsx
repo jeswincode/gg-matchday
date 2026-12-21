@@ -2962,7 +2962,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           matchParent={enteredMatch ? window.history.state.matchParent : "Matches"}
           onPlayer={showPlayer} isSignedIn={isSignedIn} isAdmin={isAdmin} currentPlayerId={linkedPlayerId}
           onUpdated={updateBallot} shareEnabled onSignIn={signInForAction} mobile={ballersMobile} detail={route.detail} story={matchStory}
-          polished={polishedMatches} clubs={polishedMatches ? fixtureData.clubsForMatch(route.match) : undefined}
+          polished={polishedMatches} roster={players} clubs={polishedMatches ? fixtureData.clubsForMatch(route.match) : undefined}
           onDetailChange={detail => go({ ...route, detail }, { replace: true })} />
       </Suspense>}
     </main>

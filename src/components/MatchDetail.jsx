@@ -12,7 +12,7 @@ import { Scoreboard } from "../features/matches/Scoreboard";
 import Modal from "./Modal";
 import MatchBallot from "../features/matches/MatchBallot";
 import BroadcastScore from "../features/ballers/BroadcastScore";
-import MobileSegments from "../features/ballers/MobileSegments";
+import MobileMatchReport from "../features/matches/MobileMatchReport";
 
 function MobileResultHeader({ match, clubs, shareEnabled }) {
   const teams = [match.teamA, match.teamB];
@@ -22,22 +22,6 @@ function MobileResultHeader({ match, clubs, shareEnabled }) {
       {shareEnabled && <ShareMatch match={match} />}
     </div>
     <BroadcastScore teams={teams} names={teams.map(team => team.label)} clubs={clubs} score={teams.map(team => team.score)} />
-  </section>;
-}
-
-function MobileResultSummary({ heading, match, story, scorers, scoresCovered }) {
-  const recorded = scorers.some(team => team.length > 0);
-  const scorersHeading = recorded && !scoresCovered ? "Recorded scorers" : "Scorers";
-  return <section className="bl-result-summary" aria-labelledby="bl-result-summary-title">
-    <h2 id="bl-result-summary-title" tabIndex={-1} ref={heading}>{story ? "Match recap" : scorersHeading}</h2>
-    {story && <div className="mc-match-story"><h3>{story.headline}</h3><p>{story.summary}</p></div>}
-    {story && <h3>{scorersHeading}</h3>}
-    {recorded ? <div className="bl-result-scorers">
-      {[match.teamA, match.teamB].map((team, side) => <div key={side}>
-        <h4>{team.label}</h4>
-        <div>{scorers[side].length ? scorers[side] : <span className="muted">No scorers recorded</span>}</div>
-      </div>)}
-    </div> : <p className="muted">{match.teamA.score || match.teamB.score ? "Scorers not recorded" : "No goals recorded"}</p>}
   </section>;
 }
 
@@ -99,6 +83,7 @@ export default function MatchDetail({
   onDetailChange,
   story,
   polished,
+  roster,
   matchParent,
   clubs,
   initialMatch,
@@ -120,13 +105,13 @@ export default function MatchDetail({
   const match = data?.match;
   const voting = data?.voting;
   useLayoutEffect(() => {
-    if (!mobile || detail !== "recap" || !match?._id) return;
+    if (polished || !mobile || detail !== "recap" || !match?._id) return;
     const frame = requestAnimationFrame(() => {
       recapHeading.current?.focus({ preventScroll: true });
       recapHeading.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [detail, match?._id, mobile]);
+  }, [detail, match?._id, mobile, polished]);
 
   const pid = player => String(player?._id || player);
   const total = (player, type) => match.events.filter(event => pid(event.player) === pid(player) && event.type === type).length;
@@ -142,12 +127,6 @@ export default function MatchDetail({
   const ownGoalLine = creditedSide => match.participants
     .filter(participant => participant.team !== creditedSide && ownGoalTotal(participant.player) > 0)
     .map(participant => <span key={`og-${pid(participant.player)}`}>{participant.player.name} (OG {ownGoalTotal(participant.player)})</span>);
-  const scoresCovered = () => ["A", "B"].every(side => {
-    const creditedGoals = match.participants.reduce((goals, { team, player }) =>
-      goals + (team === side ? total(player, "goal") : ownGoalTotal(player)), 0);
-    return creditedGoals === match[side === "A" ? "teamA" : "teamB"].score;
-  });
-
   async function action(path, body) {
     setBusy(true);
     setMessage("");
@@ -180,16 +159,13 @@ export default function MatchDetail({
   const expandedParticipant = sortedParticipants.find(participant => pid(participant.player) === expandedRatingPlayerId);
   const visibleScore = polished && (match || initialMatch);
   const changeDetail = view => onDetailChange(view === "Overview" ? null : view.toLowerCase());
-  const detailViews = polished ? <MobileSegments label="Match detail views" value={section} onChange={changeDetail}
-    options={[["Overview", "Overview"], ["Stats", "Stats"], ["Lineups", "Lineups"]]} />
-    : mobile && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
+  const detailViews = mobile && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
     {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
       onClick={() => changeDetail(view)}>{view}</button>)}
   </div>;
 
   const content = <>
       {visibleScore && <MobileResultHeader key={visibleScore._id} match={visibleScore} clubs={clubs} shareEnabled={shareEnabled} />}
-      {polished && detailViews}
       {loading || error || !match ? <>
         <Status loading={loading} error={error} empty="Match unavailable." />
         {error && <button type="button" className="secondary-button" onClick={() => setRevision(value => value + 1)}>Retry loading match</button>}
@@ -212,31 +188,21 @@ export default function MatchDetail({
           </>}
 
           {!polished && detailViews}
-          {polished && section === "Overview" && voting && !voting.closed && !voting.myVote && <a className="bl-result-vote-link" href="#bl-result-ballot"
-            onClick={event => {
-              event.preventDefault();
-              const ballot = document.getElementById("bl-result-ballot");
-              ballot?.focus({ preventScroll: true });
-              ballot?.scrollIntoView({ block: "start" });
-            }}>
-            Player of the Match ballot
-          </a>}
-          {mobile && section === "Overview" && (polished
-            ? <MobileResultSummary match={match} heading={recapHeading} story={story} scoresCovered={scoresCovered()}
-              scorers={["A", "B"].map(side => [...scorerLine(side), ...ownGoalLine(side)])} />
-            : <MatchRecap match={match} heading={recapHeading} story={story} />)}
-          {section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
+          {polished ? <MobileMatchReport match={match} clubs={clubs} roster={roster} story={story} detail={detail}
+            hasBallot={Boolean(voting)} onPlayer={onPlayer} currentPlayerId={isSignedIn ? currentPlayerId : null} />
+            : mobile && section === "Overview" && <MatchRecap match={match} heading={recapHeading} story={story} />}
+          {!polished && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
 
           {voting && mobile && <section id={polished ? "bl-result-ballot" : undefined}
             tabIndex={polished ? -1 : undefined}
-            className={polished ? "bl-result-section" : "card"} hidden={section !== "Overview"}>
+            className={polished ? "bl-result-section" : "card"} hidden={!polished && section !== "Overview"}>
             <h3>Player of the Match</h3>
             {polished && voting.closed && !voting.winner && !voting.counts.length ? <p className="muted">Voting closed. No winner recorded.</p>
-              : <MatchBallot matchId={matchId} voting={voting} isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={onSignIn}
+              : <MatchBallot polished={polished} matchId={matchId} voting={voting} isSignedIn={isSignedIn} isAdmin={isAdmin} onSignIn={onSignIn}
                 onUpdated={result => onUpdated?.(matchId, result)} />}
           </section>}
 
-          <section className={polished ? "bl-result-section" : "card"} hidden={mobile && section !== "Stats"}>
+          {!polished && <section className="card" hidden={mobile && section !== "Stats"}>
             <div className="section-heading">
               <div><p className="eyebrow">PERFORMANCE</p><h3>Player performances</h3></div>
               <span className="muted">Choose “Explain rating” for the saved calculation</span>
@@ -303,7 +269,7 @@ export default function MatchDetail({
                 canDispute={Boolean(isSignedIn && currentPlayerId && String(currentPlayerId) === expandedRatingPlayerId)}
               />
             )}
-          </section>
+          </section>}
 
           {voting && !mobile && <section className="card">
             <p className="eyebrow">MATCH RECOGNITION</p>
@@ -333,7 +299,7 @@ export default function MatchDetail({
             {isAdmin && !voting.closed && <button className="secondary-button" disabled={busy || !voting.total} onClick={() => window.confirm("Close voting permanently and award Player of the Match?") && action(`/matches/${matchId}/finalize-vote`)}>Close voting & finalize winner</button>}
           </section>}
 
-          <section className={polished ? "bl-result-section" : "card"} hidden={mobile && section !== "Overview"}>
+          <section className={polished ? "bl-result-section" : "card"} hidden={!polished && mobile && section !== "Overview"}>
             <p className="eyebrow">MATCH MOMENT</p>
             {moment ? <><h3>{moment.momentTitle}</h3><p>{moment.momentText}</p></> : <p className="muted">Commentary grounded in this match's recorded performances.</p>}
             <button className="secondary-button" disabled={!isSignedIn || busy || Boolean(moment)} onClick={commentary}>{busy ? "Preparing…" : "Generate AI Commentary"}</button>

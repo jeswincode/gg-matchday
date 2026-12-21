@@ -6,7 +6,6 @@ import "./moment-tickets.css";
 
 export default function MomentTickets({ stories, onStory, onMatch }) {
   const [index, select] = useState(0);
-  const [all, showAll] = useState(false);
   const [leaving, setLeaving] = useState(null);
   const [direction, turn] = useState(1);
   const gesture = useRef(null);
@@ -22,8 +21,8 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
   };
   return <div className="bl-moments" data-no-tab-swipe>
     <ul ref={deck} className="bl-mobile-home-reports" aria-label="Recent match reports"
-      data-all={all || undefined} data-direction={direction} onKeyDown={event => {
-        if (!all && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      data-direction={direction} onKeyDown={event => {
+        if (count > 1 && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
           event.preventDefault();
           move(event.key === "ArrowRight" ? 1 : -1, true);
         }
@@ -33,7 +32,7 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
       onTouchEnd={event => {
         const start = gesture.current;
         gesture.current = null;
-        if (!start || all || count < 2) return;
+        if (!start || count < 2) return;
         const end = event.changedTouches[0];
         const dx = end.clientX - start.clientX;
         if (Math.abs(dx) > Math.max(36, Math.abs(end.clientY - start.clientY) * 1.4)) {
@@ -44,7 +43,7 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
       {stories.map((story, i) => {
         const depth = (i + count - current) % count;
         const action = story.body || story.summary || !story.match;
-        return <li key={story._id} data-depth={depth} data-left={leaving === i && depth > 0 || undefined} data-art={i % 3} inert={!all && depth > 0 || undefined}>
+        return <li key={story._id} data-depth={depth} data-left={leaving === i && depth > 0 || undefined} data-art={i % 3} inert={depth > 0 || undefined}>
           <button type="button" id={"bl-report-" + story._id} data-mobile-home-return onClick={event => {
             event.currentTarget.focus({ preventScroll: true });
             if (action) onStory(story._id);
@@ -58,16 +57,5 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
         </li>;
       })}
     </ul>
-    {count > 1 && <div className="bl-ticket-controls">
-      {!all && <>
-        <button aria-label="Previous story" onClick={() => move(-1)}><BallersIcon name="left" /></button>
-        <small aria-live="polite">{current + 1} / {count}</small>
-        <button aria-label="Next story" onClick={() => move(1)}><BallersIcon name="right" /></button>
-      </>}
-      <button aria-expanded={all} onClick={() => {
-        showAll(!all);
-        if (all) deck.current.scrollIntoView({ block: "center" });
-      }}>{all ? "Show deck" : "See all"}</button>
-    </div>}
   </div>;
 }

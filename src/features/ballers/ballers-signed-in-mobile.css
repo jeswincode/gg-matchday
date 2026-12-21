@@ -160,13 +160,6 @@
   .bl-ranking-feature [data-featured-honour] .bl-honour-icon svg { width: 25px; height: 25px; }
   .bl-honour-icon svg { display: block; width: 16px; height: 16px; }
 
-  .bl-result-vote-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--bl-signal);
-    text-underline-offset: 3px;
-  }
   #bl-result-ballot { scroll-margin-block-start: 72px; }
 
   .bl-matchday-shell[data-ballers-signed-in-dock] :where(button, summary):active:not(:disabled),
@@ -358,11 +351,25 @@
     justify-content: center;
     min-height: 60px;
     color: var(--bl-ink);
-    font: 900 clamp(3rem, 17vw, 5rem)/1 var(--bl-score);
+    font: 845 clamp(3rem, 17vw, 5rem)/1 var(--bl-score);
+    letter-spacing: normal;
+    gap: .22em;
     text-shadow: 0 0 22px var(--bl-glow);
     white-space: nowrap;
   }
-  .bl-broadcast .bl-mobile-home-score span { color: var(--bl-accent); font: 800 .6em/1 var(--bl-display); }
+  /* Trim Doto's trailing pixel column on each number to center the visible gap. */
+  .bl-broadcast .bl-mobile-home-score > span { margin-inline-end: -.1em; }
+  .bl-broadcast .bl-mobile-home-score i {
+    flex: none;
+    width: .27em;
+    height: .065em;
+    background: currentColor;
+    border-radius: .01em;
+    color: inherit;
+    overflow: hidden;
+    text-indent: -100vw;
+    text-shadow: none;
+  }
   .bl-broadcast .bl-mobile-home-score[data-digits="3"] { font-size: 12vw; }
   .bl-broadcast .bl-mobile-home-score[data-digits="4"] { font-size: 10vw; }
   .bl-broadcast .bl-mobile-home-score[data-digits="many"] { font-size: 7vw; }

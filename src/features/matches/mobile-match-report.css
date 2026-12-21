@@ -1,0 +1,298 @@
+@media (max-width: 767px) {
+  #matchday-content .bl-report-jumps {
+    display: flex;
+    justify-content: space-between;
+    border-block: 1px solid var(--bl-edge);
+    gap: 8px;
+  }
+  #matchday-content .bl-report-jumps button,
+  #matchday-content .bl-goal-list button,
+  .bl-game-stats .bl-stat-action {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: 44px;
+    color: var(--bl-signal);
+    font: 700 .825rem/1.35 "Ballers Body", sans-serif;
+    padding: 6px 0;
+  }
+  .bl-report-jumps svg { flex: 0 0 13px; width: 13px; }
+  .bl-report-block { min-width: 0; scroll-margin-top: calc(76px + env(safe-area-inset-top)); overflow-wrap: anywhere; }
+  .bl-report-block:focus, #bl-result-ballot:focus { outline: none; }
+  .bl-report-block h2:not(.bl-sr-only), #bl-result-ballot > h3 {
+    font: 800 1.45rem/1.15 var(--bl-display);
+    margin: 5px 0 10px;
+    color: var(--bl-ink);
+  }
+  .bl-report-block p { font-size: .875rem; color: var(--bl-muted); margin: 0; line-height: 1.5; }
+  .bl-goal-list {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0,1fr) 17px minmax(0,1fr);
+    column-gap: 8px;
+  }
+  .bl-goal-list > svg { grid-column: 2; grid-row: 1; margin: 14px auto 0; }
+  .bl-goal-list > div:first-of-type { grid-area: 1 / 1; }
+  .bl-goal-list > div:last-of-type { grid-area: 1 / 3; text-align: right; }
+  #matchday-content .bl-goal-list button {
+    display: block;
+    text-align: inherit;
+    font-weight: 550;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .bl-goal-list button span { color: var(--bl-muted); font-variant-numeric: tabular-nums; }
+  .bl-recap-story { margin-bottom: 12px; }
+  .bl-recap-story h3 { margin: 0 0 4px; font: 720 1rem/1.3 "Ballers Body", sans-serif; }
+  .bl-recap-stat {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 6px;
+    padding: 7px 0;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .bl-recap-stat span { color: var(--bl-muted); }
+  .bl-recap-stat strong:last-of-type { text-align: right; }
+  .bl-recap-stat div {
+    grid-column: 1 / -1;
+    height: 5px;
+    border-radius: 5px;
+    background: linear-gradient(to right, var(--bl-accent) var(--home-share), var(--bl-muted) var(--home-share));
+  }
+  .bl-recap-stat div[data-empty] { background: var(--bl-edge); }
+  .bl-game-pitch {
+    --grass: color-mix(in srgb, #34634c 73%, var(--bl-surface));
+    --lines: #d6ffdb59;
+    position: relative;
+    isolation: isolate;
+    margin-block: 14px 8px;
+    background: repeating-linear-gradient(0deg, transparent 0 48px, #ffffff06 48px 96px), var(--grass);
+    border-radius: 16px;
+    border: 1px solid var(--bl-edge);
+    color: white;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+  }
+  .bl-game-pitch::before, .bl-game-pitch::after,
+  .bl-pitch-half::before, .bl-pitch-half::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 1.5px solid var(--lines);
+  }
+  .bl-game-pitch::before { width: 100%; top: 50%; border-width: 1.5px 0 0; }
+  .bl-game-pitch::after {
+    width: 21%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, var(--lines) 2px, transparent 3px);
+  }
+  .bl-pitch-half {
+    --label: 42px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 13px;
+    min-height: 190px;
+    min-width: 0;
+    padding: calc(var(--label) + 13px) 4px 23px;
+  }
+  .bl-pitch-half::before, .bl-pitch-half::after {
+    top: var(--label);
+    width: 59%;
+    height: 66px;
+    border-radius: 0 0 6px 6px;
+    border-top: 0;
+  }
+  .bl-pitch-half::after { width: 27%; height: 26px; }
+  .bl-pitch-half[data-side="B"] { padding-block: 23px calc(var(--label) + 13px); }
+  .bl-pitch-half[data-side="B"]::before, .bl-pitch-half[data-side="B"]::after {
+    top: auto;
+    bottom: var(--label);
+    transform: translateX(-50%) rotate(180deg);
+  }
+  .bl-pitch-label {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--label);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .825rem;
+    padding-inline: 12px;
+    line-height: 1.1;
+    background: #10281e73;
+    border-bottom: 1px solid var(--lines);
+    overflow: auto;
+  }
+  [data-side="B"] > .bl-pitch-label { inset: auto 0 0; border-block: 1px solid var(--lines) 0; }
+  .bl-pitch-label > span:nth-child(2) {
+    min-width: 0;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .bl-pitch-label small {
+    margin-left: auto;
+    flex-shrink: 0;
+    padding: 3px 8px;
+    background: #112c21;
+    color: #d6f7e7;
+    border-radius: 12px;
+    font: 700 .75rem/1.3 "Ballers Body", sans-serif;
+  }
+  .bl-pitch-label .ballers-team-badge {
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    border-radius: 8px;
+    background: var(--bl-surface);
+    color: var(--bl-accent);
+  }
+  .bl-pitch-label img { width: 100%; height: 100%; object-fit: contain; }
+  .bl-pitch-half p { text-align: center; color: #fff; }
+  .bl-pitch-row { display: flex; justify-content: space-around; align-items: start; }
+  #matchday-content .bl-pitch-row button {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 0;
+    max-width: 130px;
+    flex-direction: column;
+    align-items: center;
+    color: white;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 2px;
+    border-radius: 10px;
+  }
+  #matchday-content .bl-pitch-row button:active { background: #ffffff18; transform: scale(.96); }
+  .bl-pitch-face { position: relative; }
+  .bl-cap {
+    display: grid;
+    place-items: center;
+    width: clamp(39px, 11vw, 48px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    overflow: hidden;
+    font: 750 .875rem/1 "Ballers Body",sans-serif;
+    color: var(--bl-ink);
+    background: var(--bl-surface);
+    border: 1.5px solid var(--bl-accent);
+  }
+  [data-side="B"] .bl-cap { border-color: #e7f3f0; }
+  .bl-cap img { width: 100%; height: 100%; object-fit: cover; }
+  .bl-pitch-goals {
+    position: absolute;
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    top: -2px;
+    right: -9px;
+    background: #16151b;
+    border-radius: 12px;
+    padding: 2px 3px;
+    font: 700 11px/1 "Ballers Body",sans-serif;
+  }
+  .bl-pitch-goals svg { width: 13px; height: 13px; }
+  .bl-pitch-mark {
+    border-radius: 6px;
+    padding: 4px 7px;
+    font: 750 .94rem/1 "Ballers Body",sans-serif;
+    font-variant-numeric: tabular-nums;
+    background: #36373f;
+    color: white;
+  }
+  .bl-pitch-mark[data-tone="high"] { background: #00633d; color: #c3ffdb; }
+  .bl-pitch-mark[data-tone="mid"] { background: #ffcf49; color: #241c07; }
+  .bl-pitch-mark[data-tone="low"] { background: #ae2d39; color: white; }
+  .bl-pitch-row .bl-pitch-mark {
+    position: relative;
+    margin-top: -5px;
+    border-radius: 14px;
+    font-size: .75rem;
+    padding: 3px 6px;
+    box-shadow: 0 0 0 1px #09170e55;
+  }
+  .bl-pitch-name {
+    max-width: 100%;
+    margin-top: 4px;
+    font: 650 .75rem/1.25 "Ballers Body",sans-serif;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  html[data-ballers] body .gg-backdrop:has(.bl-game-card) {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
+    background: #06060abf;
+  }
+  html[data-ballers] body .gg-modal.bl-game-card {
+    width: min(calc(100vw - 28px), 420px);
+    max-height: calc(100dvh - 50px);
+    padding: 0;
+    background: var(--bl-surface);
+    border-radius: 18px;
+    color: var(--bl-ink);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--bl-edge);
+    font: 500 .94rem/1.4 "Ballers Body",sans-serif;
+    overflow-wrap: anywhere;
+  }
+  html[data-ballers] body .gg-modal.bl-game-card .gg-modal-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 16px;
+    margin: 0;
+    align-items: center;
+    background: var(--bl-surface);
+  }
+  html[data-ballers] body .gg-modal.bl-game-card .gg-modal-head h2 { margin: 0; font: 750 1.125rem/1.3 "Ballers Body",sans-serif; }
+  html[data-ballers] body .gg-modal.bl-game-card .gg-modal-head small { display: block; color: var(--bl-muted); font-size: .8rem; margin-top: 3px; }
+  html[data-ballers] body .gg-modal.bl-game-card .gg-modal-head button { display: grid; place-items: center; height: 44px; width: 44px; padding: 0; }
+  .bl-game-stats { padding: 0 16px 8px; }
+  .bl-game-result {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    font-size: .8125rem;
+    border-block: 1px solid var(--bl-edge);
+  }
+  .bl-game-result strong { white-space: nowrap; }
+  .bl-game-result small { margin-left: auto; color: var(--bl-muted); white-space: nowrap; }
+  .bl-game-stats h3 { margin: 18px 0 4px; font: 740 1.125rem/1.2 "Ballers Body",sans-serif; }
+  .bl-game-stats dl, .bl-game-stats dd { margin: 0; }
+  .bl-game-stats dl div, .bl-game-player, .bl-game-stats .bl-stat-action {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--bl-edge);
+  }
+  .bl-game-stats .bl-stat-action:last-child { border-bottom: none; }
+  .bl-game-stats dd { font-weight: 720; }
+}

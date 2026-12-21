@@ -230,15 +230,7 @@
   }
   .bl-result-meta .gg-match-sharing[open] summary { background: var(--bl-signal); color: var(--bl-bg); }
   .bl-result-meta .gg-match-sharing summary::-webkit-details-marker { display: none; }
-  #matchday-content .bl-result-scorers {
-    padding: 14px;
-    border-radius: var(--bl-round);
-    background: var(--bl-quiet);
-    margin-top: 10px;
-    gap: 12px;
-  }
-  #matchday-content .bl-result-scorers > div + div { border-inline-start: 1px solid var(--bl-edge); padding-left: 12px; }
-  .bl-result-section, .bl-result-summary, .ballers-match-lineups { overflow-wrap: anywhere; }
+  .bl-result-section, .ballers-match-lineups { overflow-wrap: anywhere; }
   .bl-result-section + .bl-result-section:not([hidden]) { padding-top: 16px; border-top: 1px solid var(--bl-edge); }
   .bl-result-section .gg-match-player-card, .bl-result-section .mc-match-story {
     background: var(--bl-quiet);
