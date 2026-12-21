@@ -31,6 +31,35 @@ export function lineupPositions(player) {
 }
 
 // Maximum-weight assignment over 11 slots: fit is mandatory; fill count then performance.
-export function selectSquad(players,statistics,formation){const slots=formations[formation]||formations['4-3-3'],ratings=new Map(statistics.map(s=>[String(s.playerId),s.ggRating]));let states=new Map([[0,{score:0,assignments:[]}]]);
- for(const player of [...players].sort((a,b)=>String(a._id).localeCompare(String(b._id)))){const next=new Map(states);for(const [mask,state] of states)for(let i=0;i<slots.length;i++)if(!(mask&(1<<i))&&(player.preferredPositions||[]).includes(slots[i].position)){const score=state.score+100+(ratings.get(String(player._id))??0),newMask=mask|(1<<i);if(!next.has(newMask)||next.get(newMask).score<score)next.set(newMask,{score,assignments:[...state.assignments,{player,slot:i,...slots[i]}]});}states=next;}
- const best=[...states.values()].sort((a,b)=>b.score-a.score)[0];const chosen=new Set(best.assignments.map(a=>String(a.player._id)));return {starting:best.assignments,bench:players.filter(p=>!chosen.has(String(p._id))),slots};}
+export function selectSquad(players, statistics, formation) {
+  const slots = formations[formation] || formations["4-3-3"];
+  const ratings = new Map(statistics.map(s => [String(s.playerId), s.ggRating]));
+  const unique = new Map();
+  for (const player of players) {
+    if (player?._id && !unique.has(String(player._id))) unique.set(String(player._id), player);
+  }
+
+  // One best assignment per occupied-slot mask. Read only the previous round
+  // so a player with multiple preferred positions cannot be selected twice.
+  const roster = [...unique.values()];
+  let states = new Map([[0, { score: 0, assignments: [] }]]);
+  for (const player of [...roster].sort((a, b) => String(a._id).localeCompare(String(b._id)))) {
+    const eligible = slots.flatMap(({ position }, i) => player.preferredPositions?.includes(position) ? [i] : []);
+    if (!eligible.length) continue;
+    const next = new Map(states);
+    for (const [mask, state] of states) {
+      const score = state.score + 100 + (ratings.get(String(player._id)) ?? 0);
+      for (const slot of eligible) {
+        const newMask = mask | (1 << slot);
+        if (newMask === mask || next.get(newMask)?.score >= score) continue;
+        next.set(newMask, { score, assignments: [...state.assignments, { player, slot, ...slots[slot] }] });
+      }
+    }
+    states = next;
+  }
+
+  let best = states.get(0);
+  for (const state of states.values()) if (state.score > best.score) best = state;
+  const chosen = new Set(best.assignments.map(a => String(a.player._id)));
+  return { starting: best.assignments, bench: roster.filter(p => !chosen.has(String(p._id))), slots };
+}

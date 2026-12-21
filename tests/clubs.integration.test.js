@@ -552,6 +552,22 @@ test("Club fixture sync and settlement work through the HTTP routes", async () =
   assert.equal((await PlayerWallet.findOne({ playerId: bettor })).balance, 70);
   await ClubCreditBank.updateOne({ _id: "fixed-odds" }, { $set: { balanceCents: bankWithOpenTickets.balanceCents } });
 
+  // Separate wallets make the pooled stake and the fixed-odds ticket independently reconcilable.
+  const pool = ticketPath.replace("fixed-odds", "matches") + "/bets";
+  const poolWinner = players[3]._id;
+  const poolLoser = players[5]._id;
+  const place = (playerId, clubId, stake) => request(pool, { playerId, method: "POST", body: { clubId, stake } });
+  for (const playerId of [poolWinner, poolLoser]) {
+    await PlayerWallet.updateOne({ playerId }, { $set: { balance: 40 } }, { upsert: true });
+  }
+  assert.equal((await place(null, auctionClub._id, 10)).status, 403);
+  assert.equal((await place(poolWinner, auctionClub._id, 50)).status, 400);
+  assert.equal((await place(poolWinner, auctionClub._id, 9)).status, 400);
+  assert.equal((await place(poolWinner, auctionClub._id, 10)).status, 201);
+  assert.equal((await place(poolWinner, auctionClub._id, 10)).status, 400);
+  assert.equal((await place(poolLoser, formedClub._id, 20)).status, 201);
+  assert.equal((await request("/clubs/wallet/me", { playerId: poolWinner })).data.wallet.balance, 30);
+
   const playedDate = clubDateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
   const scheduledAt = new Date(playedDate + "T00:00:00+05:30");
   await ClubMatch.updateOne({ _id: booking.data._id }, { $set: { fixtureDate: playedDate, scheduledAt } });
@@ -586,15 +602,54 @@ test("Club fixture sync and settlement work through the HTTP routes", async () =
   assert.equal(bankAfter.balanceCents, 1_002_000 - gross);
   assert.equal(Math.round((await PlayerWallet.findOne({ playerId: bettor })).balance * 100), 8000 + gross);
 
+  assert.equal((await request(pool + "/settle", { role: "viewer", method: "POST" })).status, 403);
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await request(pool + "/settle", { role: "admin", method: "POST" })).status, 200);
+  }
+  for (const [playerId, initial, expected, entries] of [
+    [poolWinner, 40, 60, 2], [poolLoser, 40, 20, 1], [bettor, 100, 80 + gross / 100, 5],
+  ]) {
+    const wallet = await request("/clubs/wallet/me", { playerId });
+    const ledger = wallet.data.transactions.filter(t => String(t.clubMatchId) === String(booking.data._id));
+    assert.equal(ledger.length, entries);
+    assert.equal(new Set(ledger.map(t => t.idempotencyKey)).size, entries);
+    assert.equal(Math.round(100 * ledger.reduce((sum, t) => sum + t.amount, initial)), Math.round(100 * expected));
+    assert.equal(Math.round(100 * wallet.data.wallet.balance), Math.round(100 * expected));
+  }
   const settle = await request(`/clubs/matches/${booking.data._id}/settle`, { method: "POST", role: "admin", body: {} });
   assert.equal(settle.status, 200, JSON.stringify(settle.data));
   const settled = await ClubMatch.findById(booking.data._id).lean();
   assert.equal(settled.settlementStatus, "settled");
   const balanceAfter = (await Club.findById(auctionClub._id).lean()).balance;
-  assert.ok(balanceAfter > 100);
+  const rewards = await ClubWalletTransaction.find({ clubMatchId: booking.data._id }).lean();
+  const credits = club => rewards.filter(entry => String(entry.clubId) === String(club._id))
+    .map(entry => entry.amount).sort((a, b) => a - b);
+  // First appearance for both clubs, first win and the regular win credit for A.
+  assert.deepEqual(credits(auctionClub), [25, 50, 100]);
+  assert.deepEqual(credits(formedClub), [25]);
   const repeat = await request(`/clubs/matches/${booking.data._id}/settle`, { method: "POST", role: "admin", body: {} });
   assert.equal(repeat.status, 200, JSON.stringify(repeat.data));
   assert.equal((await Club.findById(auctionClub._id).lean()).balance, balanceAfter);
+  assert.equal(await ClubWalletTransaction.countDocuments({ clubMatchId: booking.data._id }), rewards.length);
+
+  const future = "/clubs/matches/" + laterBooking.data._id;
+  const accepted = await request(future + "/respond", {
+    method: "POST", playerId: respondingCaptain, body: { accept: true },
+  });
+  assert.equal(accepted.status, 200);
+  const wager = await request(future + "/bets", {
+    method: "POST", playerId: poolWinner, body: { stake: 10, clubId: auctionClub._id },
+  });
+  assert.equal(wager.status, 201, JSON.stringify(wager.data));
+  const balance = async () => (await request("/clubs/wallet/me", { playerId: poolWinner })).data.wallet.balance;
+  assert.equal(await balance(), 50);
+  const cancel = playerId => request(future + "/cancel", { method: "POST", playerId, body: {} });
+  assert.equal((await cancel(poolWinner)).status, 403);
+  assert.equal(await balance(), 50);
+  assert.equal((await cancel(players[0]._id)).status, 200);
+  assert.equal(await balance(), 60);
+  assert.equal((await cancel(players[0]._id)).status, 409);
+  assert.equal(await balance(), 60);
 });
 
 test("historical match rewards include an expired contract that covered the match date", async () => {

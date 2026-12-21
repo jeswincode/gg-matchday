@@ -1,3 +1,4 @@
+import { formationSlots, formationsForSize } from "./clubPitch";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import SwipePager from "../../components/SwipePager";
 import Modal from "../../components/Modal";
@@ -43,11 +44,6 @@ const auditLabels = {
   "wallet-starting-balance": "Starting wallet balance",
 };
 
-const formationLabels4 = ["1-2-1", "2-1-1", "1-3", "3-1", "2-2"];
-const formationLabels5 = ["1-2-2", "2-2-1", "2-1-2", "1-3-1", "3-1-1"];
-
-const formationLabels6 = ["2-2-2", "2-1-3", "3-1-2"];
-
 const formationSteps = [
   ["pendingMutualAgreement", "Players selected"],
   ["pendingMutualAgreement", "All members accepted"],
@@ -70,42 +66,6 @@ function formationProgress(status) {
   };
   return order[status] || 1;
 }
-
-const formationSlots = {
-  "1-2-1": [
-    { x: 50, y: 84 }, { x: 33, y: 55 }, { x: 67, y: 55 }, { x: 50, y: 23 },
-  ],
-  "2-1-1": [
-    { x: 34, y: 77 }, { x: 66, y: 77 }, { x: 50, y: 50 }, { x: 50, y: 23 },
-  ],
-  "1-3": [
-    { x: 50, y: 78 }, { x: 23, y: 36 }, { x: 50, y: 32 }, { x: 77, y: 36 },
-  ],
-  "3-1": [
-    { x: 22, y: 76 }, { x: 50, y: 80 }, { x: 78, y: 76 }, { x: 50, y: 25 },
-  ],
-  "2-2": [
-    { x: 34, y: 76 }, { x: 66, y: 76 }, { x: 34, y: 31 }, { x: 66, y: 31 },
-  ],
-  "1-2-2": [
-    { x: 50, y: 85 }, { x: 29, y: 55 }, { x: 71, y: 55 }, { x: 29, y: 25 }, { x: 71, y: 25 },
-  ],
-  "2-2-1": [
-    { x: 32, y: 76 }, { x: 68, y: 76 }, { x: 28, y: 47 }, { x: 72, y: 47 }, { x: 50, y: 20 },
-  ],
-  "2-1-2": [
-    { x: 32, y: 78 }, { x: 68, y: 78 }, { x: 50, y: 52 }, { x: 32, y: 24 }, { x: 68, y: 24 },
-  ],
-  "1-3-1": [
-    { x: 50, y: 82 }, { x: 24, y: 50 }, { x: 50, y: 48 }, { x: 76, y: 50 }, { x: 50, y: 20 },
-  ],
-  "2-2-2": [{ x: 33, y: 78 }, { x: 67, y: 78 }, { x: 33, y: 50 }, { x: 67, y: 50 }, { x: 33, y: 22 }, { x: 67, y: 22 }],
-  "2-1-3": [{ x: 33, y: 79 }, { x: 67, y: 79 }, { x: 50, y: 51 }, { x: 20, y: 22 }, { x: 50, y: 22 }, { x: 80, y: 22 }],
-  "3-1-2": [{ x: 20, y: 79 }, { x: 50, y: 79 }, { x: 80, y: 79 }, { x: 50, y: 51 }, { x: 33, y: 22 }, { x: 67, y: 22 }],
-  "3-1-1": [
-    { x: 22, y: 72 }, { x: 50, y: 78 }, { x: 78, y: 72 }, { x: 50, y: 48 }, { x: 50, y: 20 },
-  ],
-};
 
 function playerInitials(name = "") {
   return String(name).trim().split(/\s+/g).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "GG";
@@ -897,7 +857,7 @@ export default function ClubsMode({
     return () => { active = false; };
   }, [captainClubKey, currentPlayerId, clubsRevision]);
   const squadSize = currentClub?.memberIds?.length || 4;
-  const formations = meta?.["formations" + squadSize] || ({ 4: formationLabels4, 5: formationLabels5, 6: formationLabels6 })[squadSize] || formationLabels4;
+  const formations = meta?.["formations" + squadSize] || formationsForSize([4, 5, 6].includes(squadSize) ? squadSize : 4);
   const safeFormation = formations.includes(formation) ? formation : formations[0];
 
   const navigationItems = adminOnlyView
