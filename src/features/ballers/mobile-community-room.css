@@ -224,7 +224,8 @@
     transform-origin: center bottom;
     scale: var(--bl-cluster-size, 1);
     --bl-cluster-body: var(--bl-glow);
-    --bl-cluster-tip: var(--bl-ink);
+    /* Keep the sprite highlight independent of the reading palette. */
+    --bl-cluster-tip: #f5eeff;
     animation: bl-flame-tip-flicker var(--bl-cluster-duration) var(--bl-cluster-delay) steps(1, end) infinite;
   }
   html[data-ballers-entry-theme="gold"] .bl-floor-flame {
