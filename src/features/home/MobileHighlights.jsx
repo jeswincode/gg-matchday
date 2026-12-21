@@ -56,7 +56,7 @@ export function HighlightRail({ latestMatch, matches, news, newsLoading, newsErr
   </section>;
 }
 
-export default function MobileHighlights({ highlight, news, newsLoading, newsError, refreshKey, onClose, onMatch, onPlayer }) {
+export default function MobileHighlights({ highlight, fullStory, news, newsLoading, newsError, refreshKey, onClose, onMatch, onPlayer }) {
   const [type, id] = highlight.split(":");
   const [retry, setRetry] = useState(0);
   const resource = useResource(type === "news" ? null : "/matches/" + id, refreshKey + ":" + retry);
@@ -69,10 +69,12 @@ export default function MobileHighlights({ highlight, news, newsLoading, newsErr
   const story = match && news.find(item => String(item.match?._id || item.match) === id);
   const articleMatchId = article?.match?._id || article?.match;
 
-  return <Modal title={article?.headline || title} showBrand={false} closeLabel="Close highlights" closeIcon="Close" onClose={onClose} className={type === "news" ? "bl-story-page" : ""} bottomSheet={type !== "news"}>
+  const reading = fullStory && type === "news";
+  return <Modal title={reading && article?.headline || title} showBrand={false} closeLabel="Close highlights" closeIcon="Close" onClose={onClose} className={reading ? "bl-story-page" : ""} bottomSheet={!reading}>
     {type === "news" ? article ? <article className="mc-quick-summary">
+      {!reading && <h3>{article.headline}</h3>}
       {article.createdAt && <p className="muted">{date(article.createdAt)}</p>}
-      <p style={{ whiteSpace: "pre-wrap" }}>{article.body || article.summary}</p>
+      {reading ? <p style={{ whiteSpace: "pre-wrap" }}>{article.body || article.summary}</p> : <p>{article.summary}</p>}
       {articleMatchId && <button type="button" className="mc-action" onClick={() => onMatch(articleMatchId)}>View match result</button>}
     </article> : <p role={newsError ? "alert" : "status"}>{newsError || (newsLoading ? "Loading article…" : "Article unavailable.")}</p>
       : resource.loading ? <p role="status">Loading match…</p>

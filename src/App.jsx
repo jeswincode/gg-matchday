@@ -3124,7 +3124,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           }} />}
       </Suspense>
     {showHighlights && <Suspense fallback={<StateCard loading>Loading highlights…</StateCard>}>
-      <MobileHighlights key={route.highlight} highlight={route.highlight}
+      <MobileHighlights key={route.highlight} highlight={route.highlight} fullStory={polishedMobileYou}
       news={news} newsLoading={newsLoading} newsError={newsError} refreshKey={refreshKey}
       onClose={() => leaveDetail({ ...route, highlight: null })}
       onMatch={(id, detail) => openMatchDetail(id, detail, true)} onPlayer={showPlayer} />
