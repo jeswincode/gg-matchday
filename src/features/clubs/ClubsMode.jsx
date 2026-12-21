@@ -2637,6 +2637,7 @@ export default function ClubsMode({
           onClub={onClub} onNavigate={navigatePrimaryTab} links={navigationItems}
           form={clubFormationForm} canForm={Boolean(!loading && currentPlayerId && !currentClub && !activeFormationApplication)}
           onForm={() => setShowFormationForm(open => !open)} formOpen={showFormationForm}
+          applicationStatus={activeFormationApplication ? statusLabel(activeFormationApplication.status) : null}
           showApplications={Boolean(currentPlayerId && !currentClub)} guide={!currentClub && clubGuide}
         />}
       {clubTools}

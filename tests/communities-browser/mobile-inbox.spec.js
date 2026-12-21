@@ -41,6 +41,8 @@ test("Messages preserves a draft, retries an isolated send and supports a direct
 
 test("Notifications uses server unread state, validates targets and returns from chat", async ({ page }) => {
   let reads = 0;
+  const background = [];
+  page.on("request", r => { if (/\/(matches|players|news|stats\/seasons)$/.test(new URL(r.url()).pathname)) background.push(r.url()); });
   await page.route("**/notifications", r => r.fulfill({ json: { unread: !reads, notifications: [
     { ...notice, read: !!reads }, { ...notice, id: "two", title: "Another club", message: "/?community=elsewhere&tab=clubs", read: true },
   ] } }));
@@ -48,6 +50,7 @@ test("Notifications uses server unread state, validates targets and returns from
   await page.goto(url("notifications"));
   await expect(page.getByText("Link unavailable in this community.")).toBeVisible();
   await expect.poll(() => reads).toBe(1);
+  expect(background).toEqual([]);
   await page.getByRole("button", { name: /Team meeting/ }).click();
   await expect(page).toHaveURL(/panel=chat/);
   await expect(page.getByRole("heading", { name: "Community chat" })).toBeVisible();

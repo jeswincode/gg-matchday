@@ -153,7 +153,7 @@
     grid-column: 1 / -1;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: clamp(86px, 29%, 114px);
+    grid-auto-columns: max(84px, 25%);
     scroll-snap-type: inline proximity;
     overscroll-behavior-inline: contain;
     list-style: none;

@@ -39,7 +39,9 @@
     margin: 12px 0;
     text-align: left;
   }
-  .bl-mail .bl-action-row { margin-top: 0; width: 100%; color: var(--bl-ink); }
+  .bl-mail .bl-action-row { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(0,1fr) auto; margin-top: 0; width: 100%; color: var(--bl-ink); }
+  .bl-mail .bl-action-row > svg { color: var(--bl-signal); }
+  .bl-mail small time { display: inline; }
   .bl-mail .bl-preview {
     margin-block: 6px;
     display: -webkit-box;
@@ -87,4 +89,11 @@
     color: var(--bl-danger);
     background: var(--bl-bg);
   }
+}
+
+@media (max-width: 767px) {
+  .bl-mail .gg-overview-section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
+  .bl-mail .gg-overview-section > span { color: var(--bl-accent); font-weight: 750; }
+  .bl-mail .gg-overview-section h3 { margin: 0; font: 800 1.28rem/1.15 var(--bl-display); }
+  .bl-mail .gg-overview p { color: var(--bl-muted); line-height: 1.52; }
 }

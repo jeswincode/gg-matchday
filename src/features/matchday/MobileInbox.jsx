@@ -17,7 +17,7 @@ function useFeed(topic) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    api("/" + topic, { signal, cache: "no-store" }).then(data => {
+    api("/" + topic, { signal: topic === "chat" ? signal : undefined, cache: "no-store" }).then(data => {
       if (!signal.aborted) set({ data });
     }).catch(error => {
       if (!signal.aborted) set({ error: error.message });
@@ -49,11 +49,11 @@ function useFeed(topic) {
 
 function Messages({ panel, session, onOpen, brand }) {
   const { entries, data, state } = useFeed("chat");
-  const [draft, setDraft] = useState(session.get("draft") || "");
+  const [draft, setDraft] = useState(() => session.get("draft") || "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const stream = useRef(null);
-  const stick = useRef(!session.has("position"));
+  const stick = useRef(session.get("follow") !== false);
   const last = entries.at(-1);
   const remaining = data?.messagesRemaining;
   const thread = panel === "chat";
@@ -96,6 +96,7 @@ function Messages({ panel, session, onOpen, brand }) {
       onScroll={({ currentTarget: el }) => {
         session.set("position", el.scrollTop);
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        session.set("follow", stick.current);
       }}>
       {state || <>
         <small>Messages stay visible for 5 days.</small>
@@ -126,7 +127,8 @@ function destination(message) {
     const community = url.searchParams.get("community");
     if (url.origin !== location.origin || (community && community !== new URL(location.href).searchParams.get("community"))) return false;
     const route = readMatchdayRoute(url);
-    if (route.panel === "chat") return { tab: "home", panel: "chat" };
+    if (route.panel === "chat") return url.searchParams.has("thread") ? false : { tab: "home", panel: "chat" };
+    if (route.club && !url.searchParams.has("tab")) route.tab = "clubs";
     if (route.match || route.fixture || route.club || route.player || route.highlight || route.ballot ||
       ["matches", "rankings", "clubs", "players"].includes(url.searchParams.get("tab"))) {
       for (const key of ["match", "club", "player", "fixture", "highlight", "ballot"]) {
