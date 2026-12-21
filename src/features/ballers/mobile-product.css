@@ -512,3 +512,23 @@
   .bl-mobile-clubs .bl-member-crest .bl-club-identity-text strong { font: 800 1.65rem/1.04 var(--bl-display); }
   .bl-mobile-clubs .bl-club-guidance { margin-block: 12px; color: var(--bl-muted); font-size: .9rem; line-height: 1.45; }
 }
+
+@media (max-width: 767px) {
+  html[data-ballers-entry-theme] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog, .bl-launch, .bl-community-page, .bl-picker) {
+    --bl-bg: #090a0c;
+    --bl-panel: #1d1e23;
+    --bl-surface: #141519;
+    --bl-line: #36373f;
+    --bl-ink: #f6f6f8;
+    --bl-muted: #b9bbc5;
+  }
+  html[data-ballers-entry-theme="gold"] :is(.uf-page, .bl-auth-dialog, .bl-access-dialog, .bl-launch, .bl-community-page, .bl-picker) {
+    --bl-bg: #0c0c0b;
+    --bl-surface: #191917;
+    --bl-panel: #23231e;
+    --bl-line: #454338;
+    --bl-muted: #d2c9b6;
+  }
+  html[data-ballers] .bl-mobile-home-lead:has(.bl-state-card[role=status]) { min-height: 262px; }
+  html[data-ballers] .bl-mobile-home-lead .bl-state-card[role=status] { margin: auto; }
+}

@@ -1,5 +1,5 @@
 import { HighlightRail, SectionHeader, StateCard } from "../ballers/MobileUI";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import useResource from "../../components/useResource";
 import { date } from "../../lib/format";
 import { matchDateKey } from "../../lib/date";
@@ -56,7 +56,7 @@ function HomeShortcut({ id, icon, title, onClick, description }) {
 
 export default function MobileMatchdayHome({ header, brand, theme, jump, latest, loading, error, onRetry, fixtureData, organizer,
   onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHome, onBallot,
-  news, companion, analytics, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
+  news, companion, analytics, analyticsOpen, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
   const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
@@ -66,6 +66,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
   const votes = useResource(linkedPlayerId ? "/matches/pending-votes" : null, refreshKey);
   const vote = votes.data?.find(match => !savedVotes?.has(String(match._id)));
   const fixtureDescription = result ? "mobile-home-next-description" : undefined;
+  const [statsOpened, setStatsOpened] = useState(false);
   const previousJump = useRef(null);
 
   useEffect(() => {
@@ -150,11 +151,11 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, latest,
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
-        <details className="bl-mobile-home-stats">
+        <details className="bl-mobile-home-stats" onToggle={event => setStatsOpened(event.currentTarget.open)}>
           <summary className="bl-mobile-home-row">
             <BallersIcon name="leaderboard" /><strong>Season and player stats</strong><BallersIcon name="down" />
           </summary>
-          {analytics}
+          {(statsOpened || analyticsOpen) && analytics}
         </details>
       </section>
       <BallersAppFooter theme={theme} onArena={onHome} backLabel="Back to Matchday top" communityName={brand.name} />

@@ -2858,7 +2858,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onSquad={() => openFeature({ tab: "players" })} onRankings={() => openFeature({ tab: "rankings" })}
           onCalendar={() => browseMatches("calendar")}
           onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison} onHome={openJournal}
-          companion={mobileHome ? companion : null} analytics={homeAnalytics} onBallot={openBallot}
+          companion={mobileHome ? companion : null} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError,

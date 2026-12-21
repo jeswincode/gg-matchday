@@ -141,7 +141,7 @@ test("Light, System and appearance controls use the saved preferences", async ({
   await theme.selectOption("light");
   await gold.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
-  await expect(dialog).toHaveCSS("background-color", "rgb(17, 14, 10)");
+  await expect(dialog).toHaveCSS("background-color", "rgb(12, 12, 11)");
   await page.reload();
   await expect(theme).toHaveValue("light");
   await expect(gold).toHaveAttribute("aria-pressed", "true");
