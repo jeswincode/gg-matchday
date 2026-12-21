@@ -18,9 +18,7 @@ test("Clubs mode keeps formation controls, discovery and admin surfaces while us
   assert.match(component, /clubs-review-received/);
   assert.match(component, /Operations queue/);
   assert.match(component, /clubs-admin-club-card/);
-  for (const formation of ["1-2-1", "2-1-1", "1-3", "3-1", "2-2", "1-2-2", "2-2-1", "2-1-2", "1-3-1", "3-1-1"]) {
-    assert.match(component, new RegExp(formation));
-  }
+  assert.match(component, /formationSlots\[safeFormation\]/);
   assert.match(styles, /clubs-command-grid/);
   assert.match(styles, /clubs-pitch/);
   assert.match(styles, /clubs-field-card/);

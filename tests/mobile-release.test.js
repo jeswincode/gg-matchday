@@ -1,3 +1,5 @@
+import { formationsForSize, formationSlots } from "../src/features/clubs/clubPitch.js";
+import { CLUB_FORMATIONS_4, CLUB_FORMATIONS_5, CLUB_FORMATIONS_6 } from "../server/config/clubsRules.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { formations, lineupPositions, selectSquad } from "../src/lib/formations.js";
@@ -88,4 +90,26 @@ test("unrounded attack is compared before goals, overall ties use performance th
   assert.equal(sortOffensive(a, b) > 0, true);
   assert.equal(sortOverall(a, b) < 0, true);
   assert.equal(sortOverall(a, { ...b, averageRating: 7.001 }) > 0, true);
+});
+
+test("each server-approved club formation renders its advertised lines in roster order", () => {
+  for (const expected of [CLUB_FORMATIONS_4, CLUB_FORMATIONS_5, CLUB_FORMATIONS_6]) {
+    const size = expected[0].split("-").reduce((sum, n) => sum + Number(n), 0);
+    assert.deepEqual(formationsForSize(size), expected);
+    for (const name of expected) {
+      const slots = [...formationSlots[name]];
+      let previous = 100;
+      for (const count of name.split("-").map(Number)) {
+        const line = slots.splice(0, count);
+        assert.equal(line.length, count);
+        for (const [i, { x, y }] of line.entries()) {
+          assert.ok(x >= 10 && x <= 90 && y >= 10 && y <= 90);
+          assert.ok(!i || line[i - 1].x < x);
+          assert.ok(Math.abs(y - line[0].y) <= 8 && y < previous);
+        }
+        previous = Math.min(...line.map(slot => slot.y));
+      }
+      assert.equal(slots.length, 0);
+    }
+  }
 });
