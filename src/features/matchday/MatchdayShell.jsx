@@ -32,7 +32,8 @@ export function BallersMobileDock({ active, navigate, onAccount, swipe, signedIn
       aria-haspopup={tab === "you" ? "dialog" : undefined}
       id={tab === "you" ? "bl-dock-you" : undefined} data-mobile-you-return={tab === "you" ? "" : undefined}
       onClick={tab === "you" ? onAccount : () => openTab(tab)}>
-      <BallersIcon name={icon} /><span>{label}</span>
+      {tab === "you" && signedIn ? <i className="bl-pass-mark" aria-hidden="true" /> : <BallersIcon name={icon} />}
+      <span>{label}</span>
     </button>)}
   </nav>;
 }

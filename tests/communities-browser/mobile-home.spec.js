@@ -89,7 +89,10 @@ for (const width of [320, 390]) {
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
-      expect((await dock.boundingBox()).x).toBeGreaterThanOrEqual(12);
+      expect(await dock.boundingBox()).toMatchObject({ x: 0, width });
+      const tile = await dock.getByRole("button", { name: "You" }).boundingBox();
+      expect(tile.x + tile.width).toBeCloseTo(width, 0);
+      expect(tile.height).toBeGreaterThanOrEqual(44);
       const path = info.outputPath(`ballers-home-${width}-${palette}.png`);
       await page.screenshot({ path, scale: "css", animations: "disabled" });
       await info.attach(`Ballers Home ${width} ${palette}`, { path, contentType: "image/png" });

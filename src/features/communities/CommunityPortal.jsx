@@ -154,7 +154,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     function restore() {
       const requested = requestedWorkspace();
       const id = requested === "founding" ? identity?.foundingCommunityId : requested;
-      if (id && id === selected?.id && !arrivalRef.current) return;
+      if (id && id === selected?.id && (!arrivalRef.current || arrivalRef.current.ready)) return;
       updateArrival(null);
       resumePending.current = false;
       if (!id) syncTheme();
@@ -197,6 +197,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     if (arrivalRef.current) return;
     if (!mobile && matchMedia("(prefers-reduced-motion: reduce)").matches) return select(community, true);
     if (mobile) {
+      window.history.replaceState({ ...window.history.state, pickerCard: community.id }, "");
       updateArrival({ community, mobile: true, phase: "waiting", ready: false });
       select(community, true);
     } else updateArrival({ ...layout, community, phase: "approach", ready: false });
@@ -287,7 +288,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       ...selected.brand, rating: "Matchday Rating", companion: "Companion", founding: false,
     };
     const canManage = ["admin", "owner"].includes(selected.role);
-    workspace = <ActiveWorkspace brand={brand} community={selected} inert={Boolean(arrival) || undefined}>
+    workspace = <ActiveWorkspace brand={brand} community={selected} inert={Boolean(arrival && !roomHandoff?.ready) || undefined}>
         <Matchday key={selected.id} onCommunities={() => select(null)} onSignOut={logout}
           onCommunitySettings={canManage ? () => setPanel("membership") : null}
           identity={identity} onProfileSaved={saveProfile} onWorkspaceReady={workspaceReady} />
@@ -338,7 +339,7 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
   return <>
     {(mobile || roomHandoff) && showPicker ? <div className="bl-mobile-room-stage" ref={roomStage} data-room-phase={roomHandoff ? arrival.phase : undefined}>
       {picker}
-      {roomHandoff && <MobileCommunityHandoff name={arrival.community.brand.name} phase={arrival.phase}
+      {roomHandoff && <MobileCommunityHandoff brand={arrival.community.brand} phase={arrival.phase}
         room={roomStage} advance={advanceArrival} cancel={cancelArrival} />}
     </div> : picker}
     {workspace}

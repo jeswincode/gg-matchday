@@ -205,8 +205,38 @@
     border-radius: 50%;
   }
   .bl-unread { display: none; }
+
+  .bl-pass-wrap { position: relative; isolation: isolate; }
+  .bl-pass-light {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    transform-origin: top left;
+    opacity: 0;
+    border-radius: 18px;
+    background: linear-gradient(130deg, var(--bl-accent), var(--bl-signal));
+    box-shadow: 0 0 22px var(--bl-accent);
+  }
+  .bl-player-pass .bl-pass-cap {
+    position: relative;
+    gap: 8px;
+    background: linear-gradient(125deg, var(--bl-accent) 58%, var(--bl-signal));
+    box-shadow: inset 0 2px #fff9, 0 0 16px var(--bl-control-tint);
+  }
+  .bl-pass-cap .bl-pass-mark { margin-left: auto; }
   @media (prefers-reduced-motion: no-preference) {
-    .bl-player-pass { animation: bl-pass-arrive 250ms ease-out; }
-    @keyframes bl-pass-arrive { from { transform: translateY(7px) rotate(-1deg); opacity: .65; } }
+    .bl-pass-light + .bl-player-pass .bl-pass-cap::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 -4px;
+      pointer-events: none;
+      background: linear-gradient(112deg, transparent 40%, #fffc 50%, transparent 60%);
+      animation: bl-pass-glint 360ms 100ms ease-out both;
+    }
+    @keyframes bl-pass-glint {
+      from { transform: translateX(-70%); }
+      to { transform: translateX(70%); }
+    }
   }
 }

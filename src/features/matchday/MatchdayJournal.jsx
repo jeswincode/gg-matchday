@@ -90,8 +90,8 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
       aria-label={"Switch community, current community " + brand.name}>
       <span>{brand.name}</span><BallersIcon name="down" />
     </button>}
-    {onClose ? <button type="button" className="bl-close-you" aria-label="Close dialog" onClick={onClose}><BallersIcon name="close" /></button>
-      : compactHome && nightLeague ? <span className="bl-night-wordmark">BALLERS<span>.</span></span>
+    {onClose ? <button type="button" className="bl-close-you" aria-label="Close You" onClick={onClose}><BallersIcon name="close" /></button>
+      : nightLeague ? <span className="bl-night-wordmark">BALLERS<span>.</span></span>
       : compactHome ? (onCommunities
       ? <button className="bl-mobile-home-community" type="button" aria-label={"Switch community, current community " + brand.name}
         onClick={onCommunities}>{brand.name}<BallersIcon name="down" /></button>

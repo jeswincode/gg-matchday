@@ -88,7 +88,9 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   }), [communities, count, leading]);
   const track = useRef(null);
   const renderArc = useRef(null);
-  const arc = useCommunityArc({ enabled: mobile, active, initial: leading, count, track, renderArc });
+  const [restored] = useState(() => mobile && window.history.state?.pickerCard);
+  const initial = Math.max(leading, slots.findIndex(slot => slot.key === restored));
+  const arc = useCommunityArc({ enabled: mobile, active, initial, count, track, renderArc });
   const { size, getPosition } = arc;
   const room = useMemo(() => size && communityRoomLens(size), [size]);
   const arcHandlers = arc.bind(room?.step);
@@ -135,11 +137,12 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
       if (mobile && arrival) hasFocused.current = false;
       return;
     }
-    if (hasFocused.current && !focusRequested.current) return;
+    // The arc hides every plate until it has measured the room, including on browser Back.
+    if ((mobile && !room) || (hasFocused.current && !focusRequested.current)) return;
     hasFocused.current = true;
     focusRequested.current = false;
     cards.current.get(selectedKey)?.focus({ preventScroll: true });
-  }, [active, selectedKey, mobile, arrival]);
+  }, [active, selectedKey, mobile, arrival, room]);
 
   function move(index) {
     resetHover();
