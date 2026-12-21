@@ -46,7 +46,7 @@ export function matchPlayers(match, roster = []) {
 // The match record has no saved formation. Reuse the squad's XI geometry
 // and the club shape catalogue. Counts below exclude a recognized keeper.
 const smallShapes = {
-  0: [""], 1: ["1"], 2: ["1-1", "2"], 3: ["1-1-1", "2-1", "1-2"],
+  0: [""], 1: ["1"], 2: ["1-1", "2"], 3: ["2-1", "1-2", "1-1-1"],
   7: ["2-3-2", "3-2-2", "3-3-1", "2-2-3"],
   8: ["3-3-2", "2-3-3", "3-2-3", "4-3-1"],
   9: ["3-3-3", "3-4-2", "4-3-2", "4-4-1"],
@@ -81,12 +81,15 @@ function candidates(size, keeper) {
 
 function fit(positions, slot) {
   if (slot === "GK") return positions[0] === "GK" ? 2000 : positions.includes("GK") ? 1000 : -1000;
-  let best = 0;
+  if (!positions.length) return 0;
+  // A natural alternate anywhere on the same line is a better use of the
+  // team than forcing someone forward merely to keep one exact midfield fit.
+  let best = -100;
   for (const [i, role] of positions.entries()) {
     if (role === "GK") continue;
     if (role === slot) best = Math.max(best, i === 0 ? 100 : 80);
     else if (band(role) === band(slot)) best = Math.max(best, (i === 0 ? 65 : 50) - 12 * Math.abs(flank(role) - flank(slot)));
-    else if (Math.abs(band(role) - band(slot)) === 1) best = Math.max(best, flank(role) === flank(slot) ? 24 : 10);
+    else if (Math.abs(band(role) - band(slot)) === 1) best = Math.max(best, flank(role) === flank(slot) ? -42 : -56);
   }
   return best;
 }

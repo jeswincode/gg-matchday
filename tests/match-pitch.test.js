@@ -25,6 +25,13 @@ test("smaller sides preserve specialists and use a secondary role for conflicts"
   assert.deepEqual(layout(roster(["CB", "CM", "ST"])), [["0"], ["1"], ["2"]]);
 });
 
+test("a small side with no striker uses the alternate winger over a defensive midfielder", () => {
+  const team = roster(["GK", "LB/CB/RB", "CM/LW/LM", "CDM/LB/RB/CB/CM"]);
+  assert.deepEqual(layout(team), [["0"], ["1", "3"], ["2"]]);
+  const other = roster(["CB/LB/RB/CDM/CM", "CAM/CM/ST/RW/LW/RM/LM/CDM", "CDM/CM", "ST/LW"]);
+  assert.deepEqual(layout(other), [["0"], ["1", "2"], ["3"]]);
+});
+
 test("match data uses stable IDs, current primary and alternate roles, and recorded goal minutes", () => {
   const match = {
     participants: [{ player: { _id: "1", name: "One" }, team: "A", ownGoals: 1 },
