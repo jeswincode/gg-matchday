@@ -91,8 +91,9 @@ function MatchPlayerCard({ player, team, match, onClose, onPlayer, canDispute })
         {explain ? "Hide explanation" : "Explain rating"} <BallersIcon name={explain ? "up" : "down"} />
       </button>
       {explain && <RatingExplanation matchId={match._id} playerId={player.id} playerName={player.name} canDispute={canDispute} />}
-      <button className="bl-stat-action" type="button" onClick={() => { onClose(); onPlayer(player.id); }}>
-        View player profile <BallersIcon name="right" />
+      <button className="bl-stat-action bl-player-link" type="button" onClick={() => { onClose(); onPlayer(player.id); }}>
+        <BallersIcon name="search" />
+        <span>More about {player.name}</span>
       </button>
     </div>
   </Modal>;

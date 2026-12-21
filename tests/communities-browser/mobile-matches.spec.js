@@ -146,6 +146,11 @@ test("assist boots match the recorded stats and open the player's card", async (
   const card = page.getByRole("dialog");
   await expect(card).toContainText("Lee Kim");
   await expect(card.locator("dl div").filter({ hasText: "Assists" }).locator("dd")).toHaveText("2");
+  const profile = card.getByRole("button", { name: "More about Lee Kim", exact: true });
+  await expect(profile.locator("svg path")).toBeVisible();
+  await profile.tap();
+  await expect(card).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp("player=" + winger._id));
 });
 
 test("Back restores both origins, including the Matches filters, scroll and focused result", async ({ page }) => {

@@ -296,6 +296,13 @@
     padding: 10px 0;
     border-bottom: 1px solid var(--bl-edge);
   }
-  .bl-game-stats .bl-stat-action:last-child { border-bottom: none; }
+  .bl-game-stats .bl-player-link {
+    justify-content: center;
+    gap: 9px;
+    text-align: center;
+    border-bottom: none;
+  }
+  .bl-player-link svg { flex: 0 0 18px; height: 18px; }
+  .bl-player-link span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .bl-game-stats dd { font-weight: 720; }
 }
