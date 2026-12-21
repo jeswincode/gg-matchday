@@ -621,10 +621,35 @@ test("Club fixture sync and settlement work through the HTTP routes", async () =
   const settled = await ClubMatch.findById(booking.data._id).lean();
   assert.equal(settled.settlementStatus, "settled");
   const balanceAfter = (await Club.findById(auctionClub._id).lean()).balance;
-  assert.ok(balanceAfter > 100);
+  const rewards = await ClubWalletTransaction.find({ clubMatchId: booking.data._id }).lean();
+  const credits = club => rewards.filter(entry => String(entry.clubId) === String(club._id))
+    .map(entry => entry.amount).sort((a, b) => a - b);
+  // First appearance for both clubs, first win and the regular win credit for A.
+  assert.deepEqual(credits(auctionClub), [25, 50, 100]);
+  assert.deepEqual(credits(formedClub), [25]);
   const repeat = await request(`/clubs/matches/${booking.data._id}/settle`, { method: "POST", role: "admin", body: {} });
   assert.equal(repeat.status, 200, JSON.stringify(repeat.data));
   assert.equal((await Club.findById(auctionClub._id).lean()).balance, balanceAfter);
+  assert.equal(await ClubWalletTransaction.countDocuments({ clubMatchId: booking.data._id }), rewards.length);
+
+  const future = "/clubs/matches/" + laterBooking.data._id;
+  const accepted = await request(future + "/respond", {
+    method: "POST", playerId: respondingCaptain, body: { accept: true },
+  });
+  assert.equal(accepted.status, 200);
+  const wager = await request(future + "/bets", {
+    method: "POST", playerId: poolWinner, body: { stake: 10, clubId: auctionClub._id },
+  });
+  assert.equal(wager.status, 201, JSON.stringify(wager.data));
+  const balance = async () => (await request("/clubs/wallet/me", { playerId: poolWinner })).data.wallet.balance;
+  assert.equal(await balance(), 50);
+  const cancel = playerId => request(future + "/cancel", { method: "POST", playerId, body: {} });
+  assert.equal((await cancel(poolWinner)).status, 403);
+  assert.equal(await balance(), 50);
+  assert.equal((await cancel(players[0]._id)).status, 200);
+  assert.equal(await balance(), 60);
+  assert.equal((await cancel(players[0]._id)).status, 409);
+  assert.equal(await balance(), 60);
 });
 
 test("historical match rewards include an expired contract that covered the match date", async () => {
