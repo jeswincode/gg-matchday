@@ -1,4 +1,4 @@
-import {lazy, Suspense, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore} from 'react';
+import {lazy, useMemo, Suspense, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore} from 'react';
 import {API_URL, api, authenticatedFetch, invalidate, matchdayApiBase} from './lib/api';
 import { useWorkspaceBrand } from './features/communities/WorkspaceBrand.jsx';
 import { createAccountSync, fetchMatchdayAccount } from "./lib/accountSync";
@@ -11,6 +11,7 @@ import { matchdayUrl, readMatchdayRoute } from "./lib/matchdayRoutes";
 import BallersIcon from "./features/ballers/BallersIcon";
 import { StateCard } from "./features/ballers/MobileUI";
 import { useMatchClubs } from "./features/ballers/useMatchClubs";
+import { inboxTitles } from "./lib/matchdayRoutes";
 import NotificationIndicator from './components/NotificationIndicator';
 // Keep the five primary navigation destinations in the initial JS graph.
 // Otherwise the top-level Suspense boundary replaces the entire app shell
@@ -63,6 +64,8 @@ const TouchlineHome = lazy(() => import("./features/home/TouchlineHome"));
 const MatchBallotDialog = lazy(() => import('./features/matches/MatchBallot').then(module => ({ default: module.MatchBallotDialog })));
 const Awards = lazy(() => import('./components/Awards'));
 const HallOfFame = lazy(() => import('./components/HallOfFame'));
+const loadInbox = () => import("./features/matchday/MobileInbox");
+const MobileInbox = lazy(loadInbox);
 const Chat = lazy(()=>import('./components/Chat'));
 import {
   useEffect,
@@ -229,7 +232,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     if (ranking) setLastMobileRanking(ranking);
     setAdminOpen(false);
     setModal(null);
-    setMobileAccountFocus("");
+    setMobileAccountFocus(next.panel === "account" && inboxTitles[route.panel] ? "bl-you-" + route.panel : "");
     if (next.tab === "clubs") setClubsVisited(true);
     if (next.tab !== "clubs") setClubsAdminEntry(false);
   }
@@ -241,11 +244,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       else if (dockPosition === 0) window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    const from = polishedMobileYou && route.panel === "account" ? "You"
+    const from = polishedMobileYou && inboxTitles[route.panel] || (polishedMobileYou && route.panel === "account" ? "You"
       : polishedMobileYou && route.panel === "settings" ? "Settings"
       : polishedMobileYou && mobileRankingFeatureTitle(route) ? mobileRankingFeatureTitle(route)
       : route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
-      : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined;
+      : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined);
     const voteOverlay = destination.ballot && [rankingFeatureTitles.votes, rankingFeatureTitles.awards].includes(from);
     const state = replace ? window.history.state : returnable ? {
       ggBack: navigationId, ggFrom: from,
@@ -327,9 +330,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   useEffect(() => {
     document.documentElement.dataset.productMode = productMode;
-    document.title = brand.name + " · " + (modal === "chat" ? "Messages" : modal === "account" || route.panel === "settings" ? "Account settings" : route.match ? "Match details" :
-      route.action === "compare" ? "Compare players" : ({ home: "Match centre", matches: "Matches", players: "Players", rankings: "Rankings", clubs: "Clubs" })[route.tab]);
-  }, [brand.name, modal, productMode, route]);
+    document.title = brand.name + " · " + (ballersMobile && inboxTitles[route.panel] || (modal === "chat" ? "Messages" : modal === "account" || route.panel === "settings" ? "Account settings" : route.match ? "Match details" :
+      route.action === "compare" ? "Compare players" : ({ home: "Match centre", matches: "Matches", players: "Players", rankings: "Rankings", clubs: "Clubs" })[route.tab]));
+  }, [brand.name, modal, productMode, route, ballersMobile]);
 
   useEffect(() => {
     setBackgroundActive(!platform && !ballersMobile && productMode === "matchday", platform || ballersMobile);
@@ -409,7 +412,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   function openMobileAccountDetails(section, event) {
     setMobileAccountFocus(event.currentTarget.id);
     setMobileAccountSection(section);
-    setModal(section === "pass" ? "pass" : section === "messages" ? "chat" : "account");
+    setModal(section === "pass" ? "pass" : "account");
   }
   function editOwnPlayerFromAccount() {
     if (isEditor) void openOwnProfile({ edit: true });
@@ -777,7 +780,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const showBallot = Boolean(route.ballot && !signingInOverlay);
   const showFixture = Boolean(route.fixture && route.section === "fixtures" && (!ballersMobile || !showBallot));
   const showPanel = Boolean(route.panel && (!ballersMobile || (!showBallot && !showFixture)));
-  const analyticsPanel = ballersMobile && showPanel && route.tab === "home" && !["account", "settings"].includes(route.panel)
+  // ActiveWorkspace remounts App on a community or account change. Keep drafts in memory only.
+  const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role]]), [accountId, backendUser?.role]);
+  const inbox = polishedMobileYou && showPanel && inboxTitles[route.panel];
+  const analyticsPanel = ballersMobile && showPanel && route.tab === "home" && /^(goals|seasons|season-)/.test(route.panel)
     ? route.panel.startsWith("season-") ? Number(route.panel.slice(7)) : route.panel : null;
   const showHighlights = ballersMobile && Boolean(route.highlight) && !showBallot && !showPanel && !modal;
   const blockMobilePage = ballersMobile && Boolean(showHighlights || showBallot || showFixture || showPanel || modal || signingInOverlay || profileRequestMode);
@@ -2684,6 +2690,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const matchPreview = mobileMatch ? matches.find(match => sameId(match._id, route.match)) : undefined;
   const closeMatchDetail = () => leaveDetail({ ...route, match: null, detail: null });
   useEffect(() => {
+    if (polishedMobileYou && route.panel === "account" && !navigator.connection?.saveData) void loadInbox().catch(() => {});
+  }, [polishedMobileYou, route.panel]);
+  useEffect(() => {
     if (!polishedMobileYou || !window.requestIdleCallback || navigator.connection?.saveData) return;
     const idle = window.requestIdleCallback(() => { void loadMobileYou().catch(() => {}); });
     return () => window.cancelIdleCallback(idle);
@@ -2943,7 +2952,15 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     data-mobile-matchday-home={mobileHome || undefined}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
-    <div inert={blockMobilePage || showBallot || undefined} data-dock-swipe={swipeWorkspace ? "" : undefined}>
+    {inbox && <Suspense fallback={<p role="status">Opening {inbox}…</p>}>
+      {accountId ? <MobileInbox key={accountId + backendUser.role} session={inboxMemory} panel={route.panel} isAdmin={isAdmin}
+        from={window.history.state?.ggBack === navigationId && window.history.state?.ggFrom}
+        onOpen={panel => go({ ...route, panel }, { returnable: true })}
+        onTarget={target => go(target, { returnable: true })}
+        onBack={() => leaveDetail({ ...route, panel: ["chat", "guide"].includes(route.panel) ? "messages" : "account" })} />
+        : <p role="status">{accountSyncError || "Checking account…"}</p>}
+    </Suspense>}
+    <div hidden={Boolean(inbox)} inert={blockMobilePage || showBallot || undefined} data-dock-swipe={swipeWorkspace ? "" : undefined}>
       {platform && !matchdayActive && featureChrome}
       {ballersMobile && !platform && <header className="mc-header" ref={mobileHeader} data-companion-surface="matchday-header">
         <div className="mc-header-inner">
@@ -2966,7 +2983,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           </button>
         </div>
       </header>}
-      {(ballersMobile || productMode === "clubs") && <NotificationIndicator accountId={accountId} />}
+      {(ballersMobile || productMode === "clubs") && !(inbox && route.panel === "notifications") && <NotificationIndicator accountId={accountId} />}
       {ballersMobile ? <>
         {matchdayContent}
         {clubsContent && <div hidden={productMode !== "clubs"}>{clubsContent}</div>}
@@ -3005,7 +3022,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             account: authUser, identity, accountLoading: authLoading, opening: openingOwnProfile,
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
             onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
-            onMessages: event => openMobileAccountDetails("messages", event),
+            onMessages: () => go({ ...route, panel: "messages" }, { returnable: true }),
+            onNotifications: () => go({ ...route, panel: "notifications" }, { returnable: true }),
             onCommunities, onClubs: matchdayActive ? () => go({ tab: "clubs" }) : null,
             onCalendar: matchdayActive ? () => browseMatches("calendar") : null,
             onCommunitySettings: onCommunitySettings ? () => {

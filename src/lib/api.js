@@ -194,7 +194,7 @@ export async function api(path, { method = 'GET', body, signal, publicRead = fal
       });
     }
     if (normalizedMethod === 'GET') {
-      if (revision === cacheRevision) cache.set(key, { path, data: data ?? {}, until: Date.now() + 15_000 });
+      if (revision === cacheRevision && !/^\/(chat|notifications)(?:[/?]|$)/.test(path)) cache.set(key, { path, data: data ?? {}, until: Date.now() + 15_000 });
     } else invalidate(path);
     return data ?? {};
   })().finally(() => {

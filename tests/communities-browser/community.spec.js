@@ -285,7 +285,8 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   if (mobile) await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
   else await expect(page.getByRole("navigation", { name: "Matchday features" })).toBeVisible();
   await openAccountAction(page, "Messages");
-  await expect(page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
+  await expect(mobile ? page.getByRole("heading", { name: "Messages", exact: true })
+    : page.getByRole("dialog", { name: "Community chat" })).toBeVisible();
   await expect(page).toHaveTitle("GG Matchday · Messages");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: mobile ? "You" : "Account", exact: true })).toBeVisible();

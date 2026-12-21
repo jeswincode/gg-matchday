@@ -177,3 +177,36 @@
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .gg-modal.bl-mobile-you { animation: none; }
 }
+
+@media (max-width: 767px) {
+  .bl-mobile-you .bl-player-pass {
+    border: 1px solid var(--bl-control-edge);
+    background: linear-gradient(123deg, transparent 62%, var(--bl-selected) 62% 71%, transparent 71%), var(--bl-panel);
+    box-shadow: 0 10px 26px #0004;
+  }
+  .bl-mobile-you .bl-pass-cap {
+    background: var(--bl-accent);
+    color: var(--bl-on-accent);
+    position: relative;
+  }
+  .bl-mobile-you .bl-pass-cap::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 4px;
+    background: repeating-linear-gradient(90deg,var(--bl-accent) 0 5px,transparent 5px 10px);
+    content: "";
+  }
+  html[data-notifications-unread="true"] .bl-unread {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-inline-start: 10px;
+    background: var(--bl-signal);
+    border-radius: 50%;
+  }
+  .bl-unread { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .bl-player-pass { animation: bl-pass-arrive 250ms ease-out; }
+    @keyframes bl-pass-arrive { from { transform: translateY(7px) rotate(-1deg); opacity: .65; } }
+  }
+}
