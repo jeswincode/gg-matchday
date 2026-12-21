@@ -84,11 +84,18 @@ export default function AdminPage({
   const [section, setSection] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const contentRef = useRef(null);
+  const menuTrigger = useRef(null);
+  const closeButton = useRef(null);
   useEffect(() => {
     if (!menuOpen) return undefined;
+    const trigger = menuTrigger.current;
+    closeButton.current?.focus({ preventScroll: true });
     const onKeyDown = event => { if (event.key === "Escape") setMenuOpen(false); };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      trigger?.focus({ preventScroll: true });
+    };
   }, [menuOpen]);
   const choose = id => {
     if (id === "clubs") {
@@ -116,14 +123,14 @@ export default function AdminPage({
   return (
     <section className="admin-workspace tab-content" aria-label={brand.name + " admin control center"} data-signature-page-enter>
       <div className="admin-mobile-bar">
-        <button type="button" className="admin-mobile-toggle" aria-label="Open admin sections" aria-controls="admin-sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><AdminIcon name="menu"/> Sections</button>
+        <button type="button" ref={menuTrigger} className="admin-mobile-toggle" aria-label="Open admin sections" aria-controls="admin-sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><AdminIcon name="menu"/> Sections</button>
         <strong>{brand.monogram} / ADMIN</strong>
         <button type="button" className="admin-mobile-return" onClick={onBackToMatchday}><AdminIcon name="back"/> Matchday</button>
       </div>
       {menuOpen && <button type="button" className="admin-menu-scrim" aria-label="Close admin sections" onClick={() => setMenuOpen(false)}/>}
       <div className="admin-layout">
         <aside className={"admin-sidebar" + (menuOpen ? " admin-sidebar--open" : "")} id="admin-sidebar" aria-label="Admin sidebar">
-          <div className="admin-sidebar-brand"><span className="admin-brand-icon"><AdminIcon name="shield"/></span><span><strong>{brand.name.toUpperCase()}</strong><small>ADMIN CONTROL CENTER</small></span><button className="admin-mobile-close" type="button" aria-label="Close admin sections" onClick={() => setMenuOpen(false)}><AdminIcon name="close"/></button></div>
+          <div className="admin-sidebar-brand"><span className="admin-brand-icon"><AdminIcon name="shield"/></span><span><strong>{brand.name.toUpperCase()}</strong><small>ADMIN CONTROL CENTER</small></span><button ref={closeButton} className="admin-mobile-close" type="button" aria-label="Close admin sections" onClick={() => setMenuOpen(false)}><AdminIcon name="close"/></button></div>
           <button type="button" className="admin-sidebar-back" onClick={onBackToMatchday}><AdminIcon name="back"/> Back to Matchday</button>
           <nav aria-label="Administration sections" className="admin-sidebar-nav">
             {groups.map(group => <div className="admin-nav-group" key={group.heading}>

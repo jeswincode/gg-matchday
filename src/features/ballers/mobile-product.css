@@ -649,3 +649,78 @@
     max-width: 100%;
   }
 }
+
+@media (max-width: 767px) {
+  /* Drawer ancestors create stacking contexts below the persistent navigation. */
+  html[data-ballers]:has(.admin-sidebar--open, .clubs-admin-rail[data-open="true"]) {
+    overflow: hidden;
+  }
+  html[data-ballers] [data-ballers-signed-in-dock]:has(.admin-sidebar--open, .clubs-admin-rail[data-open="true"])
+    :is([data-night-bar], .bl-phone-dock) {
+    visibility: hidden;
+  }
+  html[data-ballers] .bl-matchday-shell :is(.admin-sidebar:not(.admin-sidebar--open), .clubs-admin-rail[data-open="false"]) {
+    visibility: hidden;
+  }
+  html[data-ballers] .bl-matchday-shell :is(.admin-sidebar--open, .clubs-admin-rail[data-open="true"]) {
+    padding-block: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  html[data-ballers] .bl-matchday-shell :is(.admin-mobile-close, .clubs-admin-menu-close) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .bl-matchday-shell .admin-workspace :is(.admin-breadcrumb, .admin-welcome),
+  .bl-matchday-shell .clubs-workspace--admin .clubs-admin-location {
+    display: none;
+  }
+  .bl-matchday-shell .admin-workspace .admin-mobile-bar {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .bl-matchday-shell .admin-workspace .admin-kpi :is(span, small) {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  html[data-ballers] .bl-matchday-shell .clubs-workspace--admin
+    :is(.clubs-admin-hero, .clubs-section, .clubs-operations-item, .clubs-admin-rail) {
+    background: var(--bl-quiet);
+    border-color: var(--bl-edge);
+    box-shadow: none;
+  }
+  html[data-ballers] .bl-matchday-shell .clubs-workspace--admin
+    :is(.clubs-admin-nav-group button[aria-current], .clubs-admin-rail-icon) {
+    background: color-mix(in srgb, var(--bl-accent) 14%, transparent);
+    border-color: var(--bl-accent);
+    color: var(--bl-accent);
+  }
+  html[data-ballers] .bl-matchday-shell .clubs-workspace--admin :is(button, select, input:not([type="checkbox"], [type="radio"])) {
+    min-height: 44px;
+    max-width: 100%;
+  }
+  html[data-ballers] .bl-matchday-shell .gg-lineup-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bl-matchday-shell .gg-lineup-controls .gg-lineup-presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.25fr;
+  }
+  .bl-matchday-shell .gg-lineup-presets button {
+    padding-inline: 4px;
+  }
+  .bl-matchday-shell .gg-lineup-controls .gg-lineup-select {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    white-space: nowrap;
+  }
+  .bl-matchday-shell .gg-lineup-select select {
+    width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .bl-matchday-shell .admin-workspace .admin-mobile-bar > strong {
+    display: none;
+  }
+}
