@@ -177,6 +177,14 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   await input.press("Escape");
   await expect(opener).toBeFocused();
   await page.setViewportSize({ width: 430, height: 844 });
+  const top = await page.evaluate(() => window.scrollY);
+  await opener.click();
+  await input.fill("sam");
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(rankings(page).getByLabel("Season")).toHaveValue(season);
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
   await opener.click();
   await expect(input).toHaveValue("");
   await sheet.getByRole("button", { name: "A–Z" }).click();

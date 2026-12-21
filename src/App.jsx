@@ -215,6 +215,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [voteConfirmation, setVoteConfirmation] = useState(null);
   const [eventMinutes, setEventMinutes] = useState({});
   const [modal, setModal] = useState(null);
+  const [passOrigin, setPassOrigin] = useState(null);
   const [mobileAccountFocus, setMobileAccountFocus] = useState("");
   const [mobileAccountSection, setMobileAccountSection] = useState("account");
   const refreshKey = useLiveRevision("matchday");
@@ -252,6 +253,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     const destination = jump || (fromHistory && platform && !scrollByUrl.current.has(routeHref.current) && groupedTarget(next));
     sectionScroll.current = destination ? { id: destination, instant: fromHistory || route.tab !== next.tab } : null;
     setRoute(next);
+    setPassOrigin(null);
     const ranking = ballersMobile && (mobileRankingCategory(next) || mobileRankingCategory(route));
     if (ranking) setLastMobileRanking(ranking);
     setAdminOpen(false);
@@ -280,7 +282,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         : from || (route.section === "calendar" ? "Calendar" : "Matches") } : {}),
       ...(voteOverlay ? { ggFeatureFrom: window.history.state?.ggFrom } : {}),
     } : null;
-    window.history[replace ? "replaceState" : "pushState"](state, "", url);
+    // A search result replaces the transient sheet entry, keeping the filtered list one Back away.
+    window.history[replace || window.history.state?.directory ? "replaceState" : "pushState"](state, "", url);
     applyRoute(readMatchdayRoute(url), false, dockPosition, jump);
   }
 
@@ -425,8 +428,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }
 
   function openPublicAccount(event) {
-    if (polishedMobileYou) event?.currentTarget?.focus({ preventScroll: true });
+    if (route.panel === "account") return;
+    const tile = polishedMobileYou && event?.currentTarget;
+    if (tile) tile.focus({ preventScroll: true });
     go({ ...route, panel: "account" }, { returnable: true });
+    if (tile?.id === "bl-dock-you") setPassOrigin(tile.getBoundingClientRect());
   }
   function showSettings() { go({ ...route, panel: "settings" }, { replace: true }); }
   function backToYou() {
@@ -450,7 +456,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     go({ ...route, panel: null }, { replace: true });
     void logout();
   }
-  function closeAccount() { leaveDetail({ ...route, panel: null }); }
+  function closeAccount() {
+    leaveDetail(polishedMobileYou && route.panel === "account" ? { tab: "home" } : { ...route, panel: null });
+  }
   function signInForAction() { return onGuestSignIn ? onGuestSignIn() : signIn(); }
 
   // =========================================================
@@ -2814,7 +2822,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       data-mobile-profile={signedInMobileDock && route.player && !adminOpen ? "" : undefined}
       data-page-swipes={!platform && !ballersMobile && activeTab !== TABS.ADMIN ? "" : undefined}>
       {!ballersMobile && <NotificationIndicator accountId={accountId} />}
-      {matchdayActive && !mobileHome && featureChrome}
+      {matchdayActive && !mobileHome && !polishedMobileYou && featureChrome}
       <div className="mobile-tab-stage">
       {ballersMobile && platform && journal && !mobileHome && onCommunities && <button type="button"
         className="bl-phone-community-switch" onClick={onCommunities}>Switch community <BallersIcon name="down" /></button>}
@@ -2874,7 +2882,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         onBack={() => leaveDetail({ tab: route.tab === "players" ? "players" : "rankings" })}>{focusedFeature.content}</MobileRankingPage>
         : focusedFeature ? <FocusedWorkspace key={focusedFeature.title} title={focusedFeature.title}
         onBack={backToJournal} backLabel="Back to Matchday">{focusedFeature.content}</FocusedWorkspace> : keepMobileHome ? <MobileMatchdayHome
-          header={mobileHome ? featureChrome : null} brand={brand} theme={theme} jump={mobileHome ? homeJump : undefined}
+          header={mobileHome && !polishedMobileYou ? featureChrome : null} brand={brand} theme={theme} jump={mobileHome ? homeJump : undefined}
           latest={latestMatch} loading={loadingMatches} error={archiveError}
           onRetry={() => { retryMatches(); refreshLiveTopics(["clubs"]); }}
           fixtureData={fixtureData} organizer={isEditor} onRecord={startRecord} onFixtures={browseFixtures}
@@ -2979,7 +2987,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         </div> : <p role="status">Checking account…</p>}
     </Suspense>}
     <div hidden={Boolean(inbox)} inert={blockMobilePage || showBallot || undefined} data-dock-swipe={swipeWorkspace ? "" : undefined}>
-      {platform && !matchdayActive && featureChrome}
+      {platform && (!matchdayActive || polishedMobileYou) && !swipeAccount && featureChrome}
       {ballersMobile && !platform && <header className="mc-header" ref={mobileHeader} data-companion-surface="matchday-header">
         <div className="mc-header-inner">
           <button type="button" className="mc-brand" aria-label={brand.name + " Ballers"} onClick={() => navigateMatchdayTab("home")}>
@@ -3037,7 +3045,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             onClose={closeAccount} onCommunities={onCommunities} onNavigate={openFeature} onJump={jumpToHome} />}
           dockSwipe={swipeAccount} dock={swipeAccount ? mobileDock : null}
           profile={{
-            account: authUser, identity, accountLoading: authLoading, opening: openingOwnProfile,
+            passOrigin, account: authUser, identity, accountLoading: authLoading, opening: openingOwnProfile,
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
             onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
             onMessages: () => go({ ...route, panel: "messages" }, { returnable: true }),

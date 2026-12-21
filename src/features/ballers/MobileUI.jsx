@@ -58,6 +58,16 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
   const [alphabetical, setAlphabetical] = useState(false);
   const active = open && items.length > 0;
   useLayoutEffect(() => {
+    function restore() {
+      setOpen(window.history.state?.directory === id);
+      setLimit(12);
+      setQuery("");
+      setAlphabetical(false);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [id]);
+  useLayoutEffect(() => {
     const viewport = window.visualViewport;
     const backdrop = active && document.getElementById(input)?.closest(".mc-sheet-backdrop");
     if (!viewport || !backdrop) return;
@@ -82,19 +92,21 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
   const matches = open ? items.filter(item => item.name?.toLocaleLowerCase().includes(term)) : [];
   if (alphabetical) matches.sort((a, b) => a.name.localeCompare(b.name));
   function close() {
-    setLimit(12);
-    setOpen(false);
-    setQuery("");
-    setAlphabetical(false);
+    if (window.history.state?.directory === id) window.history.back();
+    else setOpen(false);
   }
   function choose(item) {
-    close();
+    setOpen(false);
     document.getElementById(id)?.focus({ preventScroll: true });
     onOpen(item.id);
   }
   return <>
     <button type="button" id={id} className="bl-search-trigger" aria-haspopup="dialog"
-      onClick={event => { event.currentTarget.focus({ preventScroll: true }); setOpen(true); }} {...props}>
+      onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        if (window.history.state?.directory !== id) window.history.pushState({ directory: id }, "");
+        setOpen(true);
+      }} {...props}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
       </svg>{label}

@@ -34,31 +34,68 @@
   }
   .bl-mobile-room-stage[data-room-phase="waiting"] + .community-app-brand { visibility: hidden; }
   .bl-mobile-room-stage[data-room-phase="exit"] {
-    animation: bl-mobile-room-out 220ms ease both;
+    animation: bl-mobile-room-out 200ms linear both;
     pointer-events: none;
   }
-
-  .bl-mobile-room-stage .bl-arrival[data-mobile-handoff] {
+  body:has([data-room-phase="waiting"]) { overflow: hidden; }
+  [data-mobile-handoff] > span {
     position: absolute;
-    background: none;
-    place-items: end center;
-    pointer-events: none;
-  }
-  .bl-mobile-room-stage .bl-arrival[data-mobile-handoff] .bl-arrival-status {
-    padding: 10px 14px;
-    max-width: calc(100% - 32px);
-    margin: 0 0 max(10px, env(safe-area-inset-bottom));
-    gap: 4px;
-    border: 1px solid var(--bl-line);
-    border-radius: 12px;
+    inset: 0 auto auto 0;
+    z-index: 2;
+    transform-origin: top left;
+    opacity: 0;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    color: var(--bl-accent);
     background: var(--bl-bg);
-    text-align: center;
+    border-radius: 10px;
+    font: 800 1rem var(--bl-display);
   }
-  .bl-mobile-room-stage .bl-arrival[data-mobile-handoff][data-phase="waiting"] .bl-arrival-status {
-    animation: bl-room-opening-in 150ms 130ms ease both;
+  .bl-room-progress {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 6px 18px max(6px, env(safe-area-inset-bottom));
+    background: var(--bl-bg);
+    color: var(--bl-muted);
+    animation: bl-room-opening-in 130ms 600ms both;
   }
-  .bl-mobile-room-stage .bl-arrival[data-mobile-handoff][data-phase="exit"] { animation: none; }
-  .bl-mobile-room-stage .bl-arrival-status .bl-button { min-height: 44px; padding: 6px 12px; }
+  .bl-room-progress p {
+    margin: 0;
+    font-size: .875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bl-room-progress button {
+    border: none;
+    background: transparent;
+    color: var(--bl-signal);
+    min-height: 44px;
+    font-weight: 700;
+  }
+  .bl-room-progress:has(:focus-visible) { animation: none; }
+  [data-room-phase] .bl-picker-toolbar { visibility: hidden; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-room-phase] .bl-community-plate[aria-current] .bl-card-face {
+      animation: bl-plate-lift 240ms ease-out both;
+    }
+    [data-room-phase] .bl-community-plate:not([aria-current]),
+    [data-room-phase] .bl-arena-world {
+      animation: bl-step-back 190ms ease-out both;
+    }
+    @keyframes bl-step-back { to { opacity: .28; scale: .96; } }
+    @keyframes bl-plate-lift {
+      60% { filter: drop-shadow(0 0 9px var(--bl-accent)); }
+      to { translate: 0 -8px; scale: 1.055; }
+    }
+  }
 
   .bl-community-page[data-mobile-picker-page] > .bl-app-footer {
     min-height: 100dvh;

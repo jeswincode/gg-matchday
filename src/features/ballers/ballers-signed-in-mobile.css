@@ -7,24 +7,6 @@
     --bl-mobile-motion: 170ms;
   }
 
-  .bl-phone-dock[data-signed-in] button {
-    color: var(--bl-muted);
-    opacity: .84;
-    font-weight: 670;
-    transition: background-color var(--bl-mobile-motion) ease-out, color var(--bl-mobile-motion) ease-out;
-  }
-
-  .bl-phone-dock[data-signed-in] button[aria-current] {
-    background: var(--bl-control-tint);
-    border-color: var(--bl-control-edge);
-    color: var(--bl-signal);
-    opacity: 1;
-    font-weight: 800;
-  }
-
-  .bl-phone-dock[data-signed-in] button svg { transition: scale var(--bl-mobile-motion) ease-out; }
-  .bl-phone-dock[data-signed-in] button[aria-current] svg { scale: 1.12; }
-
   .bl-mobile-segments {
     display: flex;
     gap: 4px;
@@ -212,7 +194,7 @@
       animation: none;
     }
 
-    .bl-mobile-you .bl-you-content { animation: bl-mobile-content-in 170ms ease-out; }
+    .bl-mobile-you:not(:has(.bl-player-pass)) .bl-you-content { animation: bl-mobile-content-in 170ms ease-out; }
 
     html[data-ballers] body:has(.bl-matchday-shell[data-ballers-signed-in-dock]) > .mc-sheet-backdrop:not([data-closing]) > .mc-bottom-sheet {
       animation: bl-sheet-lift 180ms ease-out;
@@ -298,16 +280,15 @@
     outline: 2px solid var(--bl-focus);
     outline-offset: -2px;
   }
-  .bl-matchday-corners[data-night-bar] {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    padding: max(7px, env(safe-area-inset-top)) 0 8px;
+  .bl-matchday-corners[data-mobile][data-night-bar] {
+    grid-template-columns: auto minmax(0, 1fr) 4rem;
+    padding: max(7px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
     min-height: 60px;
     border-bottom: 1px solid var(--bl-mobile-divider);
     background: var(--bl-bg);
   }
-  [data-ballers-clubs] > div > .bl-matchday-corners[data-night-bar],
-  .bl-mobile-home .bl-mobile-home-header[data-night-bar],
-  .bl-mobile-you [data-night-bar] { padding-inline: 18px; }
+  [data-night-bar] .bl-night-wordmark { justify-self: end; white-space: nowrap; }
+  [data-night-bar] .bl-close-you { justify-self: end; }
   .bl-matchday-corners[data-mobile][data-night-bar] .bl-home-brand,
   .bl-matchday-corners[data-night-bar] :is(.bl-community-title, .bl-close-you) {
     position: relative;
@@ -332,17 +313,8 @@
   .bl-night-wordmark { font: 800 1.25rem/1 var(--bl-display); letter-spacing: -.04em; }
   .bl-night-wordmark span { color: var(--bl-signal); }
 
-  .bl-phone-dock[data-signed-in] {
-    inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
-    padding: 4px;
-    border-color: var(--night-trim);
-    border-radius: 24px;
-    box-shadow: 0 5px 20px #0006, 0 24px 22px 10px var(--bl-bg);
-  }
-  .bl-phone-dock[data-signed-in] button { min-height: 50px; border-radius: 19px; }
-  .bl-phone-dock[data-signed-in] button[aria-current] svg { stroke-width: 2.1; }
-  @media (max-height: 520px) {
-    [data-ballers-signed-in-dock]:has(:is(input, textarea):focus) .bl-phone-dock { display: none; }
+  [data-ballers-signed-in-dock]:has(:is(input:not([type=checkbox], [type=radio]), textarea):focus) .bl-phone-dock {
+    display: none;
   }
 
   .bl-broadcast {

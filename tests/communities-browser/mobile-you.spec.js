@@ -10,7 +10,7 @@ const url = (params = {}) => "/?" + new URLSearchParams({
 const you = page => page.getByRole("dialog", { name: "You", exact: true });
 const settings = page => page.getByRole("dialog", { name: "Settings", exact: true });
 const youTab = page => page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "You", exact: true });
-const close = dialog => dialog.getByRole("button", { name: "Close dialog", exact: true });
+const close = dialog => dialog.getByRole("button", { name: "Close You", exact: true });
 
 async function phone(page, width, theme, profile = {}) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 700 });
@@ -117,11 +117,12 @@ for (const width of [320, 390]) {
       await expect(page).toHaveURL(url => !url.searchParams.has("panel"));
 
       await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Rankings" }).click();
-      const avatar = page.getByRole("button", { name: "Account menu", exact: true });
-      await avatar.click();
+      await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
+      await tab.click();
       await expect(sheet.getByRole("heading", { name: "You", level: 1, exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(avatar).toBeFocused();
+      await expect(tab).toBeFocused();
+      await expect(page).toHaveURL(/tab=rankings/);
     });
   }
 }
@@ -193,4 +194,26 @@ test("season summaries switch locally without leaving You or fetching extra data
   await sheet.getByRole("button", { name: "Previous season summary" }).click();
   await expect(sheet.getByRole("region", { name: "2026 season" })).toBeVisible();
   expect(reads).toBe(1);
+});
+
+test("direct You has no tile flight, and Close You falls back to Home", async ({ page }) => {
+  await phone(page, 390, "dark");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(url({ tab: "rankings", panel: "account" }));
+  await expect(you(page)).toBeVisible();
+  await expect(page.locator(".bl-pass-light")).toHaveCount(0);
+  await close(you(page)).click();
+  await expect(page.getByRole("navigation", { name: "Ballers mobile navigation" })
+    .getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await youTab(page).tap();
+  const light = await page.locator(".bl-pass-light").elementHandle();
+  await youTab(page).tap();
+  expect(await light.evaluate(node => node.isConnected)).toBe(true);
+  await page.locator("#bl-you-messages").tap();
+  await expect(page).toHaveURL(/panel=messages/);
+  await page.goBack();
+  await expect(you(page)).toBeVisible();
+  await expect(page.locator(".bl-pass-light")).toHaveCount(0);
+  await close(you(page)).tap();
+  await expect(you(page)).toHaveCount(0);
 });

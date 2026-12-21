@@ -253,12 +253,12 @@ test("the entry and founding workspace preserve correct linked profiles", async 
     const box = await founding.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height * .7);
   }
-  const entrance = page.locator(".bl-arrival");
+  const entrance = page.locator(mobile ? "[data-mobile-handoff]" : ".bl-arrival");
   try {
     if (mobile) {
       await expect(entrance).toHaveAttribute("data-mobile-handoff", "");
-      await expect(entrance.getByRole("status")).toHaveText("Opening GG Matchday…");
-      await expect(entrance.getByRole("button", { name: "Back to communities" })).toBeVisible();
+      await expect(entrance.getByRole("status")).toHaveText("Connecting to GG Matchday…");
+      await expect(entrance.getByRole("button", { name: "Cancel" })).toBeVisible();
       await expect(entrance.locator(".bl-arrival-mosaic")).toHaveCount(0);
     } else {
       await expect(entrance).toHaveAttribute("data-phase", "approach");

@@ -180,12 +180,13 @@ for (const [width, height, theme] of [
     await page.route("**/api/auth/me", async route => { await pending; await route.continue(); });
     try {
       await card(page, previousName).tap();
-      await expect(handoff(page).getByRole("status")).toHaveText("Opening GG Matchday…");
+      await expect(handoff(page).getByRole("status")).toHaveText("Connecting to GG Matchday…");
       expect(await roomNode.evaluate(node => node === document.getElementById("ballers-community-arena"))).toBe(true);
       await expect(arena.locator(".bl-community-plate[aria-current='true']")).toBeVisible();
       await expect(workspace(page)).toHaveCSS("visibility", "hidden");
-      await expect(handoff(page).locator(".bl-arrival-status")).toHaveCSS("opacity", "1");
-      await handoff(page).getByRole("button", { name: "Back to communities" }).tap();
+      await expect(page.locator(".bl-arrival-status")).toHaveCount(0);
+      await expect(handoff(page).locator(".bl-room-progress")).toHaveCSS("opacity", "1");
+      await handoff(page).getByRole("button", { name: "Cancel" }).tap();
       await expect(handoff(page)).toHaveCount(0);
       await expect(card(page, previousName)).toBeFocused();
       await card(page, previousName).tap();
@@ -300,4 +301,71 @@ test("the mobile account keeps live presence, theme and profile controls", async
   await page.reload();
   await expect(card(page, previousName)).toBeFocused();
   await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
+});
+
+test("a failed account check can be retried after a single community selection", async ({ page }) => {
+  await appearance(page, 390, 844, "dark");
+  await directoryFixture(page);
+  let denied = true;
+  const checks = [];
+  // React development mode can abort the first mount. Count completed access checks.
+  page.on("response", response => {
+    if (response.url().endsWith("/api/auth/me")) checks.push(response.status());
+  });
+  await page.route("**/api/auth/me", route => denied
+    ? route.fulfill({ status: 403, json: { message: "Access check failed" } })
+    : route.continue());
+  await page.goto(pickerUrl);
+  const selected = card(page, previousName);
+  await expect(selected).toBeFocused();
+  await selected.evaluate(button => { button.click(); button.click(); });
+  const retry = page.getByRole("button", { name: "Retry account sync" });
+  await expect(retry).toBeVisible();
+  await expect(handoff(page)).toHaveCount(0);
+  expect(checks).toEqual([403]);
+  denied = false;
+  await retry.tap();
+  await expect(retry).toHaveCount(0);
+  await expect(workspace(page).locator(".bl-mobile-home h1")).toBeVisible();
+  await expect.poll(() => checks).toEqual([403, 200]);
+  await page.goBack();
+  await expect(selected).toBeFocused();
+});
+
+test("long names keep the same five header and dock positions, including after Back", async ({ page }) => {
+  await appearance(page, 320, 760, "gold", "reduce");
+  await directoryFixture(page, true);
+  await page.goto(pickerUrl);
+  await expect(card(page, previousName)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(card(page, longName)).toBeFocused();
+  await card(page, longName).tap();
+  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  const switcher = page.getByRole("button", { name: "Switch community, current community " + longName });
+  await expect(dock).toBeVisible();
+  await page.goBack();
+  await expect(card(page, longName)).toBeFocused();
+  await center(page, longName, 320);
+  await card(page, longName).tap();
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 760 });
+    let geometry;
+    for (const label of ["Home", "Matches", "Rankings", "Clubs", "You"]) {
+      const tab = dock.getByRole("button", { name: label, exact: true });
+      await tab.tap();
+      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(switcher).toBeVisible();
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      const bar = page.locator("[data-night-bar]:visible");
+      await expect(bar).toHaveCount(1);
+      expect(await bar.boundingBox()).toMatchObject({ x: 0, y: 0, width, height: 60 });
+      const boxes = [await switcher.boundingBox(), await dock.boundingBox()];
+      geometry ??= boxes;
+      expect(boxes).toEqual(geometry);
+      expect(boxes[1].y + boxes[1].height).toBe(760);
+      expect(await switcher.locator("span").evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+      await expect(bar.locator(label === "You" ? ".bl-close-you" : ".bl-night-wordmark")).toBeVisible();
+    }
+  }
 });

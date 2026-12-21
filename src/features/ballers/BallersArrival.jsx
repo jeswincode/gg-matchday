@@ -15,17 +15,35 @@ function useArrivalEscape(cancel) {
   }, [cancel]);
 }
 
-export function MobileCommunityHandoff({ name, phase, room, advance, cancel }) {
+export function MobileCommunityHandoff({ brand, phase, room, advance, cancel }) {
+  const crest = useRef(null);
   const back = useRef(null);
-  useRevealCompletion(room, phase === "exit", "bl-mobile-room-out", 290, () => advance("exit"));
+  useRevealCompletion(room, phase === "exit", "bl-mobile-room-out", 250, () => advance("exit"));
   useArrivalEscape(cancel);
-  useLayoutEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => {
+    if (phase === "waiting") {
+      back.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = room.current.querySelector(".bl-community-plate[aria-current] .bl-plate-crest")?.getBoundingClientRect();
+    const end = document.querySelector("[data-night-bar] .bl-home-brand img")?.getBoundingClientRect();
+    if (!start || !end) return;
+    const frame = box => ({
+      transform: `translate(${box.left}px, ${box.top}px) scale(${box.width / 48})`,
+    });
+    const flight = crest.current.animate([
+      { ...frame(start), opacity: 1 }, { ...frame(end), opacity: 0 },
+    ], { duration: 200, easing: "cubic-bezier(.3,.75,.3,1)" });
+    return () => flight.cancel();
+  }, [phase, room]);
 
-  return <div className="bl-arrival" data-mobile-handoff="" data-phase={phase}>
-    <div className="bl-arrival-status">
-      <p role="status">Opening {name}…</p>
-      {phase === "waiting" && <button ref={back} type="button" className="bl-button" onClick={cancel}>Back to communities</button>}
-    </div>
+  return <div data-mobile-handoff="" data-phase={phase}>
+    <span ref={crest} aria-hidden="true">{brand.monogram}</span>
+    {phase === "waiting" && <div className="bl-room-progress">
+      <p role="status">Connecting to {brand.name}…</p>
+      <button ref={back} type="button" onClick={cancel}>Cancel</button>
+    </div>}
   </div>;
 }
 

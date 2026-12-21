@@ -16,13 +16,72 @@
     padding-inline: 12px;
     min-height: 44px;
   }
+  .bl-pass-mark {
+    display: block;
+    width: 26px;
+    height: 18px;
+    background: currentColor;
+    mask: url("/floodlights/pass-mark.svg") center / contain no-repeat;
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] {
+    inset: auto 0 0;
+    max-width: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) clamp(54px, 16vw, 76px);
+    gap: 0;
+    padding: 3px env(safe-area-inset-right) calc(3px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    border: 0;
+    border-top: 1px solid var(--bl-mobile-divider);
+    border-radius: 0;
+    background: var(--bl-quiet);
+    box-shadow: 0 -5px 18px #0002;
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] button {
+    position: relative;
+    min-height: 50px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    color: var(--bl-muted);
+    font-size: .6875rem;
+    font-weight: 560;
+    touch-action: manipulation;
+  }
   html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] {
     color: var(--bl-signal);
-    background: var(--bl-control-tint);
-    border-color: var(--bl-signal);
-    box-shadow: inset 0 -2px var(--bl-signal);
+    font-weight: 820;
   }
-  html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] svg { color: inherit; }
+  .bl-phone-dock[data-signed-in] [aria-current] svg { stroke-width: 2.4; }
+  .bl-phone-dock[data-signed-in] [aria-current]::after {
+    content: "";
+    position: absolute;
+    inset: -3px 0 auto;
+    margin: auto;
+    width: 20px;
+    height: 3px;
+    background: currentColor;
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] #bl-dock-you {
+    margin-block: 2px;
+    min-height: 46px;
+    border-radius: 13px 0 0 13px;
+    color: var(--bl-on-accent);
+    background: linear-gradient(125deg, var(--bl-accent) 58%, var(--bl-signal));
+    box-shadow: inset 0 2px #ffffff75;
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] #bl-dock-you[aria-current] {
+    background: var(--bl-selected);
+    color: var(--bl-signal);
+    box-shadow: inset 2px 0 var(--bl-accent);
+  }
+  .bl-phone-dock #bl-dock-you[aria-current]::after { top: -5px; }
+  .bl-phone-dock[data-signed-in] button:active { filter: brightness(1.3); }
+  @media (prefers-reduced-motion: no-preference) {
+    .bl-phone-dock[data-signed-in] button { transition: color 120ms ease-out, scale 120ms ease-out; }
+    .bl-phone-dock[data-signed-in] button:active { scale: .92; transition: none; }
+    .bl-phone-dock[data-signed-in] [aria-current] :is(svg, .bl-pass-mark) { scale: 1.08; }
+    .bl-phone-dock[data-signed-in] :is(svg, .bl-pass-mark) { transition: scale 160ms ease-out; }
+  }
   html[data-ballers] .bl-mobile-segments > button[aria-pressed=true] {
     box-shadow: inset 0 -3px var(--bl-signal);
   }

@@ -563,24 +563,6 @@ html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop .gg-m
   .bl-matchday-shell[data-ballers-signed-in-dock] {
     --bl-phone-dock-clearance: calc(92px + env(safe-area-inset-bottom, 0px));
   }
-  .bl-phone-dock[data-signed-in] {
-    inset-inline: max(17px, env(safe-area-inset-left, 0px)) max(17px, env(safe-area-inset-right, 0px));
-    gap: 0;
-    border-color: color-mix(in srgb, var(--bl-line) 70%, var(--bl-bg));
-    border-radius: 999px;
-    box-shadow: 0 5px 18px rgb(0 0 0 / .17);
-  }
-  .bl-phone-dock[data-signed-in] button {
-    min-height: 54px;
-    border-radius: inherit;
-    color: var(--bl-muted);
-    font-size: .6875rem;
-  }
-  .bl-phone-dock[data-signed-in] button[aria-current] {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--bl-signal) 13%, var(--bl-surface));
-    color: var(--bl-signal);
-  }
   .bl-matchday-shell[data-ballers-signed-in-dock]:not([data-mobile-matchday-home]) :is(button, input, select, summary):focus-visible {
     scroll-margin-block-end: var(--bl-phone-dock-clearance);
   }

@@ -1,5 +1,5 @@
 import { ActionRow as Row, BackBar } from "../ballers/MobileUI";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Modal from "../../components/Modal";
 import useResource from "../../components/useResource";
 import PlayerSeasonSnapshot from "../players/PlayerSeasonSnapshot";
@@ -66,10 +66,25 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
 }
 
 function YouProfile({
-  identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
+  passOrigin, identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
   onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
   onRequestEditor, onAdmin, onSettings, message,
 }) {
+  const pass = useRef(null);
+  useLayoutEffect(() => {
+    if (!passOrigin || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const card = pass.current;
+    const target = card.getBoundingClientRect();
+    // Only the light moves. The profile link and account controls always keep their hit boxes.
+    const light = card.querySelector(".bl-pass-light");
+    const flight = light.animate([
+      { transform: `translate(${passOrigin.left - target.left}px, ${passOrigin.top - target.top}px) scale(${passOrigin.width / target.width}, ${passOrigin.height / target.height})`, opacity: .96 },
+      { transform: "none", opacity: .18, offset: .76 },
+      { opacity: 0 },
+    ], { duration: 320, easing: "cubic-bezier(.2,.75,.25,1)" });
+    return () => flight.cancel();
+  }, [passOrigin]);
+
   const [requesting, setRequesting] = useState(false);
   const { data, loading, error } = useResource(playerId ? "/stats/player/" + playerId : null, message.revision);
   const name = identity?.profile?.displayName || account.displayName || "Player";
@@ -83,20 +98,21 @@ function YouProfile({
   }
 
   return <div className="bl-you-content">
-    <div className="bl-player-pass" data-linked={playerId ? "" : undefined}>
-      <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b> Ballers pass</div>
-      <div className="bl-you-identity">
-      {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
-      <div><strong>{name}</strong><p>{brand.name}</p></div>
+    <div className="bl-pass-wrap" ref={pass}>
+      {passOrigin && <div className="bl-pass-light" aria-hidden="true" />}
+      <div className="bl-player-pass" data-linked={playerId ? "" : undefined}>
+        <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b><i className="bl-pass-mark" aria-hidden="true" /> Ballers pass</div>
+        <div className="bl-you-identity">
+          {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
+          <div><strong>{name}</strong><p>{brand.name}</p></div>
+        </div>
+        <div className="bl-pass-stub" aria-hidden="true" />
+        {playerId && <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
+          {opening ? "Opening profile…" : "View my player profile"}
+        </ActionRow>}
       </div>
-      <div className="bl-pass-stub" aria-hidden="true" />
-      {playerId && <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
-        {opening ? "Opening profile…" : "View my player profile"}
-      </ActionRow>}
     </div>
-    {playerId ? <>
-      <PlayerSeasonSnapshot titleId="bl-you-season-title" seasons={data?.seasons} ratingName={brand.rating} loading={loading} error={error} />
-    </> : <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
+    {!playerId && <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
       <h2 id="bl-you-link-heading">Player profile</h2>
       {accountLoading ? <p role="status">Checking your linked player profile…</p>
         : brand.founding && identity?.linkNeedsReview ? <p role="status">Player link awaiting administrator review.</p>
@@ -110,6 +126,7 @@ function YouProfile({
         <ActionRow id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
       </div>
     </section>
+    {playerId && <PlayerSeasonSnapshot titleId="bl-you-season-title" seasons={data?.seasons} ratingName={brand.rating} loading={loading} error={error} />}
     <section className="bl-you-section" aria-labelledby="bl-you-community">
       <h2 id="bl-you-community">Community</h2>
       <div className="bl-you-rows">
