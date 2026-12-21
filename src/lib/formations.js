@@ -10,13 +10,13 @@ export const formations={
 };
 const positionNames = {
   goalkeeper: 'GK', keeper: 'GK', 'centre back': 'CB', 'center back': 'CB', 'central defender': 'CB',
-  'left back': 'LB', 'right back': 'RB', 'left wing back': 'LB', 'right wing back': 'RB',
+  'left back': 'LB', 'right back': 'RB', 'left wing back': 'LB', 'right wing back': 'RB', lwb: 'LB', rwb: 'RB',
   'defensive midfielder': 'CDM', 'central defensive midfielder': 'CDM',
   'central midfielder': 'CM', 'centre midfielder': 'CM', 'center midfielder': 'CM',
   'attacking midfielder': 'CAM', 'central attacking midfielder': 'CAM',
-  'left midfielder': 'LM', 'right midfielder': 'RM',
+  'left midfielder': 'LM', 'right midfielder': 'RM', 'left attacking midfielder': 'LM', 'right attacking midfielder': 'RM',
   'left wing': 'LW', 'left winger': 'LW', 'right wing': 'RW', 'right winger': 'RW',
-  striker: 'ST', 'centre forward': 'ST', 'center forward': 'ST', cf: 'ST',
+  striker: 'ST', 'centre forward striker': 'ST', 'center forward striker': 'ST', 'centre forward': 'ST', 'center forward': 'ST', cf: 'ST',
 };
 const positionCodes = new Set(Object.values(formations).flatMap(slots => slots.map(slot => slot.position)));
 
