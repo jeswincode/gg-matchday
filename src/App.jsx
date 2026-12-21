@@ -2818,7 +2818,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       {accountSyncError && <p className="global-message" role="alert">{accountSyncError} <button type="button" onClick={() => retryAccountSync.current?.()}>Retry account sync</button></p>}
       {linkedPlayerId && ownProfileError && <p className="global-message" role="alert">{ownProfileError}</p>}
       {message && (
-        <div className="global-message" role={ballersMobile || fullRecord ? "status" : undefined}>
+        <div className="global-message" data-recorded={polishedMobileYou && message.startsWith("Match recorded.") || undefined} role={ballersMobile || fullRecord ? "status" : undefined}>
 
           <span>
             {message}
@@ -2870,7 +2870,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           companion={mobileHome ? companion : null} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
-          news={{ stories: news, loading: newsLoading, error: newsError,
+          news={{ stories: news, loading: newsLoading, error: newsError, onStory: id => openHighlight("news", id),
             onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); } }}
         /> : journal ? <MatchdayJournal
           brand={brand} theme={theme} jump={homeJump} onHome={openJournal}

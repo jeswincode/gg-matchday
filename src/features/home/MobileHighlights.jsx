@@ -69,11 +69,10 @@ export default function MobileHighlights({ highlight, news, newsLoading, newsErr
   const story = match && news.find(item => String(item.match?._id || item.match) === id);
   const articleMatchId = article?.match?._id || article?.match;
 
-  return <Modal title={title} showBrand={false} closeLabel="Close highlights" closeIcon="Close" onClose={onClose} bottomSheet>
+  return <Modal title={article?.headline || title} showBrand={false} closeLabel="Close highlights" closeIcon="Close" onClose={onClose} className={type === "news" ? "bl-story-page" : ""} bottomSheet={type !== "news"}>
     {type === "news" ? article ? <article className="mc-quick-summary">
-      <h3>{article.headline}</h3>
       {article.createdAt && <p className="muted">{date(article.createdAt)}</p>}
-      <p>{article.summary}</p>
+      <p style={{ whiteSpace: "pre-wrap" }}>{article.body || article.summary}</p>
       {articleMatchId && <button type="button" className="mc-action" onClick={() => onMatch(articleMatchId)}>View match result</button>}
     </article> : <p role={newsError ? "alert" : "status"}>{newsError || (newsLoading ? "Loading article…" : "Article unavailable.")}</p>
       : resource.loading ? <p role="status">Loading match…</p>
