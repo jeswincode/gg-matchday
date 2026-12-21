@@ -231,16 +231,16 @@
 @media (max-width: 767px) {
   /* Keep the programme palette inside the signed-in workspace and its portals. */
   html[data-ballers-entry-theme] body:has([data-ballers-signed-in-dock]) :is(.bl-matchday-shell, .gg-backdrop, .pr-backdrop) {
-    --bl-bg: #0d0a16;
-    --bl-surface: #1a1427;
-    --bl-panel: #201831;
-    --bl-soft: #382450;
-    --bl-ink: #f6f1ff;
-    --bl-muted: #b9acc9;
+    --bl-bg: #090a0c;
+    --bl-surface: #141519;
+    --bl-panel: #1d1e23;
+    --bl-soft: #303137;
+    --bl-ink: #f6f6f8;
+    --bl-muted: #b9bbc5;
     --bl-accent: #c5a0ff;
     --bl-signal: var(--bl-accent);
     --bl-on-accent: #180f24;
-    --bl-line: #483956;
+    --bl-line: #36373f;
     --bl-focus: var(--bl-signal);
     --bl-success: #80e9b8;
     --bl-danger: #ff9aab;
@@ -274,16 +274,16 @@
   }
 
   html[data-ballers-entry-theme="gold"] body:has([data-ballers-signed-in-dock]) :is(.bl-matchday-shell, .gg-backdrop, .pr-backdrop) {
-    --bl-bg: #110e0a;
-    --bl-surface: #211a12;
-    --bl-panel: #2b2015;
-    --bl-soft: #46301a;
+    --bl-bg: #0c0c0b;
+    --bl-surface: #191917;
+    --bl-panel: #23231e;
+    --bl-soft: #36352b;
     --bl-ink: #fff2dd;
     --bl-muted: #c9b79d;
     --bl-accent: #e9bc73;
     --bl-signal: #c5f86a;
     --bl-on-accent: #171207;
-    --bl-line: #59432b;
+    --bl-line: #454338;
     --night-pitch: url("/floodlights/floodlit-pitch-gold.png");
     --night-line: url("/floodlights/touchline-gold.png");
     --night-kit: url("/floodlights/clubhouse-gold.png");
@@ -571,13 +571,13 @@
   html[data-theme] .bl-mobile-you .bl-kits button {
     border: 2px solid var(--bl-line);
     padding: 0;
-    background: #1a1427;
-    color: #f6f1ff;
+    background: #141519;
+    color: #f6f6f8;
     border-radius: 12px;
     overflow: hidden;
     font: 720 .875rem/2.4 "Ballers Body", sans-serif;
   }
-  html[data-theme] .bl-mobile-you .bl-kits button:last-child { background: #211a12; color: #fff2dd; }
+  html[data-theme] .bl-mobile-you .bl-kits button:last-child { background: #191917; color: #fff2dd; }
   html[data-theme] .bl-mobile-you .bl-kits button[aria-pressed="true"] { border-color: var(--bl-signal); color: var(--bl-signal); }
   .bl-kits img { display: block; width: 100%; aspect-ratio: 2.3; object-fit: cover; image-rendering: pixelated; }
 

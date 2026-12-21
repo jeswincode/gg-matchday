@@ -52,9 +52,9 @@ function ClubResult({ match, clubs, onMatch }) {
 
 export function MobileClubsLanding({
   community, clubs, loading, currentClub, captain, ownRequests, nextFixture, clubDirectory, onFixture, onClub,
-  nextAction, onContracts, onNavigate, links, canForm, onForm, form, formOpen, showApplications, guide,
+  nextAction, onContracts, onNavigate, links, canForm, onForm, form, formOpen, applicationStatus, showApplications, guide,
 }) {
-  const shortcutLabels = { myClub: showApplications ? "Formation and invitations" : "Club actions", matches: "Club bookings", playerDesk: "Earnings" };
+  const shortcutLabels = { myClub: "Club actions", matches: "Club bookings", playerDesk: "Earnings" };
   return <>
     <header className="bl-clubs-heading">
       <h1 id="clubs-overview" tabIndex={-1}>Clubs</h1>
@@ -82,8 +82,11 @@ export function MobileClubsLanding({
           onClick={onForm}>{formOpen ? "Close formation" : "Form a club"}</button>}
       </div>
       {!currentClub && <p className="bl-club-guidance">
-        {showApplications ? "Check your invitations and formation requests, or browse the clubs below." : "Open a club to see its squad, fixtures and available actions."}
+        {applicationStatus ? <strong>Club formation · {applicationStatus}</strong> : showApplications ? "Check your invitations and formation requests, or browse the clubs below." : "Open a club to see its squad, fixtures and available actions."}
       </p>}
+      {showApplications && <button type="button" className="bl-club-text-control bl-formation-link" onClick={() => onNavigate("myClub")}>
+        {applicationStatus ? "Review formation" : "Check invitations"} <BallersIcon name="right" />
+      </button>}
       {form}
       {loading && !clubs.length && <StateCard loading>Loading clubs…</StateCard>}
       {!loading && !clubs.length && <StateCard>No official clubs yet.</StateCard>}
@@ -104,7 +107,7 @@ export function MobileClubsLanding({
       </ul>
     </section>
     <div className="bl-club-links" role="group" aria-label="Club sections">
-      {links.filter(link => link.key !== "overview").map(link => <button key={link.key} type="button"
+      {links.filter(link => link.key !== "overview" && !(showApplications && link.key === "myClub")).map(link => <button key={link.key} type="button"
         className="bl-club-text-control" onClick={() => onNavigate(link.key)}>
         <span>{shortcutLabels[link.key] || link.label}{link.badge ? " (" + link.badge + ")" : ""}</span>
         <BallersIcon name="right" />

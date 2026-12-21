@@ -1,0 +1,99 @@
+@media (max-width: 767px) {
+  body:has(.bl-mail) { overflow: hidden; }
+  .bl-matchday-shell > .bl-mail {
+    --inset: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    z-index: 65;
+    display: flex;
+    flex-direction: column;
+    background: var(--bl-bg);
+    color: var(--bl-ink);
+    font: 550 1rem/1.45 "Ballers Body", system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    isolation: isolate;
+  }
+  .bl-mail > header {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto minmax(0,1fr);
+    gap: 4px 12px;
+    padding: max(6px,env(safe-area-inset-top)) var(--inset) 14px;
+    border-bottom: 1px solid var(--bl-edge);
+  }
+  .bl-mail header small { text-align: right; }
+  .bl-mail header h1 { margin: 0; grid-column: 1/-1; font: 800 2.35rem/1.1 var(--bl-display); outline: none; }
+  .bl-mail-body {
+    padding: 20px var(--inset) max(24px,env(safe-area-inset-bottom));
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .bl-mail :is(small,time,.bl-preview) { display: block; color: var(--bl-muted); font-size: .86rem; }
+  .bl-mail :is(article,details,.bl-action-row) {
+    background: var(--bl-surface);
+    border: 1px solid var(--bl-edge);
+    border-radius: 18px;
+    padding: 16px;
+    margin: 12px 0;
+    text-align: left;
+  }
+  .bl-mail .bl-action-row { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(0,1fr) auto; margin-top: 0; width: 100%; color: var(--bl-ink); }
+  .bl-mail .bl-action-row > svg { color: var(--bl-signal); }
+  .bl-mail small time { display: inline; }
+  .bl-mail .bl-preview {
+    margin-block: 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .bl-mail summary { min-height: 44px; line-height: 44px; }
+  .bl-mail .bl-thread article { border-radius: 4px 18px 18px; width: fit-content; max-width: 95%; }
+  .bl-thread article strong, .bl-mail .bl-new, .bl-news-target b { color: var(--bl-signal); }
+  .bl-mail article p { margin: 6px 0; white-space: pre-wrap; }
+  .bl-mail .bl-news-target { display: grid; gap: 6px; width: 100%; background: none; text-align: left; color: inherit; border: none; padding: 0; font: inherit; }
+  .bl-mail form { display: grid; gap: 10px; }
+  .bl-mail .bl-compose {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    background: var(--bl-surface);
+    padding: 10px var(--inset) max(14px,env(safe-area-inset-bottom));
+    border-top: 1px solid var(--bl-edge);
+  }
+  .bl-compose :is(small,p) { grid-column: 1/-1; margin: 0; }
+  .bl-mail :is(input,textarea) {
+    width: 100%;
+    resize: none;
+    border: 1px solid var(--bl-control-edge);
+    padding: 10px;
+    font-size: 16px;
+    border-radius: 14px;
+    background: var(--bl-bg);
+    color: var(--bl-ink);
+  }
+  .bl-mail button:not(.bl-action-row,.bl-back-bar,.bl-news-target) {
+    min-height: 46px;
+    border-radius: 24px;
+    padding: 10px 16px;
+    background: var(--bl-signal);
+    color: var(--bl-on-accent);
+    border: 0;
+    font-weight: 750;
+  }
+  .bl-mail button:disabled { opacity: .6; }
+  .bl-mail [role=alert] { color: var(--bl-danger); }
+  .bl-mail article > button:only-of-type:not(.bl-news-target), .bl-mail article button + button {
+    margin-top: 10px;
+    color: var(--bl-danger);
+    background: var(--bl-bg);
+  }
+}
+
+@media (max-width: 767px) {
+  .bl-mail .gg-overview-section { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
+  .bl-mail .gg-overview-section > span { color: var(--bl-accent); font-weight: 750; }
+  .bl-mail .gg-overview-section h3 { margin: 0; font: 800 1.28rem/1.15 var(--bl-display); }
+  .bl-mail .gg-overview p { color: var(--bl-muted); line-height: 1.52; }
+}

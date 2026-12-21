@@ -71,7 +71,7 @@ for (const width of [320, 390]) {
       await expect(page.getByRole("button", { name: "Account menu" })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", palette);
       const field = page.locator(".bl-mobile-home-field");
-      await expect(field).toHaveCSS("background-color", palette === "dark" ? "rgb(13, 10, 22)" : "rgb(17, 14, 10)");
+      await expect(field).toHaveCSS("background-color", palette === "dark" ? "rgb(9, 10, 12)" : "rgb(12, 12, 11)");
       await expect.poll(() => field.evaluate(node => getComputedStyle(node, "::before").backgroundImage)).toContain("floodlit-pitch-" + palette);
       await expect(page.getByRole("button", { name: /^Switch community/ })).toBeVisible();
       const fieldBox = await field.boundingBox();
@@ -110,18 +110,18 @@ test("Home follows the existing Club Gold setting", async ({ page }) => {
   await page.goto(pageUrl + "&e2eRole=viewer");
   const field = page.locator(".bl-mobile-home-field");
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
-  await expect(field).toHaveCSS("background-color", "rgb(13, 10, 22)");
+  await expect(field).toHaveCSS("background-color", "rgb(9, 10, 12)");
   await dock.getByRole("button", { name: "You" }).tap();
   await page.getByRole("button", { name: "Settings", exact: true }).tap();
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await settings.getByRole("button", { name: "Club Gold" }).click();
   await settings.getByRole("combobox", { name: "Theme", exact: true }).selectOption("light");
   await settings.getByRole("button", { name: "Close dialog" }).tap();
-  await expect(field).toHaveCSS("background-color", "rgb(17, 14, 10)");
+  await expect(field).toHaveCSS("background-color", "rgb(12, 12, 11)");
   await expect(dock.getByRole("button", { name: "Home" })).toHaveCSS("color", "rgb(197, 248, 106)");
   await expect(dock.getByRole("button", { name: "Home" })).not.toHaveCSS("background-color", "rgb(197, 248, 106)");
   await page.reload();
-  await expect(field).toHaveCSS("background-color", "rgb(17, 14, 10)");
+  await expect(field).toHaveCSS("background-color", "rgb(12, 12, 11)");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "golden");
 });
 

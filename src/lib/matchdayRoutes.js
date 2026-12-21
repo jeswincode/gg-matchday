@@ -1,5 +1,6 @@
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 
+export const inboxTitles = Object.freeze({ messages: "Messages", chat: "Community chat", notifications: "Notifications", guide: "Community guide" });
 const identifiers = /^[a-f0-9]{24}$/i;
 const matchViews = new Set(["results", "fixtures", "calendar", "clasico", "votes"]);
 const rankingViews = new Set(["overall", "offensive", "defensive", "honours", "awards", "votes"]);
@@ -37,7 +38,7 @@ export function readMatchdayRoute(input = window.location.href) {
         : requested === "calendar" && !match ? "calendar" : "results",
     action: tab === "matches" && params.get("action") === "record" ? "record"
       : tab === "players" && !player && params.get("action") === "compare" ? "compare" : null,
-    panel: ["account", "settings"].includes(params.get("panel")) || (tab === "home" && /^(goals|seasons|season-\d{4})$/.test(params.get("panel") || ""))
+    panel: Object.hasOwn(inboxTitles, params.get("panel")) || ["account", "settings"].includes(params.get("panel")) || (tab === "home" && /^(goals|seasons|season-\d{4})$/.test(params.get("panel") || ""))
       ? params.get("panel") : null,
   };
 }

@@ -1,6 +1,6 @@
 # Ballers mobile coverage
 
-Baseline `5aedfa4` • community web at 767 CSS px and below. Route sources are `matchdayRoutes.js`, `App.jsx`, `CommunityPortal`, the mobile menu in `MatchdayFeatureNav` and `ClubsMode`. This is the inventory and test plan. See the verification record for what was exercised. Rows with multiple destinations share their parent and access checks.
+Refinement baseline `8a8474f` • community web at 767 CSS px and below. Route sources are `matchdayRoutes.js`, `App.jsx`, `CommunityPortal`, the mobile menu in `MatchdayFeatureNav` and `ClubsMode`. This is the inventory and test plan. See the verification record for what was exercised. Rows with multiple destinations share their parent and access checks.
 
 | View | Entry | Audience | Primary task | States to check |
 | --- | --- | --- | --- | --- |
@@ -42,6 +42,29 @@ Baseline `5aedfa4` • community web at 767 CSS px and below. Route sources are 
 | Messages and notifications | You, indicator | Account | Find and read conversations or alerts | Unread, empty, error, keyboard, return |
 | Admin | Account admin entry | Admin | Review profiles, editor requests, editors, attributes, media, audit, disputes, health and permissions | Restricted, empty, errors, form disabled |
 | Shared overlays | All above | Parent role | Choose, dismiss or confirm | Escape, focus return, scroll, small height, safe area, reduced motion |
+
+## Surface and data map
+
+Read together with the entry, audience, first action and states above. A page can reuse a full-height dialog for its focus boundary. Only routes named in the router survive refresh. All community destinations require verified membership unless explicitly public.
+
+| Destination or old launcher | Mobile surface | Required reads and actions |
+| --- | --- | --- |
+| Landing, installation, launch and retry | Page, browser installation prompt | Public preview optional. Account sync must precede directory. Only selected membership opens workspace |
+| Login, recovery, verify, profile setup, join, requests, managed access | Account or access page, focused choice and confirmation sheets | Provider session, profile, invitation and membership status. No workspace on denial |
+| Community room, presence, switching | Page, active people sheet | Membership directory and optional presence. On selection rebind workspace |
+| Navigation, search, archive filters, share, date or player selection | Sheet | Current role, local lists, calendar or authorized public URL |
+| Home, highlights, article, about and goals or season drilldowns | Page, stats on expansion | Latest result, fixtures and clubs, eligible ballot, news. Year list and goals only on demand |
+| Results, fixtures, calendar, rivalry, match and commentary | Page, fixture quick actions sheet | Archive pages, bookings, rivalry or match ID. Match report includes the four existing details and vote link |
+| Record and edit, save and delete | Page, focused confirmation | Editor authority, players, fixture and match. Confirm only after server success |
+| Player of the Match | Voting page and ballot sheet | Pending list and server eligibility. Recheck on submission |
+| Rankings, comparison, archive, ratings, player, awards, Hall of Fame | Pages, picker or filter sheet, optional full screen showcase | Category and year, two player IDs, history, current leaders and recorded honours. Legacy Awards, HallOfFame and comparison dialogs are desktop fallbacks |
+| Profile review, player settings, attributes, history, disputes | Pages, focused action sheet | Linked player, performance and editor rights, existing requests and reviews |
+| Clubs, club page and analytics, bookings, season, squad, market, desk, reviews and admin | Pages, offer or selection sheets | Public club list, selected roster, bookings, season, membership, pending applications, invites, offers and captain permissions |
+| Contracts, retention, approval | Review page and explicit confirmation | Eligible roster, named lists, proposal and roster versions. Refresh pending status after writes |
+| You, settings, account, password, identity, pass, appearance | Full-height pages, sign-out confirmation where available | Account, active role, player link, optional season stats and saved preferences |
+| Messages, community chat and guide | Pages via panel=messages, chat and guide | One community stream with expiring messages and remaining quota. No direct messaging or chat unread field. Overview is local. Desktop keeps ChatShell |
+| Notifications | Page via panel=notifications | Announcements and actual read flags, mark all on opening unread updates, admin compose and delete. Only explicit same-workspace links can navigate |
+| Management and editor tools, queues, audit, health, background media | Pages, selection and confirmation sheets | Authorized admin sections, pending data and existing server checks |
 
 ## Boundaries
 

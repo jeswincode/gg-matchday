@@ -66,7 +66,7 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
 }
 
 function YouProfile({
-  identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages,
+  identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
   onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
   onRequestEditor, onAdmin, onSettings, message,
 }) {
@@ -84,7 +84,7 @@ function YouProfile({
 
   return <div className="bl-you-content">
     <div className="bl-player-pass" data-linked={playerId ? "" : undefined}>
-      <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b> Player pass</div>
+      <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b> Ballers pass</div>
       <div className="bl-you-identity">
       {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
       <div><strong>{name}</strong><p>{brand.name}</p></div>
@@ -106,6 +106,7 @@ function YouProfile({
     <section className="bl-you-section" aria-label="Account actions">
       <div className="bl-you-rows">
         {onMessages && <ActionRow id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
+        <ActionRow id="bl-you-notifications" onClick={onNotifications}>Notifications<span className="bl-unread" aria-label="Unread notifications" /></ActionRow>
         <ActionRow id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
       </div>
     </section>

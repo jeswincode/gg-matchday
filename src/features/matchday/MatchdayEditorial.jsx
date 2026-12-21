@@ -1,4 +1,5 @@
-import { HighlightRail } from "../ballers/MobileUI";
+import { lazy, Suspense } from "react";
+import { StateCard } from "../ballers/MobileUI";
 import { useEffect, useRef, useState } from "react";
 import { matchPerformers, matchPlayerId } from "../../../shared/matchPerformers.js";
 import Modal from "../../components/Modal";
@@ -8,6 +9,8 @@ import BallersIcon from "../ballers/BallersIcon";
 import { Scoreboard } from "../matches/Scoreboard";
 import ScrollGallery from "./ScrollGallery";
 import "./matchday-editorial.css";
+
+const MomentTickets = lazy(() => import("../home/MomentTickets"));
 
 function MatchDate({ value }) {
   const day = matchDateKey(value);
@@ -62,26 +65,15 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
   </div>;
 }
 
-export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compact }) {
+export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compact, onStory }) {
   const [selectedId, setSelectedId] = useState(null);
   const featured = stories.slice(0, 5);
   const selected = stories.find(story => story._id === selectedId);
 
   return <div className="bl-editorial-desk">
-    {!!featured.length && (compact ? <HighlightRail className="bl-mobile-home-reports" label="Recent match reports" count={featured.length}>
-      {featured.map((story, index) => <li key={story._id} data-art={index % 3}>
-        <button className="bl-mobile-home-row" type="button" id={"bl-report-" + story._id} data-mobile-home-return
-          aria-haspopup={story.body || story.summary ? "dialog" : undefined} onClick={() => story.body || story.summary
-          ? setSelectedId(story._id) : onMatch(matchPlayerId(story.match))}>
-          <BallersIcon name="recap" />
-          <span className="bl-mobile-home-row-copy">
-            <strong>{story.headline}</strong>
-            {featured.length > 1 && <MatchDate value={story.createdAt || story.match?.date} />}
-          </span>
-          <BallersIcon name="right" />
-        </button>
-      </li>)}
-    </HighlightRail> : <ScrollGallery active={featured.length > 3}>
+    {!!featured.length && (compact ? <Suspense fallback={<StateCard loading>Loading stories…</StateCard>}>
+      <MomentTickets stories={stories} onMatch={onMatch} onStory={onStory} />
+    </Suspense> : <ScrollGallery active={featured.length > 3}>
           <ol className="bl-editorial-stories">
             {featured.map(story => <li key={story._id}>
               <article className="bl-editorial-story" data-journal-reveal="">
@@ -104,15 +96,11 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
             </li>)}
           </ol>
     </ScrollGallery>)}
-    {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog" bottomSheet={compact}
+    {selected && <Modal title={selected.headline} showBrand={false} className="bl-editorial-story-dialog"
       onClose={() => setSelectedId(null)}>
       <article>
         <MatchDate value={selected.createdAt} />
         <ReportBody body={selected.body || selected.summary || ""} />
-        {compact && selected.match && <button type="button" className="secondary-button"
-          onClick={() => { setSelectedId(null); onMatch(matchPlayerId(selected.match)); }}>
-          View match
-        </button>}
       </article>
     </Modal>}
     {loading && <p role="status">Loading matchday news…</p>}
