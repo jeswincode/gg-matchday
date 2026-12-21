@@ -20,9 +20,7 @@
   .bl-moments li[data-art="2"] { --art: var(--night-kit); }
   .bl-moments li[data-depth="2"] { visibility: visible; filter: brightness(.65); }
   .bl-moments li[data-depth="1"] { visibility: visible; z-index: 1; transform: translate(7px,8px) rotate(.6deg); }
-  .bl-moments li[data-depth="0"], .bl-moments [data-all] li { visibility: visible; transform: none; z-index: 2; filter: none; }
-  .bl-moments ul[data-all] { gap: 12px; padding: 0; }
-  .bl-moments [data-all] li { grid-area: auto; }
+  .bl-moments li[data-depth="0"] { visibility: visible; transform: none; z-index: 2; filter: none; }
   #matchday-content .bl-moments li button {
     width: 100%;
     height: 100%;
@@ -55,25 +53,13 @@
     font: 850 1.6rem/1 var(--bl-display);
     mask: radial-gradient(circle at left, transparent 6px, black 7px);
   }
-  .bl-ticket-controls { display:flex; align-items:center; gap:8px; }
-  #matchday-content .bl-ticket-controls button {
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 22px;
-    border: 1px solid var(--bl-edge);
-    color: var(--bl-signal);
-    background: var(--bl-surface);
-    display: grid;
-    place-items: center;
-  }
-  #matchday-content .bl-ticket-controls button:last-child { margin-left:auto; padding-inline:16px; }
   .bl-moments li button:focus-visible { outline-offset: -4px; }
   @media (prefers-reduced-motion: no-preference) {
     .bl-moments [data-direction="-1"] { --deal: 55%; }
-    .bl-moments ul:not([data-all]) li[data-depth="0"] { animation: bl-deal 200ms ease-out; }
+    .bl-moments ul li[data-depth="0"] { animation: bl-deal 200ms ease-out; }
     @keyframes bl-deal { from { transform: translate(10px,9px) rotate(1deg); } }
-    .bl-moments ul:not([data-all]) li:last-child:not([data-depth="0"]) { transform-origin: bottom left; }
-    .bl-moments ul:not([data-all]) li[data-left] { animation: bl-behind 245ms ease-out; }
+    .bl-moments ul li:last-child:not([data-depth="0"]) { transform-origin: bottom left; }
+    .bl-moments ul li[data-left] { animation: bl-behind 245ms ease-out; }
     @keyframes bl-behind {
       0% { z-index: 4; transform: none; visibility:visible; }
       48% { z-index: 4; transform: translateX(var(--deal,-55%)) rotate(-4deg); visibility:visible; }

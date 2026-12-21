@@ -149,6 +149,8 @@ test("ticket gestures and Back keep the selected report without switching tabs",
   await expect(page.getByRole("dialog").getByText("Sunday cup recap")).toBeVisible();
   await page.goBack();
   await expect(report).toBeFocused();
-  await page.getByRole("button", { name: "See all", exact: true }).click();
-  await expect(rail.getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /See all|Previous story|Next story/ })).toHaveCount(0);
+  await expect(page.locator(".bl-ticket-controls")).toHaveCount(0);
+  await report.press("ArrowRight");
+  await expect(rail.getByRole("button", { name: /A point on the road/ })).toBeFocused();
 });

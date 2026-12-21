@@ -10,7 +10,7 @@ export default function BroadcastScore({ names, clubs, teams, score, description
       <span>{name}</span>
     </div>)}
     <b className="bl-mobile-home-score" aria-hidden="true" data-digits={digits > 4 ? "many" : digits}>
-      {score ? <>{score[0]}<span>–</span>{score[1]}</> : "VS"}
+      {score ? <><span>{score[0]}</span><i>–</i><span>{score[1]}</span></> : "VS"}
     </b>
   </div>;
 }
