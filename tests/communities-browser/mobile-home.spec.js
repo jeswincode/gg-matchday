@@ -276,7 +276,7 @@ test("tapping the score opens detail with the dock fixed and restores Home", asy
   const detail = page.locator(".mc-match-detail[data-match-enter]");
   await expect(detail.getByRole("heading", { name: result.name, exact: true })).toBeVisible();
   await expect(detail).toHaveCSS("animation-duration", "0.14s");
-  await expect(detail.getByRole("button", { name: "Stats", exact: true })).toBeEnabled();
+  await expect(detail.getByRole("button", { name: "Match stats", exact: true })).toBeEnabled();
   expect(await dock.boundingBox()).toEqual(dockBox);
   await expect(detail.getByRole("heading", { name: "Player of the Match" })).toBeVisible();
   await page.screenshot({ path: info.outputPath("mobile-match-detail.png"), scale: "css", animations: "disabled" });

@@ -50,10 +50,10 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await expect(details).toBeInViewport();
   await details.click();
   await expect(page.getByRole("region", { name: "Final score" })).toBeVisible();
-  await page.getByRole("button", { name: "Stats", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Player performances" })).toBeVisible();
-  await page.getByRole("button", { name: "Lineups", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeVisible();
+  await page.getByRole("button", { name: "Match stats", exact: true }).click();
+  await expect(page.locator("#bl-report-recap")).toBeInViewport();
+  await page.getByRole("button", { name: "Ratings", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeInViewport();
   await page.getByRole("button", { name: "← Back", exact: true }).click();
   await expect(page.getByRole("region", { name: "Matchday moments" })).toBeVisible();
 
