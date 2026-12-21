@@ -178,6 +178,9 @@
 
   #matchday-content[data-mobile-ranking-feature] :is(button, input, select, summary, a):focus-visible,
   .bl-ranking-ballot :is(button, input):focus-visible { outline: 2px solid var(--bl-signal); outline-offset: -2px; }
+  html[data-theme] body .gg-modal.bl-ranking-ballot.mc-bottom-sheet:not(:has([data-expanded])) {
+    max-height: 72dvh;
+  }
   html[data-theme] .gg-modal.bl-ranking-ballot {
     --bl-ballot-radius: 8px;
     background: var(--bl-bg);

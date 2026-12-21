@@ -47,7 +47,9 @@ async function appearance(page, width, palette) {
 async function mockMatchday(page, options = {}) {
   await page.route(/\/api\/(?:workspaces\/[^/]+\/)?(?:matches(?:\/[^/?]+)?|clubs(?:\/matches)?|stats\/calendar)(?:\?.*)?$/, route => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/matches/pending-votes")) return route.fulfill({ json: [] });
+    if (path.endsWith("/matches/pending-votes")) return route.fulfill({
+      json: route.request().url().includes("scope=community") ? { matches: [], hasMore: false } : [],
+    });
     if (path.endsWith("/clubs")) return route.fulfill({ json: [home, away, visitors] });
     if (path.endsWith("/clubs/matches")) return options.fixtures?.(route) ?? route.fulfill({ json: [fixture, secondFixture, ...links] });
     if (path.endsWith("/stats/calendar")) return route.fulfill({ json: { matches: [] } });
@@ -121,6 +123,39 @@ for (const width of [320, 390]) {
   }
 }
 
+test("POTM loads on demand, recovers, pages and returns to the filtered match view", async ({ page }) => {
+  await appearance(page, 320, "gold");
+  await mockMatchday(page);
+  const pages = [];
+  await page.route(/\/matches\/pending-votes\?scope=community/, route => {
+    const number = Number(new URL(route.request().url()).searchParams.get("page"));
+    pages.push(number);
+    if (pages.length === 1) return route.fulfill({ status: 503, json: { message: "Voting list unavailable." } });
+    return route.fulfill({ json: { matches: [matches[number - 1]], hasMore: number === 1 } });
+  });
+  await page.goto(url("fixtures"));
+  const dropdown = list(page).locator(".bl-mobile-segments + .bl-match-votes");
+  await expect(dropdown).toBeVisible();
+  expect(pages).toEqual([]);
+  await dropdown.locator("summary").tap();
+  await expect(dropdown.getByRole("alert")).toHaveText("Voting list unavailable.");
+  await dropdown.getByRole("button", { name: "Retry voting list" }).tap();
+  await dropdown.getByRole("button", { name: "Older matches" }).tap();
+  const older = dropdown.getByRole("button", { name: /Open ballot for League round 1/ });
+  await older.tap();
+  await expect(page).toHaveURL(new RegExp("ballot=" + matches[1]._id));
+  await expect(page.getByRole("dialog").getByText("Closed", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(older).toBeFocused();
+  await expect(list(page).getByRole("button", { name: "Fixtures", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dropdown.getByRole("button", { name: "Newer matches" }).tap();
+  await expect(dropdown.getByRole("button", { name: /Open ballot for Sunday league/ })).toBeVisible();
+  await dropdown.locator("summary").tap();
+  await list(page).getByRole("button", { name: "Calendar", exact: true }).tap();
+  await expect(dropdown).toBeVisible();
+  await expect(dropdown.getByRole("list")).toHaveCount(0);
+});
+
 test("assist boots match the recorded stats and open the player's card", async ({ page }) => {
   await appearance(page, 320, "dark");
   const winger = { _id: id(920), name: "Lee Kim" };
@@ -183,11 +218,16 @@ test("Back restores both origins, including the Matches filters, scroll and focu
   await expect(list(page).getByLabel("Club")).toHaveValue(home._id);
   await expect(entry).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
-  await list(page).getByRole("button", { name: "Player of the Match voting", exact: true }).click();
-  await expect(page).toHaveURL(/section=votes/);
+  const voteList = list(page).locator(".bl-match-votes");
+  await voteList.locator("summary").click();
+  await expect(voteList).toContainText("No pending Player of the Match votes.");
+  await expect(list(page).getByLabel("Club")).toHaveValue(home._id);
   await dock(page).getByRole("button", { name: "Home", exact: true }).click();
   await dock(page).getByRole("button", { name: "Matches", exact: true }).click();
+  await expect(list(page).getByLabel("Season")).toHaveValue("2026");
+  await page.goto(url("votes"));
   await expect(page).toHaveURL(/section=votes/);
+  await expect(page.getByRole("heading", { name: "Player of the Match voting" })).toBeVisible();
 });
 
 test("organizer controls are available from the list and member controls stay hidden", async ({ page }) => {

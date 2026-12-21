@@ -53,6 +53,43 @@ test("Companion reminders only include recent open votes for the linked particip
     await User.updateOne({ _id: viewer._id }, { $set: { playerProfile: null } });
   }
 });
+test("community ballots page through all open results and exclude only the current account's votes", async () => {
+  const path = "/matches/pending-votes?scope=community";
+  const read = (page = 1, token = "viewer") => request(path + "&page=" + page, { token });
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await read(0)).status, 400);
+  const now = Date.now();
+  const rows = await Match.insertMany([
+    ...Array.from({ length: 6 }, (_, i) => ({ ...payload(), name: "League " + i, date: new Date(now - (i + 15) * 86400000) })),
+    { ...payload(), date: new Date(now - 10000), votingClosed: true },
+    { ...payload(), date: new Date(now - 10000), participants: [], events: [] },
+    { ...payload(), date: new Date(now + 86400000) },
+  ]);
+  const ids = rows.map(row => String(row._id));
+  try {
+    const first = await read();
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.data.matches.map(row => row._id), ids.slice(0, 5));
+    assert.equal(first.data.hasMore, true);
+    assert.equal(first.data.matches[0].teamA.score, 1);
+    assert.equal(first.data.matches[0].teamB.score, 0);
+    assert.equal(first.data.matches[0].participants, undefined);
+    const last = await read(2);
+    assert.deepEqual(last.data.matches.map(row => row._id), [ids[5]]);
+    assert.equal(last.data.hasMore, false);
+    const vote = () => request("/matches/" + ids[0] + "/votes", {
+      token: "viewer", method: "POST", body: { playerId: String(p1._id) },
+    });
+    assert.equal((await vote()).status, 201);
+    assert.equal((await vote()).status, 409);
+    assert.deepEqual((await read()).data.matches.map(row => row._id), ids.slice(1, 6));
+    assert.equal((await read(1, "other")).data.matches[0]._id, ids[0]);
+    assert.deepEqual((await request("/matches/pending-votes", { token: "viewer" })).data, []);
+  } finally {
+    await Vote.deleteMany({ match: { $in: ids } });
+    await Match.deleteMany({ _id: { $in: ids } });
+  }
+});
 test("Companion trends use actual recent ratings and compare ranks across matchdays", async () => {
   const rows = Array.from({ length: 8 }, (_, index) => {
     const latest = index >= 5;

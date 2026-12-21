@@ -6,6 +6,7 @@ import { PlayerButton, Status } from "./common";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import { rating } from "../lib/format";
 import BallersAvatar from "../features/ballers/BallersAvatar";
+import BallersIcon from "../features/ballers/BallersIcon";
 import { workspaceSectionId } from "../features/matchday/groupedSections";
 import "./mobile-rankings.css";
 
@@ -138,9 +139,9 @@ export default function Leaderboard({
       return <section className="bl-mobile-rankings tab-content" aria-label="Rankings">
         <header className="bl-page-heading">
           <h1 id={visible ? workspaceSectionId("rankings", category.key) : undefined} tabIndex={-1}>Rankings</h1>
-          {visible && <DirectorySearch id="bl-search-ranked" data-mobile-ranking-return label="Find player"
-            items={ranked.map(row => ({ id: row.playerId, name: row.name, note: row.position }))}
-            onOpen={onPlayer} />}
+          <button type="button" className="bl-squad-link" onClick={() => onNavigate({ tab: "players" })}>
+            <BallersIcon name="players" /> Squad
+          </button>
         </header>
         <Podium rows={ranked} score={category.score} onPlayer={onPlayer} />
         <div className="bl-ranking-shortcuts" role="group" aria-label="More rankings" data-no-tab-swipe>
@@ -154,6 +155,9 @@ export default function Leaderboard({
         <div className="bl-ranking-help">
           <details className="bl-ranking-options">
             <summary>Filters{(clasico || (combined && showUnrated)) && " · active"}</summary>
+            {visible && <DirectorySearch id="bl-search-ranked" data-mobile-ranking-return label="Find player"
+              items={ranked.map(row => ({ id: row.playerId, name: row.name, note: row.position }))}
+              onOpen={onPlayer} />}
             <label><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
             {canShowUnrated && <label>
               <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
@@ -170,10 +174,6 @@ export default function Leaderboard({
         <div aria-busy={updating}>
           {ranked.length ? <MobileRankings polished rows={ranked} onPlayer={onPlayer} ratingName={ratingLabel} scoreKey={category.score} />
             : <Status loading={loading} error={error} empty="No eligible players yet." />}
-        </div>
-        <div className="bl-ranking-shortcuts" role="group" aria-label="Squad and voting">
-          <button type="button" onClick={() => onNavigate({ tab: "players" })}>Squad</button>
-          <button type="button" onClick={() => onNavigate({ tab: "rankings", section: "votes" })}>POTM voting</button>
         </div>
       </section>;
     }

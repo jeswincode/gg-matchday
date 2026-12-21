@@ -63,7 +63,8 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       const categories = workspace.getByRole("group", { name: "Ranking categories" });
       await expect(categories.getByRole("button")).toHaveText(["Overall", "Attack", "Defence"]);
       await expect(categories.getByRole("button", { name: "Overall" })).toHaveAttribute("aria-pressed", "true");
-      await expect(workspace.getByRole("button", { name: "POTM voting", exact: true })).toBeVisible();
+      await expect(workspace.getByRole("button", { name: "POTM voting", exact: true })).toHaveCount(0);
+      await expect(workspace.locator(".bl-page-heading").getByRole("button", { name: "Squad" })).toBeVisible();
     } else if (mobileClubs) {
       await expect(workspace.getByRole("heading", { name: /^(Browse clubs|Find a club)$/ })).toBeVisible();
       await expect(workspace.getByRole("button", { name: "Club bookings" })).toBeVisible();

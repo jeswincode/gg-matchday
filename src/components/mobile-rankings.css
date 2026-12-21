@@ -24,6 +24,21 @@
     overflow-wrap: anywhere;
   }
   .bl-mobile-rankings h1 { scroll-margin-top: max(70px, calc(env(safe-area-inset-top) + 56px)); }
+  #matchday-content .bl-mobile-rankings .bl-squad-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--bl-signal);
+    color: var(--bl-on-accent);
+    font: 750 .875rem/1.35 "Ballers Body", system-ui, sans-serif;
+    box-shadow: none;
+  }
+  .bl-squad-link svg { width: 18px; height: 18px; }
+  .bl-squad-link:active { opacity: .8; }
 
   .bl-ranking-categories, .bl-ranking-shortcuts {
     display: flex;

@@ -12,7 +12,7 @@ const members = ["Sam Patel", "Alex Dias", "Taylor Fernandes", "Jordan Lee", "Ca
   name, position: ["Forward", "Midfielder", "Defender", "Goalkeeper"][index % 4],
 }));
 const match = {
-  _id: id(910), name: "Sunday league", date: `${year}-06-17`,
+  _id: id(910), name: "Sunday league", date: `${year}-06-17T23:55:00Z`,
   teamA: { label: "Northbank Athletic", score: 12 },
   teamB: { label: "Kingsway United", score: 2 },
   participants: [], events: [],
@@ -55,7 +55,10 @@ async function fixture(page, width, theme, { empty = false, closed = false } = {
       records: [{ key: "goals", player: empty ? null : { playerId: viewer, name: members[0].name, goals: 21 } }],
       mostMotm: empty ? null : { player: members[0], count: 3 },
     } });
-    if (path.endsWith("/pending-votes")) return route.fulfill({ json: empty || closed || submitted ? [] : [match] });
+    if (path.endsWith("/pending-votes")) {
+      const matches = empty || closed || submitted ? [] : [match];
+      return route.fulfill({ json: url.searchParams.get("scope") === "community" ? { matches, hasMore: false } : matches });
+    }
     if (path.endsWith("/matches/" + match._id)) return route.fulfill({ json: {
       match, voting: { closed, myVote: submitted, winner: closed ? viewer : null, counts: empty ? [] : [
         { playerId: viewer, name: members[0].name, count: 2 },
@@ -151,22 +154,27 @@ for (const width of [320, 390]) {
       await expect(record).toBeFocused();
       await main(page).getByRole("button", { name: "Back to Rankings", exact: true }).click();
 
-      await openShortcut(page, "POTM voting");
-      await checkScreen(page, "Player of the Match voting", width);
+      await dock(page).getByRole("button", { name: "Matches", exact: true }).click();
+      const dropdown = main(page).locator(".bl-match-votes");
+      await dropdown.locator("summary").tap();
       const open = main(page).getByRole("button", { name: "Open ballot for Sunday league" });
+      await expect(open).toBeVisible();
+      await expect(open).toContainText("Northbank Athletic 12–2 Kingsway United");
+      await capture(page, info, "matches-votes", width, theme);
       const swipe = await page.context().newCDPSession(page);
       const box = await open.boundingBox();
       const press = { x: Math.floor(width * .75), y: Math.floor(box.y + box.height / 2) };
       await swipe.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [press] });
       await swipe.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...press, x: press.x - 135 }] });
       await swipe.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(page).toHaveURL(/section=votes/);
+      await expect(page).toHaveURL(/tab=matches/);
       await expect(ballot(page)).toHaveCount(0);
       await open.click();
       const sheet = ballot(page);
       await expect(sheet.getByText("Open", { exact: true })).toBeVisible();
       await expect(sheet.getByText("12–2", { exact: true })).toBeVisible();
-      await expect(main(page).getByText("Back to Rankings", { exact: true })).toBeVisible();
+      await expect(open).toContainText(await sheet.locator("time").innerText());
+      await expect(dropdown).toHaveAttribute("open", "");
       const candidate = sheet.getByRole("radio", { name: new RegExp(members.at(-1).name) });
       await candidate.check();
       const submit = sheet.getByRole("button", { name: "Confirm final vote" });
@@ -185,13 +193,17 @@ for (const width of [320, 390]) {
       await expect(sheet.getByText("Already voted", { exact: true })).toBeVisible();
       expect(vote()).toEqual({ submitted: members.at(-1)._id, attempts: 2 });
       await sheet.getByRole("button", { name: "Close dialog", exact: true }).click();
-      await expect(page).toHaveURL(url => url.searchParams.get("tab") === "rankings" && url.searchParams.get("section") === "votes" && !url.searchParams.has("ballot"));
+      await expect(page).toHaveURL(url => url.searchParams.get("tab") === "matches" && !url.searchParams.has("ballot"));
+      await expect(dropdown).toContainText("No pending Player of the Match votes.");
+      await expect(open).toHaveCount(0);
     });
   }
 }
 
 test("direct links retain closed and unavailable voting, and honours distinguish empty states", async ({ page }) => {
   await fixture(page, 320, "gold", { empty: true });
+  await page.goto(destination({ section: "votes" }));
+  await checkScreen(page, "Player of the Match voting", 320);
   await page.goto(destination({ tab: "players", section: "roster" }));
   await expect(main(page).getByText("No players yet")).toBeVisible();
   await page.goto(destination({ section: "awards" }));

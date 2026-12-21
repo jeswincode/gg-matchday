@@ -1,11 +1,12 @@
 import { StateCard } from "../ballers/MobileUI";
 import BallersIcon from "../ballers/BallersIcon";
 import MobileSegments from "../ballers/MobileSegments";
+import { MatchVoteDropdown } from "../matchday/MatchdayVotes";
 import { FixtureGroups, MatchFixtureRow, MatchResultRows } from "./MobileMatchRows";
 import "./mobile-matches.css";
 
 export default function MobileMatches({
-  route, onBrowse, results, fixtures, fixtureData, organizer, onMatch, onFixture, onBookings, calendar, clasico,
+  route, onBrowse, results, fixtures, fixtureData, organizer, onMatch, onFixture, onBookings, calendar, clasico, voting,
 }) {
   const { section, club, season } = route;
   const resultsView = section === "results";
@@ -28,6 +29,7 @@ export default function MobileMatches({
     </section>}
     <MobileSegments label="Matches views" value={section} onChange={browse}
       options={[["results", "Results"], ["fixtures", "Fixtures"], ["calendar", "Calendar"]]} />
+    <MatchVoteDropdown {...voting} />
 
     <div className="bl-matches-tools">
       {resultsView && <label>Season<select value={season}
@@ -75,7 +77,6 @@ export default function MobileMatches({
     {section === "clasico" && clasico}
 
     <div className="bl-matches-secondary" role="group" aria-label="More match views">
-      <button type="button" className="bl-matches-text-control" onClick={() => browse("votes")}>Player of the Match voting</button>
       <button type="button" className="bl-matches-text-control" aria-current={section === "clasico" ? "page" : undefined}
         onClick={() => browse("clasico")}>El Clásico</button>
       {onBookings && fixturesView && <button type="button" className="bl-matches-text-control" onClick={onBookings}>Club bookings</button>}
