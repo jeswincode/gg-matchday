@@ -23,6 +23,39 @@ function GoalIcon() {
   </svg>;
 }
 
+function BootIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+    <g transform="rotate(-32 12 12)">
+      <path d="M2 15c0-2 1.7-3 4-3.4L13 6c2 1.8 4.6 2.3 7 .4L22 14v2H2zM4 17h3v2H4zm5 0h3v2H9zm8 0h3v2h-3z" />
+      <path d="m9 9 2 2m1-4 2 2" fill="none" stroke="var(--badge-bg)" strokeWidth="1.5" />
+    </g>
+  </svg>;
+}
+
+function eventLabel(count, event) {
+  return count + " " + event + (count === 1 ? "" : "s");
+}
+
+function PitchPlayer({ player, onSelect }) {
+  const goals = player.goals > 0 && eventLabel(player.goals, "goal");
+  const assists = player.assists > 0 && eventLabel(player.assists, "assist");
+  const label = [player.name, player.rating == null ? "unrated" : "rating " + rating(player.rating),
+    goals, assists, "match stats"].filter(Boolean).join(", ");
+  return <button type="button" onClick={() => onSelect(player.id)} aria-label={label}>
+    <span className="bl-pitch-face">
+      <Portrait player={player} />
+      {assists && <span className="bl-pitch-event bl-pitch-assists" title={assists}>
+        <BootIcon />{player.assists > 1 && player.assists}
+      </span>}
+      {goals && <span className="bl-pitch-event bl-pitch-goals" title={goals}>
+        <GoalIcon />{player.goals > 1 && player.goals}
+      </span>}
+    </span>
+    <RatingMark player={player} />
+    <span className="bl-pitch-name">{player.name}</span>
+  </button>;
+}
+
 function Portrait({ player }) {
   const initials = player.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
   return <span className="bl-cap" aria-hidden="true">
@@ -75,15 +108,7 @@ function TeamHalf({ team, side, players, crest, onSelect }) {
     </strong>
     {!lines.length && <p>No players recorded.</p>}
     {lines.map((row, i) => <div className="bl-pitch-row" key={i}>
-      {row.map(player => <button type="button" key={player.id} onClick={() => onSelect(player.id)}
-        aria-label={player.name + ", " + (player.rating == null ? "unrated" : "rating " + rating(player.rating)) + ", match stats"}>
-        <span className="bl-pitch-face">
-          <Portrait player={player} />
-          {player.goals > 0 && <span className="bl-pitch-goals"><GoalIcon />{player.goals > 1 && player.goals}</span>}
-        </span>
-        <RatingMark player={player} />
-        <span className="bl-pitch-name">{player.name}</span>
-      </button>)}
+      {row.map(player => <PitchPlayer key={player.id} player={player} onSelect={onSelect} />)}
     </div>)}
   </div>;
 }

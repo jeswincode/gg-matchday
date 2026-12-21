@@ -198,19 +198,22 @@
   }
   [data-side="B"] .bl-cap { border-color: #e7f3f0; }
   .bl-cap img { width: 100%; height: 100%; object-fit: cover; }
-  .bl-pitch-goals {
+  .bl-pitch-event {
+    --badge-bg: #16151b;
     position: absolute;
+    top: -5px;
     display: flex;
-    gap: 2px;
+    gap: 1px;
     align-items: center;
-    top: -2px;
-    right: -9px;
-    background: #16151b;
+    background: var(--badge-bg);
     border-radius: 12px;
-    padding: 2px 3px;
+    padding: 2px;
     font: 700 11px/1 "Ballers Body",sans-serif;
+    white-space: nowrap;
   }
-  .bl-pitch-goals svg { width: 13px; height: 13px; }
+  .bl-pitch-event svg { width: 14px; height: 14px; }
+  .bl-pitch-goals { right: -8px; }
+  .bl-pitch-assists { left: -8px; }
   .bl-pitch-mark {
     border-radius: 6px;
     padding: 4px 7px;

@@ -121,6 +121,33 @@ for (const width of [320, 390]) {
   }
 }
 
+test("assist boots match the recorded stats and open the player's card", async ({ page }) => {
+  await appearance(page, 320, "dark");
+  const winger = { _id: id(920), name: "Lee Kim" };
+  const match = {
+    ...base,
+    participants: [...base.participants, { player: winger, team: "A", rating: 7 }],
+    events: [...base.events, { type: "goal", player: winger },
+      { type: "assist", player: sam }, { type: "assist", player: winger }, { type: "assist", player: winger }],
+  };
+  await mockMatchday(page, { matches: [match] });
+  await page.goto(url());
+  await list(page).locator(".bl-match-result-row").first().click();
+  await page.getByRole("button", { name: "Ratings", exact: true }).tap();
+  const pitch = page.getByRole("region", { name: "Recorded lineups" });
+  const scorer = pitch.getByRole("button", { name: /Sam Patel, .*2 goals, 1 assist,/ });
+  await expect(scorer.getByTitle("1 assist")).toHaveText("");
+  await expect(scorer.getByTitle("1 assist").locator("svg")).toBeVisible();
+  await expect(scorer.getByTitle("2 goals")).toHaveText("2");
+  await expect(pitch.getByRole("button", { name: /Alex Dias/ }).locator(".bl-pitch-assists")).toHaveCount(0);
+  const boot = pitch.getByRole("button", { name: /Lee Kim, .*2 assists,/ }).getByTitle("2 assists");
+  await expect(boot).toHaveText("2");
+  await boot.tap();
+  const card = page.getByRole("dialog");
+  await expect(card).toContainText("Lee Kim");
+  await expect(card.locator("dl div").filter({ hasText: "Assists" }).locator("dd")).toHaveText("2");
+});
+
 test("Back restores both origins, including the Matches filters, scroll and focused result", async ({ page }) => {
   await appearance(page, 390, "dark");
   await mockMatchday(page);
