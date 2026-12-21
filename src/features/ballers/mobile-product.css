@@ -683,19 +683,20 @@
     font-size: 12px;
     line-height: 1.4;
   }
-  html[data-ballers] .bl-matchday-shell .clubs-workspace--admin
+  html[data-ballers] #root .bl-matchday-shell .clubs-workspace--admin
     :is(.clubs-admin-hero, .clubs-section, .clubs-operations-item, .clubs-admin-rail) {
     background: var(--bl-quiet);
     border-color: var(--bl-edge);
     box-shadow: none;
   }
-  html[data-ballers] .bl-matchday-shell .clubs-workspace--admin
+  html[data-ballers] #root .bl-matchday-shell .clubs-workspace--admin
     :is(.clubs-admin-nav-group button[aria-current], .clubs-admin-rail-icon) {
     background: color-mix(in srgb, var(--bl-accent) 14%, transparent);
     border-color: var(--bl-accent);
     color: var(--bl-accent);
+    box-shadow: none;
   }
-  html[data-ballers] .bl-matchday-shell .clubs-workspace--admin :is(button, select, input:not([type="checkbox"], [type="radio"])) {
+  html[data-ballers] #root .bl-matchday-shell .clubs-workspace--admin :is(button, select, input:not([type="checkbox"], [type="radio"])) {
     min-height: 44px;
     max-width: 100%;
   }
