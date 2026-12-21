@@ -45,7 +45,7 @@ import MobileMatches from "./features/matches/MobileMatches";
 import MobileRankingPage from "./features/matchday/MobileRankingPage";
 import HomePage from './features/home/HomePage';
 import Calendar from './features/calendar/Calendar';
-import MatchRecordForm from './features/matches/MatchRecordForm';
+const MatchRecordForm = lazy(() => import('./features/matches/MatchRecordForm'));
 // Heavier destinations stay split, but suspend only inside their own view.
 const loadMobileYou = () => import("./features/matchday/MobileYou");
 const DeferredYou = lazy(loadMobileYou);
@@ -2380,6 +2380,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   const rosterPlayers = platform ? players.filter(player => player.rosterMember !== false) : players;
   const recordForm = (
+    <Suspense fallback={<p role="status">Loading match form…</p>}>
     <MatchRecordForm
       key={editingMatchId || "new-match"}
       mobile={ballersMobile}
@@ -2418,6 +2419,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       resetMatchForm={resetMatchForm}
       changeCount={changeCount}
     />
+    </Suspense>
   );
   const recordAccess = authLoading ? <p role="status">Checking organizer access…</p> : !authUser ? <>
     <p>Sign in so Matchday can check whether you have organizer access.</p>
