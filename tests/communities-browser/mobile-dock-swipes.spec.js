@@ -36,7 +36,8 @@ test("native swipes follow the dock, preserve history and leave the account shee
 
   await swipe(292, 97, -184);
   await expect(active("Rankings")).toHaveAttribute("aria-current", "page");
-  // Exercise the populated header as well as the title while data is loading.
+  await expect(page.locator(".bl-page-heading").getByRole("button", { name: "Squad" })).toBeVisible();
+  await page.locator(".bl-ranking-options summary").tap();
   const search = page.getByRole("button", { name: "Find player", exact: true });
   await expect(search).toBeVisible();
   await search.tap();

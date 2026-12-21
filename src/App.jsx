@@ -2433,7 +2433,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const polishedVotes = polishedMobileYou && !adminOpen && !route.match && route.section === "votes" &&
     ["rankings", "matches"].includes(route.tab);
   const polishedBallot = polishedVotes || (polishedMobileYou && !adminOpen && !route.match &&
-    route.tab === "rankings" && route.section === "awards");
+    (route.tab === "matches" || (route.tab === "rankings" && route.section === "awards")));
   const votesSection = <MatchdayVotes linked={Boolean(linkedPlayerId)} revision={refreshKey} onVote={openBallot} onArchive={browseResults}
     polished={polishedVotes} checkingAccount={authLoading} />;
   const directoryProps = {
@@ -2550,6 +2550,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           </DesktopRecord>}
       {pane === TABS.RECORD && (polishedMatches ? <MobileMatches
         route={route} onBrowse={browseMatches} fixtureData={fixtureData}
+        voting={{ onVote: openBallot, revision: refreshKey, saved: currentVoteConfirmation?.matchIds }}
         results={{ items: visibleMatches, loading: loadingMatches, error: archiveError,
           seasons: [...new Set([route.season, ...matches.map(match => matchDateKey(match.date).slice(0, 4))])].filter(Boolean).sort().reverse(),
           hasMore: matches.length < (overview?.matches || 0), onMore: loadMoreMatches }}

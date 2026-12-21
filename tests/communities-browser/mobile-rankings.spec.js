@@ -64,6 +64,10 @@ for (const width of [320, 390]) {
       await page.goto(pageUrl());
       await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
       const title = rankings(page).getByRole("heading", { name: "Rankings", level: 1 });
+      const squad = rankings(page).getByRole("button", { name: "Squad", exact: true });
+      await expect(squad).toBeVisible();
+      expect((await squad.boundingBox()).x).toBeGreaterThan((await title.boundingBox()).x + (await title.boundingBox()).width);
+      await expect(rankings(page).getByRole("button", { name: "POTM voting" })).toHaveCount(0);
       await expect(title).toHaveCSS("font-family", /Ballers Display/);
       expect((await title.boundingBox()).height).toBeGreaterThan(36);
       await expect(rankings(page).getByRole("button", { name: "Overall", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -161,6 +165,7 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   await seed(page);
   await page.goto(pageUrl({ section: "defensive" }));
   await rankings(page).getByLabel("Season").selectOption(season);
+  await rankings(page).locator(".bl-ranking-options summary").click();
   const opener = rankings(page).getByRole("button", { name: "Find player" });
   const sheet = page.getByRole("dialog", { name: "Find player" });
   await opener.click();

@@ -9,6 +9,31 @@ const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status
 export function rankedVotes(match,votes){return match.participants.map(p=>({playerId:id(p.player),name:p.player.name||id(p.player),count:votes.filter(v=>id(v.player)===id(p.player)).length,rating:p.rating??-1,goals:match.events.filter(e=>e.type==='goal'&&id(e.player)===id(p.player)).length})).sort((a,b)=>b.count-a.count||b.rating-a.rating||b.goals-a.goals||a.name.localeCompare(b.name));}
 router.get("/pending-votes", requireAuth, async (req, res) => {
   res.set("Cache-Control", "private, no-store");
+  // The Matches archive follows the ballot's account-based voting rule.
+  // Personal reminders below stay limited to recent games the player joined.
+  if (req.query.scope === "community") {
+    const page = Number(req.query.page ?? 1);
+    const size = 5;
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(page * size)) {
+      return res.status(400).json({ message: "Invalid ballot page." });
+    }
+    try {
+      const voted = await Vote.distinct("match", { voter: req.user._id });
+      const matches = await Match.find({
+        _id: { $nin: voted }, votingClosed: { $ne: true },
+        "participants.0": { $exists: true }, date: { $lte: new Date() },
+      }).select("name date teamA teamB participants.player participants.team participants.ownGoals events.player events.type")
+        .sort({ date: -1, createdAt: -1, _id: -1 })
+        .skip((page - 1) * size).limit(size + 1).lean();
+      const rows = matches.slice(0, size).map(match => {
+        const { _id, name, date, teamA, teamB } = normalizeMatchScores(match);
+        return { _id, name, date, teamA, teamB };
+      });
+      return res.json({ matches: rows, hasMore: matches.length > size });
+    } catch {
+      return res.status(500).json({ message: "Could not load open match votes." });
+    }
+  }
   if (!req.user.playerProfile) return res.json([]);
   try {
     const now = new Date();
