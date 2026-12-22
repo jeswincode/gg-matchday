@@ -186,22 +186,7 @@
     padding-block: clamp(14px, 3.2dvh, 29px) max(12px, env(safe-area-inset-bottom));
   }
   [data-mobile-room] .bl-picker-feature { z-index: 2; align-self: start; pointer-events: none; }
-  [data-mobile-room] .bl-picker-feature > h1 {
-    color: var(--bl-ink);
-    font-size: clamp(1.25rem, 6.3vw, 1.8rem);
-    letter-spacing: .045em;
-    text-transform: none;
-  }
-  [data-mobile-room] .bl-wall-type {
-    opacity: .52;
-    mask-image: linear-gradient(transparent 13%, #000 33%, #000 52%, transparent 73%);
-  }
-  [data-mobile-room] .bl-glass-reflection { opacity: .64; }
-  [data-mobile-room] .bl-arena::after {
-    background:
-      linear-gradient(to top, var(--bl-bg) 0, transparent 12%, transparent 77%, var(--bl-bg) 96%),
-      radial-gradient(ellipse 75% 56% at 50% 46%, transparent 54%, color-mix(in srgb, var(--bl-bg) 48%, transparent));
-  }
+  [data-mobile-room] .bl-picker-feature > h1 { font-size: clamp(1.05rem, 5vw, 1.45rem); }
   [data-mobile-room] .bl-picker-toolbar { grid-row: 3; margin-top: 0; }
   [data-mobile-room] .bl-picker-toolbar .bl-round-action {
     background: transparent;

@@ -160,8 +160,7 @@ export default function BallersArena({ interactive = false, floorFire = false })
         drawRing(finishFace, floorArc(project, radius, floorRingCenter));
       }
       finishFace.restore();
-      flames?.update(width, height, colors, (radius, start, end) =>
-        floorArc(project, radius, floorRingCenter, start, end));
+      flames?.update(width, height, colors);
       return floorSurface;
     }
 
