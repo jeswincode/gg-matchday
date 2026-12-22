@@ -46,6 +46,16 @@
     overflow-wrap: anywhere;
   }
 
+  html[data-theme] .bl-mobile-you .gg-modal-head .bl-close-you {
+    grid-area: 1 / 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border: 0;
+    color: var(--bl-ink);
+    background: transparent;
+    min-height: 44px;
+  }
   .bl-mobile-you .gg-modal-head::after { display: none; }
   .bl-mobile-you .gg-modal-head .ballers-modal-actions { display: flex; gap: 2px; }
 

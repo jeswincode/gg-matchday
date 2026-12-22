@@ -24,12 +24,15 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   const menus = [
     ["Rankings", "rankings", [["Top player", "overall"], ["Best offensive", "offensive"], ["Best defensive", "defensive"], ["POTM voting", "votes"]]],
-    ["Squad", "players", [["Players archive", "roster"], ["Player ratings", "ratings"], ["Compare players", "comparison"]]],
+    ["Squad", "players", mobile ? [["Starting XI", "squad"], ["Compare players", "comparison"], ["Player ratings", "ratings"]] : [["Players archive", "roster"], ["Player ratings", "ratings"], ["Compare players", "comparison"]]],
     ["Club", "clubs", [["My Club", "myClub"], ["Earnings", "playerDesk"], ["Betting", "betting"], ["Club matches", "bookings"], ["Overview", "overview"]]],
   ];
-  await openFeature(page, "Discover", "Matchday news");
+  const openWorkspace = (menu, tab, label, section) => mobile
+    ? page.goto("/?e2eRole=editor&tab=" + tab + (section ? "&section=" + section : ""))
+    : openFeature(page, menu, label);
+  await openWorkspace("Discover", "home", "Matchday news", "journal-matchday-news");
   await expect(page.locator("#journal-matchday-news")).toBeFocused();
-  await openFeature(page, "Discover");
+  await openWorkspace("Discover", "home");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home" && !url.searchParams.has("section"));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.locator(mobile ? ".bl-mobile-home h1" : "[data-ballers-matchday-hero] h1")).toBeInViewport();
@@ -45,18 +48,19 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     const workspace = page.locator(mobileRankings ? "#matchday-content[data-mobile-ranking]" : mobileClubs
       ? ".bl-mobile-clubs" : `[data-grouped-page="${tab}"]`);
     const heading = mobileRankings ? ".bl-mobile-rankings h1" : mobileClubs ? ".bl-clubs-heading h1" : ".bl-grouped-intro h1";
-    await openFeature(page, menu);
+    await openWorkspace(menu, tab);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
     await expect(workspace.locator(heading)).toBeInViewport();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     for (const [label, section] of entries) {
-      await openFeature(page, menu, label);
+      if (mobile && tab === "players") await workspace.getByRole("link", { name: label, exact: true }).tap();
+      else await openWorkspace(menu, tab, label, section);
       await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && url.searchParams.get("section") === section);
       const target = page.locator(`#${tab}-${section}`);
       await expect(target).toBeFocused();
       await expect(target).toBeInViewport();
     }
-    await openFeature(page, menu);
+    await openWorkspace(menu, tab);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     if (mobileRankings) {
@@ -73,12 +77,14 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       const chapterOrder = await workspace.locator("[data-chapter]").evaluateAll(sections => sections.map(section => section.dataset.chapter));
       expect(chapterOrder).toEqual(entries.map(([, section]) => section));
     }
-    await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
+    if (mobile && tab === "players") await expect(workspace.locator("#ballers-app")).toHaveCount(0);
+    else await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
     await expect.poll(() => workspace.evaluate(element => element.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
     if (!mobile) await expectSharedBackdrop(workspace);
     await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
   }
-  await openFeature(page, "Club", "Overview");
+  if (mobile) await page.goto("/?e2eRole=editor&tab=clubs&section=overview");
+  else await openFeature(page, "Club", "Overview");
   const clubs = page.locator(mobile ? ".bl-mobile-clubs" : '[data-grouped-page="clubs"]');
   const clubDetails = mobile ? clubs.getByRole("button", { name: /Journal Athletic/ })
     : clubs.getByRole("heading", { name: "Journal Athletic", exact: true }).locator("../..").getByRole("button", { name: "Club details" });
@@ -233,10 +239,10 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const hero = page.locator(mobile ? ".bl-mobile-home-lead" : "[data-ballers-matchday-hero]");
   await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
-  const crestButton = page.getByRole("button", { name: mobile ? "Menu" : "Back to GG Matchday home", exact: true });
+  const crestButton = page.getByRole("button", { name: mobile ? /^Switch community/ : "Back to GG Matchday home", exact: true });
   await expect(crestButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(crestButton).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-  await expect((mobile ? crestButton : hero).locator(mobile ? "img" : "img.bl-matchday-crest"))
+  if (!mobile) await expect(hero.locator("img.bl-matchday-crest"))
     .toHaveAttribute("src", "/ballers-arcade-crest-dark.v1.svg");
   const background = page.locator(".bl-journal-light-field");
   if (!mobile) await expect(background).toHaveCSS("position", "fixed");
@@ -270,11 +276,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   const discoverOptions = features.getByRole("button", { name: "Discover options", exact: true });
   if (mobile) {
     await expect(features).toHaveCount(0);
-    await crestButton.tap();
-    await expect(features.getByRole("link", { name: "Hall of Fame" })).toBeVisible();
-    await expect(features.getByRole("link", { name: "Career" })).toBeVisible();
-    await page.getByRole("button", { name: "Close navigation" }).tap();
-    await expect(crestButton).toBeFocused();
+    await expect(page.locator(".bl-matchday-sidebar")).toHaveCount(0);
+    await expect(crestButton).toBeVisible();
   } else {
     await expect(features).toBeInViewport();
     await expect(features.getByRole("link", { name: "Hall of Fame" })).toBeVisible();
@@ -296,21 +299,29 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await page.keyboard.press("Escape");
     await expect(discoverOptions).toBeFocused();
   }
-  await openFeature(page, "Discover", "Recent matches");
-  await expect(page.locator("#journal-recent-results")).toBeFocused();
-  await expect(page.locator("#journal-recent-results")).toBeInViewport();
-  await expect(features).not.toBeInViewport();
-  await openFeature(page, "Discover", "Matchday moment");
-  await expect(page.locator("#journal-matchday-moment")).toBeFocused();
-  await expect(page.locator("#journal-matchday-moment")).toBeInViewport();
-  await openFeature(page, "Discover", "Matchday news");
-  await expect(page.locator("#journal-matchday-news")).toBeFocused();
-  await expect(page.locator("#journal-matchday-news")).toBeInViewport();
-  if (!mobile) await expect(page.locator('[data-chapter="matchday-news"] [data-arrived]').first()).toBeAttached();
-  await openFeature(page, "Discover", "About");
-  await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeFocused();
-  await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeInViewport();
-  if (!mobile) await expect(background).toBeInViewport();
+  if (mobile) {
+    for (const id of ["journal-recent-results", "journal-matchday-moment", "journal-matchday-news", "journal-about"]) {
+      const target = page.locator("#" + id);
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeInViewport();
+    }
+  } else {
+    await openFeature(page, "Discover", "Recent matches");
+    await expect(page.locator("#journal-recent-results")).toBeFocused();
+    await expect(page.locator("#journal-recent-results")).toBeInViewport();
+    await expect(features).not.toBeInViewport();
+    await openFeature(page, "Discover", "Matchday moment");
+    await expect(page.locator("#journal-matchday-moment")).toBeFocused();
+    await expect(page.locator("#journal-matchday-moment")).toBeInViewport();
+    await openFeature(page, "Discover", "Matchday news");
+    await expect(page.locator("#journal-matchday-news")).toBeFocused();
+    await expect(page.locator("#journal-matchday-news")).toBeInViewport();
+    await expect(page.locator('[data-chapter="matchday-news"] [data-arrived]').first()).toBeAttached();
+    await openFeature(page, "Discover", "About");
+    await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "About GG Matchday" })).toBeInViewport();
+    await expect(background).toBeInViewport();
+  }
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
   await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);
@@ -365,7 +376,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     : page.locator('[data-companion-surface="calendar-panel"]');
   await expect(calendar).toBeVisible();
   await page.goBack();
-  await openFeature(page, "Club", "Overview");
+  if (mobile) await page.goto("/?e2eRole=editor&tab=clubs&section=overview");
+  else await openFeature(page, "Club", "Overview");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "clubs");
   await expect(page.locator(".clubs-app")).toBeVisible();
   const viewer = "/?e2eRole=viewer&e2ePlayerId=65a000000000000000000002";

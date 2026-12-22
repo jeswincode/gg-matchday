@@ -30,18 +30,87 @@
     overflow: hidden;
   }
 
-  .bl-mobile-home-field::before {
+  .bl-mobile-home-lead { padding-block: 14px 10px; text-align: center; }
+  .bl-mobile-home-field { margin-inline: calc(-1 * var(--bl-home-inset)); }
+  .bl-mobile-home .bl-showcase {
+    padding: 10px 6px 6px;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    overflow: clip;
+  }
+  .bl-showcase img { pointer-events: none; }
+  .bl-showcase-track { display: grid; }
+  .bl-showcase-panel {
+    grid-area: 1 / 1;
+    min-width: 0;
+    padding-inline: 6px;
+    display: grid;
+  }
+  .bl-showcase-face {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 14px 12px 12px;
+    border-radius: 14px;
+    background: var(--bl-surface);
+    box-shadow: inset 0 0 0 1px var(--bl-edge);
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 6px;
+  }
+  .bl-showcase-face::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(transparent, rgb(9 6 16 / .25) 30%, var(--bl-bg) 99%),
+    background: linear-gradient(transparent, rgb(9 6 16 / .25) 30%, var(--bl-surface) 99%),
       var(--night-light), var(--night-pitch) center top / 100% 100% no-repeat;
     image-rendering: pixelated;
   }
-
-  .bl-mobile-home-lead { padding-block: 25px 10px; }
-  #matchday-content .bl-mobile-home-lead h1 {
+  #matchday-content .bl-mobile-home-lead.bl-showcase .bl-showcase-title { font-size: clamp(1.18rem, 5.8vw, 1.65rem); }
+  .bl-showcase-frame { min-height: 161px; display: grid; align-items: stretch; }
+  .bl-showcase .bl-broadcast { padding: 5px 0 7px; align-items: start; }
+  .bl-showcase .bl-broadcast-side { gap: 3px; font-size: .8rem; }
+  .bl-showcase .bl-broadcast-side .ballers-team-badge { width: 41px; height: 46px; font-size: 1.17rem; }
+  .bl-showcase .bl-broadcast .bl-mobile-home-score { min-height: 46px; font-size: clamp(2.6rem, 13vw, 3.6rem); }
+  .bl-showcase .bl-broadcast .bl-mobile-home-score[data-digits="3"] { font-size: 11vw; }
+  .bl-showcase .bl-broadcast .bl-mobile-home-score:is([data-digits="4"],[data-digits="many"]) { font-size: min(8vw, 3rem); }
+  .bl-showcase .bl-mobile-home-result-hit-area p { margin-bottom: 9px; font-size: .78rem; }
+  .bl-mobile-home .bl-showcase .bl-mobile-home-action { inset-block-start: 0; }
+  .bl-showcase-star, .bl-showcase-leaders button {
+    width: 100%;
+    display: grid;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    color: var(--bl-ink);
+    background: transparent;
+    padding: 0;
+    text-align: left;
+  }
+  .bl-showcase-star { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 1fr auto; }
+  .bl-showcase-star .bl-mobile-home-result-label { grid-column: 1/-1; }
+  .bl-showcase-star > span:nth-child(2) { min-width: 0; }
+  .bl-showcase-star .ballers-player-avatar { height: 56px; width: 56px; box-shadow: 0 0 0 2px var(--bl-accent); margin-left: 3px; }
+  .bl-showcase-star strong { font: 800 1.55rem/1.1 var(--bl-display); overflow-wrap: anywhere; }
+  .bl-showcase-star small { display: block; margin-top: 5px; font-size: .78rem; }
+  .bl-showcase-star b { font: 800 clamp(1.65rem, 8vw, 2.4rem)/1 var(--bl-score); color: var(--bl-accent); }
+  .bl-showcase-leaders { margin: 0; padding: 0; list-style: none; align-self: center; }
+  .bl-showcase-leaders li + li { border-top: 1px solid var(--bl-edge); }
+  .bl-showcase-leaders button {
+    min-height: 52px;
+    grid-template-columns: 20px 36px minmax(0, 1fr) auto;
+    padding: 5px 4px;
+    background: color-mix(in srgb, var(--bl-bg) 68%, transparent);
+    overflow-wrap: anywhere;
+  }
+  .bl-showcase-leaders strong { font: 700 .95rem/1.25 "Ballers Body", sans-serif; }
+  .bl-showcase-leaders .ballers-player-avatar { width: 34px; height: 34px; }
+  .bl-showcase-leaders b { font: 800 1.35rem/1 var(--bl-display); color: var(--bl-accent); }
+  @media (max-width: 355px) {
+    .bl-quick-actions .bl-mobile-home-shortcut { font-size: .72rem; }
+  }
+  #matchday-content .bl-mobile-home-lead :is(h1, .bl-showcase-title) {
     margin: 0;
     color: var(--bl-accent);
     font: 800 clamp(1.5rem, 7vw, 2rem)/1 var(--bl-display);
@@ -153,12 +222,12 @@
     grid-column: 1 / -1;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: max(84px, 25%);
+    grid-auto-columns: 25%;
     scroll-snap-type: inline proximity;
     overscroll-behavior-inline: contain;
     list-style: none;
     margin: 0;
-    padding: 6px;
+    padding: 4px 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -299,7 +368,7 @@
     color: var(--bl-accent);
     text-shadow: 0 -1px 0 var(--bl-ink), 0 0 15px color-mix(in srgb,var(--bl-accent) 48%,transparent);
   }
-  #matchday-content .bl-mobile-home-lead h1 {
+  #matchday-content .bl-mobile-home-lead :is(h1, .bl-showcase-title) {
     text-shadow: 0 -1px var(--bl-ink), 0 0 12px color-mix(in srgb,var(--bl-accent) 42%,transparent);
   }
   #matchday-content .bl-mobile-home-shortcuts { background: none; overflow: visible; }

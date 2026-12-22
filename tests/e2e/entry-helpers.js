@@ -2,14 +2,8 @@ import { expect } from "@playwright/test";
 
 export async function openFeature(page, category, label) {
   const nav = page.getByRole("navigation", { name: "Matchday features" });
-  const mobile = isPhone(page);
-  const activate = locator => mobile ? locator.tap({ timeout: 8000 }) : locator.click({ timeout: 8000 });
-  if (mobile) {
-    const crest = page.getByRole("button", { name: /^(Menu|Open .+ navigation)$/ });
-    if (!(await nav.isVisible())) await activate(crest);
-  } else {
-    await nav.evaluate(element => element.scrollIntoView({ block: "nearest", behavior: "instant" }));
-  }
+  const activate = locator => locator.click({ timeout: 8000 });
+  await nav.evaluate(element => element.scrollIntoView({ block: "nearest", behavior: "instant" }));
   if (label) {
     const trigger = nav.getByRole("button", { name: category + " options", exact: true });
     if (await trigger.getAttribute("aria-expanded") !== "true") await activate(trigger);

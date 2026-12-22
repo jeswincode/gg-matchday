@@ -76,9 +76,9 @@ export default function GroupedJournal({ title, tab, brand, theme, sections = []
       </nav>}
     </div>
     {children}
-    <BallersAppFooter theme={theme} onArena={() => {
+    {!(polished && tab === "players") && <BallersAppFooter theme={theme} onArena={() => {
       document.getElementById(`${tab}-group-top`)?.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-    }} backLabel={`Back to ${title} top`} />
+    }} backLabel={`Back to ${title} top`} />}
   </div>;
 }

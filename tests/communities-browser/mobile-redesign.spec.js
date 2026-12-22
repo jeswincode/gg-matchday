@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import localTestConfig from "../../playwright.config.js";
-import { openFeature } from "../e2e/entry-helpers.js";
 
 const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 const fixtureId = "651000000000000000000002";
@@ -77,10 +76,14 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await expect(page.getByLabel("Booked fixture")).toHaveValue(fixtureId);
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "clubs");
 
-  await openFeature(page, "Squad", "Players archive");
-  await page.getByRole("button", { name: "Starting XI", exact: true }).click();
+  const tabs = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  const openTab = name => tabs.getByRole("button", { name, exact: true }).tap();
+  const deepLink = query => page.goto("/?e2eRole=editor&" + query);
+  await openTab("Rankings");
+  await page.getByRole("button", { name: "Squad", exact: true }).tap();
+  await expect(page.getByRole("group", { name: "Players views" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Starting XI" })).toBeVisible();
-  await page.getByRole("button", { name: "Roster", exact: true }).click();
+  await page.getByRole("link", { name: "Player ratings", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search players" }).fill("E2E Player One");
   await page.getByRole("list", { name: "Community players" }).getByRole("button", { name: /E2E Player One/ }).click();
   await expect(page.getByRole("heading", { name: "E2E Player One", level: 2, exact: true })).toBeVisible();
@@ -89,32 +92,33 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await page.getByRole("button", { name: /Back to Squad$/ }).click();
   await expect(page.getByRole("searchbox", { name: "Search players" })).toHaveValue("E2E Player One");
 
-  for (const [label, heading] of [["Best offensive", "Attack rankings"], ["Best defensive", "Defense rankings"], ["Top player", "Player rankings"]]) {
-    await openFeature(page, "Rankings", label);
+  await openTab("Rankings");
+  for (const [label, heading] of [["Attack", "Attack rankings"], ["Defence", "Defense rankings"], ["Overall", "Player rankings"]]) {
+    await page.getByRole("group", { name: "Ranking categories" }).getByRole("button", { name: label }).tap();
     await expect(page.getByRole("heading", { name: heading, level: 2, exact: true })).toBeVisible();
   }
-  await openFeature(page, "Hall of Fame");
+  await page.getByRole("button", { name: "Hall of Fame", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Historic seasons" })).toBeVisible();
   await page.getByText("Season awards", { exact: true }).click();
   const currentHonours = page.getByRole("region", { name: "Current honours" });
   await expect(currentHonours.getByText("Player of the Month", { exact: true })).toBeVisible();
   await expect(currentHonours.getByText("Player of the Year", { exact: true })).toBeVisible();
-  await openFeature(page, "Squad", "Player ratings");
+  await deepLink("tab=players&section=ratings");
   await expect(page.getByRole("heading", { name: "Player ratings", exact: true })).toBeVisible();
-  await openFeature(page, "Rankings", "POTM voting");
+  await deepLink("tab=rankings&section=votes");
   await expect(page.getByRole("heading", { name: "Player of the Match voting" })).toBeVisible();
-  await openFeature(page, "Club", "Earnings");
+  await deepLink("tab=clubs&section=playerDesk");
   await expect(page.getByRole("heading", { name: "My Player", exact: true })).toBeVisible();
-  await openFeature(page, "Club", "Betting");
+  await deepLink("tab=clubs&section=betting");
   await page.getByRole("button", { name: "Settled", exact: true }).click();
   await expect(page.getByRole("button", { name: "Settled", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await openFeature(page, "Club", "Club matches");
+  await deepLink("tab=clubs&section=bookings");
   await expect(page.locator("#clubs-match-center")).toBeVisible();
-  await openFeature(page, "Club", "My Club");
+  await deepLink("tab=clubs&section=myClub");
   await expect(page).toHaveURL(url => url.searchParams.get("section") === "myClub");
-  await openFeature(page, "Club", "Overview");
+  await deepLink("tab=clubs&section=overview");
   await expect(page.getByRole("group", { name: "Club sections" }).getByRole("button", { name: "Market", exact: true })).toBeVisible();
-  await openFeature(page, "Career");
+  await deepLink("tab=players&player=65a000000000000000000001");
   await expect(page.getByRole("heading", { name: "E2E Player One", level: 2, exact: true })).toBeVisible();
   await expect(dock).toHaveCount(0);
   expect(videoRequests).toEqual([]);

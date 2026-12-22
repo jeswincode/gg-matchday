@@ -97,7 +97,7 @@ for (const width of [320, 390]) {
       await expect(page).toHaveURL(new RegExp("player=" + rows[0].playerId));
       await expect(profile(page).getByRole("heading", { name: rows[0].name, exact: true })).toBeVisible();
       const back = profile(page).getByRole("button", { name: /Back to Rankings/ });
-      const crest = page.getByRole("button", { name: "Menu", exact: true });
+      const crest = page.getByRole("button", { name: /^Switch community/ });
       await expect.poll(async () => {
         const box = await crest.boundingBox();
         return (await back.boundingBox()).y - box.y - box.height;

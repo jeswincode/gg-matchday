@@ -25,6 +25,7 @@ export default function PlayersDirectory({
   mobile,
   embedded = false,
   showRatings = false,
+  ratingName,
   directory,
   onCompare,
   linkedRoster,
@@ -35,7 +36,7 @@ export default function PlayersDirectory({
   const { view, search, setView, setSearch } = directory ?? { view: localView, search: localSearch, setView: setLocalView, setSearch: setLocalSearch };
   const query = search.trim().toLowerCase();
   const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
-  const ratings = new Map(leaderboard.map(row => [String(row.playerId), row.ggRating]));
+  const ratings = new Map(leaderboard.map(row => [String(row.playerId), row]));
   const changeView = key => key === "Compare" && onCompare ? onCompare() : setView(key);
   const addPlayerForm = (
     <form onSubmit={addPlayer}>
@@ -103,22 +104,30 @@ export default function PlayersDirectory({
           </div>
         ) : roster.length === 0 ? <p role="status">No matching players.</p> : polished ? (
           <ul className="bl-ranking-feature-list" aria-label="Community players">
-            {roster.map(player => <li key={player._id}>
+            {roster.map(player => {
+              const row = ratings.get(String(player._id));
+              const value = score => Number.isFinite(score) ? rating(score) : "—";
+              return <li key={player._id}>
               <button type="button" className="bl-ranking-feature-row bl-squad-player" id={`bl-squad-player-${player._id}`}
                 data-mobile-ranking-return data-no-tab-swipe onClick={event => {
                   event.currentTarget.focus({ preventScroll: true });
                   onOpenPlayer(player);
                 }}>
                 <BallersAvatar player={player} lazy />
-                <span><strong>{player.name}</strong><small>{player.position || player.preferredPositions?.[0]}</small></span>
+                <span><strong>{player.name}</strong><small>{player.position || player.preferredPositions?.[0]}</small>
+                  {showRatings && <small className="bl-squad-breakdown">Attack {value(row?.offensiveRating)} · Defence {value(row?.defensiveRating)}</small>}
+                </span>
+                {showRatings && <span className="bl-squad-value"><b>{value(row?.ggRating)}</b>
+                  <small>{Number.isFinite(row?.ggRating) ? ratingName : "Unrated"}</small></span>}
                 <BallersIcon name="right" />
               </button>
-            </li>)}
+              </li>;
+            })}
           </ul>
         ) : (
           <div className="player-list">
             {roster.map(player => {
-              const playerRating = ratings.get(String(player._id));
+              const playerRating = ratings.get(String(player._id))?.ggRating;
               return (
                 <button
                   type="button"

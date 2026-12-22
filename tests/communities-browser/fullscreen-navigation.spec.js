@@ -7,42 +7,42 @@ test("the crest keeps single-press navigation separate from fullscreen", async (
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?e2eRole=editor&tab=home");
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
-  await openFeature(page, "Rankings", "Best offensive");
   const crest = page.getByRole("button", {
-    name: mobile ? "Menu" : "Back to GG Matchday home", exact: true,
+    name: mobile ? "Top of the community picker" : "Back to GG Matchday home", exact: true,
   });
-  const sidebar = page.getByRole("dialog", { name: "GG Matchday" });
-  const rankings = page.locator("#rankings-offensive");
-  await expect(rankings).toBeInViewport();
-
   if (mobile) {
-    const before = await page.evaluate(() => scrollY);
-    const url = page.url();
-    await crest.tap();
-    await expect(sidebar).toBeVisible();
-    await expect(page).toHaveURL(url);
-    await expect.poll(() => page.evaluate(() => scrollY)).toBe(before);
-    await sidebar.getByRole("button", { name: "Close navigation" }).tap();
-    await expect(crest).toBeFocused();
-    await expect(rankings).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: /^Switch community/ }).tap();
+    const setup = page.getByRole("button", { name: "Continue to communities" });
+    await setup.or(crest).first().waitFor();
+    if (await setup.isVisible()) {
+      await page.getByRole("textbox", { name: /Ballers ID/ }).fill("fullscreen_test");
+      await setup.tap();
+    }
+    await expect(crest).toBeVisible();
     const box = await crest.boundingBox();
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-  } else await crest.dblclick();
-
+  } else {
+    await openFeature(page, "Rankings", "Best offensive");
+    await expect(page.locator("#rankings-offensive")).toBeInViewport();
+    await crest.dblclick();
+  }
   const fullscreen = () => page.evaluate(() => document.fullscreenElement === document.documentElement);
   await expect.poll(fullscreen).toBe(true);
-  await expect(sidebar).toHaveCount(0);
-  await expect(page).toHaveURL(/section=offensive/);
+  await expect(page.locator(".bl-matchday-sidebar")).toHaveCount(0);
+  if (mobile) {
+    await page.getByRole("button", { name: "Open GG Matchday", exact: true }).tap();
+    await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Rankings" }).tap();
+    await expect(page.locator(".bl-mobile-rankings h1")).toBeVisible();
+  } else await expect(page).toHaveURL(/section=offensive/);
   await page.goBack();
   await expect(page.locator(mobile ? ".bl-mobile-home" : "[data-ballers-matchday-hero]")).toBeVisible();
   await expect.poll(fullscreen).toBe(true);
   await page.goForward();
-  await expect(page).toHaveURL(/section=offensive/);
-  if (mobile) await expect(rankings).toBeInViewport();
-  else await expect(rankings).toBeVisible();
+  if (mobile) await expect(page.locator(".bl-mobile-rankings h1")).toBeVisible();
+  else await expect(page.locator("#rankings-offensive")).toBeVisible();
   await expect.poll(fullscreen).toBe(true);
-
   await page.reload();
   await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
   if (!await fullscreen()) {
