@@ -31,6 +31,9 @@ test("native swipes follow the dock, preserve history and leave the account shee
   await expect(view).toBeVisible();
   const box = await view.boundingBox();
   await swipe(295, box.y + box.height / 2, -182);
+  await expect(active("Home")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#journal-matchday-moment")).not.toHaveText("Latest result");
+  await swipe(295, 32, -182);
   await expect(active("Matches")).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "matches" && !url.searchParams.has("match"));
 

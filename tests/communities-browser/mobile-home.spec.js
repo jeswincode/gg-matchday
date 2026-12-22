@@ -72,15 +72,16 @@ for (const width of [320, 390]) {
       await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", palette);
       const field = page.locator(".bl-mobile-home-field");
       await expect(field).toHaveCSS("background-color", palette === "dark" ? "rgb(9, 10, 12)" : "rgb(12, 12, 11)");
-      await expect.poll(() => field.evaluate(node => getComputedStyle(node, "::before").backgroundImage)).toContain("floodlit-pitch-" + palette);
+      await expect.poll(() => field.locator(".bl-showcase-panel:not([inert]) .bl-showcase-face").evaluate(node => getComputedStyle(node, "::before").backgroundImage)).toContain("floodlit-pitch-" + palette);
       await expect(page.getByRole("button", { name: /^Switch community/ })).toBeVisible();
       const fieldBox = await field.boundingBox();
       expect(fieldBox.x).toBe(0);
       expect(fieldBox.width).toBe(width);
       await expect(title).toHaveCSS("font-family", /Ballers Display/);
       await expect(title).toHaveCSS("text-align", "center");
-      expect((await title.boundingBox()).x).toBe(20);
-      await expect(page.locator(".bl-mobile-home-score")).toHaveCSS("font-family", /Ballers Score/);
+      const titleBox = await title.boundingBox();
+      expect(titleBox.x + titleBox.width / 2).toBeCloseTo(width / 2, 0);
+      await expect(page.locator(".bl-showcase-panel:not([inert]) .bl-mobile-home-score")).toHaveCSS("font-family", /Ballers Score/);
       await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
         face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"
       ))).toBe(true);
@@ -154,12 +155,12 @@ test("long team names fit and the real result and fixture routes return to Home"
   const lead = page.getByRole("region", { name: "Latest result" });
   await expect(lead.getByText(longNames[0], { exact: true })).toBeVisible();
   await expect(lead.getByText(longNames[1], { exact: true })).toBeVisible();
-  await expect(lead.locator(".ballers-team-badge img")).toHaveCount(2);
+  await expect(lead.locator(".bl-showcase-panel:not([inert]) .ballers-team-badge img")).toHaveCount(2);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   const view = lead.getByRole("button", { name: "View match" });
   expect((await view.locator(".bl-mobile-home-result-label").boundingBox()).height).toBe(52);
-  const score = await lead.locator(".bl-mobile-home-score").boundingBox();
-  const sides = lead.locator(".bl-broadcast-side");
+  const score = await lead.locator(".bl-showcase-panel:not([inert]) .bl-mobile-home-score").boundingBox();
+  const sides = lead.locator(".bl-showcase-panel:not([inert]) .bl-broadcast-side");
   const left = await sides.first().boundingBox();
   const right = await sides.last().boundingBox();
   expect(left.x + left.width).toBeLessThanOrEqual(score.x);
@@ -201,9 +202,9 @@ test("confirmed fixture leads in an unplayed community, and empty Home respects 
     ...next, _id: id(88), fixtureDate: clubDateKey(Date.now() - day),
   }, next], stories: [] });
   await page.goto(pageUrl + "&e2eRole=viewer");
-  const lead = page.getByRole("region", { name: "Next kickoff" });
+  const lead = page.getByRole("region", { name: "Matchday shortcuts" });
   await expect(lead).toContainText("Time to be agreed");
-  await lead.getByRole("button", { name: "View fixture" }).tap();
+  await lead.getByRole("button", { name: "Next match" }).tap();
   await expect(page).toHaveURL(url => url.searchParams.get("fixture") === next._id);
   await page.route("**/clubs/matches", route => route.fulfill({ json: [] }));
   await page.goto(pageUrl + "&e2eRole=viewer");
@@ -212,12 +213,14 @@ test("confirmed fixture leads in an unplayed community, and empty Home respects 
   await expect(empty.getByRole("button", { name: "Browse fixtures" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Record a match" })).toHaveCount(0);
   await page.goto(pageUrl.replace("000002", "000001") + "&e2eRole=editor");
-  await expect(empty.getByRole("button", { name: "Record a match" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record a match", exact: true })).toBeVisible();
   await loadMatchday(page, { fixtures: [], stories: [] });
   await page.goto(pageUrl + "&e2eRole=viewer");
   await expect(page.getByRole("button", { name: "View match" })).toBeVisible();
-  await expect(page.getByText("No confirmed fixture", { exact: true })).toBeVisible();
-  await page.getByRole("region", { name: "Matchday shortcuts" }).getByRole("button", { name: "Next match" }).tap();
+  await expect(page.getByText("No confirmed fixture", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Next match" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Matches" }).tap();
+  await page.getByRole("button", { name: "Fixtures", exact: true }).tap();
   await expect(page).toHaveURL(url => url.searchParams.get("section") === "fixtures" && !url.searchParams.has("fixture"));
   await expect(page.getByText("No confirmed fixtures yet.", { exact: true })).toBeVisible();
 });
@@ -273,7 +276,7 @@ test("tapping the score opens detail with the dock fixed and restores Home", asy
     counts: [{ playerId: id(89), name: "Sam Patel", count: 0 }], total: 0, closed: false,
   } });
   await page.goto(pageUrl + "&e2eRole=viewer");
-  const score = page.locator(".bl-mobile-home-score");
+  const score = page.locator(".bl-showcase-panel:not([inert]) .bl-mobile-home-score");
   const opener = page.getByRole("button", { name: "View match" });
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
   await expect(opener).toBeVisible();
@@ -298,4 +301,82 @@ test("tapping the score opens detail with the dock fixed and restores Home", asy
   const ballot = page.getByRole("dialog", { name: /Player of the Match/ });
   await expect(ballot.getByRole("radio", { name: /Sam Patel/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath("mobile-open-potm.png"), scale: "css", animations: "disabled" });
+});
+
+test("Home panels follow a held finger, stay in Home and distinguish today's ratings from all-time leaders", async ({ page }) => {
+  await phone(page, 390);
+  const leaderboard = ["Robin", "Taylor", "Alex", "Sam"].map((name, i) => ({
+    name, playerId: id(200 + i), rank: i + 1, ggRating: 8 - i / 10, goals: [2, 7, 4, 3][i], assists: [4, 5, 6, 3][i],
+  }));
+  await loadMatchday(page, { matches: [
+    result,
+    { ...result, _id: id(2010), participants: [{ player: id(203), rating: 9.25 }] },
+    { ...result, _id: id(2011), date: "2026-12-12", participants: [{ player: id(202), rating: 10 }] },
+  ] });
+  await page.route("**/stats/leaderboard*", route => route.fulfill({ json: { leaderboard } }));
+  await page.goto(pageUrl + "&e2eRole=editor");
+  const hero = page.locator(".bl-showcase");
+  const current = hero.locator(".bl-showcase-panel:not([inert])");
+  const heading = hero.locator("#journal-matchday-moment");
+  await expect(heading).toHaveText("Latest result");
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
+  await expect(page.locator("#mobile-home-record")).toBeVisible();
+  const tops = await page.locator(".bl-mobile-home-body").evaluate(el =>
+    [".bl-showcase", ".bl-next-match", ".bl-quick-actions", "#mobile-home-record", "#journal-matchday-news"]
+      .map(selector => el.querySelector(selector).getBoundingClientRect().top));
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  await expect(hero.getByRole("button")).toHaveCount(1);
+  const session = await page.context().newCDPSession(page);
+  const y = (await hero.boundingBox()).y + 90;
+  const touch = (type, x) => session.send("Input.dispatchTouchEvent", { type, touchPoints: x ? [{ x, y }] : [] });
+  const left = (await current.boundingBox()).x;
+  await touch("touchStart", 294);
+  for (let step = 1; step <= 16; step++) await touch("touchMove", 294 - step * 8);
+  await expect.poll(async () => (await current.boundingBox()).x).toBeCloseTo(left - 128, 0);
+  await touch("touchEnd");
+  await expect(heading).toHaveText("Match result");
+  await hero.press("ArrowRight");
+  await expect(heading).toHaveText("Day’s standout");
+  await expect(current).toContainText("Sam");
+  await expect(current).toContainText("9.25");
+  await hero.press("ArrowRight");
+  await expect(heading).toHaveText("Highest rated");
+  await expect(current).toContainText("Robin");
+  await hero.press("ArrowRight");
+  await expect(current.locator("strong")).toHaveText(["Alex", "Taylor", "Robin"]);
+  await hero.press("ArrowRight");
+  await expect(current.locator("strong")).toHaveText(["Taylor", "Alex", "Sam"]);
+  await hero.press("ArrowRight");
+  await expect(heading).toHaveText("Latest result");
+  await expect(page.getByRole("button", { name: "View match", exact: true })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await touch("touchStart", 294);
+  for (let step = 1; step <= 16; step++) await touch("touchMove", 294 - step * 14);
+  await touch("touchEnd");
+  await expect(heading).toHaveText("Match result");
+  await page.getByRole("button", { name: "Squad", exact: true }).tap();
+  await expect(page.locator("#players-squad")).toBeVisible();
+  await expect(page.locator("#ballers-app")).toHaveCount(0);
+});
+
+test("a match day spanning archive pages includes the last performance exactly once", async ({ page }) => {
+  await phone(page, 320);
+  await loadMatchday(page, { fixtures: [] });
+  const first = Array.from({ length: 50 }, (_, index) => ({ ...result, _id: id(800 + index) }));
+  const last = { ...result, _id: id(850), participants: [{ player: { _id: id(9), name: "River" }, rating: 8.8 }] };
+  const pages = [];
+  await page.route(/\/matches\?page=/, route => {
+    const cursor = Number(new URL(route.request().url()).searchParams.get("page"));
+    pages.push(cursor);
+    return route.fulfill({ json: cursor === 1 ? first : [last, { ...result, date: "2026-12-12" }] });
+  });
+  await page.route("**/stats/leaderboard*", route => route.fulfill({ json: { leaderboard: [] } }));
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  await expect(page.locator(".bl-showcase")).toContainText("River");
+  expect(pages).toEqual([1, 2]);
+  await expect(page.getByRole("button", { name: "Next match" })).toHaveCount(0);
+  await page.locator(".bl-showcase").press("ArrowLeft");
+  await expect(page.locator("#journal-matchday-moment")).toHaveText("Day’s standout");
+  await page.locator(".bl-showcase").press("ArrowLeft");
+  await expect(page.locator("#journal-matchday-moment")).toHaveText("Match result");
 });

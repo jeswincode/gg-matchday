@@ -31,7 +31,7 @@ function PitchMarker({ player, position, onPlayer }) {
   </button>;
 }
 
-export default function Squad({ players, statistics = [], onPlayer, mobile, ownPlayer, polished }) {
+export default function Squad({ embedded, players, statistics = [], onPlayer, mobile, ownPlayer, polished }) {
   const [formation, setFormation] = useState("4-3-3");
   const [view, setView] = useState("pitch");
   const formationId = useId();
@@ -58,13 +58,13 @@ export default function Squad({ players, statistics = [], onPlayer, mobile, ownP
       style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${7 + slot.y * .86}%` }}>{card}</div> : <li key={key}>{card}</li>;
   });
 
-  return <section className="gg-squad" aria-label="Starting XI" data-no-tab-swipe={polished ? "" : undefined}>
+  return <section className="gg-squad" aria-label={embedded ? "Squad formation" : "Starting XI"} data-no-tab-swipe={polished ? "" : undefined}>
     {mobile && representative && <button type="button" className="ballers-lineup-person" onClick={() => onPlayer(representative._id)}>
       <BallersAvatar player={representative} />
       <span><strong>{representative.name}</strong><small>{starting.length}/{slots.length} positions filled</small></span>
     </button>}
     <div className="gg-lineup-heading">
-      <h2>Starting XI</h2>
+      {!embedded && <h2>Starting XI</h2>}
       <div className="gg-glass-tabs gg-lineup-view" role="group" aria-label="Lineup view">
         <button type="button" aria-pressed={view === "pitch"} onClick={() => setView("pitch")}>Pitch</button>
         <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>

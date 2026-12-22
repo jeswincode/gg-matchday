@@ -1,10 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { ballersMark } from "../ballers/entryAppearance";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import LiquidSpotlight from "./LiquidSpotlight";
 import { MatchdayMoment, MatchdayNews, RecentMatchRail } from "./MatchdayEditorial";
-import MatchdayFeatureNav, { MatchdaySidebar } from "./MatchdayFeatureNav";
+import MatchdayFeatureNav from "./MatchdayFeatureNav";
 import useBallersMobile from "../ballers/useBallersMobile";
 import useCrestPress from "../ballers/useCrestPress";
 import PixelTitle from "./PixelTitle";
@@ -61,41 +61,24 @@ export function JournalLightLines() {
 }
 
 export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump,
-  compactHome, onCommunities, onClose }) {
+  compactHome, onCommunities }) {
   const mobile = useBallersMobile();
-  const sidebar = useRef(null);
-  const sidebarId = useId();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const crestPress = useCrestPress(mobile ? () => {
-    if (sidebar.current?.open) return;
-    sidebar.current?.showModal();
-    setSidebarOpen(true);
-  } : onHome);
-
-  const nightLeague = mobile && Boolean(signedIn);
-  const menuButton = <button className="bl-home-brand" aria-label={mobile && signedIn ? "Menu"
-      : mobile ? "Open " + brand.name + " navigation" : "Back to " + brand.name + " home"}
-      aria-haspopup={mobile ? "dialog" : undefined} aria-expanded={mobile ? sidebarOpen : undefined}
-      aria-controls={mobile ? sidebarId : undefined} type="button" {...crestPress}>
-      {!onClose && <img src={ballersMark(theme)} alt="" width="35" height="35" />}
-      {nightLeague && <span className="bl-crest-menu-label" aria-hidden="true">Menu</span>}
-    </button>;
-  return <header className={"bl-matchday-corners" + (compactHome ? " bl-mobile-home-header" : "")}
-    data-night-bar={nightLeague ? "" : undefined} data-journal-top={home && !compactHome && !nightLeague || undefined} data-mobile={mobile || undefined}>
-    {!nightLeague && menuButton}
-    {nightLeague && <span className="bl-night-wordmark">BALLERS<span>.</span></span>}
-    {mobile
-      ? <MatchdaySidebar panel={sidebar} id={sidebarId} brand={brand} playerId={playerId} signedIn={Boolean(signedIn)}
-        onNavigate={onNavigate} onJump={onJump} onClose={() => setSidebarOpen(false)} />
-      : <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />}
-    {nightLeague && <button type="button" className="bl-community-title" onClick={onCommunities}
+  const crestPress = useCrestPress(onHome);
+  if (mobile && signedIn) return <header className="bl-matchday-corners" data-mobile data-night-bar="">
+    <button type="button" className="bl-community-title" onClick={onCommunities}
       aria-label={"Switch community, current community " + brand.name}>
       <span>{brand.name}</span><BallersIcon name="down" />
-    </button>}
-    {nightLeague && menuButton}
-    {onClose ? <button type="button" className="bl-close-you" aria-label="Close You" onClick={onClose}><BallersIcon name="close" /></button>
-      : nightLeague ? null
-      : compactHome ? (onCommunities
+    </button>
+  </header>;
+  return <header className={"bl-matchday-corners" + (compactHome ? " bl-mobile-home-header" : "")}
+    data-journal-top={home && !compactHome || undefined} data-mobile={mobile || undefined}>
+    {!mobile && <>
+      <button className="bl-home-brand" aria-label={"Back to " + brand.name + " home"} type="button" {...crestPress}>
+        <img src={ballersMark(theme)} alt="" width="35" height="35" />
+      </button>
+      <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
+    </>}
+    {compactHome ? (onCommunities
       ? <button className="bl-mobile-home-community" type="button" aria-label={"Switch community, current community " + brand.name}
         onClick={onCommunities}>{brand.name}<BallersIcon name="down" /></button>
       : <span className="bl-mobile-home-community">{brand.name}</span>)

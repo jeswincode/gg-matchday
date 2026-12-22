@@ -282,7 +282,7 @@ test("the entry and founding workspace preserve correct linked profiles", async 
   await page.goForward();
   await expect(dock).toHaveCount(0);
   await expect(entrance).toHaveCount(0);
-  if (mobile) await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+  if (mobile) await expect(page.getByRole("button", { name: /^Switch community/ })).toBeVisible();
   else await expect(page.getByRole("navigation", { name: "Matchday features" })).toBeVisible();
   await openAccountAction(page, "Messages");
   await expect(mobile ? page.getByRole("heading", { name: "Messages", exact: true })

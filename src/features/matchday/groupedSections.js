@@ -11,6 +11,12 @@ export const squadSections = [
   { key: "comparison", label: "Compare players" },
 ];
 
+export const mobileSquadSections = [
+  { key: "squad", label: "Starting XI" },
+  { key: "comparison", label: "Compare players" },
+  { key: "ratings", label: "Player ratings" },
+];
+
 export const clubSections = [
   { key: "myClub", label: "My Club" },
   { key: "playerDesk", label: "Earnings" },

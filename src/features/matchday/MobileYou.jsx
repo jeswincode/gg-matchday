@@ -151,6 +151,7 @@ export default function MobileYou({ view, profile, settings, onClose, onSettings
   const inSettings = view === "settings";
   return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
     showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
+    headerLeading={inSettings ? null : <button type="button" className="bl-close-you" aria-label="Close You" onClick={onClose}><BallersIcon name="close" /></button>}
     topBar={inSettings ? <BackBar className="bl-you-back" onBack={onBackToYou}>Back to You</BackBar> : header}>
 
     {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} onSettings={onSettings} />}

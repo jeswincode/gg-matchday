@@ -176,7 +176,7 @@
       transition: scale 90ms ease-out;
     }
   }
-  html[data-ballers] :is(.bl-action-row, .bl-search-trigger, .bl-actions button, .bl-back-bar, .bl-sidebar-inner a):focus-visible {
+  html[data-ballers] :is(.bl-action-row, .bl-search-trigger, .bl-actions button, .bl-back-bar):focus-visible {
     outline: 2px solid var(--bl-signal);
     outline-offset: -2px;
   }
@@ -393,7 +393,7 @@
     gap: 10px;
   }
   .bl-matchday-shell :is(.clubs-application-actions, .clubs-hub-pipeline-actions, .admin-mobile-bar,
-    .admin-sidebar-nav, .bl-sidebar-heading, .gg-lineup-controls) :is(button, a) {
+    .admin-sidebar-nav, .gg-lineup-controls) :is(button, a) {
     min-height: 44px;
     white-space: normal;
     overflow-wrap: anywhere;

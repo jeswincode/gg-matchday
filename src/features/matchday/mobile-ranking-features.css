@@ -87,21 +87,33 @@
     line-height: 1.2;
   }
   .bl-mobile-ranking-squad .bl-grouped-index svg { flex: 0 0 12px; width: 12px; height: 12px; }
-  #matchday-content .bl-mobile-ranking-squad [data-chapter="roster"] { padding: 18px 0 24px; background: none; }
-  #matchday-content .bl-mobile-ranking-squad [data-chapter="roster"] .bl-chapter-body > h2 {
+  #matchday-content .bl-mobile-ranking-squad [data-chapter] { padding: 18px 0 24px; background: none; }
+  #matchday-content .bl-mobile-ranking-squad [data-chapter] .bl-chapter-body > h2 {
     margin: 0 0 4px;
     color: var(--bl-ink);
     font: 750 1.125rem/1.25 "Ballers Body", system-ui, sans-serif;
     text-transform: none;
     scroll-margin-top: 72px;
   }
-  #matchday-content .bl-mobile-ranking-squad [data-chapter="roster"] [data-journal-reveal] {
+  #matchday-content .bl-mobile-ranking-squad [data-chapter] [data-journal-reveal] {
     opacity: 1;
     transform: none;
     transition: none;
   }
   #matchday-content[data-mobile-ranking-feature] .bl-squad-view-tabs button { color: var(--bl-muted); border-block-end: 2px solid transparent; }
   #matchday-content[data-mobile-ranking-feature] .bl-squad-view-tabs [aria-pressed="true"] { color: var(--bl-signal); border-color: currentColor; }
+  .bl-mobile-ranking-squad .gg-lineup-heading { justify-content: flex-end; }
+  #matchday-content .bl-mobile-ranking-squad { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  #matchday-content .bl-squad-roster .bl-squad-player {
+    grid-template-columns: 36px minmax(0,1fr) auto 14px;
+    gap: 9px;
+    padding-block: 12px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .bl-squad-player .bl-squad-value { text-align: end; color: var(--bl-signal); }
+  .bl-squad-player .bl-squad-value b { font-size: 1.125rem; }
+  .bl-squad-player .bl-squad-breakdown, .bl-squad-player .bl-squad-value small { font-size: .74rem; }
   .bl-squad-roster .ballers-player-search { margin-block: 16px 12px; color: var(--bl-muted); font-size: .875rem; }
   #matchday-content :is(.bl-squad-roster input[type="search"], .bl-ranking-season select) {
     min-height: 44px;
