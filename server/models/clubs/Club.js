@@ -17,7 +17,7 @@ const clubSchema = new mongoose.Schema(
         validator: function(value) {
           if (!Array.isArray(value) || value.length > CLUB_MAX_MEMBERS) return false;
           if (new Set(value.map(String)).size !== value.length) return false;
-          if (["approved", "pendingApproval"].includes(this.status)) {
+          if (this.status === "pendingApproval" || (this.isNew && this.status === "approved")) {
             return value.length >= CLUB_MIN_MEMBERS && value.length <= CLUB_MAX_MEMBERS;
           }
           return true;
@@ -34,6 +34,7 @@ const clubSchema = new mongoose.Schema(
       },
       default: [],
     },
+    leadership: { type: mongoose.Schema.Types.Mixed, select: false },
     balance: { type: Number, min: 0, required: true, default: CLUB_STARTING_BALANCE },
     committedBalance: { type: Number, min: 0, required: true, default: 0 },
     status: {
