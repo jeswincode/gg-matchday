@@ -22,7 +22,7 @@ function Slide({ slide, primary, clubsForMatch, onMatch, onPlayer, ratingName })
       <button type="button" className="bl-mobile-home-action" id={primary ? "mobile-home-result" : undefined} data-mobile-home-return
         data-home-score-action aria-describedby="mobile-home-score-description"
         onClick={event => follow(event, () => onMatch(match._id))}>
-        <span className="bl-mobile-home-result-label">View match</span>
+        <span className="bl-mobile-home-result-label">View match <BallersIcon name="right" /></span>
       </button>
     </div>;
   }
@@ -32,7 +32,7 @@ function Slide({ slide, primary, clubsForMatch, onMatch, onPlayer, ratingName })
     <span><strong>{player.name}</strong>
       <small>{day ? date(day) + " · Match rating" : "All time · " + ratingName}</small></span>
     <b>{rating(player.score)}</b>
-    <span className="bl-mobile-home-result-label">View player</span>
+    <span className="bl-mobile-home-result-label">View player <BallersIcon name="right" /></span>
   </button>;
   return <ol className="bl-showcase-leaders" aria-label={"All-time " + key}>
     {players.map((row, index) => <li key={row.playerId}>

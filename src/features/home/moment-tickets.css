@@ -55,14 +55,15 @@
   }
   .bl-moments li button:focus-visible { outline-offset: -4px; }
   @media (prefers-reduced-motion: no-preference) {
-    .bl-moments [data-direction="-1"] { --deal: 55%; }
+    .bl-moments [data-direction="1"] { --deal: -55%; --deal-angle: -4deg; }
+    .bl-moments [data-direction="-1"] { --deal: 55%; --deal-angle: 4deg; }
     .bl-moments ul li[data-depth="0"] { animation: bl-deal 200ms ease-out; }
     @keyframes bl-deal { from { transform: translate(10px,9px) rotate(1deg); } }
     .bl-moments ul li:last-child:not([data-depth="0"]) { transform-origin: bottom left; }
     .bl-moments ul li[data-left] { animation: bl-behind 245ms ease-out; }
     @keyframes bl-behind {
       0% { z-index: 4; transform: none; visibility:visible; }
-      48% { z-index: 4; transform: translateX(var(--deal,-55%)) rotate(-4deg); visibility:visible; }
+      48% { z-index: 4; transform: translateX(var(--deal,-55%)) rotate(var(--deal-angle,-4deg)); visibility:visible; }
       51% { z-index: 0; }
     }
   }

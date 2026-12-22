@@ -162,6 +162,47 @@ test("ticket gestures and Back keep the selected report without switching tabs",
   await expect(rail.locator("[data-depth='0']")).toContainText("A late winner");
 });
 
+test("both ticket swipes advance with their own outgoing animation direction", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const stories = ["First story", "Second story", "Third story"].map((headline, index) => ({
+    _id: String(index + 1).padStart(24, "0"), headline, summary: "A test report.", createdAt: "2026-12-13",
+  }));
+  await page.route(url => url.pathname.endsWith("/news"), route => route.fulfill({ json: stories }));
+  await page.goto(home);
+  const rail = page.getByRole("list", { name: "Recent match reports" });
+  await expect(rail.locator("[data-depth='0']")).toContainText("First story");
+  await rail.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await rail.evaluate(element => {
+    element.dataset.exitSamples = "[]";
+    element.addEventListener("animationstart", event => {
+      if (event.animationName !== "bl-behind") return;
+      const motion = event.target.getAnimations().find(animation => animation.animationName === "bl-behind");
+      if (!motion) return;
+      // Sample the actual rendered outgoing transform at its peak, without timing races.
+      motion.pause();
+      motion.currentTime = motion.effect.getTiming().duration * .48;
+      const x = new DOMMatrixReadOnly(getComputedStyle(event.target).transform).m41;
+      element.dataset.exitSamples = JSON.stringify([...JSON.parse(element.dataset.exitSamples), x]);
+      motion.play();
+    });
+  });
+  const samples = () => rail.evaluate(element => JSON.parse(element.dataset.exitSamples));
+  const bounds = await rail.boundingBox();
+  const swipe = await touchSwipe(page);
+  await swipe(bounds.x + bounds.width - 30, bounds.y + 40, -190);
+  await expect(rail.locator("[data-depth='0']")).toContainText("Second story");
+  await expect(rail).toHaveAttribute("data-direction", "1");
+  await expect.poll(async () => (await samples())[0] ?? 0).toBeLessThan(-20);
+  await swipe(bounds.x + 30, bounds.y + 40, 190);
+  await expect(rail.locator("[data-depth='0']")).toContainText("Third story");
+  await expect(rail).toHaveAttribute("data-direction", "-1");
+  await expect.poll(async () => (await samples())[1] ?? 0).toBeGreaterThan(20);
+  await expect(page.getByRole("navigation", { name: "Ballers mobile navigation" })
+    .getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
 test("a dock tap can interrupt a report push without leaving a stale destination", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
