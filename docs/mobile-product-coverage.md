@@ -68,4 +68,4 @@ Read together with the entry, audience, first action and states above. A page ca
 
 ## Boundaries
 
-The mobile router has no standalone GG Moments upload gallery, multiplayer lobby, or live broadcast route. Matchday moments, match commentary, status displays and presence are the reachable equivalents. ScrollGallery is a layout helper. CommunityWorld has no mounted route. Admin media manages backgrounds. There is no new upload, financial, live or public access feature. Companion, Pip, desktop, backend, analytics and permission rules are outside the change.
+The mobile router has no standalone GG Moments upload gallery, multiplayer lobby, or live broadcast route. Matchday moments, match commentary, status displays and presence are the reachable equivalents. ScrollGallery is a layout helper. The former unmounted Community World prototype was retired; the active Companion appearance API and Companion remain separate. Admin media manages backgrounds. There is no new upload, financial, live or public access feature. Companion, Pip, desktop, backend, analytics and permission rules are outside the change.

@@ -84,24 +84,23 @@
     mix-blend-mode: multiply;
     opacity: .62;
   }
-  html[data-ballers] :is(.ballers-launch, .ballers-workspace-reveal, .gg-matchday-intro, .ballers-auth-visual) {
+  html[data-ballers] :is(.ballers-launch, .gg-matchday-intro, .ballers-auth-visual) {
     background: var(--signature-base);
   }
-  html[data-ballers] .ballers-workspace-reveal { pointer-events: auto; }
-  html[data-ballers] :is(.ballers-launch, .ballers-workspace-reveal, .gg-matchday-intro, .ballers-auth-visual)::before {
+  html[data-ballers] :is(.ballers-launch, .gg-matchday-intro, .ballers-auth-visual)::before {
     content: "";
     position: absolute;
     inset: 0;
     background: url("/ballers-grain.png") 0 0 / var(--ballers-grain-size) repeat;
     pointer-events: none;
   }
-  html[data-ballers][data-theme="golden"] :is(.ballers-launch, .ballers-workspace-reveal, .gg-matchday-intro, .ballers-auth-visual)::before {
+  html[data-ballers][data-theme="golden"] :is(.ballers-launch, .gg-matchday-intro, .ballers-auth-visual)::before {
     filter: invert(1);
     mix-blend-mode: multiply;
     opacity: .62;
   }
-  html[data-ballers] :is(.ballers-launch, .ballers-workspace-reveal) > :is(img, span) { position: relative; }
-  html[data-ballers] :is(.ballers-launch img, .ballers-workspace-reveal img, .ballers-header-mark, .ballers-highlights-top img) {
+  html[data-ballers] :is(.ballers-launch) > :is(img, span) { position: relative; }
+  html[data-ballers] :is(.ballers-launch img, .ballers-header-mark, .ballers-highlights-top img) {
     content: var(--ballers-mobile-mark, url("/ballers-arcade-crest-dark.v1.svg"));
   }
   html[data-ballers] :is(.ballers-wordmark, .ballers-auth-brand, .ballers-intro-wordmark)::before {
@@ -342,19 +341,6 @@
 
   html[data-ballers] .swipe-pager[data-immersive] { overflow: visible; }
   html[data-ballers] :is(#matchday-pager, #clubs-pager)[data-immersive] > .swipe-pane:not([data-pane="current"]) { display: none; }
-  html[data-ballers] .ballers-page-fade {
-    position: fixed;
-    inset: 0;
-    z-index: 250;
-    background: var(--signature-base);
-    opacity: 1;
-    touch-action: none;
-  }
-  .ballers-page-fade[data-phase="out"] { animation: ballers-fade-cover var(--page-fade-duration) ease-in both; }
-  .ballers-page-fade[data-phase="in"] { animation: ballers-fade-reveal var(--page-fade-duration) ease-out both; }
-  @keyframes ballers-fade-cover { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes ballers-fade-reveal { from { opacity: 1; } to { opacity: 0; } }
-
   html[data-ballers][data-theme] #root .app--matchday .bottom-nav,
   html[data-ballers][data-theme][data-product-mode="clubs"] #root .clubs-workspace .clubs-destination-nav {
     position: fixed;

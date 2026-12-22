@@ -6,8 +6,7 @@
   font-display: swap;
 }
 
-.ballers-launch,
-html[data-ballers] .ballers-workspace-reveal {
+.ballers-launch {
   position: fixed;
   inset: 0;
   z-index: 220;
@@ -26,17 +25,9 @@ html[data-ballers] .ballers-workspace-reveal {
 .ballers-launch img { width: clamp(5rem, 23vw, 9rem); height: auto; animation: ballers-logo-load 850ms ease-in-out infinite alternate; }
 .ballers-launch[data-reveal] { pointer-events: none; animation: ballers-launch-reveal 420ms cubic-bezier(.24,.7,.33,1) both; }
 .ballers-launch[data-reveal] img { animation: ballers-logo-expand 420ms cubic-bezier(.22,.72,.3,1) both; }
-.ballers-workspace-reveal img { width: 3.65rem; height: auto; }
-.ballers-workspace-reveal { pointer-events: none; }
-body:has(.ballers-workspace-reveal) :is(.gg-companion-token, .gg-companion-speech) { visibility: hidden; }
-.ballers-workspace-reveal > span { font-size: .9rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
-html[data-ballers] .ballers-workspace-reveal[data-phase="covering"] { animation: ballers-workspace-in var(--reveal-duration) ease-out both; }
-html[data-ballers] .ballers-workspace-reveal[data-phase="revealing"] { animation: ballers-workspace-out var(--reveal-duration) ease-in both; }
 @keyframes ballers-logo-load { from { opacity: .62; scale: .9; } to { opacity: 1; scale: 1; } }
 @keyframes ballers-logo-expand { to { scale: 5; opacity: 0; } }
 @keyframes ballers-launch-reveal { 40% { opacity: 1; } to { opacity: 0; } }
-@keyframes ballers-workspace-in { from { clip-path: inset(0 0 100% 0 round 1rem); } to { clip-path: inset(0); } }
-@keyframes ballers-workspace-out { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0 round 1rem); } }
 
 @media (max-width: 767px) {
   html[data-ballers] {
@@ -266,5 +257,5 @@ html[data-ballers] .ballers-workspace-reveal[data-phase="revealing"] { animation
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ballers-launch, .ballers-launch img, html[data-ballers] .ballers-workspace-reveal { animation: none; }
+  .ballers-launch, .ballers-launch img { animation: none; }
 }

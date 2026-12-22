@@ -43,80 +43,6 @@ html[data-theme] .pr-modal .pr-card {
   background-image: linear-gradient(105deg, color-mix(in srgb, var(--signature-wave) 28%, transparent), transparent 60%);
 }
 
-.gg-workspace-transition {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  overflow: clip;
-  isolation: isolate;
-  touch-action: none;
-  --shutter-ink: var(--signature-accent);
-  --shutter-light: var(--signature-secondary);
-  --shutter-panel: color-mix(in srgb, var(--signature-base) 74%, var(--signature-surface));
-}
-
-.gg-workspace-transition[data-workspace="clubs"] {
-  --shutter-light: color-mix(in srgb, var(--signature-secondary) 58%, #82b89d);
-}
-
-.gg-workspace-shutter {
-  position: absolute;
-  inset-inline: 0;
-  height: calc(50% + 1px);
-  background:
-    linear-gradient(105deg, transparent 32%, color-mix(in srgb, var(--shutter-light) 25%, transparent) 51%, transparent 68%),
-    var(--shutter-panel);
-}
-
-.gg-workspace-shutter::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(114deg, transparent 0 42px, rgb(255 255 255 / .045) 43px 44px, transparent 45px 72px);
-}
-
-.gg-workspace-shutter::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--shutter-ink) 50%, transparent);
-}
-
-.gg-workspace-shutter--top { top: 0; --shutter-travel: -101%; }
-.gg-workspace-shutter--bottom { bottom: 0; --shutter-travel: 101%; }
-.gg-workspace-shutter--top::after { bottom: 0; }
-.gg-workspace-shutter--bottom::after { top: 0; }
-
-.gg-workspace-transition[data-phase="covering"] .gg-workspace-shutter {
-  animation: signature-shutter var(--shutter-duration) var(--signature-ease-out) both;
-}
-
-.gg-workspace-transition[data-phase="revealing"] .gg-workspace-shutter {
-  animation: signature-shutter var(--shutter-duration) var(--signature-ease-in) reverse both;
-}
-
-.gg-workspace-mark {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
-  display: grid;
-  min-width: 132px;
-  justify-items: center;
-  gap: 5px;
-  padding: 11px 22px 10px;
-  border: 1px solid color-mix(in srgb, var(--shutter-ink) 64%, var(--shutter-panel));
-  border-radius: 15px;
-  background: var(--signature-glass), var(--shutter-panel);
-  color: var(--shutter-ink);
-  box-shadow: 0 0 34px color-mix(in srgb, var(--shutter-light) 26%, transparent);
-}
-
-.gg-workspace-monogram { font-size: 1.65rem; font-weight: 900; line-height: 1; letter-spacing: -.08em; }
-.gg-workspace-destination { font-size: .68rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
-.gg-workspace-transition[data-phase="covering"] .gg-workspace-mark { animation: signature-workspace-mark 110ms var(--signature-ease-out) 65ms both; }
-.gg-workspace-transition[data-phase="revealing"] .gg-workspace-mark { animation: signature-workspace-mark 110ms var(--signature-ease-in) reverse both; }
-
 @media (max-width: 760px) {
   :root :is(.gg-modal, .pr-modal) :is(.gg-modal-head, .pr-head) {
     background-color: var(--signature-popup-surface);
@@ -208,13 +134,10 @@ html[data-theme] .pr-modal .pr-card {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gg-workspace-transition { display: none; }
   .gg-pitch-spot { transition: none; }
   .gg-bench { scroll-snap-type: none; }
 }
 
-@keyframes signature-shutter { from { translate: 0 var(--shutter-travel); } to { translate: 0 0; } }
-@keyframes signature-workspace-mark { from { opacity: 0; scale: .9; } to { opacity: 1; scale: 1; } }
 @keyframes signature-scrim-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes signature-pop-in { from { opacity: .62; translate: 0 5px; } }
 @keyframes signature-page-in { from { opacity: .72; } }
