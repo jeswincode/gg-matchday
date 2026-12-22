@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useState } from "react";
 import Modal from "../../components/Modal";
 import BallersIcon from "./BallersIcon";
 
@@ -49,24 +49,59 @@ export function HighlightRail({ children, label, className, count }) {
     }}>{children}</ul>;
 }
 
-// Only filter the parent's authorized rows. Closing discards the query without resetting its route or filters.
-export function DirectorySearch({ label, items, onOpen, id, ...props }) {
+// Quick choices own one transient entry. Choosing a result replaces it in App.go.
+function useChoiceSheet(id, onRestore) {
   const [open, setOpen] = useState(false);
-  const input = useId();
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(12);
-  const [alphabetical, setAlphabetical] = useState(false);
-  const active = open && items.length > 0;
+  const reset = useEffectEvent(() => onRestore?.());
   useLayoutEffect(() => {
     function restore() {
       setOpen(window.history.state?.directory === id);
-      setLimit(12);
-      setQuery("");
-      setAlphabetical(false);
+      reset();
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, [id]);
+
+  function show(event) {
+    event.currentTarget.focus({ preventScroll: true });
+    if (window.history.state?.directory !== id) window.history.pushState({ directory: id }, "");
+    setOpen(true);
+  }
+
+  function close() {
+    if (window.history.state?.directory === id) window.history.back();
+    else setOpen(false);
+  }
+  return { open, show, close, hide: () => setOpen(false) };
+}
+
+export function FilterSheet({ id, active, children }) {
+  const { open, show, close } = useChoiceSheet(id);
+  return <>
+    <button type="button" className="bl-ranking-options" aria-haspopup="dialog" aria-expanded={open}
+      onClick={show}>
+      <BallersIcon name="down" />Filters{active && " · active"}
+    </button>
+    {open && <Modal title="Filters" bottomSheet showBrand={false} onClose={close} className="bl-filter-sheet">
+      {children}
+      <button type="button" className="bl-filter-done" onClick={close}>Done</button>
+    </Modal>}
+  </>;
+}
+
+// Only filter the parent's authorized rows. Closing discards the query without resetting its route or filters.
+export function DirectorySearch({ label, items, onOpen, id, ...props }) {
+
+  const input = useId();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(12);
+  const [alphabetical, setAlphabetical] = useState(false);
+  const { open, show, close, hide } = useChoiceSheet(id, () => {
+    setLimit(12);
+    setQuery("");
+    setAlphabetical(false);
+  });
+  const active = open && items.length > 0;
   useLayoutEffect(() => {
     const viewport = window.visualViewport;
     const backdrop = active && document.getElementById(input)?.closest(".mc-sheet-backdrop");
@@ -91,22 +126,14 @@ export function DirectorySearch({ label, items, onOpen, id, ...props }) {
   const term = query.trim().toLocaleLowerCase();
   const matches = open ? items.filter(item => item.name?.toLocaleLowerCase().includes(term)) : [];
   if (alphabetical) matches.sort((a, b) => a.name.localeCompare(b.name));
-  function close() {
-    if (window.history.state?.directory === id) window.history.back();
-    else setOpen(false);
-  }
   function choose(item) {
-    setOpen(false);
+    hide();
     document.getElementById(id)?.focus({ preventScroll: true });
     onOpen(item.id);
   }
   return <>
     <button type="button" id={id} className="bl-search-trigger" aria-haspopup="dialog"
-      onClick={event => {
-        event.currentTarget.focus({ preventScroll: true });
-        if (window.history.state?.directory !== id) window.history.pushState({ directory: id }, "");
-        setOpen(true);
-      }} {...props}>
+      onClick={show} {...props}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
       </svg>{label}

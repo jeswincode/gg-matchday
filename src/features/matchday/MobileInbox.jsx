@@ -82,13 +82,13 @@ function Messages({ panel, session, onOpen, brand }) {
   }
 
   if (!thread) return <div className="bl-mail-body">
-    <ActionRow id="bl-community-thread" onClick={() => onOpen("chat")}>
+    <ActionRow icon="messages" id="bl-community-thread" onClick={() => onOpen("chat")}>
       <strong>Community chat</strong>
       {last ? <><span className="bl-preview">{last.name} · {last.text}</span>{time(last.createdAt)}</>
         : data && <small>No messages yet</small>}
     </ActionRow>
     {state}
-    <ActionRow onClick={() => onOpen("guide")}>Community guide</ActionRow>
+    <ActionRow icon="recap" onClick={() => onOpen("guide")}>Community guide</ActionRow>
   </div>;
 
   return <>
@@ -225,7 +225,7 @@ export default function MobileInbox({ session, panel, from, isAdmin, onOpen, onB
     if (e.key === "Escape") { e.preventDefault(); onBack(); }
   }}>
     <header>
-      <BackBar onBack={onBack}>Back to {from || (child ? "Messages" : "You")}</BackBar>
+      <BackBar onBack={onBack} aria-label={"Back to " + (from || (child ? "Messages" : "You"))}>Back</BackBar>
       <small>{brand.name}</small>
       <h1 tabIndex={-1}>{inboxTitles[panel]}</h1>
     </header>

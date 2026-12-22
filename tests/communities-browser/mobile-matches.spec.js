@@ -276,7 +276,9 @@ test("the same mobile dock stays fixed across navigation and yields focus to she
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await expect(page.locator("[inert] .bl-phone-dock")).toHaveCount(1);
-  await settings.getByRole("button", { name: "Close dialog", exact: true }).click();
+  await settings.getByRole("button", { name: "Back to You", exact: true }).click();
+  await expect(account.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
+  await account.getByRole("button", { name: "Close You", exact: true }).click();
   await expect(navigation).toBeVisible();
   expect(await navigation.boundingBox()).toEqual(initial);
 });

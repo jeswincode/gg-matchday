@@ -95,7 +95,9 @@ test("vertical scrolling, the calendar rail and Settings keep their own gestures
   const bounds = await settings.boundingBox();
   await swipe(260, bounds.y + 28, -155);
   await expect(settings).toBeVisible();
-  await settings.getByRole("button", { name: "Close dialog" }).click();
+  await expect(settings.getByRole("button", { name: "Close dialog" })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Back to You" }).click();
+  await page.getByRole("button", { name: "Close You" }).click();
   await expect(page).toHaveURL(url => !url.searchParams.has("panel"));
 });
 
@@ -153,4 +155,32 @@ test("ticket gestures and Back keep the selected report without switching tabs",
   await expect(page.locator(".bl-ticket-controls")).toHaveCount(0);
   await report.press("ArrowRight");
   await expect(rail.getByRole("button", { name: /A point on the road/ })).toBeFocused();
+});
+
+test("a dock tap can interrupt a report push without leaving a stale destination", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(home);
+  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  const view = page.getByRole("button", { name: "View match", exact: true });
+  await expect(view).toBeVisible();
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  // Issue both clicks before the browser can finish capturing the outgoing frame.
+  const interrupted = await view.evaluate(button => {
+    button.click();
+    const direction = document.documentElement.dataset.ballersMotion;
+    document.querySelector('.bl-phone-dock button:nth-child(3)').click();
+    return direction;
+  });
+  expect(interrupted).toBe("push");
+  await expect(dock.getByRole("button", { name: "Rankings" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Squad", exact: true }).first()).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-ballers-motion");
+  await expect(page).toHaveURL(url => url.searchParams.get("tab") === "rankings" && !url.searchParams.has("match"));
+  await page.goBack();
+  await expect(view).toBeVisible();
+  await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home" && !url.searchParams.has("match"));
+  expect(errors).toEqual([]);
 });

@@ -369,11 +369,18 @@ test("long names keep the same five header and dock positions, including after B
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       const bar = page.locator("[data-night-bar]:visible");
       await expect(bar).toHaveCount(1);
-      expect(await bar.boundingBox()).toMatchObject({ x: 0, y: 0, width, height: 60 });
+      expect(await bar.boundingBox()).toMatchObject({ x: 0, y: 0, width, height: 56 });
       const boxes = [await switcher.boundingBox(), await dock.boundingBox()];
       geometry ??= boxes;
       expect(boxes).toEqual(geometry);
-      expect(boxes[1].y + boxes[1].height).toBe(760);
+      expect(boxes[1].y + boxes[1].height).toBe(748);
+      expect(boxes[1].width).toBeLessThan(width);
+      await expect(dock).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      const brand = await bar.locator(".bl-night-wordmark").boundingBox();
+      const menu = await bar.getByRole("button", { name: "Menu", exact: true }).boundingBox();
+      expect(brand.x + brand.width).toBeLessThanOrEqual(boxes[0].x);
+      expect(boxes[0].x + boxes[0].width).toBeLessThanOrEqual(menu.x);
+      expect(boxes[0].x + boxes[0].width / 2).toBeCloseTo(width / 2, 0);
       expect(await switcher.locator("span").evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
       await expect(bar.locator(label === "You" ? ".bl-close-you" : ".bl-night-wordmark")).toBeVisible();
     }

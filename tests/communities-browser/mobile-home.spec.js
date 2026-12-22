@@ -89,9 +89,17 @@ for (const width of [320, 390]) {
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
-      expect(await dock.boundingBox()).toMatchObject({ x: 0, width });
+      const frame = await dock.boundingBox();
+      expect(frame.width).toBe(Math.min(width - 16, 350));
+      expect(frame.x).toBeCloseTo((width - frame.width) / 2);
+      const boxes = await dock.getByRole("button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+      for (const [i, box] of boxes.entries()) {
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        if (i) expect(box.x - boxes[i - 1].right).toBeGreaterThanOrEqual(4);
+      }
       const tile = await dock.getByRole("button", { name: "You" }).boundingBox();
-      expect(tile.x + tile.width).toBeCloseTo(width, 0);
+      expect(tile.x + tile.width).toBeCloseTo(frame.x + frame.width, 0);
       expect(tile.height).toBeGreaterThanOrEqual(44);
       const path = info.outputPath(`ballers-home-${width}-${palette}.png`);
       await page.screenshot({ path, scale: "css", animations: "disabled" });
@@ -119,7 +127,9 @@ test("Home follows the existing Club Gold setting", async ({ page }) => {
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await settings.getByRole("button", { name: "Club Gold" }).click();
   await settings.getByRole("combobox", { name: "Theme", exact: true }).selectOption("light");
-  await settings.getByRole("button", { name: "Close dialog" }).tap();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Close You" }).tap();
   await expect(field).toHaveCSS("background-color", "rgb(12, 12, 11)");
   await expect(dock.getByRole("button", { name: "Home" })).toHaveCSS("color", "rgb(197, 248, 106)");
   await expect(dock.getByRole("button", { name: "Home" })).not.toHaveCSS("background-color", "rgb(197, 248, 106)");

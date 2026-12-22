@@ -11,6 +11,7 @@ import { matchdayUrl, readMatchdayRoute } from "./lib/matchdayRoutes";
 import BallersIcon from "./features/ballers/BallersIcon";
 import { StateCard } from "./features/ballers/MobileUI";
 import { useMatchClubs } from "./features/ballers/useMatchClubs";
+import { mobileDestination, useMobileNavigation } from "./features/ballers/useMobileNavigation";
 import { inboxTitles } from "./lib/matchdayRoutes";
 import NotificationIndicator from './components/NotificationIndicator';
 // Keep the five primary navigation destinations in the initial JS graph.
@@ -87,7 +88,6 @@ import {
 
 const TABS = { HOME: "home", RECORD: "matches", LEADERBOARD: "rankings", PLAYERS: "players", ADMIN: "admin" };
 const TAB_ORDER = [TABS.HOME, TABS.RECORD, TABS.LEADERBOARD, TABS.PLAYERS];
-const overlayFields = ["match", "fixture", "player", "action", "panel", "ballot", "highlight"];
 const tabLabel = { home: "Home", matches: "Matches", rankings: "Rankings", players: "Players", clubs: "Clubs", admin: "Admin" };
 const DESKTOP_TABS = [TABS.HOME, TABS.RECORD, TABS.LEADERBOARD, "calendar", TABS.PLAYERS];
 const phone = "(max-width: 767px)";
@@ -170,8 +170,11 @@ function WorkspacePage({ component: Component, ...props }) {
 
 function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, identity, onProfileSaved, onWorkspaceReady, signingInOverlay, publicOnly }) {
   const ballersMobile = useSyncExternalStore(subscribePhone, () => window.matchMedia(phone).matches);
+  const [authUser, setAuthUser] = useState(null);
+  const isSignedIn = Boolean(authUser) && !publicOnly;
   const brand = useWorkspaceBrand();
   const [route, setRoute] = useState(readMatchdayRoute);
+  const navigateMobile = useMobileNavigation();
   const [rankingsView, setRankingsView] = useState("overall");
   const [lastMobileRanking, setLastMobileRanking] = useState(null);
   const [awardsVisited, setAwardsVisited] = useState(false);
@@ -237,33 +240,42 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const pendingFixtures = upcomingFixtures(clubMatches);
   const fixture = pendingFixtures.find(item => sameId(item._id, route.fixture));
 
-  function applyRoute(next, fromHistory = false, dockPosition, jump) {
+  function applyRoute(next, fromHistory = false, dockPosition, jump, primary = false) {
     const current = routeHref.current;
     const top = window.scrollY;
     scrollByUrl.current.set(current, top);
-    if (ballersMobile && !adminOpen && !overlayFields.some(key => route[key])) {
+    if (ballersMobile && !adminOpen && mobileDestination(route) === "tab" && !route.panel) {
       dockViews.current.set(route.tab, { route, top });
     }
     if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
       returnFocus.current.set(current, document.activeElement);
     }
-    routeHref.current = window.location.href;
-    const sameContent = matchdayUrl({ ...route, panel: next.panel, ballot: next.ballot, detail: next.detail, highlight: next.highlight }).href === routeHref.current;
-    restoreScroll.current = dockPosition ?? (fromHistory ? scrollByUrl.current.get(routeHref.current) || 0 : sameContent ? top : 0);
-    const destination = jump || (fromHistory && platform && !scrollByUrl.current.has(routeHref.current) && groupedTarget(next));
+    const nextHref = window.location.href;
+    const sameContent = matchdayUrl({ ...route, panel: next.panel, ballot: next.ballot, detail: next.detail, highlight: next.highlight }).href === nextHref;
+    restoreScroll.current = dockPosition ?? (fromHistory ? scrollByUrl.current.get(nextHref) || 0 : sameContent ? top : 0);
+    const destination = jump || (fromHistory && platform && !scrollByUrl.current.has(nextHref) && groupedTarget(next));
     sectionScroll.current = destination ? { id: destination, instant: fromHistory || route.tab !== next.tab } : null;
-    setRoute(next);
-    setPassOrigin(null);
-    const ranking = ballersMobile && (mobileRankingCategory(next) || mobileRankingCategory(route));
-    if (ranking) setLastMobileRanking(ranking);
-    setAdminOpen(false);
-    setModal(null);
-    setMobileAccountFocus(next.panel === "account" && inboxTitles[route.panel] ? "bl-you-" + route.panel : "");
-    if (next.tab === "clubs") setClubsVisited(true);
-    if (next.tab !== "clubs") setClubsAdminEntry(false);
+    const source = mobileDestination(route);
+    const target = mobileDestination(next);
+    const motion = ballersMobile && platform && isSignedIn && !primary && !adminOpen &&
+      source !== "sheet" && target !== "sheet" && current !== nextHref &&
+      !(route.match && route.match === next.match && route.panel === next.panel) &&
+      (source === "detail" && (fromHistory || target === "tab") ? "back" : target === "detail" ? "push" : null);
+    navigateMobile(motion, () => {
+      routeHref.current = nextHref;
+      setRoute(next);
+      setPassOrigin(null);
+      const ranking = ballersMobile && (mobileRankingCategory(next) || mobileRankingCategory(route));
+      if (ranking) setLastMobileRanking(ranking);
+      setAdminOpen(false);
+      setModal(null);
+      setMobileAccountFocus(next.panel === "account" && (inboxTitles[route.panel] || route.panel === "settings") ? "bl-you-" + route.panel : "");
+      if (next.tab === "clubs") setClubsVisited(true);
+      if (next.tab !== "clubs") setClubsAdminEntry(false);
+    });
   }
 
-  function go(destination, { replace = false, returnable = false, dockPosition, jump } = {}) {
+  function go(destination, { replace = false, returnable = false, dockPosition, jump, primary = false } = {}) {
     const url = matchdayUrl(destination);
     if (url.href === window.location.href && !adminOpen) {
       if (jump) scrollMatchdaySection(jump);
@@ -283,8 +295,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       ...(voteOverlay ? { ggFeatureFrom: window.history.state?.ggFrom } : {}),
     } : null;
     // A search result replaces the transient sheet entry, keeping the filtered list one Back away.
-    window.history[replace || window.history.state?.directory ? "replaceState" : "pushState"](state, "", url);
-    applyRoute(readMatchdayRoute(url), false, dockPosition, jump);
+    // A newer tap can supersede a detail before the outgoing frame has been captured.
+    // Do not leave a Back entry for a page the user never saw.
+    const interrupted = ballersMobile && document.documentElement.dataset.ballersMotion && routeHref.current !== window.location.href;
+    window.history[replace || interrupted || window.history.state?.directory ? "replaceState" : "pushState"](state, "", url);
+    applyRoute(readMatchdayRoute(url), false, dockPosition, jump, primary);
   }
 
   function leaveDetail(destination) {
@@ -292,7 +307,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     else go(destination, { replace: true });
   }
 
-  useTabHistory(() => applyRoute(readMatchdayRoute(), true), true);
+  useTabHistory(() => {
+    // A choice sheet handles its own same-URL Back and focus restoration.
+    if (ballersMobile && routeHref.current === window.location.href && !document.documentElement.dataset.ballersMotion) return;
+    applyRoute(readMatchdayRoute(), true);
+  }, true);
   useLayoutEffect(() => {
     if (restoreScroll.current == null && !sectionScroll.current?.id) return;
     const top = restoreScroll.current;
@@ -378,9 +397,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }, [ballersMobile, platform, productMode]);
 
   function navigateMatchdayTab(tab) {
-    if (ballersMobile && route.tab === tab && !adminOpen && !overlayFields.some(key => route[key])) return;
+    if (ballersMobile && routeHref.current === window.location.href && route.tab === tab && !adminOpen && mobileDestination(route) === "tab" && !route.panel) return;
     const view = ballersMobile ? dockViews.current.get(tab) : null;
-    go(view?.route || { tab }, { dockPosition: view?.top });
+    go(view?.route || { tab }, { dockPosition: view?.top, primary: true });
   }
 
   function navigateDesktopTab(tab) {
@@ -431,13 +450,14 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     if (route.panel === "account") return;
     const tile = polishedMobileYou && event?.currentTarget;
     if (tile) tile.focus({ preventScroll: true });
-    go({ ...route, panel: "account" }, { returnable: true });
+    go({ ...route, panel: "account" }, { returnable: true, primary: true });
     if (tile?.id === "bl-dock-you") setPassOrigin(tile.getBoundingClientRect());
   }
-  function showSettings() { go({ ...route, panel: "settings" }, { replace: true }); }
+  function showSettings() {
+    go({ ...route, panel: "settings" }, polishedMobileYou ? { returnable: true } : { replace: true });
+  }
   function backToYou() {
-    go({ ...route, panel: "account" }, { replace: true });
-    setMobileAccountFocus("bl-you-settings");
+    leaveDetail({ ...route, panel: "account" });
   }
   function openMobileAccountDetails(section, event) {
     setMobileAccountFocus(event.currentTarget.id);
@@ -464,11 +484,6 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // =========================================================
   // AUTH
   // =========================================================
-
-  const [
-    authUser,
-    setAuthUser,
-  ] = useState(null);
 
   const [
     backendUser,
@@ -688,8 +703,6 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // PERMISSIONS
   // =========================================================
 
-  const isSignedIn =
-    Boolean(authUser) && !publicOnly;
   const polishedMobileYou = ballersMobile && platform && isSignedIn;
 
   const isAdmin = isSignedIn && backendUser?.role === "admin";
@@ -2775,7 +2788,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
       ? "you" : route.tab === "players" ? "rankings" : route.tab}
     signedIn={signedInMobileDock}
-    navigate={tab => tab === "matches" && isSignedIn ? navigateMatchdayTab(tab) : openFeature({ tab })}
+    navigate={tab => signedInMobileDock ? navigateMatchdayTab(tab) : openFeature({ tab })}
     swipe={swipeWorkspace || swipeAccount} onAccount={openPublicAccount} />;
   const kickoff = <HomeNextKickoff linkedPlayerId={linkedPlayerId} refreshKey={refreshKey} fixtureData={fixtureData}
     savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
