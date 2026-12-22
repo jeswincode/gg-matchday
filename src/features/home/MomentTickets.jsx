@@ -12,10 +12,10 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
   const deck = useRef(null);
   const count = stories.length;
   const current = index % count;
-  const move = (delta, focus = false) => {
+  const move = (delta, focus = false, exitDirection = delta) => {
     const next = (current + count + delta) % count;
     setLeaving(current);
-    turn(delta);
+    turn(exitDirection);
     select(next);
     if (focus) requestAnimationFrame(() => deck.current?.querySelector("[data-depth='0'] button")?.focus({ preventScroll: true }));
   };
@@ -37,7 +37,8 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
         const dx = end.clientX - start.clientX;
         if (Math.abs(dx) > Math.max(36, Math.abs(end.clientY - start.clientY) * 1.4)) {
           if (event.cancelable) event.preventDefault();
-          move(1);
+          // Both swipes cycle the stack forward; the outgoing ticket follows the finger.
+          move(1, false, dx < 0 ? 1 : -1);
         }
       }}>
       {stories.map((story, i) => {

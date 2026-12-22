@@ -86,7 +86,10 @@ for (const width of [320, 390]) {
         face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"
       ))).toBe(true);
       const resultButton = field.getByRole("button", { name: "View match" });
-      expect((await resultButton.locator(".bl-mobile-home-result-label").boundingBox()).height).toBe(52);
+      const resultLabel = resultButton.locator(".bl-mobile-home-result-label");
+      expect((await resultLabel.boundingBox()).height).toBe(52);
+      const panelColor = await field.locator(".bl-showcase-panel:not([inert]) .bl-showcase-face").evaluate(node => getComputedStyle(node).backgroundColor);
+      await expect(resultLabel).toHaveCSS("background-color", panelColor);
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
@@ -337,6 +340,9 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   await expect(heading).toHaveText("Day’s standout");
   await expect(current).toContainText("Sam");
   await expect(current).toContainText("9.25");
+  const playerLabel = current.locator(".bl-mobile-home-result-label");
+  await expect(playerLabel).toHaveText("View player");
+  await expect(playerLabel).toHaveCSS("background-color", await current.locator(".bl-showcase-face").evaluate(node => getComputedStyle(node).backgroundColor));
   await hero.press("ArrowRight");
   await expect(heading).toHaveText("Highest rated");
   await expect(current).toContainText("Robin");
@@ -401,6 +407,7 @@ test("showcase starts when statistics resolve and drifts uniformly without loadi
     const first = await face.boundingBox();
     expect(first.x).toBe(0);
     expect(first.width).toBe(390);
+    expect((await track.boundingBox()).width - first.width).toBe(8);
     release();
     await expect(hero.getByRole("button", { name: "Pause showcase" })).toBeVisible();
     const offset = () => track.evaluate(node => {

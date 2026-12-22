@@ -39,11 +39,11 @@
     overflow: clip;
   }
   .bl-showcase img { pointer-events: none; }
-  .bl-showcase-track { display: grid; width: calc(100% + 4px); }
+  .bl-showcase-track { --bl-showcase-gap: 8px; display: grid; width: calc(100% + var(--bl-showcase-gap)); }
   .bl-showcase-panel {
     grid-area: 1 / 1;
     min-width: 0;
-    padding-inline-end: 4px;
+    padding-inline-end: var(--bl-showcase-gap);
     display: grid;
   }
   .bl-showcase-face {
@@ -97,7 +97,7 @@
   .bl-showcase-star small { display: block; margin-top: 5px; font-size: .78rem; }
   .bl-showcase-star b { font: 800 clamp(1.65rem, 8vw, 2.4rem)/1 var(--bl-score); color: var(--bl-accent); }
   .bl-showcase-leaders { margin: 0; padding: 0; list-style: none; align-self: center; }
-  .bl-showcase-leaders li { background: color-mix(in srgb, var(--bl-bg) 68%, transparent); }
+  .bl-showcase-leaders li { background: var(--bl-surface); }
   .bl-showcase-leaders li:first-child { border-radius: 12px 12px 0 0; }
   .bl-showcase-leaders li:last-child { border-radius: 0 0 12px 12px; }
   .bl-showcase-leaders li:only-child { border-radius: 12px; }
@@ -167,7 +167,28 @@
     background: color-mix(in srgb, var(--bl-signal) 85%, white);
   }
   .bl-mobile-home .bl-mobile-home-action[data-home-score-action]:active {
-    background: color-mix(in srgb, var(--bl-on-accent) 10%, transparent);
+    background: transparent;
+  }
+  /* Keep showcase links on the same quiet surface as the score and player panels.
+     The whole result/player card remains a large, accessible touch target. */
+  .bl-mobile-home .bl-showcase .bl-mobile-home-result-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--bl-surface);
+    border: 1px solid var(--bl-edge);
+    border-radius: 10px;
+    color: var(--bl-ink);
+    font-size: .875rem;
+  }
+  .bl-mobile-home .bl-showcase .bl-mobile-home-result-label svg {
+    width: 15px;
+    height: 15px;
+    color: var(--bl-muted);
+  }
+  .bl-mobile-home .bl-showcase :is(.bl-mobile-home-action,.bl-showcase-star):active .bl-mobile-home-result-label {
+    background: color-mix(in srgb, var(--bl-surface) 88%, var(--bl-edge));
   }
 
   .bl-mobile-home-shortcuts {
