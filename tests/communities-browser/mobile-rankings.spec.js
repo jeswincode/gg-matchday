@@ -133,7 +133,10 @@ test("Rankings Back restores the category, filters, focused row and scroll posit
   await rankings(page).getByLabel("Season").selectOption(season);
   await rankings(page).getByLabel("Position").selectOption("defenders");
   await rankings(page).getByText("Filters", { exact: true }).click();
-  await rankings(page).getByLabel("El Clásico only").check();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByLabel("El Clásico only").check();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toBeHidden();
   await expect(rankings(page).getByRole("status")).toHaveCount(0);
   const entry = leaderboard(page).nth(12).getByRole("button");
   await entry.scrollIntoViewIfNeeded();
@@ -145,9 +148,13 @@ test("Rankings Back restores the category, filters, focused row and scroll posit
   await expect(rankings(page).getByRole("button", { name: "Defence", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(rankings(page).getByLabel("Season")).toHaveValue(season);
   await expect(rankings(page).getByLabel("Position")).toHaveValue("defenders");
-  await expect(rankings(page).getByLabel("El Clásico only")).toBeChecked();
+  await expect(rankings(page).getByRole("button", { name: "Filters · active" })).toBeVisible();
   await expect(entry).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
+  await rankings(page).getByRole("button", { name: "Filters · active" }).click();
+  await expect(sheet.getByLabel("El Clásico only")).toBeChecked();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
 });
 
 test("an empty rankings category keeps controls, explanation and shortcuts available", async ({ page }) => {
@@ -171,7 +178,7 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   await seed(page);
   await page.goto(pageUrl({ section: "defensive" }));
   await rankings(page).getByLabel("Season").selectOption(season);
-  await expect(rankings(page).locator(".bl-ranking-options")).not.toHaveAttribute("open", "");
+  await expect(rankings(page).locator(".bl-ranking-options")).toHaveAttribute("aria-expanded", "false");
   await expect(rankings(page).locator(".bl-ranking-help + #bl-search-ranked + .bl-ranking-columns")).toBeVisible();
   const opener = rankings(page).getByRole("button", { name: "Find player" });
   const sheet = page.getByRole("dialog", { name: "Find player" });

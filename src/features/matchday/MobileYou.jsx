@@ -121,9 +121,9 @@ function YouProfile({
     {message.error && <p role="alert">{message.error}</p>}
     <section className="bl-you-section" aria-label="Account actions">
       <div className="bl-you-rows">
-        {onMessages && <ActionRow id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
-        <ActionRow id="bl-you-notifications" onClick={onNotifications}>Notifications<span className="bl-unread" aria-label="Unread notifications" /></ActionRow>
-        <ActionRow id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
+        {onMessages && <ActionRow icon="messages" id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
+        <ActionRow icon="notifications" id="bl-you-notifications" onClick={onNotifications}>Notifications<span className="bl-unread" aria-label="Unread notifications" /></ActionRow>
+        <ActionRow icon="settings" id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
       </div>
     </section>
     {playerId && <PlayerSeasonSnapshot titleId="bl-you-season-title" seasons={data?.seasons} ratingName={brand.rating} loading={loading} error={error} />}
@@ -151,8 +151,7 @@ export default function MobileYou({ view, profile, settings, onClose, onSettings
   const inSettings = view === "settings";
   return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
     showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
-    topBar={inSettings ? null : header}
-    headerLeading={inSettings && <BackBar className="bl-you-back" onBack={onBackToYou}>Back to You</BackBar>}>
+    topBar={inSettings ? <BackBar className="bl-you-back" onBack={onBackToYou}>Back to You</BackBar> : header}>
 
     {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} onSettings={onSettings} />}
     {dock}

@@ -1,4 +1,4 @@
-import { DirectorySearch } from "../features/ballers/MobileUI";
+import { DirectorySearch, FilterSheet } from "../features/ballers/MobileUI";
 import { useState } from "react";
 import MobileSegments from "../features/ballers/MobileSegments";
 import useResource from "./useResource";
@@ -153,13 +153,12 @@ export default function Leaderboard({
           options={mobileRankings.map(item => [item.key, item.key === "defensive" ? "Defence" : item.label])} />
         {filters}
         <div className="bl-ranking-help">
-          <details className="bl-ranking-options">
-            <summary>Filters{(clasico || (combined && showUnrated)) && " · active"}</summary>
+          <FilterSheet id="bl-rankings-filters" active={clasico || (combined && showUnrated)}>
             <label><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
             {canShowUnrated && <label>
               <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
             </label>}
-          </details>
+          </FilterSheet>
           <h2 className="sr-only">{categoryTitle}</h2>
           <details className="bl-ranking-explanation">
             <summary>How {brand.rating} works</summary>
