@@ -23,19 +23,32 @@ function turbulence() {
   return (x, y) => field[((y & 255) << 8) | (x & 255)];
 }
 
-// Trace the near side of the same projected rings as BallersArena, once per resize.
-function ringColumns(arc, radius, width) {
-  const columns = new Float32Array(width);
-  const points = arc(radius, Math.PI / 2, 1.5 * Math.PI);
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (!a || !b) continue;
-    for (let x = Math.max(0, Math.ceil(b.x)); x < Math.min(a.x, width); x++) {
-      columns[x] = a.y + (b.y - a.y) * (a.x - x) / (a.x - b.x);
+// Stagger the patches across the usable floor between the cards and toolbar.
+// Each tuple gives the horizontal center, depth toward the viewer and relative size.
+const patches = [
+  [.13, .09, .74], [.71, .14, .95], [.92, .26, .63],
+  [.38, .31, 1.08], [.57, .44, .58], [.06, .52, .88],
+  [.82, .64, 1], [.26, .75, .67], [.49, .85, 1.07], [.96, .92, .62],
+];
+
+function floorPatches(width, depth, noise) {
+  const scale = Math.min(36, width * .09, depth * .24);
+  return patches.map(([center, near, weight], index) => {
+    const size = scale * weight * (.76 + near * .38);
+    const radius = size * (1.05 + .22 * (index % 3));
+    const left = Math.max(0, Math.floor(center * width - radius));
+    const right = Math.min(width, Math.ceil(center * width + radius));
+    const columns = [];
+    for (let x = left; x < right; x++) {
+      const offset = (x - center * width) / radius;
+      const u = x * 2.2 + index * 73;
+      // An uneven footprint and tapered ends keep the bases from forming lines.
+      const base = depth * near + size * (.086 * noise(u, index * 51) + .06 * offset);
+      const edge = Math.max(0, 1 - offset * offset);
+      columns.push({ x, u, base, edge });
     }
-  }
-  return columns;
+    return { size, columns };
+  });
 }
 
 function firePalette(colors) {
@@ -87,28 +100,22 @@ export function createFloorFire(canvas) {
   document.addEventListener("visibilitychange", sync);
 
   return {
-    update(width, height, colors, arc) {
+    update(width, height, colors) {
       // Limit work to the floor band. Leave the toolbar free of flame.
-      const top = Math.floor(height * .63);
+      const top = Math.floor(height * .71);
       canvas.style.top = top + "px";
       canvas.width = width;
       canvas.height = Math.max(1, height - 56 - top);
       const image = ctx.createImageData(width, canvas.height);
       const pixels = new Uint32Array(image.data.buffer);
       const palette = firePalette(colors);
-      const rings = [.17, .29].map(radius => ringColumns(arc, radius, width));
       noise ??= turbulence();
+      const flames = floorPatches(width, canvas.height, noise);
       draw = time => {
         pixels.fill(0);
-        rings.forEach((line, index) => {
-          const size = Math.min(68, height * (index ? .077 : .06));
-          for (let x = 0; x < width; x++) {
-            const base = line[x] - top;
-            if (base <= 0) continue;
-            const u = x * 1.4 + index * 73;
-            const fuel = .54 + noise(u * .75, time * 28 + index * 97) * .48;
-            const edge = Math.min(1, (canvas.height - base + 9) / 20);
-            if (edge <= 0) continue;
+        flames.forEach(({ size, columns }, index) => {
+          for (const { x, u, base, edge } of columns) {
+            const fuel = .73 + noise(u * .75, time * 28 + index * 97) * .44;
             const start = Math.max(0, Math.floor(base - size));
             const end = Math.min(canvas.height, base + size * .35);
             for (let y = start; y < end; y++) {
@@ -116,12 +123,12 @@ export function createFloorFire(canvas) {
               const reflection = distance < 0;
               const rise = reflection ? -distance * 3 : distance;
               const v = rise / size;
-              const flow = rise - time * 56;
-              const bend = noise(u, flow) * (8 + 28 * v);
+              const flow = rise * 1.35 - time * 48;
+              const bend = noise(u, flow) * (7 + 22 * v);
               const swirl = noise(u + bend, flow * .82 + 83) + .38 * noise(u * 3 + bend, flow * 2);
               const heat = fuel + swirl * .68 - v * 1.32;
-              const light = Math.max(0, heat) * .71 + .23 * (1 - v) + .52 / (1 + rise);
-              const intensity = Math.min(1, light) * edge * (reflection ? .57 : 1);
+              const light = Math.max(0, heat) * .78 + .19 * (1 - v) + .34 / (1 + rise * .45);
+              const intensity = Math.min(1, light) * edge * (reflection ? .66 : 1);
               pixels[y * width + x] = palette[Math.floor(intensity * 255)];
             }
           }

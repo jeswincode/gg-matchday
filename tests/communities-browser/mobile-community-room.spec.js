@@ -95,6 +95,9 @@ for (const [width, height, theme] of [
     const face = card(page, previousName).locator(".bl-card-face > .bl-card-surface");
     await expect(face.locator(".bl-card-sweep")).toHaveCSS("opacity", "1");
     expect(await face.evaluate(node => getComputedStyle(node, "::after").backgroundImage)).toContain("154deg");
+    await expect(page.locator(".bl-picker-feature > h1")).toHaveCSS("text-transform", "uppercase");
+    await expect(page.locator(".bl-picker-scene .bl-wall-type")).toHaveCSS("mask-image", "none");
+    await expect(page.locator(".bl-picker-scene .bl-glass-reflection")).toHaveCSS("opacity", "1");
     const fire = page.locator("canvas.bl-picker-floor-fire");
     await expect(fire).toHaveCSS("pointer-events", "none");
     const controls = page.locator(".bl-picker-toolbar .bl-round-action");
@@ -112,12 +115,18 @@ for (const [width, height, theme] of [
     await expect.poll(() => fire.evaluate((canvas, gold) => {
       const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
       let vivid = 0;
+      let lit = 0;
+      const depths = new Set();
       for (let i = 0; i < pixels.length; i += 4) {
         const tint = gold ? pixels[i + 1] - pixels[i + 2] : pixels[i + 2] - pixels[i + 1];
-        if (pixels[i + 3] > 80 && tint > 20) vivid++;
+        if (pixels[i + 3] <= 80) continue;
+        lit++;
+        depths.add(Math.floor(i / pixels.length * 4));
+        if (tint > 20) vivid++;
       }
-      return vivid;
-    }, theme === "gold")).toBeGreaterThan(100);
+      // Small patches at multiple depths should leave the floor reflection visible.
+      return { colored: vivid > 100, sparse: lit < canvas.width * canvas.height * .15, depths: depths.size };
+    }, theme === "gold")).toEqual({ colored: true, sparse: true, depths: 4 });
     const firstFire = await roomPixels(page, ".bl-picker-floor-fire");
     await expect.poll(() => roomPixels(page, ".bl-picker-floor-fire")).not.toEqual(firstFire);
     expect(await face.evaluate(node => getComputedStyle(node, "::before").backgroundColor))
