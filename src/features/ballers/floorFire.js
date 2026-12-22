@@ -1,109 +1,141 @@
-// Short segments of the same rings drawn by BallersArena. The gaps are part of the floor design.
-const seams = [
-  [.29, -.96, -.82], [.29, .75, .89],
-  [.183, -1.91, -1.66], [.17, 1.51, 1.67],
-  [.17, -2.72, -2.49], [.183, 2.15, 2.39],
-  [.17, -3.13, -2.96], [.17, 2.81, 3.02],
-  [.183, -2.93, -2.79], [.183, 2.61, 2.73],
-  [.29, -2.82, -2.74], [.29, -3.10, -2.98], [.29, 2.86, 2.97],
-  [.309, 3.04, 3.12], [.309, -3.14, -3.08],
-];
-
-export const floorFireClusters = [
-  { radius: .17, angle: -2.62, duration: "4.4s", delay: "-.6s" },
-  { radius: .183, angle: 2.28, duration: "5.3s", delay: "-2.4s" },
-  { radius: .17, angle: 2.91, duration: "4.9s", delay: "-3.7s" },
-  { radius: .29, angle: -3.045, duration: "6.1s", delay: "-1.3s" },
-];
-
-export function placeFloorFireClusters(clusters, height, arc) {
-  clusters.forEach((cluster, index) => {
-    const { radius, angle } = floorFireClusters[index];
-    const [anchor] = arc(radius, angle, angle + .01);
-    cluster.hidden = !anchor || anchor.y >= height - 64;
-    if (cluster.hidden) return;
-    const depth = Math.max(0, Math.min(1, (anchor.y / height - .65) / .25));
-    cluster.style.left = anchor.x + "px";
-    cluster.style.top = anchor.y + "px";
-    cluster.style.setProperty("--bl-cluster-size", (.74 + depth * .28).toFixed(2));
-  });
-}
-
-function noise(seed) {
-  const value = Math.sin(seed * 18.79 + 2.31) * 43758.545;
-  return value - Math.floor(value);
-}
-
-function stroke(ctx, from, to, width, alpha, color) {
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(to.x, to.y);
-  ctx.stroke();
-}
-
-function pixelTip(ctx, { x, y }, size, strength, colors, seed) {
-  const unit = size * (.57 + noise(seed) * .28);
-  const lean = noise(seed + 2) > .5 ? 1 : -1;
-  const h = (.85 + noise(seed + 7) * 1.12) * unit;
-  ctx.fillStyle = colors.signal;
-  ctx.globalAlpha = strength;
-  ctx.fillRect(x - unit, y - h, unit * 2.8, h);
-  ctx.fillRect(x + lean * unit * .45, y - h * 2.1, unit, h * 1.1);
-  ctx.fillRect(x - lean * unit * 1.35, y - h * 1.37, unit * .7, h * .8);
-  ctx.globalAlpha = strength * .52;
-  ctx.fillStyle = colors.ink;
-  ctx.fillRect(x + lean * unit * .45, y - h * 2.5, unit * .66, h * .64);
-}
-
-export function paintFloorFire(layers, outline, height, colors, arc) {
-  const [embers, ...flicker] = layers.map(layer => layer.getContext("2d"));
-  if (!embers || flicker.some(context => !context)) return;
-
-  for (const ctx of [embers, ...flicker]) {
-    ctx.resetTransform();
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.save();
-    ctx.clip(outline);
-    // Keep the front edge clear for the picker controls on short screens.
-    ctx.beginPath();
-    ctx.rect(0, 0, ctx.canvas.width, height - 64);
-    ctx.clip();
-  }
-
-  seams.forEach(([radius, start, end], index) => {
-    const seed = index * 107;
-    const steps = Math.ceil((end - start) * 105);
-    for (let step = 0; step < steps; step++) {
-      const n = seed + step;
-      const progress = step / steps;
-      const concentration = Math.sin(Math.PI * progress);
-      if (noise(n) > .53 + concentration * .31) continue;
-
-      const angle = start + (end - start) * progress;
-      const length = (end - start) / steps * (.45 + noise(n + 1) * 1.3);
-      const jitter = (noise(n + 17) - .5) * .003;
-      const [from, to] = arc(radius + jitter, angle, angle + length);
-      if (!from || !to) continue;
-      const depth = Math.min(1, Math.max(0, (from.y / height - .64) / .25));
-      const size = .64 + depth * 1.32;
-      const strength = (.15 + .32 * depth) * (.46 + concentration * .54);
-      stroke(embers, from, to, size * 2.8, strength * .19, colors.signal);
-      stroke(embers, from, to, size * .62, strength, colors.signal);
-
-      // A few fragments catch more light and reflect directly below the seam.
-      if (noise(n + 34) < .6 || concentration < .34) continue;
-      const pulse = flicker[index % flicker.length];
-      const highlight = strength * (1.05 + noise(n + 31) * .55);
-      stroke(pulse, from, to, size * 1.32, highlight, colors.signal);
-      const below = point => ({ x: point.x, y: point.y + size * 1.8 });
-      stroke(pulse, below(from), below(to), size * 2.3, highlight * .22, colors.signal);
-      if (noise(n + 9) > .47) pixelTip(pulse, from, size, highlight * 1.2, colors, n);
+// Build one tile of smooth noise. Sample it at different scales and speeds so
+// the tongues curl as they rise without generating random pixels each frame.
+function turbulence() {
+  const field = new Float32Array(256 * 256);
+  const smooth = t => t * t * (3 - 2 * t);
+  for (const size of [32, 16, 8, 4, 2]) {
+    const count = 256 / size;
+    const grid = Float32Array.from({ length: count * count }, (_, i) =>
+      Math.sin(i * 174.17 + size * 23.51 + Math.sin(i * 71.31) * 28));
+    const at = (x, y) => grid[(y % count) * count + x % count];
+    for (let y = 0; y < 256; y++) {
+      const j = Math.floor(y / size);
+      const v = smooth(y / size - j);
+      for (let x = 0; x < 256; x++) {
+        const i = Math.floor(x / size);
+        const u = smooth(x / size - i);
+        const top = at(i, j) * (1 - u) + at(i + 1, j) * u;
+        const bottom = at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u;
+        field[y * 256 + x] += (top * (1 - v) + bottom * v) * size / 48;
+      }
     }
-  });
-
-  for (const ctx of [embers, ...flicker]) ctx.restore();
+  }
+  return (x, y) => field[((y & 255) << 8) | (x & 255)];
 }
 
+// Trace the near side of the same projected rings as BallersArena, once per resize.
+function ringColumns(arc, radius, width) {
+  const columns = new Float32Array(width);
+  const points = arc(radius, Math.PI / 2, 1.5 * Math.PI);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (!a || !b) continue;
+    for (let x = Math.max(0, Math.ceil(b.x)); x < Math.min(a.x, width); x++) {
+      columns[x] = a.y + (b.y - a.y) * (a.x - x) / (a.x - b.x);
+    }
+  }
+  return columns;
+}
+
+function firePalette(colors) {
+  const ramp = document.createElement("canvas");
+  ramp.width = 256;
+  ramp.height = 1;
+  const ctx = ramp.getContext("2d");
+  const gradient = ctx.createLinearGradient(0, 0, 256, 0);
+  gradient.addColorStop(0, colors.glow);
+  gradient.addColorStop(.4, colors.glow);
+  gradient.addColorStop(.72, colors.signal);
+  gradient.addColorStop(1, colors.ink);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 256, 1);
+  const pixels = ctx.getImageData(0, 0, 256, 1);
+  for (let i = 0; i < 256; i++) pixels.data[4 * i + 3] = Math.min(255, i * i / 140);
+  return new Uint32Array(pixels.data.buffer);
+}
+
+export function createFloorFire(canvas) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = false;
+  let frame = 0;
+  let last = 0;
+  let draw;
+  let noise;
+
+  function animate(now) {
+    if (now - last >= 1000 / 30 - 1) {
+      draw(now / 1000);
+      last = now;
+    }
+    frame = requestAnimationFrame(animate);
+  }
+  function sync() {
+    cancelAnimationFrame(frame);
+    if (!draw) return;
+    if (reduced.matches) draw(0);
+    else if (visible && !document.hidden) frame = requestAnimationFrame(animate);
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  });
+  observer.observe(canvas);
+  reduced.addEventListener("change", sync);
+  document.addEventListener("visibilitychange", sync);
+
+  return {
+    update(width, height, colors, arc) {
+      // Limit work to the floor band. Leave the toolbar free of flame.
+      const top = Math.floor(height * .63);
+      canvas.style.top = top + "px";
+      canvas.width = width;
+      canvas.height = Math.max(1, height - 56 - top);
+      const image = ctx.createImageData(width, canvas.height);
+      const pixels = new Uint32Array(image.data.buffer);
+      const palette = firePalette(colors);
+      const rings = [.17, .29].map(radius => ringColumns(arc, radius, width));
+      noise ??= turbulence();
+      draw = time => {
+        pixels.fill(0);
+        rings.forEach((line, index) => {
+          const size = Math.min(68, height * (index ? .077 : .06));
+          for (let x = 0; x < width; x++) {
+            const base = line[x] - top;
+            if (base <= 0) continue;
+            const u = x * 1.4 + index * 73;
+            const fuel = .54 + noise(u * .75, time * 28 + index * 97) * .48;
+            const edge = Math.min(1, (canvas.height - base + 9) / 20);
+            if (edge <= 0) continue;
+            const start = Math.max(0, Math.floor(base - size));
+            const end = Math.min(canvas.height, base + size * .35);
+            for (let y = start; y < end; y++) {
+              const distance = base - y;
+              const reflection = distance < 0;
+              const rise = reflection ? -distance * 3 : distance;
+              const v = rise / size;
+              const flow = rise - time * 56;
+              const bend = noise(u, flow) * (8 + 28 * v);
+              const swirl = noise(u + bend, flow * .82 + 83) + .38 * noise(u * 3 + bend, flow * 2);
+              const heat = fuel + swirl * .68 - v * 1.32;
+              const light = Math.max(0, heat) * .71 + .23 * (1 - v) + .52 / (1 + rise);
+              const intensity = Math.min(1, light) * edge * (reflection ? .57 : 1);
+              pixels[y * width + x] = palette[Math.floor(intensity * 255)];
+            }
+          }
+        });
+        ctx.putImageData(image, 0, 0);
+      };
+      if (!reduced.matches) draw(0);
+      sync();
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      reduced.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    },
+  };
+}

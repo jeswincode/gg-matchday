@@ -315,7 +315,13 @@
     background: var(--bl-quiet);
     color: var(--bl-signal);
   }
-  html[data-ballers] .bl-mobile-clubs #bl-club-search { width: 100%; justify-content: start; margin: 0 0 12px; color: var(--bl-muted); }
+  html[data-ballers] .bl-mobile-clubs #bl-club-search,
+  html[data-ballers] .bl-mobile-rankings #bl-search-ranked {
+    width: 100%;
+    justify-content: start;
+    margin: 0 0 12px;
+    color: var(--bl-muted);
+  }
   html[data-ballers] .bl-club-links {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

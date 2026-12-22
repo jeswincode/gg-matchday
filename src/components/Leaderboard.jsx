@@ -155,9 +155,6 @@ export default function Leaderboard({
         <div className="bl-ranking-help">
           <details className="bl-ranking-options">
             <summary>Filters{(clasico || (combined && showUnrated)) && " · active"}</summary>
-            {visible && <DirectorySearch id="bl-search-ranked" data-mobile-ranking-return label="Find player"
-              items={ranked.map(row => ({ id: row.playerId, name: row.name, note: row.position }))}
-              onOpen={onPlayer} />}
             <label><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>
             {canShowUnrated && <label>
               <input type="checkbox" checked={showUnrated} onChange={event => setShowUnrated(event.target.checked)} /> Show unrated players
@@ -169,6 +166,9 @@ export default function Leaderboard({
             {ratingExplanation}
           </details>
         </div>
+        {visible && <DirectorySearch id="bl-search-ranked" data-mobile-ranking-return label="Find player"
+          items={ranked.map(row => ({ id: row.playerId, name: row.name, note: row.position }))}
+          onOpen={onPlayer} />}
         <div className="bl-ranking-columns" aria-hidden="true"><span>Rank</span><span>Player</span><span>{ratingLabel}</span></div>
         {updating && <span className="sr-only" role="status">Updating rankings…</span>}
         <div aria-busy={updating}>
