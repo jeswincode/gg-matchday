@@ -1,3 +1,4 @@
+import { rollingExpiry } from "../shared/contractTerms.js";
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -78,6 +79,7 @@ before(async () => {
   server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
+  for (const player of players) assert.equal((await request("/auth/me", { playerId: player._id })).status, 200);
 }, { timeout: 120_000 });
 
 after(async () => {
@@ -936,6 +938,7 @@ test("maintenance reconciliation cannot overwrite a wallet reservation committed
     position: "CM",
   })));
   const targetPlayer = await Player.create({ name: "Maintenance Race Target", position: "ST" });
+  await request("/auth/me", { playerId: targetPlayer._id });
   const club = await Club.create({
     name: "Reservation Reconciliation Race FC",
     description: "Deterministic maintenance concurrency regression",
@@ -1226,7 +1229,7 @@ test("renewal restarts a cancelled empty attempt, keeps all five and cannot repl
   assert.deepEqual(previous.captainApprovalIds.map(String), [ids[0]]);
   assert.ok(await ClubHistory.exists({ _id: event._id }));
   assert.equal(await ClubContract.countDocuments({ ...filter, status: "expired" }), 5);
-  assert.equal(await ClubContract.countDocuments({ ...filter, status: "active", startAt: endAt, endAt: nextRenewalBoundary(endAt) }), 5);
+  assert.equal(await ClubContract.countDocuments({ ...filter, status: "active", startAt: decisions[0].appliedAt, endAt: rollingExpiry(decisions[0].appliedAt) }), 5);
 });
 
 test("renewal needs independent matching votes, resets replacements and releases only reviewed players", async () => {
@@ -1281,7 +1284,8 @@ test("renewal never reopens an applied boundary or trusts a changed roster", asy
 
 test("join request requires an explicit decision and two distinct approvals", async () => {
   const { ids, filter } = await renewalFixture(2);
-  const playerId = String(new mongoose.Types.ObjectId());
+  const playerId = String((await Player.create({ name: "Join applicant", position: "CM" }))._id);
+  await request("/auth/me", { playerId });
   const created = await request("/clubs/join-requests", { method: "POST", playerId, body: filter });
   assert.equal(created.status, 201);
   const respond = (captain, body) => request("/clubs/join-requests/" + created.data._id + "/respond",
@@ -1293,4 +1297,195 @@ test("join request requires an explicit decision and two distinct approvals", as
   assert.equal((await respond(ids[1], { accept: true })).data.pendingCaptainApproval, false);
   assert.equal(await ClubContract.countDocuments({ ...filter, playerId }), 1);
   assert.equal(await ClubHistory.countDocuments({ ...filter, playerId, eventType: "memberJoined" }), 1);
+});
+
+test("independent terms preserve dates, scheduled release survives maintenance retries", async () => {
+  const { ids, filter, read, draft, post } = await renewalFixture();
+  const soon = new Date(Date.now() + 86400000);
+  const later = new Date(Date.now() + 15 * 86400000);
+  await ClubContract.updateOne({ ...filter, playerId: ids[4] }, { endAt: later });
+  await ClubContract.updateOne({ ...filter, playerId: ids[3] }, { endAt: soon });
+  const before = await ClubContract.findOne({ ...filter, playerId: ids[4] }).lean();
+  const { renewalQueue } = await import("../server/services/clubAttention.js");
+  const rows = (await renewalQueue()).filter(r => String(r.clubId) === String(filter.clubId));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].players.length, 4);
+  assert.equal(rows[0].timing, "Overdue");
+  assert.equal((await read()).data.eligiblePlayerIds.length, 4);
+  const result = await post({ ...await draft(), retainedPlayerIds: ids.slice(0,3) });
+  assert.equal(result.status, 200, JSON.stringify(result.data));
+  assert.equal((await read(ids[3])).data.contracts[0].releaseAt, soon.toISOString());
+  assert.deepEqual(await ClubContract.findById(before._id).lean(), before);
+  const { releaseScheduled } = await import("../server/services/clubMembership.js");
+  await releaseScheduled(new Date(+soon - 1));
+  assert.equal((await read(ids[3])).status, 200);
+  await releaseScheduled(soon);
+  await releaseScheduled(soon);
+  assert.equal((await read(ids[3])).status, 403);
+  assert.equal(await ClubHistory.countDocuments({ ...filter, eventType: "memberReleased" }), 1);
+});
+
+test("captain handover, recall, runoff, election and departure use current authenticated members", async () => {
+  const { ids, filter } = await renewalFixture(2);
+  const path = "/clubs/" + filter.clubId + "/leadership";
+  const read = async (i = 0) => (await request(path, { playerId: ids[i] })).data;
+  const send = async (i, action, index, expected = 200, extra = {}) => {
+    const { version } = await read(i);
+    const response = await request(path, { method: "POST", playerId: ids[i], body: { version, action, target: ids[index], ...extra } });
+    assert.equal(response.status, expected, JSON.stringify(response.data));
+  };
+  assert.equal((await request(path, { playerId: players[0]._id })).status, 403);
+  await send(0,"handover",2);
+  await send(0,"cancel");
+  await send(0,"handover",2);
+  await send(3,"accept",0,403);
+  await send(2,"accept");
+  assert.deepEqual((await read()).captains, [ids[2],ids[1]]);
+  await send(0,"recall",2);
+  await send(0,"vote",0,403);
+  await send(2,"vote",0,403);
+  for (const i of [1,3,4]) await send(i,"vote");
+  const election = await read();
+  assert.deepEqual(election.captains, [ids[1]]);
+  assert.deepEqual(election.ballot.candidates, [ids[0],ids[3],ids[4]]);
+  for (const [i,target] of [0,3,4,3,0].entries()) await send(i,"vote",target);
+  assert.equal((await read()).ballot.round, 2);
+  for (const i of [0,1,2,3,4]) await send(i,"vote",3);
+  assert.deepEqual((await read()).captains, [ids[1],ids[3]]);
+  await send(3,"leave",0,200,{ confirm: true, returnAt: (await read()).returnAt });
+  assert.equal((await read()).ballot.kind, "election");
+  assert.equal((await Club.findById(filter.clubId)).memberIds.length, 4);
+});
+
+test("unbooked dual match detects both orientations, rejects stale evidence, reconciles POTM exactly once", async () => {
+  const { dispatchVoteSync } = await import("../server/services/clubsSync.js");
+  const { isClasico } = await import("../server/services/statistics.js");
+  const testPlayers = await Player.create(Array.from({ length: 8 }, (_, i) => ({
+    name: "Dual " + i, position: "CM", clasicoSide: i < 4 ? "Ronaldo" : "Messi",
+  })));
+  const ids = testPlayers.map(p => String(p._id));
+  for (const playerId of ids) await request("/auth/me", { playerId });
+  const date = "2025-01-10";
+  const clubs = [];
+  for (const first of [0,4]) {
+    const memberIds = ids.slice(first,first + 4);
+    const club = await Club.create({ name: "Dual " + first, status: "approved", memberIds, captainIds: [memberIds[0]] });
+    clubs.push(club);
+    await ClubContract.create(memberIds.map(playerId => ({ clubId: club._id, playerId, source: "formation",
+      startAt: new Date("2025-01-01"), endAt: new Date("2025-03-01"), status: "expired" })));
+  }
+  const participants = [0,1,4,5].map(i => ({ player: ids[i], team: i < 4 ? "A" : "B", ownGoals: 0, performanceCodes: [] }));
+  const body = { date, participants, name: "Wednesday", teamA: { label: "Other A", score: 1 }, teamB: { label: "Other B", score: 0 },
+    events: [{ player: ids[0], type: "goal" }] };
+  const detect = () => request("/matches/detect", { role: "editor", method: "POST", body });
+  const save = () => request("/matches", { role: "admin", method: "POST", body });
+  assert.equal((await request("/matches/detect", { method: "POST", body })).status, 403);
+  const result = await detect();
+  assert.equal(result.status, 200, JSON.stringify(result.data));
+  assert.deepEqual(result.data.affiliations, { A: "Ronaldo", B: "Messi" });
+  assert.deepEqual(result.data.labels, ["Dual 0","Dual 4"]);
+  body.detectionVersion = result.data.version;
+  participants[1].team = "B";
+  assert.equal((await detect()).data.clasico, false);
+  participants[1].team = "A";
+  await ClubContract.updateOne({ playerId: ids[0] }, { startAt: new Date("2025-01-10T08:00:00Z") });
+  const changed = await detect();
+  assert.equal(changed.data.ambiguous, true);
+  assert.equal(changed.data.clubMatch, false);
+  assert.equal((await save()).status, 409);
+  await ClubContract.updateOne({ playerId: ids[0] }, { startAt: new Date("2025-01-01") });
+  body.detectionVersion = (await detect()).data.version;
+  const created = await save();
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const record = await Match.findById(created.data.match._id);
+  assert.equal(record.teamA.label,"Dual 0");
+  assert.equal(isClasico(record), true);
+  assert.equal(record.classification.clubMatch,true);
+  const fixture = await ClubMatch.findOne({ mainMatchId: record._id });
+  assert.equal(fixture.source,"unbooked");
+  const correctionPath = "/matches/" + record._id + "/correction";
+  const correction = (body, role = "admin") => request(correctionPath, { method: "POST", role, body });
+  assert.equal((await correction({}, "editor")).status,403);
+  const counts = Object.fromEntries(participants.map(p => [p.player, { goals: Number(p.player === ids[1]), assists: 0 }]));
+  const preview = await correction({ counts });
+  assert.equal(preview.status,200,JSON.stringify(preview.data));
+  assert.deepEqual(preview.data.blocked, []);
+  assert.deepEqual(preview.data.after.score,[1,0]);
+  const proposal = { counts, confirm: true, version: preview.data.version, reason: "Isolated scorer attribution" };
+  assert.equal((await correction({ ...proposal, version: "stale" })).status,409);
+  assert.equal((await correction({ ...proposal, reason: "" })).status,409);
+  const queued = await correction(proposal);
+  assert.equal(queued.data.status,"Queued",JSON.stringify(queued.data));
+  const { finishCorrection } = await import("../server/services/clubCorrections.js");
+  await finishCorrection(record._id);
+  await finishCorrection(record._id);
+  assert.equal((await correction(proposal)).data.status, "Recorded");
+  const corrected = await Match.findById(record._id).select("+corrections");
+  assert.equal(corrected.corrections.length,1);
+  assert.equal(String(corrected.events[0].player),ids[1]);
+  assert.equal(await PlayerWalletTransaction.countDocuments({ clubMatchId: fixture._id, type:"adjustment" }),2);
+  const playerId = ids[4];
+  const filter = { clubMatchId: fixture._id, playerId };
+  const paid = async () => (await PlayerWalletTransaction.find(filter)).reduce((sum,r) => sum+r.amount,0);
+  const before = await paid();
+  assert.ok(before >= 2 && before <= 5);
+  const stats = { clubId: clubs[1]._id, playerId };
+  await ClubPlayerStats.updateOne(stats, { assists: 2 });
+  const vote = await request("/matches/" + record._id + "/votes", { method: "POST", playerId: ids[1], body: { playerId } });
+  assert.equal(vote.status,201,JSON.stringify(vote.data));
+  const close = () => request("/matches/" + record._id + "/finalize-vote", { method: "POST", role:"admin" });
+  assert.equal((await close()).status,200);
+  assert.equal((await close()).status,409);
+  assert.equal(await paid(),before + 3);
+  await Match.updateOne({ _id: record._id }, { clubVotePending: true });
+  await dispatchVoteSync(record._id);
+  assert.equal(await paid(),before + 3);
+  assert.equal((await ClubPlayerStats.findOne(stats)).motm,1);
+  assert.equal((await ClubPlayerStats.findOne(stats)).assists,0);
+  assert.equal(await ClubMatch.countDocuments({ mainMatchId: record._id }),1);
+  assert.equal(await Match.countDocuments({ name: "Wednesday" }),1);
+});
+
+test("founder alone may restart after rejection and must collect fresh consent", async () => {
+  const group = await Player.create(Array.from({ length: 4 }, (_,i) => ({ name: "Restart " + i, position: "CM" })));
+  const ids = group.map(p => p.id);
+  for (const playerId of ids) await request("/auth/me", { playerId });
+  const app = await ClubFormationApplication.create({ founderPlayerId: ids[0], memberIds: ids, status: "rejected",
+    proposedName: "Retry", rejectionReason: "Check name", captainCandidates: ids.slice(0,2), electedCaptainIds: [ids[1]],
+    detailsApprovedBy: [ids[1]], memberApprovals: ids.map(playerId => ({ playerId, status:"accepted" })) });
+  const retry = playerId => request("/clubs/formation/" + app._id + "/resubmit", { playerId, method: "POST" });
+  assert.equal((await retry(ids[1])).status,403);
+  const response = await retry(ids[0]);
+  assert.equal(response.status,200,JSON.stringify(response.data));
+  assert.equal(response.data.status,"pendingMutualAgreement");
+  assert.deepEqual(response.data.memberApprovals.map(a => a.status),["accepted","pending","pending","pending"]);
+  assert.deepEqual(response.data.electedCaptainIds,[]);
+  assert.equal(response.data.rejectionHistory[0].reason,"Check name");
+  assert.equal((await retry(ids[0])).status,409);
+});
+
+test("missing or unlinked players cannot reserve funds and a cooldown is scoped to the former club", async () => {
+  const player = await Player.create({ name: "Waiting player", position: "ST" });
+  const a = await renewalFixture();
+  const b = await renewalFixture();
+  const offer = (fixture, playerId) => request("/clubs/auction/offers", { method: "POST", playerId: fixture.ids[0],
+    body: { clubId: fixture.filter.clubId, playerId, amount: 100 } });
+  assert.equal((await offer(a,new mongoose.Types.ObjectId())).status,400);
+  assert.equal((await offer(a,player.id)).status,400);
+  await request("/auth/me", { playerId:player.id });
+  const first = await offer(a,player.id);
+  assert.equal(first.status,201,JSON.stringify(first.data));
+  const leaveAt = new Date();
+  await ClubContract.create({ ...a.filter, playerId: player.id, status: "released", source:"auction",
+    startAt: new Date(+leaveAt - 86400000), endAt: leaveAt, departedAt: leaveAt, returnAt: new Date(+leaveAt+86400000) });
+  const decide = action => request("/clubs/auction/offers/" + first.data._id + "/" + action, { playerId: player.id, method:"POST" });
+  assert.equal((await decide("choose")).status,400);
+  const declined = await decide("decline");
+  assert.equal(declined.status,200,JSON.stringify(declined.data));
+  assert.equal((await decide("decline")).status,409);
+  assert.equal((await offer(a,player.id)).status,400);
+  assert.equal((await Club.findById(a.filter.clubId)).committedBalance,0);
+  const join = fixture => request("/clubs/join-requests", { method:"POST", playerId:player.id, body: fixture.filter });
+  assert.equal((await join(a)).status,400);
+  assert.equal((await join(b)).status,201);
 });

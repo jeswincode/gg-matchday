@@ -1,3 +1,8 @@
+import { reviewerClubs } from "../services/matchClassification.js";
+import { readLeadership, changeLeadership } from "../services/clubLeadership.js";
+import { renewalQueue } from "../services/clubAttention.js";
+import { rollingExpiry } from "../../shared/contractTerms.js";
+import { checkSigning, eligibleMembers } from "../services/clubMembership.js";
 import express from "express";
 import mongoose from "mongoose";
 import Club from "../models/clubs/Club.js";
@@ -5,7 +10,6 @@ import ClubContract from "../models/clubs/ClubContract.js";
 import ClubFormationApplication from "../models/clubs/ClubFormationApplication.js";
 import Player from "../models/Player.js";
 import Match from "../models/Match.js";
-import User from "../models/User.js";
 import { requireAuth, requireAdmin, requireEditor } from "../middleware/auth.js";
 import {
   CLUB_FORMATIONS,
@@ -19,7 +23,6 @@ import {
   CLUB_BETTING_MAX_STAKE,
   normalizeClubName,
   validateClubMemberCount,
-  nextRenewalBoundary,
   selectCaptainCandidates,
   auctionOfferExpiry,
   validateAuctionBid,
@@ -442,7 +445,7 @@ router.get("/home", requireAuth, async (req, res) => {
         nextAction = {
           type: "renewal", section: "myClub", subsection: "squad", eyebrow: "CONTRACT CONTROL",
           title: "Club renewal is due",
-          description: "Review who stays and who leaves. Keep 4–6 players including a captain.",
+          description: "Review expired contracts and those ending in seven days.",
           actionLabel: "OPEN CONTRACTS →", entityId: currentClub._id,
         };
       }
@@ -600,11 +603,7 @@ router.post("/formation", requireAuth, async (req, res) => {
       });
     }
 
-    const linkedUsers = await User.find({
-      playerProfile: { $in: memberIds },
-    }).select("playerProfile name email").lean();
-
-    const linked = new Set(linkedUsers.map(user => String(user.playerProfile)));
+    const linked = new Set(await eligibleMembers(memberIds));
     if (linked.size !== memberIds.length) {
       const missingNames = players
         .filter(player => !linked.has(String(player._id)))
@@ -893,7 +892,11 @@ router.get("/auction/me", requireAuth, async (req, res) => {
           .lean()
       : [];
 
+    const restrictions = await ClubContract.find({ returnAt: { $gt: new Date() },
+      $or: [{ playerId }, { clubId: { $in: captainClubs.map(c => c._id) } }] }).select("clubId playerId returnAt").lean();
+    const free = captainClubs.length ? await Player.distinct("_id", { _id: { $nin: await ClubContract.distinct("playerId", { status: "active" }) } }) : [];
     return res.json({
+      restrictions, available: free.length ? await eligibleMembers(free) : [],
       ownOffers,
       incomingOffers,
       offeredPlayers,
@@ -921,6 +924,7 @@ router.get("/players/discovery", async (req, res) => {
         .lean(),
     ]);
 
+    const linkedIds = new Set(await eligibleMembers(players.map(p => p._id)));
     const activeIds = new Set(activeContracts.map(contract => String(contract.playerId)));
     const byPlayer = new Map(players.map(player => [
       String(player._id),
@@ -964,7 +968,7 @@ router.get("/players/discovery", async (req, res) => {
         goals: row?.goals || 0,
         assists: row?.assists || 0,
         formAverage,
-        available: !activeIds.has(String(player._id)),
+        available: linkedIds.has(String(player._id)) && !activeIds.has(String(player._id)),
       };
     }));
   } catch (error) {
@@ -978,7 +982,8 @@ router.get("/auction/eligible-players", async (req, res) => {
   const active = await ClubContract.find({ status: "active" }).select("playerId").lean();
   const activeIds = active.map(item => item.playerId);
   const players = await Player.find(activeIds.length ? { _id: { $nin: activeIds } } : {}).select("_id name position profileImage jerseyNumber").sort({ name: 1 }).lean();
-  return res.json(players);
+  const available = new Set(await eligibleMembers(players.map(p => p._id)));
+  return res.json(players.filter(p => available.has(String(p._id))));
 });
 
 router.get("/auction/offers/:playerId", requireAuth, async (req, res) => {
@@ -990,6 +995,21 @@ router.get("/auction/offers/:playerId", requireAuth, async (req, res) => {
   }
   const offers = await AuctionOffer.find({ playerId: req.params.playerId, status: { $in: ["active", "chosenByPlayer", "approved"] } }).sort({ amount: -1, createdAt: 1 }).lean();
   return res.json(offers);
+});
+
+router.post("/auction/offers/:offerId/decline", requireAuth, async (req, res) => {
+  if (!ensureClubsDatabase(res)) return;
+  const playerId = requireLinkedPlayer(req, res);
+  if (!playerId) return;
+  try {
+    await getClubsWorkspaceConnection().transaction(async session => {
+      const offer = await AuctionOffer.findOneAndUpdate({ _id: req.params.offerId, playerId, status: "active", expiresAt: { $gt: new Date() } },
+        { $set: { status: "rejectedByPlayer" } }, { session });
+      if (!offer) throw new Error("Offer is no longer available.");
+      await releaseClubCommitment({ clubId: offer.clubId, amount: offer.amount, session });
+    });
+    res.json({ status: "declined" });
+  } catch (error) { res.status(409).json({ message: error.message }); }
 });
 
 router.post("/auction/offers", requireAuth, async (req, res) => {
@@ -1007,6 +1027,9 @@ router.post("/auction/offers", requireAuth, async (req, res) => {
       if (state.club.memberIds.some(id => String(id) === String(playerId))) throw new Error("That player is already in your club.");
       const activeContract = await ClubContract.findOne({ playerId, status: "active" }).session(session).lean();
       if (activeContract) throw new Error("That player is already under an active club contract.");
+      if (await AuctionOffer.exists({ playerId, status: "chosenByPlayer" }).session(session)) throw new Error("Signing is awaiting captain approval.");
+      if (await AuctionOffer.exists({ playerId, clubId, status: "active", expiresAt: { $gt: new Date() } }).session(session)) throw new Error("An offer is already pending.");
+      await checkSigning(playerId, clubId, session);
       const highest = await AuctionOffer.findOne({ playerId, status: "active", expiresAt: { $gt: new Date() } }).sort({ amount: -1 }).session(session).lean();
       const amount = validateAuctionBid(req.body?.amount, highest?.amount || 0);
       await reserveClubWallet({ clubId, amount, session });
@@ -1040,6 +1063,8 @@ router.post("/auction/offers/:offerId/choose", requireAuth, async (req, res) => 
       if (!offer) throw new Error("This signing offer is no longer active or has expired.");
       const activeContract = await ClubContract.findOne({ playerId, status: "active" }).session(session);
       if (activeContract) throw new Error("You must be outside an active club contract to sign.");
+      await checkSigning(playerId, offer.clubId, session, now, offer.createdAt);
+      if (!await Club.exists({ _id: offer.clubId, status: "approved", [`memberIds.${CLUB_MAX_MEMBERS - 1}`]: { $exists: false } }).session(session)) throw new Error("Club is unavailable or full.");
       const chosen = await AuctionOffer.findOneAndUpdate(
         { _id: offer._id, status: "active", expiresAt: { $gt: now } },
         { $set: { status: "chosenByPlayer", playerChosenAt: now } },
@@ -1093,6 +1118,7 @@ router.post("/auction/offers/:offerId/approve", requireAuth, async (req, res) =>
       if (!club) throw new Error("Club not found.");
       if (!club.captainIds.some(id => String(id) === String(playerId))) throw new Error("Only an elected captain can approve the signing.");
       if (club.memberIds.length >= CLUB_MAX_MEMBERS) throw new Error("The Club roster is full.");
+      await checkSigning(offer.playerId, club._id, session, now, offer.createdAt);
       const activeContract = await ClubContract.findOne({ playerId: offer.playerId, status: "active" }).session(session);
       if (activeContract) throw new Error("That player is already in an active club.");
       if (offer.captainApprovalIds.map(String).includes(String(playerId))) throw new Error("You already approved this signing.");
@@ -1106,7 +1132,7 @@ router.post("/auction/offers/:offerId/approve", requireAuth, async (req, res) =>
       if (Number(club.balance || 0) < Number(offer.amount) || Number(club.committedBalance || 0) < Number(offer.amount)) {
         await reserveClubWallet({ clubId: club._id, amount: offer.amount, session });
       }
-      const endAt = nextRenewalBoundary(now);
+      const endAt = rollingExpiry(now);
       const updatedClub = await Club.findOneAndUpdate(
         { _id: club._id, status: "approved", memberIds: { $not: { $size: CLUB_MAX_MEMBERS }, $ne: offer.playerId } },
         { $addToSet: { memberIds: offer.playerId } },
@@ -1172,6 +1198,7 @@ router.post("/join-requests", requireAuth, async (req, res) => {
   if (club.memberIds.length >= CLUB_MAX_MEMBERS) return res.status(409).json({ message: "That Club roster is full." });
     const activeContract = await ClubContract.findOne({ playerId, status: "active" }).lean();
     if (activeContract) return res.status(409).json({ message: "You can join another club only after your current contract ends." });
+    await checkSigning(playerId, clubId);
     const pending = await JoinRequest.findOne({ playerId, clubId, status: "pending" }).lean();
     if (pending) return res.status(409).json({ message: "You already have a pending join request for this club." });
     const request = await JoinRequest.create({ playerId, clubId, status: "pending", effectiveStartAt: new Date() });
@@ -1205,6 +1232,7 @@ router.post("/join-requests/:requestId/respond", requireAuth, async (req, res) =
         return;
       }
       if (club.memberIds.length >= CLUB_MAX_MEMBERS) throw new Error("The Club roster is full.");
+      await checkSigning(request.playerId, request.clubId, session, new Date(), request.createdAt);
       const activeContract = await ClubContract.findOne({ playerId: request.playerId, status: "active" }).session(session);
       if (activeContract) throw new Error("That player already has an active club contract.");
       if (request.captainApprovalIds.map(String).includes(String(captainId))) throw new Error("You already approved this request.");
@@ -1216,7 +1244,7 @@ router.post("/join-requests/:requestId/respond", requireAuth, async (req, res) =
       }
       const now = new Date();
       const startAt = now;
-      const endAt = nextRenewalBoundary(now);
+      const endAt = rollingExpiry(now);
       const updatedClub = await Club.findOneAndUpdate(
         { _id: club._id, status: "approved", memberIds: { $ne: request.playerId }, [`memberIds.${CLUB_MAX_MEMBERS - 1}`]: { $exists: false } },
         { $push: { memberIds: request.playerId } },
@@ -1267,6 +1295,8 @@ function renewalHandler(operation) {
   };
 }
 
+router.get("/:clubId/leadership", requireAuth, renewalHandler(readLeadership));
+router.post("/:clubId/leadership", requireAuth, renewalHandler(changeLeadership));
 router.get("/:clubId/renewal", requireAuth, renewalHandler(readContracts));
 router.post("/:clubId/renewal", requireAuth, renewalHandler(submitRenewal));
 
@@ -1324,8 +1354,9 @@ router.get("/reviews/eligible/me", requireAuth, async (req, res) => {
     const matches = await Match.find({
       _id: { $in: mainMatchIds },
       "participants.player": playerId,
-    }).select("_id participants date").lean();
+    }).select("_id participants date classification").lean();
 
+    const sides = await reviewerClubs(matches, playerId);
     const candidateMap = new Map();
     for (const match of matches) {
       const reviewer = match.participants.find(p => String(p.player) === String(playerId));
@@ -1337,8 +1368,8 @@ router.get("/reviews/eligible/me", requireAuth, async (req, res) => {
         if (targetId === String(playerId)) continue;
         const relationship = participant.team === reviewer.team ? "teammate" : "opponent";
         const clubId = relationship === "teammate"
-          ? (reviewer.team === "A" ? clubMatch.clubAId : clubMatch.clubBId)
-          : null;
+          ? sides.get(String(match._id)) : null;
+        if (relationship === "teammate" && ![clubMatch.clubAId, clubMatch.clubBId].map(String).includes(clubId)) continue;
         const key = targetId + ":" + relationship;
         const current = candidateMap.get(key) || {
           playerId: participant.player,
@@ -1428,8 +1459,9 @@ router.post("/reviews", requireAuth, async (req, res) => {
     const mainMatches = await Match.find({
       _id: { $in: mainMatchIds },
       "participants.player": { $all: [reviewerPlayerId, reviewedPlayerId] },
-    }).select("_id participants date").lean();
+    }).select("_id participants date classification").lean();
 
+    const sides = await reviewerClubs(mainMatches, reviewerPlayerId);
     const eligibleRelationships = new Map();
     for (const mainMatch of mainMatches) {
       const reviewer = mainMatch.participants.find(p => String(p.player) === String(reviewerPlayerId));
@@ -1439,8 +1471,8 @@ router.post("/reviews", requireAuth, async (req, res) => {
       if (!clubMatch) continue;
       const relationship = reviewer.team === reviewed.team ? "teammate" : "opponent";
       const clubId = relationship === "teammate"
-        ? (reviewer.team === "A" ? clubMatch.clubAId : clubMatch.clubBId)
-        : null;
+        ? sides.get(String(mainMatch._id)) : null;
+      if (relationship === "teammate" && ![clubMatch.clubAId, clubMatch.clubBId].map(String).includes(clubId)) continue;
       const current = eligibleRelationships.get(relationship) || { clubId, count: 0 };
       current.count += 1;
       eligibleRelationships.set(relationship, current);
@@ -1753,6 +1785,7 @@ router.post("/matches", requireAuth, async (req, res) => {
       return res.status(403).json({ message: "Only a captain of the requesting club can schedule a club match." });
     }
 
+    if ([requestedClub, receivingClub].some(c => c.memberIds.length < CLUB_MIN_MEMBERS)) return res.status(409).json({ message: "Each club needs four members before booking." });
     let fixture;
     try {
       fixture = normalizeFixtureDate(fixtureDate);
@@ -1881,6 +1914,9 @@ router.post("/matches/:matchId/cancel", requireAuth, async (req, res) => {
         if (!["requested", "accepted"].includes(current.status)) {
           throw new Error("This club match cannot be cancelled now.");
         }
+        if (!await Club.exists({ _id: current.requestedByClubId, captainIds: playerId }).session(session)) throw new Error("Captain permission changed.");
+        await ClubHistory.create([{ clubId: current.requestedByClubId, eventType: "competitionResult", relatedClubMatchId: current._id,
+          playerId, description: "Requesting captain cancelled the fixture." }], { session });
         current.status = "cancelled";
         cancelled = await current.save({ session });
         await settleClubMatchBets({ clubMatchId: match._id, session });
@@ -2146,9 +2182,17 @@ router.post("/formation/:id/resubmit", requireAuth, async (req, res) => {
   try {
     const application = await ClubFormationApplication.findById(req.params.id);
     if (!application) return res.status(404).json({ message: "Club formation application not found." });
-    if (!application.memberIds.some(id => String(id) === String(playerId))) return res.status(403).json({ message: "Only club members can resubmit this application." });
+    if (String(application.founderPlayerId) !== String(playerId)) return res.status(403).json({ message: "Only the founder can restart formation." });
     if (application.status !== "rejected") return res.status(409).json({ message: "Only rejected applications can be resubmitted." });
-    application.status = "pendingName";
+    const ids = application.memberIds;
+    if ((await eligibleMembers(ids)).length !== ids.length || await getActiveContract(ids) || await getFormationConflict(ids, application._id)) {
+      return res.status(409).json({ message: "Every founding player must still be linked, available and in this community." });
+    }
+    application.rejectionHistory = [...(application.rejectionHistory || []), { reason: application.rejectionReason,
+      rejectedAt: application.updatedAt, name: application.proposedName, votes: application.captainVotes, captains: application.electedCaptainIds }];
+    application.status = "pendingMutualAgreement";
+    application.memberApprovals = ids.map(id => ({ playerId: id, status: String(id) === String(playerId) ? "accepted" : "pending",
+      respondedAt: String(id) === String(playerId) ? new Date() : null }));
     application.proposedName = "";
     application.proposedNameNormalized = "";
     application.details = "";
@@ -2223,22 +2267,24 @@ router.get("/admin/overview", requireAuth, requireAdmin, async (req, res) => {
       .limit(10)
       .lean();
 
-    const horizon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const [syncIssues, renewalContracts, pendingMatchRows] = await Promise.all([
+    const [leadership, fixtureRequests, syncFailures, syncIssues, renewalContracts, pendingMatchRows] = await Promise.all([
+      Club.find({ status: "approved", "leadership.ballot.kind": { $in: ["election", "recall"] } })
+        .select("name leadership.ballot.kind leadership.ballot.deadline").lean(),
+      ClubMatch.countDocuments({ status: "requested" }),
+      ClubSyncJob.countDocuments({ status: "pending", lastError: { $nin: ["", null] } }),
       ClubSyncJob.find({
         status: "pending",
         lastError: { $nin: ["", null] },
       }).sort({ nextAttemptAt: 1, createdAt: 1 }).limit(8).lean(),
-      ClubContract.find({
-        status: "active",
-        endAt: { $gt: new Date(), $lte: horizon },
-      }).sort({ endAt: 1 }).limit(30).lean(),
+      renewalQueue(),
       ClubMatch.find({
         status: "requested",
       }).sort({ createdAt: 1 }).limit(10).lean(),
     ]);
 
-    const attention = [];
+    const attention = leadership.map(c => ({ severity: "medium", type: "leadership", target: "adminClubs",
+      entityId: String(c._id), title: c.name, subtitle: "Captain " + c.leadership.ballot.kind,
+      detail: "Closes " + c.leadership.ballot.deadline.toISOString(), actionLabel: "Review squad", createdAt: c.leadership.ballot.deadline }));
 
     const formationDocs = await ClubFormationApplication.find({
       status: { $in: ["pendingCaptainDetailsApproval", "pendingAdminApproval"] },
@@ -2277,25 +2323,10 @@ router.get("/admin/overview", requireAuth, requireAdmin, async (req, res) => {
       });
     }
 
-    const renewalClubIds = [...new Set(renewalContracts.map(contract => String(contract.clubId)))];
-    if (renewalClubIds.length) {
-      const renewalClubs = await Club.find({ _id: { $in: renewalClubIds }, status: "approved" })
-        .select("_id name memberIds")
-        .lean();
-      for (const club of renewalClubs) {
-        const boundary = renewalContracts.find(contract => String(contract.clubId) === String(club._id))?.endAt;
-        attention.push({
-          severity: "medium",
-          type: "renewal",
-          target: "adminClubs",
-          entityId: String(club._id),
-          title: club.name,
-          subtitle: (club.memberIds?.length || 0) + "/" + CLUB_MAX_MEMBERS + " members · renewal approaching",
-          detail: "Contract boundary: " + new Date(boundary).toLocaleDateString(),
-          actionLabel: "OPEN CLUB →",
-          createdAt: boundary,
-        });
-      }
+    for (const row of renewalContracts) {
+      attention.push({ severity: row.timing === "Overdue" ? "high" : "medium", type: "renewal", target: "adminClubs",
+        entityId: String(row.clubId), title: row.clubName, subtitle: row.subtitle, detail: row.detail,
+        actionLabel: "Review contracts", createdAt: row.endAt });
     }
 
     for (const match of pendingMatchRows) {
@@ -2327,8 +2358,8 @@ router.get("/admin/overview", requireAuth, requireAdmin, async (req, res) => {
         activeMembers: activeContracts,
         upcomingMatches,
         completedMatches,
-        syncFailures: syncIssues.length,
-        renewalRisks: renewalClubIds.length,
+        syncFailures, fixtureRequests, leadershipVotes: leadership.length,
+        renewalRisks: renewalContracts.length,
       },
       attention: attention.slice(0, 16),
       recentClubs,
@@ -2342,12 +2373,17 @@ router.get("/admin/overview", requireAuth, requireAdmin, async (req, res) => {
 router.get("/admin/clubs", requireAuth, requireAdmin, async (req, res) => {
   if (!ensureClubsDatabase(res)) return;
   try {
-    const clubDocs = await Club.find({})
+    const clubDocs = await Club.find({}).select("+leadership")
       .sort({ status: 1, nameNormalized: 1 })
       .lean();
+    const terms = await ClubContract.find({ status: "active" }).select("clubId playerId startAt endAt releaseAt").lean();
     const clubs = [];
-    for (const club of clubDocs) {
-      clubs.push(await buildAdminClubSnapshot(club));
+    for (const { leadership, ...club } of clubDocs) {
+      const ballot = leadership?.ballot;
+      const details = await buildAdminClubSnapshot(club);
+      details.contracts = terms.filter(t => String(t.clubId) === String(club._id));
+      if (ballot) details.leadership = { kind: ballot.kind, count: ballot.votes.length, deadline: ballot.deadline };
+      clubs.push(details);
     }
     return res.json(clubs);
   } catch (error) {
@@ -2457,13 +2493,14 @@ router.post("/admin/applications/:id/approve", requireAuth, requireAdmin, async 
       if (application.status !== "pendingAdminApproval") throw new Error("Club details must be approved by all elected captains before admin approval.");
       if (!captainDetailsAreApproved(application)) throw new Error("Every elected captain must approve non-empty Club details before admin approval.");
       if (application.electedCaptainIds.length < 1) throw new Error("The club must have at least one elected captain.");
+      if ((await eligibleMembers(application.memberIds)).length !== application.memberIds.length) throw new Error("Founding players must still be linked community members.");
       const activeContracts = await ClubContract.find({ playerId: { $in: application.memberIds }, status: "active" }).session(session);
       if (activeContracts.length) throw new Error("A selected player is already in an active club.");
       const normalized = normalizeClubName(application.proposedName);
       const duplicate = await Club.findOne({ nameNormalized: normalized }).session(session);
       if (duplicate) throw new Error("That club name is already permanently registered.");
       const now = new Date();
-      const endAt = nextRenewalBoundary(now);
+      const endAt = rollingExpiry(now);
       const [club] = await Club.create([{
         name: application.proposedName,
         nameNormalized: normalized,
@@ -2577,15 +2614,13 @@ async function writeClubAdminAudit(req, event) {
 }
 
 async function loadClubOperationsData(now = new Date()) {
-  const sevenDays = new Date(now.getTime() + 7 * OPERATIONS_DAY_MS);
-  const thirtyDays = new Date(now.getTime() + 30 * OPERATIONS_DAY_MS);
   const oneDay = new Date(now.getTime() + OPERATIONS_DAY_MS);
   const staleCutoff = new Date(now.getTime() - 7 * OPERATIONS_DAY_MS);
   const [
     totalClubs, activeClubs, archivedClubs, pendingApplications,
     formationRows, contractsExpiring, activeOffers, syncJobs, pendingSettlementRows,
     pendingMatchRows, allClubs, walletMismatchResult, recentErrors,
-    captainAndMemberDecisionsCount, contractsExpiring7DaysCount, offersExpiring24HoursCount,
+    captainAndMemberDecisionsCount, offersExpiring24HoursCount,
     syncIssuesCount, pendingSettlementsCount, staleFormationsCount, staleSyncCount,
   ] = await Promise.all([
     Club.countDocuments({}),
@@ -2604,8 +2639,7 @@ async function loadClubOperationsData(now = new Date()) {
     }),
     ClubFormationApplication.find({ status: { $in: ACTIVE_FORMATION_STATUSES } })
       .sort({ createdAt: 1 }).limit(100).lean(),
-    ClubContract.find({ status: "active", endAt: { $gt: now, $lte: thirtyDays } })
-      .sort({ endAt: 1 }).limit(100).lean(),
+    renewalQueue(now),
     AuctionOffer.find({
       status: { $in: ["active", "chosenByPlayer"] },
       $or: [
@@ -2666,7 +2700,6 @@ async function loadClubOperationsData(now = new Date()) {
     ClubAdminAuditEvent.find({ outcome: "failed", createdAt: { $gte: new Date(now.getTime() - 7 * OPERATIONS_DAY_MS) } })
       .sort({ createdAt: -1 }).limit(20).lean(),
     ClubFormationApplication.countDocuments({ status: { $in: ACTIVE_FORMATION_STATUSES.filter(status => status !== "pendingAdminApproval") } }),
-    ClubContract.countDocuments({ status: "active", endAt: { $gt: now, $lte: sevenDays } }),
     AuctionOffer.countDocuments({
       status: { $in: ["active", "chosenByPlayer"] },
       $or: [{ status: "chosenByPlayer" }, { status: "active", expiresAt: { $lte: oneDay } }, { status: "active", expiresAt: null }],
@@ -2694,7 +2727,6 @@ async function loadClubOperationsData(now = new Date()) {
   const walletMismatchCount = Number(walletMismatchDoc.counts?.[0]?.total || 0);
   const sourceLimitsReached = [];
   if (formationRows.length === 100) sourceLimitsReached.push("formation records (100)");
-  if (contractsExpiring.length === 100) sourceLimitsReached.push("contracts (100)");
   if (activeOffers.length === 100) sourceLimitsReached.push("auction offers (100)");
   if (syncJobs.length === 100) sourceLimitsReached.push("sync jobs (100)");
   if (pendingSettlementRows.length === 100) sourceLimitsReached.push("settlements (100)");
@@ -2744,15 +2776,15 @@ async function loadClubOperationsData(now = new Date()) {
       entityId: contract.clubId,
       recordId: contract._id,
       title: club?.name || "Club contract renewal",
-      subtitle: `Contract expires ${new Date(contract.endAt).toISOString()}`,
-      detail: "An active player contract is approaching its existing renewal boundary; inspect the Club and current renewal decision before taking action.",
-      status: "active",
+      subtitle: contract.subtitle,
+      detail: contract.detail,
+      status: contract.timing,
       createdAt: contract.createdAt,
       updatedAt: contract.updatedAt,
       dueAt: contract.endAt,
       target: "adminClubs",
       nextAction: "Review Club contracts",
-      metadata: { playerId: String(contract.playerId), contractId: String(contract._id), contractEndAt: contract.endAt },
+      metadata: { players: contract.players, playerId: String(contract.playerId), contractId: String(contract._id), contractEndAt: contract.endAt },
     }, now));
   }
 
@@ -2906,7 +2938,7 @@ async function loadClubOperationsData(now = new Date()) {
       archivedClubs,
       pendingApplications,
       captainAndMemberDecisions: captainAndMemberDecisionsCount,
-      contractsExpiring7Days: contractsExpiring7DaysCount,
+      contractsExpiring7Days: contractsExpiring.length,
       offersExpiring24Hours: offersExpiring24HoursCount,
       syncFailures: syncIssuesCount,
       pendingSettlements: pendingSettlementsCount,

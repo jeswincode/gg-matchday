@@ -97,7 +97,7 @@ export async function validateBookedFixtureResult(mainMatch, fixtureId) {
 }
 
 export async function attachMainMatchToClubMatch(mainMatch) {
-  if (!mainMatch?._id || !isClubsMatchName(mainMatch.name)) {
+  if (!mainMatch?._id || (mainMatch.classification ? !mainMatch.classification.clubMatch : !isClubsMatchName(mainMatch.name))) {
     return { linked: false, clubMatchIds: [], affectedClubIds: [], reason: "not-a-clubs-match" };
   }
 
@@ -268,13 +268,26 @@ export async function attachMainMatchToClubMatch(mainMatch) {
   };
 }
 export async function rebuildClubPlayerStats(clubId) {
+  return getClubsWorkspaceConnection().transaction(async session => {
+    // Serialize on the club before reading core records. A retry must read the latest winner.
+    await Club.updateOne({ _id: clubId }, { $inc: { __v: 1 } }, { session, timestamps: false });
+    const stats = await projectClubStats(clubId, session);
+    for (const row of stats) {
+      await ClubPlayerStats.updateOne({ clubId, playerId: row.playerId }, { $set: row }, { upsert: true, session });
+    }
+    await ClubPlayerStats.deleteMany({ clubId, playerId: { $nin: stats.map(row => row.playerId) } }, { session });
+    return stats;
+  });
+}
+
+export async function projectClubStats(clubId, session = null) {
   const completedClubMatches = await ClubMatch.find({
     status: "completed",
     $or: [{ clubAId: clubId }, { clubBId: clubId }],
     mainMatchId: { $ne: null },
-  }).sort({ scheduledAt: 1, createdAt: 1 }).lean();
+  }).sort({ scheduledAt: 1, createdAt: 1 }).session(session).lean();
 
-  const contracts = await ClubContract.find({ clubId }).lean();
+  const contracts = await ClubContract.find({ clubId }).session(session).lean();
   const matchIds = completedClubMatches.map(item => item.mainMatchId);
   const mainMatches = matchIds.length ? await Match.find({ _id: { $in: matchIds } }).lean() : [];
   const mainMatchById = new Map(mainMatches.map(match => [String(match._id), match]));
@@ -331,8 +344,6 @@ export async function rebuildClubPlayerStats(clubId) {
     }
   }
 
-  await ClubPlayerStats.deleteMany({ clubId });
-  if (stats.length) await ClubPlayerStats.insertMany(stats);
   return stats;
 }
 

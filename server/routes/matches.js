@@ -1,3 +1,5 @@
+import { reviewCorrection } from "../services/clubCorrections.js";
+import { detectMatch, resolveRecord } from "../services/matchClassification.js";
 import { prepareMatch } from "../services/validation.js";
 import { scheduleHistory } from "../services/history.js";
 import { normalizeMatchScores } from "../services/statistics.js";
@@ -16,14 +18,14 @@ import { getClubsWorkspaceConnection } from "../config/clubsDatabase.js";
 import { clubsIntegrationConfigured, enqueueClubSyncJob, syncMainMatchToClubs } from "../services/clubsSync.js";
 import ClubMatch from "../models/clubs/ClubMatch.js";
 import mongoose from "mongoose";
-import { isClubsMatchName, validateBookedFixtureResult } from "../services/clubsMatchSync.js";
+import { validateBookedFixtureResult } from "../services/clubsMatchSync.js";
 import { clubDateKey } from "../config/clubsRules.js";
 import { membershipRosterRequired } from "../services/communityPlatform.js";
 import { memberRosterIds } from "../services/workspaceAccounts.js";
 
 import {
   requireAuth,
-  requireEditor,
+  requireEditor, requireAdmin,
 } from "../middleware/auth.js";
 
 import {
@@ -410,6 +412,20 @@ router.get(
 // EDITOR / ADMIN ONLY
 // ==================================================
 
+router.post("/:id/correction", requireAuth, requireAdmin, async (req, res) => {
+  if (!ensureClubsMutationSafety(res)) return;
+  try {
+    const result = await reviewCorrection(req.params.id, req.body, req.user._id);
+    if (result.status === "Queued") await enqueueClubSyncJob(req.params.id);
+    res.json(result);
+  } catch (error) { res.status(409).json({ message: error.message }); }
+});
+
+router.post("/detect", requireAuth, requireEditor, async (req, res) => {
+  try { res.set("Cache-Control", "no-store").json(await detectMatch(req.body)); }
+  catch (error) { res.status(400).json({ message: error.message }); }
+});
+
 router.post(
   "/",
   requireAuth,
@@ -446,10 +462,12 @@ router.post(
 
       const participants = calculateGGParticipantRatings(req.body.participants, events, req.body.teamA.score, req.body.teamB.score);
       const matchDate = date ? new Date(`${date}T12:00:00.000Z`) : new Date();
+      const classification = await resolveRecord(req.body, res);
+      if (!classification) return;
       const clubFixtureId = req.body.clubFixtureId;
       if (clubFixtureId) {
-        if (!mongoose.isValidObjectId(clubFixtureId) || !isClubsMatchName(name)) {
-          return res.status(400).json({ message: "Use a valid booking and include Clubs in the match name." });
+        if (!mongoose.isValidObjectId(clubFixtureId) || !classification.clubMatch) {
+          return res.status(400).json({ message: "Check the booked sides and their contract dates." });
         }
         if (!clubsIntegrationConfigured() || getClubsWorkspaceConnection().readyState !== 1) {
           return res.status(503).json({ message: "Clubs is temporarily unavailable. Try recording this fixture again later." });
@@ -457,13 +475,14 @@ router.post(
         const problem = await validateBookedFixtureResult({ date: matchDate, teamA, teamB, participants }, clubFixtureId);
         if (problem) return res.status(409).json({ message: problem });
       }
-      if (isClubsMatchName(name) && clubDateKey(matchDate) > clubDateKey()) {
+      if (classification.clubMatch && clubDateKey(matchDate) > clubDateKey()) {
         return res.status(400).json({ message: "Use a current or past date to record a Club result." });
       }
 
       const match =
         await Match.create({
           date: matchDate,
+          classification, clubSyncPending: classification.clubMatch,
           clubFixtureId: clubFixtureId || undefined,
 
           name:
@@ -613,7 +632,13 @@ router.put(
       const participants = calculateGGParticipantRatings(req.body.participants, events, req.body.teamA.score, req.body.teamB.score);
 
       const matchDate = date ? new Date(`${date}T12:00:00.000Z`) : match.date;
-      if (isClubsMatchName(name) && clubDateKey(matchDate) > clubDateKey()) {
+      const classification = await resolveRecord(req.body, res);
+      if (!classification) return;
+      if (match.clubFixtureId && (JSON.stringify(classification.clubs) !== JSON.stringify(match.classification?.clubs) ||
+          +matchDate !== +match.date)) return res.status(409).json({ message: "Preserve the booked fixture date and sides." });
+      match.classification = classification;
+      match.clubSyncPending = classification.clubMatch;
+      if (classification.clubMatch && clubDateKey(matchDate) > clubDateKey()) {
         return res.status(400).json({ message: "Use a current or past date to record a Club result." });
       }
       match.date = matchDate;

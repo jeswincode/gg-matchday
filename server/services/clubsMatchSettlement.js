@@ -1,3 +1,4 @@
+import PlayerLedger from "../models/clubs/PlayerWalletTransaction.js";
 import mongoose from "mongoose";
 import ClubMatch from "../models/clubs/ClubMatch.js";
 import ClubContract from "../models/clubs/ClubContract.js";
@@ -161,4 +162,32 @@ export async function settleClubMatchRewards({ clubMatchId, session }) {
   await clubMatch.save({ session });
 
   return { alreadySettled: false, clubMatch };
+}
+
+export async function voteCreditPlan(match, fixture, session = null) {
+  const playerId = match.motmWinner;
+  const participant = match.participants.find(p => String(p.player) === String(playerId));
+  if (!participant || !match.votingClosed || fixture.settlementStatus !== "settled") throw new Error("Review linked result before crediting POTM.");
+  const ledger = await PlayerLedger.find({ playerId, clubMatchId: fixture._id,
+    $or: [{ type: { $in: ["individual_match_reward", "motm_reward"] } }, { type: "adjustment", idempotencyKey: /^correction:/ }] })
+    .session(session).lean();
+  const original = ledger.find(entry => entry.idempotencyKey === "club-match-performance:" + fixture._id + ":" + playerId);
+  if (!original || ![fixture.clubAId, fixture.clubBId].map(String).includes(String(original.clubId))) {
+    throw new Error("Missing original club performance credit. Review the ledger.");
+  }
+  const goalsAgainst = participant.team === "A" ? match.teamB.score : match.teamA.score;
+  const facts = { ...playerEvents(match, String(playerId)), cleanSheet: goalsAgainst === 0, rating: effectiveMatchRating(participant) };
+  const expected = playerClubMatchReward({ ...facts, motm: true });
+  const paid = ledger.reduce((sum, item) => sum + item.amount, 0);
+  const base = playerClubMatchReward({ ...facts, motm: false });
+  if (paid < base || paid > expected) throw new Error("Unexpected ledger amount. Review settlement before reconciliation.");
+  return { playerId, clubId: original.clubId, paid, expected, difference: expected - paid };
+}
+
+export async function reconcileVote(match, fixture, session) {
+  const plan = await voteCreditPlan(match, fixture, session);
+  if (plan.difference) await creditPlayerMatchReward({ session, playerId: plan.playerId, clubId: plan.clubId,
+    amount: plan.difference, description: "Player of the Match · remaining performance credit",
+    clubMatchId: fixture._id, mainMatchId: match._id, idempotencyKey: "potm-delta:" + fixture._id + ":" + plan.playerId });
+  return plan;
 }

@@ -214,7 +214,7 @@ router.get("/leaderboard", safe(async (req, res) => {
     const year = requestedYear || new Date().getUTCFullYear();
     const filter = dateQuery(year, month);
     let matches = await Match.find(filter).lean();
-    if (clasico) matches = matches.filter(match => isClasico(match.name));
+    if (clasico) matches = matches.filter(match => isClasico(match));
     rows = buildStatistics(players, matches, { minimumMatches: clasico ? 3 : 5 });
   } else {
     rows = await loadPlayerStatistics(players, { year: requestedYear });
@@ -335,7 +335,7 @@ router.get("/player/:id", safe(async (req, res) => {
     Achievement.find({ player: player._id }).lean(),
   ]);
   const matchHistory = req.query.historyLimit === "all" ? own : own.slice(0, 20);
-  const clasico = buildStatistics([player], own.filter(match => isClasico(match.name)), { minimumMatches: 3 })[0];
+  const clasico = buildStatistics([player], own.filter(match => isClasico(match)), { minimumMatches: 3 })[0];
   res.json({
     player, stats: currentStats, matches: matchHistory, seasons, awards, achievements,
     milestones: milestones(currentStats), styles, clasico,
@@ -386,9 +386,9 @@ router.get("/seasons", safe(async (req, res) => {
     const year = Number(yearData._id);
     const rows = await loadPlayerStatistics(players, { year });
     const [clasicoMatches,] = await Promise.all([
-      Match.find({ ...dateQuery(year), name: { $regex: /cl[aá]sico|clasico/i } }).lean(),
+      Match.find({ ...dateQuery(year),  $or: [{ "classification.clasico": true }, { name: { $regex: /cl[aá]sico|clasico/i } }] }).lean(),
     ]);
-    const clasicoAwards = selectAwards(players, clasicoMatches.filter(match => isClasico(match.name)), { year })
+    const clasicoAwards = selectAwards(players, clasicoMatches.filter(match => isClasico(match)), { year })
       .filter(award => award.type === "clasico");
     const computed = annualAwardsFromSnapshots(rows, year);
     if (clasicoAwards[0]) computed.push({ ...clasicoAwards[0], finalized: false });
@@ -415,9 +415,9 @@ router.get("/seasons", safe(async (req, res) => {
 router.get("/clasico", safe(async (req, res) => {
   const [players, matches] = await Promise.all([
     Player.find().lean(),
-    Match.find({ name: { $regex: /cl[aá]sico|clasico/i } }).lean(),
+    Match.find({  $or: [{ "classification.clasico": true }, { name: { $regex: /cl[aá]sico|clasico/i } }] }).lean(),
   ]);
-  const clasicoMatches = matches.filter(match => isClasico(match.name));
+  const clasicoMatches = matches.filter(match => isClasico(match));
   const statistics = buildStatistics(players, clasicoMatches, { minimumMatches: 3 });
   const sides = ["Messi", "Ronaldo"].map(side => {
     const rows = statistics.filter(stats => stats.clasicoSide === side);
