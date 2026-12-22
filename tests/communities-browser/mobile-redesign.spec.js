@@ -16,6 +16,8 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   });
   expect(identity.ok()).toBe(true);
   await page.setViewportSize({ width: 320, height: 700 });
+  // This test verifies navigation, not showcase motion (covered separately).
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const videoRequests = [];
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
