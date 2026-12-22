@@ -87,6 +87,12 @@ for (const width of [320, 390]) {
       await page.evaluate(() => document.fonts.ready.then(() => true));
       if (width === 390) await page.screenshot({ path: info.outputPath("rankings-" + theme + ".png"), animations: "disabled", scale: "css" });
 
+      const search = rankings(page).locator("#bl-search-ranked");
+      expect((await search.boundingBox()).width).toBe((await rankings(page).locator(".bl-ranking-columns").boundingBox()).width);
+      const footer = page.locator("#matchday-content .bl-app-footer:visible");
+      await expect(footer).toBeVisible();
+      expect(await footer.evaluate(node => Math.round(document.documentElement.scrollHeight - scrollY - node.getBoundingClientRect().bottom))).toBe(0);
+
       await leaderboard(page).first().getByRole("button").click();
       await expect(page).toHaveURL(new RegExp("player=" + rows[0].playerId));
       await expect(profile(page).getByRole("heading", { name: rows[0].name, exact: true })).toBeVisible();
@@ -165,7 +171,8 @@ test("Find player keeps the selected ranking, keyboard focus and scroll on retur
   await seed(page);
   await page.goto(pageUrl({ section: "defensive" }));
   await rankings(page).getByLabel("Season").selectOption(season);
-  await rankings(page).locator(".bl-ranking-options summary").click();
+  await expect(rankings(page).locator(".bl-ranking-options")).not.toHaveAttribute("open", "");
+  await expect(rankings(page).locator(".bl-ranking-help + #bl-search-ranked + .bl-ranking-columns")).toBeVisible();
   const opener = rankings(page).getByRole("button", { name: "Find player" });
   const sheet = page.getByRole("dialog", { name: "Find player" });
   await opener.click();

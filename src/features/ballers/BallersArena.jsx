@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { domeTexture, stadiumWords } from "./stadiumWords";
 import { ballersThemes } from "./entryAppearance";
 import { floorRingCenter, floorLevel } from "./communityRoomProjection";
-import { floorFireClusters, paintFloorFire, placeFloorFireClusters } from "./floorFire";
+import { createFloorFire } from "./floorFire";
 
 const desktopMotion = "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)";
 const floorElevation = -.20;
@@ -76,13 +76,12 @@ export default function BallersArena({ interactive = false, floorFire = false })
     const canvas = wall.current;
     const mirror = glass.current;
     const wispElements = Array.from(lights.current.children);
-    const fireLayers = Array.from(fire.current?.querySelectorAll("canvas") ?? []);
-    const clusters = Array.from(fire.current?.querySelectorAll(".bl-floor-flame") ?? []);
     const finishCanvas = document.createElement("canvas");
     const finishFace = finishCanvas.getContext("2d");
     const face = canvas.getContext("2d");
     const floor = mirror.getContext("2d");
     if (!face || !floor || !finishFace) return;
+    const flames = fire.current && createFloorFire(fire.current);
     const motion = matchMedia(desktopMotion);
     let frame = 0;
     let pointer = null;
@@ -161,11 +160,8 @@ export default function BallersArena({ interactive = false, floorFire = false })
         drawRing(finishFace, floorArc(project, radius, floorRingCenter));
       }
       finishFace.restore();
-      if (fireLayers.length) {
-        const ringArc = (radius, start, end) => floorArc(project, radius, floorRingCenter, start, end);
-        paintFloorFire(fireLayers, outline, height, colors, ringArc);
-        placeFloorFireClusters(clusters, height, ringArc);
-      }
+      flames?.update(width, height, colors, (radius, start, end) =>
+        floorArc(project, radius, floorRingCenter, start, end));
       return floorSurface;
     }
 
@@ -280,10 +276,6 @@ export default function BallersArena({ interactive = false, floorFire = false })
       quality = Math.min(.76, 820 / canvas.width);
       finishCanvas.width = mirror.width = Math.ceil(canvas.width * quality);
       finishCanvas.height = mirror.height = Math.ceil(canvas.height * quality);
-      for (const layer of fireLayers) {
-        layer.width = canvas.width;
-        layer.height = canvas.height;
-      }
       floorSurface = null;
       schedule();
     }
@@ -338,6 +330,7 @@ export default function BallersArena({ interactive = false, floorFire = false })
     }
     return () => {
       disposed = true;
+      flames?.dispose();
       theme.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -356,12 +349,7 @@ export default function BallersArena({ interactive = false, floorFire = false })
       <canvas ref={wall} className="bl-wall-type" />
       <div className="bl-arena-floor">
         <canvas ref={glass} className="bl-glass-reflection" />
-        {floorFire && <div ref={fire} className="bl-picker-floor-fire">
-          <canvas /><canvas /><canvas />
-          {floorFireClusters.map(({ angle, duration, delay }) =>
-            <span key={angle} className="bl-floor-flame" hidden
-              style={{ "--bl-cluster-duration": duration, "--bl-cluster-delay": delay }} />)}
-        </div>}
+        {floorFire && <canvas ref={fire} className="bl-picker-floor-fire" />}
         <div className="bl-floor-lights" ref={lights}>
           {wisps.map(([x, , delay]) => <span key={x} hidden style={{ "--bl-beam-delay": delay + "s" }} />)}
         </div>

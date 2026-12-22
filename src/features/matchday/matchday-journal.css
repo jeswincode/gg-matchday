@@ -510,6 +510,22 @@ html[data-ballers-entry-theme] body:has(.bl-matchday-shell) > .gg-backdrop .gg-m
     padding-bottom: 0;
   }
 
+  /* Full footers already reserve the space above the dock. */
+  .bl-matchday-shell[data-ballers-phone-dock]:not([data-mobile-matchday-home])
+    #matchday-content:not([data-mobile-match-detail]):has(.bl-app-footer:not([hidden] *)) {
+    padding-bottom: 0;
+  }
+
+  .bl-matchday-shell[data-ballers-phone-dock]:not([data-mobile-matchday-home]) .bl-app-footer-download {
+    font: 500 .875rem/1.35 "Ballers Body", sans-serif;
+  }
+  .bl-matchday-shell[data-ballers-phone-dock]:not([data-mobile-matchday-home]) .bl-app-footer-download h2 {
+    font: 800 1.125rem/1.15 var(--bl-display);
+  }
+  .bl-matchday-shell[data-ballers-phone-dock]:not([data-mobile-matchday-home]) .bl-app-footer-download button {
+    font: inherit;
+  }
+
   .bl-matchday-shell[data-ballers-phone-dock] .bl-app-footer,
   .bl-matchday-shell[data-ballers-phone-dock] :is(#matchday-content, .clubs-app):not(:has(.bl-app-footer)),
   .bl-matchday-shell[data-ballers-phone-dock] #matchday-content[data-mobile-match-detail] {
