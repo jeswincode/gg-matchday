@@ -71,11 +71,14 @@ async function authorizedClub(clubId, playerId, session, captainOnly) {
 export async function readContracts(clubId, playerId) {
   const club = await authorizedClub(clubId, playerId, null, false);
   const isCaptain = ids(club.captainIds).includes(playerId);
+  const now = new Date();
   const { eligiblePlayerIds, contracts, proposal, approvals, boundaryAt, due, blocked, stale, rosterVersion, proposalVersion } =
-    await renewalSnapshot(club);
+    await renewalSnapshot(club, null, now);
   const own = contracts.filter(c => String(c.playerId) === playerId);
   return {
-    club, isCaptain, boundaryAt, due, blocked, nextEndAt: rollingExpiry(new Date()),
+    // This is a calendar-date preview, not the final persisted approval timestamp.
+    // Stable within the same IST day; the applied term still uses the exact approval time.
+    club, isCaptain, boundaryAt, due, blocked, nextEndAt: rollingExpiry(currentBoundary(now)),
     contracts: (isCaptain ? contracts : own).map(({ playerId, startAt, endAt, releaseAt, status }) => ({ playerId, startAt, endAt, releaseAt, status })),
     ...(isCaptain ? {
       eligiblePlayerIds, rosterVersion, proposalVersion,
