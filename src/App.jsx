@@ -1819,7 +1819,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }
 
   async function saveMatch(
-    event
+    event, detectionVersion
   ) {
     event.preventDefault();
 
@@ -1857,6 +1857,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
       const payload = {
         date,
+        detectionVersion,
         ...(bookedFixture && !editingMatchId ? { clubFixtureId: bookedFixture.id } : {}),
 
         name:
@@ -2482,7 +2483,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   if (productMode === "clubs" && authLoading && (groupedClub || route.section !== "overview")) {
     clubsContent = <section className="mc-panel"><p role="status">Checking account…</p></section>;
   } else if (productMode === "clubs" || (ballersMobile && clubsVisited)) {
-    clubsContent = <ClubsMode onReturnToMatchday={() => switchProductMode("matchday")}
+    clubsContent = <ClubsMode key={clubsAdminEntry ? "admin" : "club"} onReturnToMatchday={() => switchProductMode("matchday")}
       sharedShell={ballersMobile} platform={platform} polishedMobile={polishedClubs}
       dockGestures={polishedClubs}
       mobileFooter={mobileClubsPage ? <BallersAppFooter theme={theme} onArena={() => {
