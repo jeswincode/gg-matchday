@@ -45,7 +45,7 @@ function HomeShortcut({ id, icon, title, onClick, description }) {
   </button>;
 }
 
-export default function MobileMatchdayHome({ header, brand, theme, jump, matches, leaderboard, onPlayer, selection, onSelect, active, complete, loading, error, onRetry, fixtureData, organizer,
+export default function MobileMatchdayHome({ header, brand, theme, jump, matches, leaderboard, onPlayer, selection, onSelect, active, complete, showcaseReady, loading, error, onRetry, fixtureData, organizer,
   onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHome, onBallot,
   news, companion, analytics, analyticsOpen, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
@@ -69,7 +69,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
     <div className="bl-mobile-home-body">
       {matches.length ? <div className="bl-mobile-home-field">
         <MatchdayShowcase matches={matches} leaderboard={leaderboard} clubsForMatch={fixtureData.clubsForMatch}
-          ratingName={brand.rating} onMatch={onMatch} onPlayer={onPlayer} active={active} selected={selection} onSelect={onSelect} complete={complete} />
+          ratingName={brand.rating} onMatch={onMatch} onPlayer={onPlayer} active={active} selected={selection} onSelect={onSelect} complete={complete} ready={showcaseReady} />
       </div> : !fixture && <section className="bl-mobile-home-lead" aria-labelledby="journal-matchday-moment">
         <h1 id="journal-matchday-moment" tabIndex={-1}>Matchday</h1>
         {loading || schedule.loading ? <StateCard loading>Loading matches…</StateCard>

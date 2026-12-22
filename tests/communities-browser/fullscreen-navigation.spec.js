@@ -32,7 +32,25 @@ test("the crest keeps single-press navigation separate from fullscreen", async (
   await expect.poll(fullscreen).toBe(true);
   await expect(page.locator(".bl-matchday-sidebar")).toHaveCount(0);
   if (mobile) {
-    await page.getByRole("button", { name: "Open GG Matchday", exact: true }).tap();
+    // Other isolated community tests may create memberships before this test.
+    // Select GG Matchday explicitly instead of assuming it is the initial panel.
+    const picker = page.getByRole("group", { name: "Your communities" });
+    const cards = picker.locator("button.bl-community-plate");
+    await expect(picker.locator('button[aria-label="Open GG Matchday"], button[aria-label="Select GG Matchday"]')).toHaveCount(1);
+    const ggIndex = await cards.evaluateAll(nodes => nodes.findIndex(node =>
+      /^(Open|Select) GG Matchday$/.test(node.getAttribute("aria-label"))));
+    expect(ggIndex).toBeGreaterThanOrEqual(0);
+    const selected = picker.locator("button.bl-community-plate[aria-current='true']");
+    await expect(selected).toHaveCount(1);
+    const currentIndex = await cards.evaluateAll(nodes => nodes.findIndex(node => node.getAttribute("aria-current") === "true"));
+    for (let i = currentIndex; i !== ggIndex;) {
+      const step = Math.sign(ggIndex - i);
+      await selected.press(step > 0 ? "ArrowRight" : "ArrowLeft");
+      i += step;
+      await expect(cards.nth(i)).toHaveAttribute("aria-current", "true");
+    }
+    await expect(cards.nth(ggIndex)).toHaveAccessibleName("Open GG Matchday");
+    await cards.nth(ggIndex).tap();
     await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Rankings" }).tap();
     await expect(page.locator(".bl-mobile-rankings h1")).toBeVisible();
   } else await expect(page).toHaveURL(/section=offensive/);

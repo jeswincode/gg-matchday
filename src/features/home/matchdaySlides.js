@@ -10,7 +10,7 @@ export function matchdaySlides(matches, leaderboard, complete = true) {
   let best;
   for (const match of matches) {
     if (matchDateKey(match.date) !== day) break;
-    slides.push({ key: match._id, match, title: slides.length ? "Match result" : "Latest result" });
+    if (!slides.length) slides.push({ key: match._id, match, title: "Latest result" });
     for (const entry of match.participants || []) {
       const score = effectiveMatchRating(entry);
       const playerId = entry.player?._id ?? entry.player;

@@ -334,8 +334,6 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   for (let step = 1; step <= 16; step++) await touch("touchMove", 294 - step * 8);
   await expect.poll(async () => (await current.boundingBox()).x).toBeCloseTo(left - 128, 0);
   await touch("touchEnd");
-  await expect(heading).toHaveText("Match result");
-  await hero.press("ArrowRight");
   await expect(heading).toHaveText("Day’s standout");
   await expect(current).toContainText("Sam");
   await expect(current).toContainText("9.25");
@@ -353,7 +351,7 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   await touch("touchStart", 294);
   for (let step = 1; step <= 16; step++) await touch("touchMove", 294 - step * 14);
   await touch("touchEnd");
-  await expect(heading).toHaveText("Match result");
+  await expect(heading).toHaveText("Day’s standout");
   await page.getByRole("button", { name: "Squad", exact: true }).tap();
   await expect(page.locator("#players-squad")).toBeVisible();
   await expect(page.locator("#ballers-app")).toHaveCount(0);
@@ -378,5 +376,48 @@ test("a match day spanning archive pages includes the last performance exactly o
   await page.locator(".bl-showcase").press("ArrowLeft");
   await expect(page.locator("#journal-matchday-moment")).toHaveText("Day’s standout");
   await page.locator(".bl-showcase").press("ArrowLeft");
-  await expect(page.locator("#journal-matchday-moment")).toHaveText("Match result");
+  await expect(page.locator("#journal-matchday-moment")).toHaveText("Latest result");
+});
+
+test("showcase starts when statistics resolve and drifts uniformly without loading resets", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await loadMatchday(page, { matches: [result, { ...result, _id: id(2110), participants: [{ player: id(211), rating: 9 }] }] });
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route("**/stats/leaderboard*", async route => {
+    await gate;
+    await route.fulfill({ json: { leaderboard: [
+      { name: "River", playerId: id(211), rank: 1, ggRating: 8, goals: 2, assists: 3 },
+    ] } });
+  });
+  try {
+    await page.goto(pageUrl + "&e2eRole=viewer");
+    const hero = page.locator(".bl-showcase");
+    const track = hero.locator(".bl-showcase-track");
+    const face = hero.locator(".bl-showcase-panel:not([inert]) .bl-showcase-face");
+    await expect(hero.getByRole("heading", { name: "Latest result" })).toBeVisible();
+    await expect(face).toHaveCSS("border-radius", "0px");
+    const first = await face.boundingBox();
+    expect(first.x).toBe(0);
+    expect(first.width).toBe(390);
+    release();
+    await expect(hero.getByRole("button", { name: "Pause showcase" })).toBeVisible();
+    const offset = () => track.evaluate(node => {
+      const transform = getComputedStyle(node).transform;
+      return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
+    });
+    await expect.poll(offset).toBeLessThan(-6);
+    const before = await offset();
+    await page.waitForTimeout(350);
+    const after = await offset();
+    expect(after).toBeLessThan(before - 8);
+    await hero.getByRole("button", { name: "Pause showcase" }).tap();
+    const paused = await offset();
+    await page.waitForTimeout(250);
+    expect(await offset()).toBeCloseTo(paused, 0);
+    await hero.getByRole("button", { name: "Resume showcase" }).tap();
+    await expect.poll(offset).toBeLessThan(paused - 6);
+    await expect(hero.getByText("Match result", { exact: true })).toHaveCount(0);
+  } finally { release(); }
 });
