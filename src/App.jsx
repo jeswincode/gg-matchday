@@ -231,6 +231,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const [overview,setOverview]=useState(null);
   const [homeSelection, setHomeSelection] = useState(null);
   const [latestDayComplete, setLatestDayComplete] = useState(false);
+  const [showcaseStatsReady, setShowcaseStatsReady] = useState(false);
   const [archivePage,setArchivePage]=useState(1);
   const [archiveRetry, setArchiveRetry] = useState(0);
   const [archiveError, setArchiveError] = useState("");
@@ -937,7 +938,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     let active = true;
     api("/stats/leaderboard", { publicRead: true }).then(data => {
       if (active) setLeaderboard(Array.isArray(data.leaderboard) ? data.leaderboard : []);
-    }).catch(error => { if (active) console.error(error); });
+    }).catch(error => { if (active) console.error(error); })
+      .finally(() => { if (active) setShowcaseStatsReady(true); });
     return () => { active = false; };
   }, [primaryTabsActive, refreshKey]);
 
@@ -2923,6 +2925,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           header={mobileHome && !polishedMobileYou ? featureChrome : null} brand={brand} theme={theme} jump={mobileHome ? homeJump : undefined}
           matches={matches} leaderboard={leaderboard} onPlayer={showPlayer} selection={homeSelection} onSelect={setHomeSelection}
           active={mobileHome && !blockMobilePage} complete={latestDayComplete && !archiveError}
+          showcaseReady={showcaseStatsReady && (latestDayComplete || Boolean(archiveError))}
           loading={loadingMatches} error={archiveError}
           onRetry={() => { retryMatches(); refreshLiveTopics(["clubs"]); }}
           fixtureData={fixtureData} organizer={isEditor} onRecord={startRecord} onFixtures={browseFixtures}

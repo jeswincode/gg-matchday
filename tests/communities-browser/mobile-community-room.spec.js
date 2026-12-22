@@ -376,9 +376,10 @@ test("long names keep the same five header and dock positions, including after B
       expect(boxes[1].y + boxes[1].height).toBe(748);
       expect(boxes[1].width).toBeLessThan(width);
       await expect(dock).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(bar.getByRole("button")).toHaveCount(1);
-      await expect(bar.locator(".bl-night-wordmark")).toHaveCount(0);
-      expect(boxes[0].x + boxes[0].width / 2).toBeCloseTo(width / 2, 0);
+      await expect(bar.getByRole("button")).toHaveCount(2);
+      await expect(bar.locator(".bl-night-wordmark")).toHaveCount(1);
+      expect(boxes[0].x + boxes[0].width).toBeCloseTo(width - 14, 0);
+      expect((await bar.locator(".bl-night-wordmark").boundingBox()).x).toBeCloseTo(14, 0);
       expect(await switcher.locator("span").evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
       await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
       await expect(page.locator(".bl-matchday-sidebar")).toHaveCount(0);

@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { date, rating } from "../../lib/format";
 import { matchDateKey } from "../../lib/date";
+import BallersIcon from "../ballers/BallersIcon";
 import BallersAvatar from "../ballers/BallersAvatar";
 import BroadcastScore from "../ballers/BroadcastScore";
 import { matchdaySlides } from "./matchdaySlides";
@@ -43,8 +45,11 @@ function Slide({ slide, primary, clubsForMatch, onMatch, onPlayer, ratingName })
   </ol>;
 }
 
-export default function MatchdayShowcase({ matches, leaderboard, complete, active, selected, onSelect, ...props }) {
-  const slides = useMemo(() => matchdaySlides(matches, leaderboard, complete), [matches, leaderboard, complete]);
+export default function MatchdayShowcase({ matches, leaderboard, complete, ready, active, selected, onSelect, ...props }) {
+  const slides = useMemo(() => {
+    const items = matchdaySlides(matches, leaderboard, complete);
+    return ready ? items : items.slice(0, 1);
+  }, [matches, leaderboard, complete, ready]);
   const [current, setCurrent] = useState(selected);
   const index = Math.max(0, slides.findIndex(item => item.key === current));
   const slide = slides[index];
@@ -52,10 +57,13 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
   const root = useRef(null);
   const track = useRef(null);
   const motion = useRef(null);
+  const automaticMotion = useRef(false);
+  const carry = useRef(0);
   const gesture = useRef(null);
   const dragged = useRef(false);
   const [resting, setResting] = useState(true);
   const [focused, setFocused] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -80,13 +88,17 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
     };
   }, [active, multiple]);
 
-  // Only keep the two neighbours mounted. Recenter before paint, including at the loop boundary.
+  // Preserve the visible offset when the next slide becomes the primary slide.
+  // Recenter before paint, including at the loop boundary.
   useLayoutEffect(() => {
     const rail = track.current;
     if (!rail) return;
+    rail.style.transform = carry.current ? "translateX(" + carry.current + "px)" : "";
+    carry.current = 0;
     return () => {
       motion.current?.cancel();
       motion.current = null;
+      automaticMotion.current = false;
       gesture.current = null;
       rail.style.transform = "";
     };
@@ -98,6 +110,7 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
     const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
     motion.current?.cancel();
     motion.current = null;
+    automaticMotion.current = false;
     rail.style.transform = "translateX(" + offset + "px)";
     return offset;
   }
@@ -105,10 +118,12 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
   function settle(delta, automatic = false) {
     const rail = track.current;
     const start = freeze();
-    const end = -delta * rail.clientWidth;
+    const end = automatic ? -rail.clientWidth / 2 : -delta * rail.clientWidth;
     const finish = () => {
-      rail.style.transform = "";
+      carry.current = automatic ? rail.clientWidth / 2 : 0;
+      rail.style.transform = carry.current ? "translateX(" + carry.current + "px)" : "";
       motion.current = null;
+      automaticMotion.current = false;
       if (delta) setCurrent(slides[(index + delta + slides.length) % slides.length].key);
       setResting(true);
     };
@@ -117,23 +132,41 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
     const animation = rail.animate([
       { transform: "translateX(" + start + "px)" },
       { transform: "translateX(" + end + "px)" },
-    ], { duration: automatic ? 1650 : 280, easing: automatic ? "ease-in-out" : "cubic-bezier(.2,.8,.3,1)" });
+    ], { duration: automatic ? Math.max(1, Math.abs(end - start) / .045) : 280, easing: automatic ? "linear" : "cubic-bezier(.2,.8,.3,1)" });
     motion.current = animation;
-    animation.onfinish = () => { if (motion.current === animation) finish(); };
+    automaticMotion.current = automatic;
+    animation.onfinish = () => { if (motion.current === animation) flushSync(finish); };
   }
 
   const advance = useEffectEvent(() => {
     if (!document.hidden && !gesture.current && !motion.current) settle(1, true);
   });
+  const pauseMotion = useEffectEvent(() => {
+    if (automaticMotion.current && track.current) {
+      freeze();
+      setResting(true);
+    }
+  });
   useEffect(() => {
-    if (!active || !visible || !multiple || focused || reduced || !resting) return;
-    const timer = setInterval(() => advance(), 9500);
-    return () => clearInterval(timer);
-  }, [active, visible, multiple, focused, reduced, resting]);
+    if (!active || !visible || !multiple || focused || reduced || paused) {
+      pauseMotion();
+      return;
+    }
+    const frame = requestAnimationFrame(() => advance());
+    return () => cancelAnimationFrame(frame);
+  }, [active, visible, multiple, focused, reduced, resting, paused, slide?.key]);
+  useEffect(() => {
+    function visibility() {
+      if (document.hidden) pauseMotion();
+      else if (active && visible && multiple && !focused && !reduced && !paused && resting) advance();
+    }
+    document.addEventListener("visibilitychange", visibility);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, [active, visible, multiple, focused, reduced, paused, resting]);
 
   function hold(event) {
     dragged.current = false;
-    if (!multiple || !event.isPrimary || event.button !== 0 || event.clientX < 24 || event.clientX > innerWidth - 24) return;
+    if (event.target.closest(".bl-showcase-pause") || !multiple || !event.isPrimary || event.button !== 0 || event.clientX < 24 || event.clientX > innerWidth - 24) return;
     gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, start: freeze() };
     setResting(false);
   }
@@ -155,7 +188,9 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
     gesture.current = null;
     const dx = event.clientX - held.x;
     const swipe = dragged.current && event.type === "pointerup" && Math.abs(dx) >= 40;
-    settle(swipe ? -Math.sign(dx) : -Math.round(held.start / track.current.clientWidth));
+    if (swipe) settle(-Math.sign(dx));
+    else if (dragged.current) settle(-Math.round(held.start / track.current.clientWidth));
+    else setResting(true);
   }
 
   if (!slide) return null;
@@ -164,20 +199,21 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, activ
     onPointerDown={hold} onPointerMove={drag} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={event => { if (event.target === root.current) release(event); }}
     onFocus={event => setFocused(event.target.matches(":focus-visible"))} onBlur={() => setFocused(false)}
     onKeyDown={event => {
-      if (multiple && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      if (multiple && !event.target.closest(".bl-showcase-pause") && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
         root.current.focus({ preventScroll: true });
         settle(event.key === "ArrowLeft" ? -1 : 1);
       }
     }}
     onClickCapture={event => {
-      if ((dragged.current || motion.current) && event.detail) {
+      if (dragged.current && event.detail) {
         event.preventDefault();
         event.stopPropagation();
       } else onSelect(slide.key);
     }}>
+    {multiple && !reduced && <button type="button" className="bl-showcase-pause" aria-label={paused ? "Resume showcase" : "Pause showcase"} onClick={() => setPaused(value => !value)}><BallersIcon name={paused ? "play" : "pause"} /></button>}
     <div className="bl-showcase-track" ref={track}>
-      {(multiple ? [-1, 0, 1] : [0]).map(offset => {
+      {(multiple ? [-1, 0, 1, ...Array.from({ length: Math.max(0, slides.length - 3) }, (_, i) => i + 2)] : [0]).map(offset => {
         const item = slides[(index + offset + slides.length) % slides.length];
         const primary = offset === 0;
         const Title = primary ? "h1" : "div";

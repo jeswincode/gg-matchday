@@ -65,6 +65,7 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
   const mobile = useBallersMobile();
   const crestPress = useCrestPress(onHome);
   if (mobile && signedIn) return <header className="bl-matchday-corners" data-mobile data-night-bar="">
+    <button type="button" className="bl-night-wordmark bl-night-home-mark" aria-label={"Back to " + brand.name + " home"} onClick={onHome}>BALLERS<span>.</span></button>
     <button type="button" className="bl-community-title" onClick={onCommunities}
       aria-label={"Switch community, current community " + brand.name}>
       <span>{brand.name}</span><BallersIcon name="down" />

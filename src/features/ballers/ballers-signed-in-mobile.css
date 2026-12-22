@@ -276,17 +276,31 @@
     outline-offset: -2px;
   }
   .bl-matchday-corners[data-mobile][data-night-bar] {
-    grid-template-columns: minmax(0, 1fr);
-    column-gap: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
     padding: calc(6px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 5px max(14px, env(safe-area-inset-left));
     min-height: 56px;
     border-bottom: 1px solid var(--bl-mobile-divider);
     background: var(--bl-bg);
   }
   [data-night-bar] .bl-community-title {
-    grid-area: 1 / 1;
-    justify-self: center;
+    grid-area: 1 / 2;
+    justify-self: end;
     max-width: min(100%, 340px);
+  }
+  [data-night-bar] .bl-night-home-mark {
+    grid-area: 1 / 1;
+    position: relative;
+    inset: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--bl-ink);
+    justify-self: start;
+    white-space: nowrap;
   }
   [data-night-bar] .bl-community-title:active { opacity: .66; }
   .bl-matchday-corners[data-night-bar] .bl-community-title {

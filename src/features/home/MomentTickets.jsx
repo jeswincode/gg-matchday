@@ -37,7 +37,7 @@ export default function MomentTickets({ stories, onStory, onMatch }) {
         const dx = end.clientX - start.clientX;
         if (Math.abs(dx) > Math.max(36, Math.abs(end.clientY - start.clientY) * 1.4)) {
           if (event.cancelable) event.preventDefault();
-          move(dx < 0 ? 1 : -1);
+          move(1);
         }
       }}>
       {stories.map((story, i) => {

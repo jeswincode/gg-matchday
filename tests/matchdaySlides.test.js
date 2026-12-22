@@ -19,18 +19,18 @@ const board = [
   { playerId: "d", name: "Di", rank: null, ggRating: 8, goals: 8, assists: 0 },
 ];
 
-test("latest UTC day includes every result and uses the best effective individual match rating", () => {
+test("only the latest result is shown; the whole UTC day uses the best effective individual match rating", () => {
   const slides = matchdaySlides(day, board);
-  assert.deepEqual(slides.map(row => row.key), ["late", "early", "standout", "rating", "assists", "goals"]);
-  assert.equal(slides[2].player.name, "Bo");
-  assert.equal(slides[2].player.score, 8.7);
-  assert.equal(slides[2].day, "2026-11-27");
+  assert.deepEqual(slides.map(row => row.key), ["late", "standout", "rating", "assists", "goals"]);
+  assert.equal(slides[1].player.name, "Bo");
+  assert.equal(slides[1].player.score, 8.7);
+  assert.equal(slides[1].day, "2026-11-27");
   assert.equal(matchdaySlides(day.slice(0, 1), board)[1].player.score, 8.4);
   assert.ok(!matchdaySlides(day, board, false).some(row => row.key === "standout"));
 });
 
 test("all-time leaders use eligible GG rank, positive counts and stable leaderboard tie order", () => {
-  const [, , , highest, assists, goals] = matchdaySlides(day, board);
+  const [, , highest, assists, goals] = matchdaySlides(day, board);
   assert.equal(highest.player.score, 7.92);
   assert.deepEqual(assists.players.map(player => player.playerId), ["b", "c"]);
   assert.deepEqual(goals.players.map(player => player.playerId), ["d", "a", "c"]);

@@ -156,8 +156,10 @@ test("ticket gestures and Back keep the selected report without switching tabs",
   await expect(report).toBeFocused();
   await expect(page.getByRole("button", { name: /See all|Previous story|Next story/ })).toHaveCount(0);
   await expect(page.locator(".bl-ticket-controls")).toHaveCount(0);
-  await report.press("ArrowRight");
-  await expect(rail.getByRole("button", { name: /A point on the road/ })).toBeFocused();
+  await swipe(bounds.x + 30, bounds.y + 40, 190);
+  await expect(rail.locator("[data-depth='0']")).toContainText("A point on the road");
+  await swipe(bounds.x + bounds.width - 30, bounds.y + 40, -190);
+  await expect(rail.locator("[data-depth='0']")).toContainText("A late winner");
 });
 
 test("a dock tap can interrupt a report push without leaving a stale destination", async ({ page }) => {
