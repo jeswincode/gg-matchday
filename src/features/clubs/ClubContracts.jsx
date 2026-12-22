@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import "./club-contracts.css";
 
 const date = value => new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric",
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
 }).format(new Date(value));
 
 const changed = "The squad or proposal has changed. Reload contracts and review again.";
@@ -18,6 +18,7 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
   const lock = useRef(false);
   const [data, setData] = useState(null);
   const [step, setStep] = useState("overview");
+  const [acknowledged, acknowledge] = useState(false);
   const [kept, setKept] = useState([]);
   const [busy, setBusy] = useState("");
   const [replace, setReplace] = useState(false);
@@ -44,7 +45,7 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
       return;
     }
     setData(state);
-    setKept(state.proposal && !state.proposal.stale ? state.proposal.retainedPlayerIds : state.club.memberIds);
+    setKept(state.proposal && !state.proposal.stale ? state.proposal.retainedPlayerIds : state.eligiblePlayerIds ?? state.club.memberIds);
   });
 
   useEffect(() => {
@@ -64,7 +65,11 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
     };
   }, [path, reload, revision]);
 
-  const members = data?.club.memberIds || [];
+  const roster = data?.club.memberIds || [];
+  const members = data?.eligiblePlayerIds ?? roster;
+  const unaffected = roster.filter(id => !members.includes(id));
+  const term = id => data?.contracts.find(c => c.playerId === id);
+  const expiry = id => term(id) ? date(term(id).endAt) + " IST" : "Unavailable";
   const captains = data?.club.captainIds || [];
   const name = id => players.find(p => String(p._id) === id)?.name;
   const list = ids => ids.map(id => name(id) || "Unknown player").join(", ") || "None";
@@ -74,21 +79,22 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
   const waiting = captains.filter(id => !approved.includes(id));
   const needsVote = captains.some(id => id !== playerId && (replace || !approved.includes(id)));
   const leaving = members.filter(id => !kept.includes(id));
-  const leaders = captains.filter(id => kept.includes(id));
+  const leaders = captains.filter(id => !leaving.includes(id));
   const own = data?.contracts.find(c => c.playerId === playerId);
   const reviewing = step === "review";
   const selecting = step === "select";
-  const stale = data && (!sameIds(members, currentClub.memberIds) || !sameIds(captains, currentClub.captainIds));
+  const stale = data && (!sameIds(roster, currentClub.memberIds) || !sameIds(captains, currentClub.captainIds));
   const blocked = error || data?.blocked || (stale && changed) ||
     (data?.isCaptain && (!data.rosterVersion || !data.proposalVersion) && "Contracts are being updated. Reload before renewing.") ||
-    (data && members.some(id => !name(id)) && "Player names unavailable. Reload before reviewing.");
-  const warning = kept.length < 4 ? "Keep at least 4 players. Select " + (4 - kept.length) + " more or choose Keep all."
-    : kept.length > 6 || kept.some(id => !members.includes(id)) ? "Choose 4–6 current players."
-    : !leaders.length ? "Keep at least one current captain."
+    (data && roster.some(id => !name(id)) && "Player names unavailable. Reload before reviewing.");
+  const short = kept.length + unaffected.filter(id => !term(id)?.releaseAt).length < 4;
+  const warning = short && !acknowledged ? "Keep at least 4 to book fixtures or acknowledge the recruitment requirement." : leaders.length !== captains.length ? "Use Captaincy to arrange a handover before releasing a captain."
     : replace && !proposal.stale && sameIds(kept, proposal.retainedPlayerIds) ? "Change the selection to replace this proposal." : "";
   const summary = <dl className="cc-summary" aria-live="polite">
     <div><dt>Keep · {kept.length}</dt><dd>{list(kept)}</dd></div>
-    <div data-leaving={leaving.length > 0}><dt>Leaving · {leaving.length}</dt><dd>{list(leaving)}</dd></div>
+    <div data-leaving={leaving.length > 0}><dt>Leaving · {leaving.length}</dt><dd>{leaving.map(id => <div key={id}>{name(id)} · {new Date(term(id)?.endAt) <= new Date() ? "On confirmation" : expiry(id)}</div>)}{!leaving.length && "None"}</dd></div>
+    <div><dt>Unaffected · {unaffected.length}</dt><dd>{list(unaffected)}</dd></div>
+    {short && <div><dd>Recruit to reach four players before booking official fixtures. Your club and wallet stay intact.</dd></div>}
   </dl>;
   const instructions = needsVote
     ? "No contracts change until " + list(captains.filter(id => id !== playerId)) + " approves the same squad."
@@ -108,7 +114,7 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
         return;
       }
       const result = await api(path, { method: "POST", body: {
-        boundaryAt, rosterVersion, proposalVersion, retainedPlayerIds: kept, replaceProposal: replace,
+        boundaryAt, rosterVersion, proposalVersion, retainedPlayerIds: kept, replaceProposal: replace, ...(short && { confirmUnderstaffed: acknowledged }),
       } });
       if (!["pendingCaptainApproval", "applied"].includes(result?.status)) throw new Error("Renewal could not be confirmed. Reload contracts.");
       setReceipt(result.status === "applied" ? "Renewal completed · " + kept.length + " players kept." : "Submitted for captain approval. Contracts are unchanged.");
@@ -150,7 +156,7 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
         {own && <article className="cc-card">
           <small>My contract · {data.isCaptain ? "Captain" : "Squad member"}</small>
           <h3>{name(playerId)}</h3>
-          <p>{currentClub.name} · {own.status === "active" ? "Active" : own.status}</p>
+          <p>{currentClub.name} · {own.releaseAt ? "Release scheduled" : new Date(own.endAt) <= new Date() ? "Expired" : "Active"}</p>
           <p>{date(own.startAt)} – {date(own.endAt)} IST</p>
         </article>}
         <div>
@@ -159,18 +165,18 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
           {!data.isCaptain ? <p>Captains handle renewal. No response needed from you.</p>
             : proposal?.stale ? <p>Previous approvals no longer match this squad. Start a replacement for fresh approval.</p>
             : proposal ? <><p>Approved by {list(approved)}. Waiting for {list(waiting)}.</p>{summary}</>
-            : <p>{data.due ? "Keep 4–6 players including a captain. Review before confirming." : "No action needed until renewal."}</p>}
+            : <p>{data.due ? "Review expired terms and those ending within seven days. Use Captaincy for role changes." : "No action needed until renewal."}</p>}
         </div>
         {data.isCaptain && <section><h3>Squad contracts</h3>
           {data.contracts.map(c => <div className="cc-line" key={c.playerId}>
             <strong>{name(c.playerId)}{captains.includes(c.playerId) ? " · Captain" : ""}</strong>
-            <span>{date(c.startAt)} – {date(c.endAt)}</span>
+            <span>{c.releaseAt ? "Scheduled release" : new Date(c.endAt) <= new Date() ? "Expired" : "Expires"} · {expiry(c.playerId)}</span>
           </div>)}
         </section>}
       </>}
       {selecting && <>
         <div className="cc-count"><strong>{kept.length} of {members.length} keeping</strong>
-          {(!proposal || replace) && <button type="button" disabled={Boolean(busy)} onClick={() => setKept(members)}>Keep all</button>}
+          {(!proposal || replace) && <button type="button" disabled={Boolean(busy)} onClick={() => setKept(members)}>Keep all eligible players</button>}
         </div>
         {proposal && !replace && <p>Review the submitted squad. To change it, go back and replace the proposal.</p>}
         {replace && <p>Submitting a replacement clears all previous approvals.</p>}
@@ -178,18 +184,19 @@ export default function ClubContracts({ currentClub, playerId, players, onClose,
           const selected = kept.includes(id);
           return <label key={id} data-leaving={!selected}>
             <input type="checkbox" checked={selected} aria-label={"Keep " + name(id)}
-              disabled={Boolean(busy || (proposal && !replace))}
-              onChange={() => setKept(members.filter(item => item === id ? !selected : kept.includes(item)))} />
+              disabled={Boolean(busy || (proposal && !replace) || captains.includes(id))}
+              onChange={() => { acknowledge(false); setKept(members.filter(item => item === id ? !selected : kept.includes(item))); }} />
             <span><strong>{name(id)}{captains.includes(id) ? " · Captain" : ""}</strong>
-              <small>{selected ? "Keeping" : "Leaving at renewal"}</small></span>
+              <small><span>{selected ? "Keeping" : "Leaving at renewal"}</span> · {expiry(id)}</small></span>
           </label>;
         })}</div>
         {summary}
+        {short && <button type="button" aria-pressed={acknowledged} onClick={() => acknowledge(!acknowledged)}>{acknowledged ? "Recruitment acknowledged" : "I understand we must recruit"}</button>}
       </>}
       {reviewing && <>
-        <article className="cc-card"><small>Effective {date(data.boundaryAt)} IST</small>
+        <article className="cc-card"><small>Two months from final approval · If confirmed now, until {date(data.nextEndAt)} IST</small>
           <h3>{kept.length} staying · {leaving.length} leaving</h3>
-          <p>New contracts end {date(data.nextEndAt)} IST.</p>
+          <p>Captaincy is unchanged.</p>
         </article>
         {summary}
         <div><h3>Remaining captains</h3><p>{list(leaders)}</p></div>

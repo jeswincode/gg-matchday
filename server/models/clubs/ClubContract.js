@@ -9,6 +9,7 @@ const contractSchema = new mongoose.Schema(
     startAt: { type: Date, required: true },
     endAt: { type: Date, required: true },
     status: { type: String, enum: ["active", "expired", "released", "transferred"], default: "active", index: true },
+    scheduledEndAt: Date, releaseAt: Date, departedAt: Date, returnAt: Date,
     signingAmount: { type: Number, min: 0, default: 0 },
     source: { type: String, enum: ["formation", "auction", "joinRequest", "renewal"], required: true },
     renewalNumber: { type: Number, min: 0, default: 0 },

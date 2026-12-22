@@ -22,6 +22,7 @@ const voteSchema = new mongoose.Schema(
 
 const applicationSchema = new mongoose.Schema(
   {
+    rejectionHistory: { type: [mongoose.Schema.Types.Mixed], default: undefined },
     founderPlayerId: { type: mongoose.Schema.Types.ObjectId, ref: "Player", required: true },
     memberIds: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: "Player" }],

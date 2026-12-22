@@ -1,3 +1,4 @@
+import OperationsSummary from "./OperationsSummary";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 const ADMIN_GROUPS = [
@@ -148,7 +149,7 @@ export default function AdminPage({
           <div className="admin-section-body">
             {section === "overview" && (
               <div className="admin-overview">
-                <div className="admin-welcome"><div><span className="admin-eyebrow">COMMAND OVERVIEW</span><h3>All your tools. One clear workspace.</h3><p>Review requests, manage player data, audit ratings or check platform health without scrolling through unrelated controls.</p></div><span className="admin-welcome-symbol"><AdminIcon name="shield"/></span></div>
+                <OperationsSummary onClubs={() => choose("clubs")} onRequests={() => choose("requests")} requests={editorRequests.length} />
                 <div className="admin-kpi-grid">
                   <button type="button" className="admin-kpi" onClick={() => choose("requests")}><span>Pending requests</span><strong>{adminLoading ? "—" : editorRequests.length}</strong><small>Review requests <AdminIcon name="next"/></small></button>
                   <button type="button" className="admin-kpi" onClick={() => choose("editors")}><span>Active editors</span><strong>{editorsLoading ? "—" : activeEditors.length}</strong><small>Manage access <AdminIcon name="next"/></small></button>

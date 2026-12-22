@@ -304,8 +304,8 @@ test("Club Match booking UI uses date-only input", async () => {
   assert.doesNotMatch(fixtures, /type="datetime-local"/);
 });
 
-test("Club sync requires the Clubs marker before any Club Match classification", async () => {
+test("Club sync trusts recorded classification and uses the Clubs marker only for legacy matches", async () => {
   const source = await readFile("server/services/clubsMatchSync.js", "utf8");
-  assert.match(source, /if \(!mainMatch\?\._id \|\| !isClubsMatchName\(mainMatch\.name\)\)/);
+  assert.ok(source.includes("mainMatch.classification ? !mainMatch.classification.clubMatch : !isClubsMatchName(mainMatch.name)"));
   assert.match(source, /participant-club-membership-mismatch/);
 });

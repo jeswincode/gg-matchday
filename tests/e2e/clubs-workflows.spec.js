@@ -268,6 +268,10 @@ test("auction signing reserves budget and settles only after player choice and b
     await expect(target.getByRole("heading", { name: "Offers made to you" })).toBeVisible();
     const chooseOffer = target.getByRole("button", { name: "Choose this club", exact: true });
     await expect(chooseOffer).toBeVisible();
+    target.once("dialog", async dialog => {
+      expect(dialog.message()).toContain("decline all other offers");
+      await dialog.accept();
+    });
     const chosenOffer = await clickAndExpectApi(
       target,
       chooseOffer,

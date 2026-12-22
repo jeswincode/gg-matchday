@@ -1,3 +1,5 @@
+import { maintainLeadership } from "./clubLeadership.js";
+import { releaseScheduled } from "./clubMembership.js";
 import Club from "../models/clubs/Club.js";
 import ClubMatch from "../models/clubs/ClubMatch.js";
 import AuctionOffer from "../models/clubs/AuctionOffer.js";
@@ -9,6 +11,8 @@ export async function runClubsMaintenance(now = new Date()) {
   if (connection.readyState !== 1) return { skipped: true };
 
   const requestCutoff = new Date(now.getTime() - CLUB_MATCH_REQUEST_TTL_HOURS * 60 * 60 * 1000);
+  await releaseScheduled(now);
+  await maintainLeadership(now);
   const expiredMatches = await ClubMatch.updateMany(
     { status: "requested", createdAt: { $lte: requestCutoff } },
     { $set: { status: "declined", responseDecision: "decline" } },

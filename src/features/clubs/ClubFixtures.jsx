@@ -47,6 +47,7 @@ function FixtureRequestForm({ clubs, captainClubs, submitting, onRequest }) {
         setDate("");
       }
     }}>
+      <p>Dates only. Lineups close at midnight IST at the start of fixture day, regardless of kickoff.</p>
       <div className="clubs-invite-grid">
         <label><span>Your Club</span><select value={clubId} onChange={event => {
           setOwn(event.target.value);
@@ -95,6 +96,7 @@ function FixtureLineupForm({ fixture, club, players }) {
     <form className="clubs-fixture-lineup" onSubmit={save}>
       <fieldset disabled={busy}>
         <legend>{club.name} lineup</legend>
+        <p>Confirm before 00:00 IST on fixture day.</p>
         <p className="clubs-workspace-muted">Choose 2–6 eligible players. Co-captains confirm the same selection.</p>
         {club.memberIds.map(id => {
           const key = String(id);
@@ -206,6 +208,7 @@ export default function ClubFixtures({
             {canSetLineup && <button type="button" className="clubs-secondary-button"
               aria-expanded={lineupId === match._id}
               onClick={() => setLineupId(lineupId === match._id ? "" : match._id)}>Set fixture lineup</button>}
+            {captainClub && match.status === "accepted" && !canSetLineup && <p>Lineups closed at 00:00 IST on fixture day.</p>}
             {canSetLineup && lineupId === match._id && <FixtureLineupForm fixture={match} club={captainClub} players={players} />}
             {match.status === "accepted" && captainIds.has(String(match.requestedByClubId)) && (
               <div className="clubs-fixture-actions">

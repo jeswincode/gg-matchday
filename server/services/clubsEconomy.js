@@ -113,7 +113,7 @@ export async function releaseClubCommitment({ clubId, amount, session }) {
   const value = positiveMoney(amount);
   const updated = await Club.findOneAndUpdate(
     { _id: clubId, $expr: { $gte: [{ $ifNull: ["$committedBalance", 0] }, value] } },
-    [{ $set: { committedBalance: { $subtract: [{ $ifNull: ["$committedBalance", 0] }, value] } } }],
+    { $inc: { committedBalance: -value } },
     { returnDocument: "after", session },
   );
   if (!updated) throw new Error("Club offer reservation could not be released safely.");

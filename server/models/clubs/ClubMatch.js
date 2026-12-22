@@ -25,6 +25,7 @@ const clubMatchSchema = new mongoose.Schema(
       confirmed: { type: Boolean, default: false },
       _id: false,
     }],
+    correctionReceipt: { type: mongoose.Schema.Types.Mixed, select: false },
     lineupVersion: { type: Number, default: 0 },
     status: {
       type: String,

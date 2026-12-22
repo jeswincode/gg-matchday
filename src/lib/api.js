@@ -195,7 +195,9 @@ export async function api(path, { method = 'GET', body, signal, publicRead = fal
     }
     if (normalizedMethod === 'GET') {
       if (revision === cacheRevision && !/^\/(chat|notifications)(?:[/?]|$)/.test(path)) cache.set(key, { path, data: data ?? {}, until: Date.now() + 15_000 });
-    } else invalidate(path);
+    } else if (path !== "/matches/detect" && !(/^\/matches\/[^/]+\/correction$/.test(path) && !body?.confirm)) {
+      invalidate(path);
+    }
     return data ?? {};
   })().finally(() => {
     if (pending.get(key)?.task === task) pending.delete(key);

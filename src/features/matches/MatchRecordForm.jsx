@@ -1,3 +1,4 @@
+import useMatchDetection from "./useMatchDetection";
 import { useRef, useState } from "react";
 import PerformancePicker from "../ratings/PerformancePicker";
 import { calculateMatchRatings } from "../ratings/matchCalculator";
@@ -32,7 +33,7 @@ function PointsLine({ items }) {
 
 
 export default function MatchRecordForm({
-  onSubmit, date, setDate, matchName, setMatchName, teamALabel, setTeamALabel, teamBLabel, setTeamBLabel,
+  onSubmit, date, setDate, matchName, setMatchName, teamALabel: inputA, setTeamALabel, teamBLabel: inputB, setTeamBLabel,
   teamAScore, teamBScore, players, teams, setPlayerTeam, goals, setGoals, assists, setAssists, ownGoals, setOwnGoals,
   performanceCodes, setPerformanceCodes, assignedPlayers, totalGoals, totalAssists,
   savingMatch, editingMatchId, resetMatchForm, changeCount,
@@ -49,6 +50,11 @@ export default function MatchRecordForm({
   const teamACount = assignedPlayers.filter(player => teams[String(player._id)] === 'A').length;
   const teamBCount = assignedPlayers.filter(player => teams[String(player._id)] === 'B').length;
 
+  const detection = useMatchDetection(date, assignedPlayers.map(p => ({ player: String(p._id), team: teams[String(p._id)] })), fixtureRevision);
+  const [teamALabel, teamBLabel] = detection.labels?.length ? detection.labels : [inputA, inputB];
+  const detecting = detection.pending || Boolean(detection.error);
+  const summary = [detection.clubMatch && "Club Match", detection.clasico && "El Clásico"].filter(Boolean).join(" + ");
+
   function goToStep(next) {
     if (next > step && step === 0 && !date) {
       stepTitle.current?.closest("form").reportValidity();
@@ -62,7 +68,9 @@ export default function MatchRecordForm({
     <section className="card gg-match-form-card">
       <form onSubmit={async event => {
         if (!wizard || step === 2) {
-          if (await onSubmit(event)) setStep(0);
+          if (detecting) { event.preventDefault(); return; }
+          if (await onSubmit(event, detection.version)) setStep(0);
+          else detection.retry();
           return;
         }
         event.preventDefault();
@@ -71,6 +79,13 @@ export default function MatchRecordForm({
         {wizard && <div className="ballers-record-step">
           <small>Step {step + 1} of {stepNames.length}</small>
           <h3 ref={stepTitle} tabIndex={-1}>{stepNames[step]}</h3>
+        </div>}
+        {teamACount > 0 && teamBCount > 0 && <div className="match-detection" role="status">
+          <strong>{detection.pending ? "Detecting sides…" : detection.error || detection.ambiguous ? "Classification needs review" :
+            summary ? summary + " detected" : "Regular match"}</strong>
+          {summary && <span>{teamALabel} · {teamBLabel}</span>}
+          {detection.reason && <small>{detection.reason}</small>}
+          {detection.error && <><span>{detection.error}</span><button type="button" onClick={detection.retry}>Retry</button></>}
         </div>}
         <div hidden={wizard && step !== 0}>
         {!editingMatchId && <>
@@ -90,9 +105,9 @@ export default function MatchRecordForm({
         </div>
 
         <div className="match-score-header">
-          <div className="side-block"><span>Side 1</span><input aria-label="Side 1 name" value={teamALabel} maxLength={80} onChange={e => setTeamALabel(e.target.value)} /><strong>{teamAScore}</strong></div>
+          <div className="side-block"><span>Side 1</span><input aria-label="Side 1 name" readOnly={Boolean(detection.labels?.length)} value={teamALabel} maxLength={80} onChange={e => setTeamALabel(e.target.value)} /><strong>{teamAScore}</strong></div>
           <span className="versus">:</span>
-          <div className="side-block"><span>Side 2</span><input aria-label="Side 2 name" value={teamBLabel} maxLength={80} onChange={e => setTeamBLabel(e.target.value)} /><strong>{teamBScore}</strong></div>
+          <div className="side-block"><span>Side 2</span><input aria-label="Side 2 name" readOnly={Boolean(detection.labels?.length)} value={teamBLabel} maxLength={80} onChange={e => setTeamBLabel(e.target.value)} /><strong>{teamBScore}</strong></div>
         </div>
         </div>
 
@@ -176,7 +191,7 @@ export default function MatchRecordForm({
             {step === 0 ? "Continue to players" : "Review match"}
           </button>}
         </div>}
-        {(!wizard || step === 2) && <button type="submit" className="save-button" disabled={savingMatch}>{savingMatch ? 'Saving…' : editingMatchId ? 'Update Match' : 'Save Match'}</button>}
+        {(!wizard || step === 2) && <button type="submit" className="save-button" disabled={savingMatch || detecting}>{savingMatch ? 'Saving…' : editingMatchId ? 'Update Match' : 'Save Match'}</button>}
         {editingMatchId && <button type="button" className="secondary-button" onClick={onCancelEdit}>Cancel edit</button>}
       </form>
     </section>

@@ -1,8 +1,10 @@
+import { finishCorrection } from "./clubCorrections.js";
+import ClubMatch from "../models/clubs/ClubMatch.js";
 import Match from "../models/Match.js";
 import ClubSyncJob from "../models/ClubSyncJob.js";
 import { getClubsWorkspaceConnection } from "../config/clubsDatabase.js";
-import { syncClubStatsForMatch } from "./clubsMatchSync.js";
-import { settleClubMatchRewards } from "./clubsMatchSettlement.js";
+import { syncClubStatsForMatch, rebuildClubPlayerStats } from "./clubsMatchSync.js";
+import { settleClubMatchRewards, reconcileVote } from "./clubsMatchSettlement.js";
 import { settleClubMatchBets } from "./clubsBetting.js";
 import { settleCreditBets } from "./clubCreditBetting.js";
 import { recordProviderObservation } from "./providerHealth.js";
@@ -44,7 +46,10 @@ export async function syncMainMatchToClubs(mainMatch) {
   const startedAt = Date.now();
   try {
     const result = await syncClubStatsForMatch(mainMatch);
+    if (mainMatch.classification?.clubMatch && !result.linked) throw new Error("Club classification requires review before settlement.");
     await settleLinkedClubMatches(result);
+    if (mainMatch.clubSyncPending) await Match.updateOne({ _id: mainMatch._id, updatedAt: mainMatch.updatedAt },
+      { $unset: { clubSyncPending: 1 } }, { timestamps: false });
     recordProviderObservation("clubs.match-sync", {
       outcome: "success",
       durationMs: Date.now() - startedAt,
@@ -78,9 +83,9 @@ export async function enqueueClubSyncJob(mainMatchId, lastError = "") {
   );
 }
 
-export async function completeClubSyncJob(mainMatchId) {
+export async function completeClubSyncJob(mainMatchId, claim) {
   await ClubSyncJob.updateOne(
-    { mainMatchId },
+    { mainMatchId, ...(claim && { status: "processing", attempts: claim.attempts }) },
     { $set: { status: "completed", lockedUntil: null, lastError: "", completedAt: new Date() } },
   );
 }
@@ -109,17 +114,24 @@ export async function processClubSyncJob(job) {
   if (!claimed) return { claimed: false };
 
   try {
-    const mainMatch = await Match.findById(claimed.mainMatchId).lean();
+    const mainMatch = await Match.findById(claimed.mainMatchId).select("+correction").lean();
+    if (mainMatch?.correction) {
+      await finishCorrection(mainMatch._id);
+      await completeClubSyncJob(mainMatch._id, claimed);
+      return { completed: true };
+    }
     if (!mainMatch) {
-      await completeClubSyncJob(claimed.mainMatchId);
+      await completeClubSyncJob(claimed.mainMatchId, claimed);
       return { completed: true, missingMatch: true };
     }
-    const result = await syncMainMatchToClubs(mainMatch);
-    await completeClubSyncJob(claimed.mainMatchId);
+    const result = mainMatch.clubVotePending && !mainMatch.clubSyncPending
+      ? await syncFinalizedVote(mainMatch) : await syncMainMatchToClubs(mainMatch);
+    if (mainMatch.clubVotePending && mainMatch.clubSyncPending) await syncFinalizedVote(mainMatch);
+    await completeClubSyncJob(claimed.mainMatchId, claimed);
     return { completed: true, result };
   } catch (error) {
     await ClubSyncJob.updateOne(
-      { _id: claimed._id, status: "processing" },
+      { _id: claimed._id, status: "processing", attempts: claimed.attempts },
       {
         $set: {
           status: "pending",
@@ -137,9 +149,33 @@ export async function processClubSyncJob(job) {
   }
 }
 
+// Outbox flags are written with the authoritative core document, even during a Clubs outage.
+async function syncFinalizedVote(match) {
+  const fixture = await ClubMatch.findOne({ mainMatchId: match._id, status: "completed" }).lean();
+  if (fixture) {
+    await getClubsWorkspaceConnection().transaction(session => reconcileVote(match, fixture, session));
+    for (const id of [fixture.clubAId, fixture.clubBId]) await rebuildClubPlayerStats(id);
+  } else if (match.classification?.clubMatch || match.clubFixtureId) {
+    throw new Error("Awaiting the linked club fixture.");
+  }
+  await Match.updateOne({ _id: match._id, voteVersion: match.voteVersion }, { $unset: { clubVotePending: 1 } }, { timestamps: false });
+  return { linked: Boolean(fixture) };
+}
+
+export async function dispatchVoteSync(mainMatchId) {
+  if (getClubsWorkspaceConnection().readyState !== 1) return;
+  const job = await enqueueClubSyncJob(mainMatchId);
+  if (job) await processClubSyncJob(job);
+}
+
 export async function retryPendingClubSyncJobs({ limit = 10 } = {}) {
   if (!clubsIntegrationConfigured()) return { attempted: 0, completed: 0 };
   const now = new Date();
+  const pending = await Match.find({ $or: [{ clubVotePending: true }, { clubSyncPending: true }, { "correction.version": { $exists: true } }] }).select("_id").limit(limit).lean();
+  for (const row of pending) {
+    const job = await ClubSyncJob.findOne({ mainMatchId: row._id }).select("status").lean();
+    if (!job || job.status === "completed") await enqueueClubSyncJob(row._id);
+  }
   const jobs = await ClubSyncJob.find({
     $or: [
       { status: "pending", nextAttemptAt: { $lte: now } },
