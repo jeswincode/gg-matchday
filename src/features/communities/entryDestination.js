@@ -51,8 +51,10 @@ export function entryUrl(current = new URL(window.location.href)) {
   if (invalidInvitation(source)) return picker;
 
   const route = readMatchdayRoute(source);
-  if (route.club && !params.has("tab")) route.tab = "clubs";
-  if (!/^[a-z][a-z0-9-]{0,48}$/.test(route.section)) route.section = "";
+  // Club workspace routes use camel-case keys (myClub, playerDesk, betHistory).
+  // Preserve those after sign-in without forwarding arbitrary callback data.
+  const sectionPattern = route.tab === "clubs" ? /^[a-z][a-zA-Z0-9-]{0,48}$/ : /^[a-z][a-z0-9-]{0,48}$/;
+  if (!sectionPattern.test(route.section)) route.section = "";
   const hasRoute = ["view", "tab", "match", "player", "fixture", "panel", "action", "ballot", "highlight", "club"].some(key => params.has(key));
   const destination = hasRoute
     ? matchdayUrl(route, { share: true, base: source.href }) : new URL("/", current.origin);

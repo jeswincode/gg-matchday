@@ -27,13 +27,14 @@ export function MobileCommunityHandoff({ brand, phase, room, advance, cancel }) 
     }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const start = room.current.querySelector(".bl-community-plate[aria-current] .bl-plate-crest")?.getBoundingClientRect();
-    const end = document.querySelector("[data-night-bar] .bl-home-brand img")?.getBoundingClientRect();
+    const end = document.querySelector("[data-night-bar] .bl-community-title")?.getBoundingClientRect();
     if (!start || !end) return;
-    const frame = box => ({
-      transform: `translate(${box.left}px, ${box.top}px) scale(${box.width / 48})`,
+    const frame = (box, size) => ({
+      transform: `translate(${box.left + (box.width - size) / 2}px, ${box.top + (box.height - size) / 2}px) scale(${size / 48})`,
     });
     const flight = crest.current.animate([
-      { ...frame(start), opacity: 1 }, { ...frame(end), opacity: 0 },
+      { ...frame(start, Math.min(start.width, start.height)), opacity: 1 },
+      { ...frame(end, Math.min(48, end.width, end.height)), opacity: 0 },
     ], { duration: 200, easing: "cubic-bezier(.3,.75,.3,1)" });
     return () => flight.cancel();
   }, [phase, room]);

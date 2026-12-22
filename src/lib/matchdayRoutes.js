@@ -19,7 +19,8 @@ export function readMatchdayRoute(input = window.location.href) {
   const player = id("player");
   const fixture = id("fixture");
   const legacyFixtureList = legacyClubs && requested === "matches";
-  const tab = (legacyClubs && !legacyFixtureList) || requested === "clubs" ? "clubs"
+  const standaloneClub = !requested && !match && !player && !fixture && id("club");
+  const tab = (legacyClubs && !legacyFixtureList) || requested === "clubs" || standaloneClub ? "clubs"
     : match || fixture || legacyFixtureList || ["matches", "record", "calendar"].includes(requested) ? "matches"
       : player || requested === "players" ? "players"
         : ["rankings", "leaderboard"].includes(requested) ? "rankings" : "home";

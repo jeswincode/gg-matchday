@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readMatchdayRoute } from "../src/lib/matchdayRoutes.js";
 import { destinationName, entryUrl, invalidInvitation, invitationFromUrl } from "../src/features/communities/entryDestination.js";
 
 const home = "https://ballers.example/";
@@ -33,4 +34,24 @@ test("verification and recovery preserve a valid invitation fragment or join req
   assert.equal(destinationName(invite), "your community invitation");
   assert.ok(invalidInvitation(new URL(home + "#invite=malformed")));
   assert.equal(entryUrl(new URL(home + "?joinCommunity=" + community)).searchParams.get("joinCommunity"), community);
+});
+
+test("club destinations survive direct links and account verification", () => {
+  const standalone = new URL(home + "?club=" + id);
+  assert.equal(readMatchdayRoute(standalone).tab, "clubs");
+  assert.equal(readMatchdayRoute(standalone).section, "overview");
+  assert.equal(entryUrl(callback(standalone.href)).searchParams.get("tab"), "clubs");
+  for (const section of ["myClub", "playerDesk", "betHistory", "market", "bookings", "reviews"]) {
+    const target = home + "?community=" + community + "&tab=clubs&section=" + section;
+    const result = entryUrl(callback(target));
+    assert.equal(result.searchParams.get("section"), section);
+    assert.equal(readMatchdayRoute(result).section, section);
+    assert.equal(result.searchParams.get("community"), community);
+  }
+  assert.equal(entryUrl(callback(home + "?tab=clubs&section=%2F%2Fevil.example")).searchParams.has("section"), false);
+  // An explicit Matchday filter must not turn into a club-detail route.
+  const filtered = readMatchdayRoute(new URL(home + "?tab=matches&club=" + id));
+  assert.equal(filtered.tab, "matches");
+  assert.equal(filtered.club, id);
+  assert.equal(readMatchdayRoute(new URL(home + "?match=" + id + "&club=" + id)).tab, "matches");
 });

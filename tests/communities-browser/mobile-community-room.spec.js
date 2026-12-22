@@ -70,6 +70,13 @@ for (const [width, height, theme] of [
     await appearance(page, width, height, theme);
     await directoryFixture(page, true);
     await page.addInitScript(() => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        if (this.parentElement?.hasAttribute("data-mobile-handoff")) {
+          document.documentElement.dataset.testHandoffFlight = "true";
+        }
+        return animate.apply(this, args);
+      };
       const observer = new MutationObserver(() => {
         const loader = document.querySelector(".bl-launch[data-reveal]");
         const room = document.querySelector(".bl-picker-scene");
@@ -205,6 +212,7 @@ for (const [width, height, theme] of [
       await expect(handoff(page)).toHaveAttribute("data-phase", "waiting");
     } finally { release(); }
     await expect(handoff(page)).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-test-handoff-flight", "true");
     await expect(workspace(page).locator(".bl-mobile-home h1")).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Ballers mobile navigation" })).toBeVisible();
   });

@@ -2,7 +2,7 @@
 
 ## Working baseline
 
-The active application branch is [`v4/fresh-start`](https://github.com/jeswincode/gg-matchday/tree/v4/fresh-start). Check that the Vercel branch deployment and Render API deployment are serving the intended application revision. [GitHub Actions](https://github.com/jeswincode/gg-matchday/actions/workflows/validate.yml?query=branch%3Av4%2Ffresh-start) records the build, lint, unit, browser, and isolated MongoDB restore checks.
+Production Ballers is released from [`main`](https://github.com/jeswincode/gg-matchday/tree/main). The separate [`v4/fresh-start`](https://github.com/jeswincode/gg-matchday/tree/v4/fresh-start) branch remains a historical/isolation preview. Check that the Vercel branch deployment and Render API deployment are serving the intended application revision. [GitHub Actions](https://github.com/jeswincode/gg-matchday/actions/workflows/validate.yml?query=branch%3Av4%2Ffresh-start) records the build, lint, unit, browser, and isolated MongoDB restore checks.
 
 | Area | Where to work |
 | --- | --- |
@@ -107,7 +107,7 @@ The local `main` integration builds on `170ac8e`. Calendar keeps the mobile date
 
 ## Live data and performance
 
-- The desktop Matchday welcome shows only the bottom-left **PRESS TO CONTINUE** prompt while the entry video is absent. After startup on mobile, **Enter Fullscreen** requests fullscreen for the entire document. Browsers that decline the request offer **Continue in browser**. Set `VITE_MATCHDAY_INTRO_VIDEO` on the frontend to add a muted background video to both entry screens. The mobile prompt dims the video.
+- Historical V4 entry (replaced by the current Ballers launch and community picker): the desktop Matchday welcome showed only the bottom-left **PRESS TO CONTINUE** prompt while the entry video is absent. After startup on mobile, **Enter Fullscreen** requests fullscreen for the entire document. Browsers that decline the request offer **Continue in browser**. The retired `VITE_MATCHDAY_INTRO_VIDEO` variable is no longer read by the current entry.
 - The stadium video starts during Matchday startup and resumes in the workspace. It pauses at the entrance prompts, in Clubs, in a hidden browser tab, with reduced motion, and during a page swipe. This is separate from the optional walkout video.
 - Home renders Players, Matches, Goals, and Seasons as native buttons. Goal Leaders fetches on open. Player Comparisons uses the shared roster, and opening the preferred-position editor uses the current profile and its ID. Saving a player or approved positions still triggers the live refresh.
 - Loading the next archive page keeps already loaded pages and requests only missing pages. A failed read keeps the existing list visible and retries the missing page before advancing. A Matchday data refresh reloads the visible archive and totals. Home reads six news items, matching its display limit. Calendar warms the match-detail module when visited.

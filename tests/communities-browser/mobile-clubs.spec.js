@@ -70,6 +70,19 @@ async function seedClubs(page, width, theme) {
 
 test.skip(({ isMobile }) => !isMobile, "The signed-in Clubs polish is mobile only.");
 
+test("a club-only shared link opens the detail and survives reload", async ({ page }) => {
+  const { home, writes } = await seedClubs(page, 390, "dark");
+  const url = route(member, home._id).replace("&tab=clubs", "");
+  await page.goto(url);
+  await expect(screen(page).getByRole("heading", { name: home.name, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(screen(page).getByRole("heading", { name: home.name, exact: true })).toBeVisible();
+  await screen(page).getByRole("button", { name: "Back to Clubs", exact: true }).click();
+  await expect(screen(page).getByRole("heading", { name: "Clubs", exact: true })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+
 for (const width of [320, 390]) {
   for (const theme of ["dark", "gold"]) {
     test(`member Clubs and detail at ${width}px in ${theme}`, async ({ page }, info) => {
