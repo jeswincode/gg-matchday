@@ -85,14 +85,17 @@
     font-size: .875rem;
     cursor: pointer;
   }
-  .bl-match-votes[open] {
+  .bl-match-votes[open], #bl-member-match-votes:not([hidden]) {
     padding: 0 12px 8px;
     border-radius: 12px;
     background: var(--bl-quiet);
   }
   .bl-match-votes p { margin: 4px 0 8px; color: var(--bl-muted); font-size: .875rem; }
   .bl-match-votes button + button { margin-inline-start: 14px; }
-  .bl-match-votes + .bl-matches-tools { margin-top: 0; }
+  #bl-member-match-votes:not([hidden]) { margin-top: 8px; padding-top: 10px; }
+  .bl-match-votes:not([hidden]) + .bl-matches-tools { margin-top: 0; }
+  .bl-matches-heading .bl-matches-text-control { min-inline-size: 144px; white-space: nowrap; }
+  .bl-matches-heading .bl-matches-text-control svg { flex-shrink: 0; }
   @media (max-width: 360px) {
     .bl-mobile-matches .bl-kickoff { margin-top: 10px; padding: 9px 10px 0; }
     .bl-mobile-matches .bl-kickoff .bl-match-row { padding-block: 6px; }

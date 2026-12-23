@@ -25,7 +25,7 @@ function OpenBallots({ matches, onVote }) {
   </ul>;
 }
 
-function CommunityVotes({ onVote, revision, saved }) {
+export function CommunityVotes({ onVote, revision, saved }) {
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const { data, loading, error } = useResource(`/matches/pending-votes?scope=community&page=${page}`, `${revision}:${retry}`);

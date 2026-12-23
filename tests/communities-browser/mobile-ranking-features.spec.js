@@ -155,8 +155,9 @@ for (const width of [320, 390]) {
       await main(page).getByRole("button", { name: "Back to Rankings", exact: true }).click();
 
       await dock(page).getByRole("button", { name: "Matches", exact: true }).click();
-      const dropdown = main(page).locator(".bl-match-votes");
-      await dropdown.locator("summary").tap();
+      const dropdown = main(page).locator("#bl-member-match-votes");
+      const voting = main(page).getByRole("button", { name: "POTM voting", exact: true });
+      await voting.tap();
       const open = main(page).getByRole("button", { name: "Open ballot for Sunday league" });
       await expect(open).toBeVisible();
       await expect(open).toContainText("Northbank Athletic 12–2 Kingsway United");
@@ -174,7 +175,7 @@ for (const width of [320, 390]) {
       await expect(sheet.getByText("Open", { exact: true })).toBeVisible();
       await expect(sheet.getByText("12–2", { exact: true })).toBeVisible();
       await expect(open).toContainText(await sheet.locator("time").innerText());
-      await expect(dropdown).toHaveAttribute("open", "");
+      await expect(voting).toHaveAttribute("aria-expanded", "true");
       const candidate = sheet.getByRole("radio", { name: new RegExp(members.at(-1).name) });
       await candidate.check();
       const submit = sheet.getByRole("button", { name: "Confirm final vote" });
