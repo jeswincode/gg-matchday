@@ -174,3 +174,20 @@ test('player performance keeps the modal as the single scroll container',()=>{
   assert.doesNotMatch(css,/\.perf-dashboard\{[^}]*overflow\s*:/);
   assert.doesNotMatch(css,/\.perf-dashboard\{[^}]*max-height\s*:/);
 });
+
+test("mobile analytics uses scoped programme styling without converting detailed views to sheets",()=>{
+  const css=read("src/features/ballers/mobile-analytics.css");
+  const club=read("src/features/clubs/ClubPlayerAnalytics.jsx");
+  const comparison=read("src/components/PlayerComparisons.jsx");
+  const performance=read("src/components/PlayerPerformanceDashboard.jsx");
+  assert.match(css,/@media \(max-width: 767px\)/);
+  assert.match(css,/body:has\(\[data-ballers-signed-in-dock\]\)/);
+  assert.match(css,/--analytics-panel: var\(--bl-surface\)/);
+  assert.match(css,/\.club-analytics-tabs \{ order: 1; \}/);
+  assert.match(club,/data-analytics-section=\{section\}/);
+  for(const [source,klass] of [[club,"bl-analytics-club"],[comparison,"bl-analytics-comparison"],[performance,"bl-analytics-performance"]]) {
+    assert.ok(source.includes(klass));
+    assert.doesNotMatch(source,new RegExp("<Modal[^>]*"+klass+"[^>]*bottomSheet"));
+  }
+  assert.match(comparison,/All-time player comparison/);
+});

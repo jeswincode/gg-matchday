@@ -364,3 +364,34 @@ test("directory search uses visible clubs and restores its trigger on dismiss", 
   await expect(screen(page).getByRole("heading", { name: away.name })).toBeVisible();
   expect(writes).toEqual([]);
 });
+
+test("club player analytics keeps a large themed dialog and mobile tabs remain usable", async ({ page }) => {
+  await seedClubs(page, 320, "gold");
+  const player = profiles[1];
+  await page.route("**/clubs/players/discovery", r => r.fulfill({json: profiles}));
+  await page.route("**/stats/player/" + player._id + "/performance", r => r.fulfill({json:{
+    player, stats:{ggRating:8.5, defensiveRating:7.5},
+    analytics:{totals:{matches:12,goals:6,assists:3,wins:8,draws:2,losses:2,performanceRating:8.2,winRate:.66,form:80},timeline:[],last10Ratings:[]},
+  }}));
+  await page.route("**/players/" + player._id + "/attributes", r => r.fulfill({json:{currentOvr:82,confidence:80,attributes:{pace:82,shooting:83,passing:80,dribbling:80,defending:73,physical:81}}}));
+  await page.route("**/clubs/player/" + player._id + "/analytics", r => r.fulfill({json:{career:{matches:4},tenures:[]}}));
+  await page.goto(route());
+  await screen(page).getByRole("button", {name:"Players",exact:true}).click();
+  await page.getByRole("button",{name:"Open player OVR card for "+player.name}).click();
+  const dialog=page.getByRole("dialog", {name: /Player Card & Analytics/});
+  await expect(dialog).toHaveClass(/bl-analytics-club/);
+  await expect(dialog).not.toHaveClass(/mc-bottom-sheet/);
+  await expect(dialog).toHaveCSS("background-color","rgb(25, 25, 23)");
+  await expect(dialog.locator(".club-analytics-card-rating strong")).toHaveText("82");
+  const tabs=dialog.getByRole("navigation",{name:"Player analytics sections"});
+  await expect(tabs).toBeInViewport();
+  await tabs.getByRole("button",{name:"Performance",exact:true}).click();
+  await expect(dialog.locator(".club-analytics-hero-detail")).toBeHidden();
+  await tabs.getByRole("button",{name:"Match History",exact:true}).click();
+  await expect(dialog.locator("[data-analytics-section]")).toHaveAttribute("data-analytics-section","history");
+  await tabs.getByRole("button",{name:"Overview",exact:true}).click();
+  await expect(dialog.locator(".club-analytics-hero-detail")).toBeVisible();
+  expect(await dialog.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  await dialog.getByRole("button",{name:"Close dialog"}).click();
+  await expect(dialog).toHaveCount(0);
+});

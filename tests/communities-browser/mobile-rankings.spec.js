@@ -228,6 +228,10 @@ test("Rankings opens a labelled comparison and returns to the same category", as
   }
   await compare.getByRole("button", { name: "Compare 3 players" }).click();
   const dialog = page.getByRole("dialog", { name: "Player Comparison" });
+  await expect(dialog).toHaveClass(/bl-analytics-comparison/);
+  await expect(dialog).not.toHaveClass(/mc-bottom-sheet/);
+  await expect(dialog).toHaveCSS("background-color", "rgb(20, 21, 25)");
+  await expect(dialog.locator(".gg-modal-head")).toHaveCSS("position", "sticky");
   const table = dialog.getByRole("table", { name: "All-time player comparison" });
   await expect(table.getByRole("row", { name: /Goals/ }).getByRole("cell")).toHaveCount(3);
   expect(await table.evaluate(element => element.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
@@ -253,4 +257,28 @@ test("new season stays selected before its first match, archive remains accessib
   await expect(leaderboard(page)).toHaveCount(rows.length);
   await selector.selectOption(String(year));
   await expect(rankings(page).getByText("No matches played yet")).toBeVisible();
+});
+
+test("player performance keeps full-height themed charts and range controls", async ({ page }) => {
+  await setup(page, 390, "gold");
+  const rows=await seed(page);
+  const player=rows[0];
+  await page.route("**/stats/player/" + player.playerId + "/performance", r => r.fulfill({json:{
+    player:{_id:player.playerId,name:player.name,position:player.position},stats:player,
+    analytics:{totals:{matches:12,goals:6,assists:3,wins:8,cleanSheets:4,form:80,winRate:.66,performanceRating:8.4},
+      timeline:[{matchId:"a",rating:7,cumulativeGoals:1,winRate:.5,form:.5},{matchId:"b",rating:8,cumulativeGoals:2,winRate:.66,form:.8}],last10Ratings:[],bestPosition:player.position},
+  }}));
+  await page.goto(pageUrl({player:player.playerId}));
+  await profile(page).getByRole("button",{name:"Stats & history",exact:true}).click();
+  await profile(page).getByRole("button",{name:/Performance/}).click();
+  const dialog=page.getByRole("dialog",{name:player.name+" · Performance"});
+  await expect(dialog).toHaveClass(/bl-analytics-performance/);
+  await expect(dialog).not.toHaveClass(/mc-bottom-sheet/);
+  await expect(dialog).toHaveCSS("background-color","rgb(25, 25, 23)");
+  await expect(dialog.getByRole("heading",{name:"Rating progression"})).toBeVisible();
+  await dialog.getByRole("button",{name:"Last 10",exact:true}).click();
+  await expect(dialog.getByRole("button",{name:"Last 10",exact:true})).toHaveClass(/active/);
+  expect(await dialog.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
+  await dialog.getByRole("button",{name:"Close dialog"}).click();
+  await expect(dialog).toHaveCount(0);
 });
