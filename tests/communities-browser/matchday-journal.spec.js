@@ -326,7 +326,8 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
   await expect(page.getByRole("heading", { name: "Get the Ballers app" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rankings & season stats" })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("matchday-scroll.png") });
-  await page.getByRole("button", { name: "Compare players", exact: true }).click();
+  const compareOrigin = mobile ? page.getByRole("region", { name: "More from Matchday" }) : page;
+  await compareOrigin.getByRole("button", { name: "Compare players", exact: true }).click();
   const compare = page.getByRole("region", { name: "Compare players" });
   await expect(compare.getByRole("heading", { name: "Select players" })).toBeVisible();
   await compare.getByRole("combobox", { name: "Player 1", exact: true }).selectOption({ label: "E2E Player One" });

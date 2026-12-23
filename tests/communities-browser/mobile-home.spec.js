@@ -62,6 +62,9 @@ for (const width of [320, 390]) {
       await expect(title).toBeVisible();
       const shortcuts = page.getByRole("region", { name: "Matchday shortcuts" });
       await expect(shortcuts.getByRole("button")).toHaveText(["Next match", "Squad", "Rankings", "Calendar", "Compare players"]);
+      const more = page.getByRole("region", { name: "More from Matchday" });
+      await expect(more.locator(".bl-mobile-home-row")).toHaveText(
+        ["Match archive", "Hall of Fame", "Awards", "Compare players", "Season and player stats"]);
       await expect(shortcuts.getByRole("button", { name: "Next match" })).toHaveAccessibleDescription(/Time to be agreed/);
       const fixtureCard = shortcuts.locator(".bl-next-match");
       await expect(fixtureCard).toContainText("vs");

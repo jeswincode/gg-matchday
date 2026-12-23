@@ -101,10 +101,42 @@ for (const width of [320, 390]) {
     test(`Squad, Awards, Hall of Fame and voting at ${width}px in ${theme}`, async ({ page }, info) => {
       test.slow();
       const vote = await fixture(page, width, theme);
+      await page.route("**/api/communities/me", async route => {
+        const response = await route.fetch();
+        const data = await response.json();
+        await route.fulfill({ response, json: { ...data, profile: { ...data.profile, username: "sam_pat" } } });
+      });
       await page.goto(destination());
       await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
+      const shortcuts = main(page).getByRole("group", { name: "More rankings" });
+      await expect(shortcuts).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const center = await shortcuts.getByRole("button", { name: "Awards", exact: true }).boundingBox();
+      const rail = await shortcuts.boundingBox();
+      expect(center.x + center.width / 2).toBeCloseTo(rail.x + rail.width / 2, 0);
       await openShortcut(page, "Squad");
       await checkScreen(page, "Squad", width);
+      const index = main(page).getByRole("navigation", { name: "Squad section links" });
+      const links = index.getByRole("link");
+      await expect(links).toHaveText(["Starting XI", "Compare players", "Player ratings"]);
+      await expect(index).toBeVisible();
+      const indexBounds = await index.boundingBox();
+      const boxes = await links.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+      expect(boxes[1].x - boxes[0].right).toBeCloseTo(boxes[2].x - boxes[1].right, 0);
+      expect(boxes[0].left).toBeCloseTo(indexBounds.x, 0);
+      expect(boxes[2].right).toBeCloseTo(indexBounds.x + indexBounds.width, 0);
+      expect(boxes.every(box => box.y === boxes[0].y && box.height >= 44)).toBe(true);
+      const chapter = main(page).getByRole("region", { name: "Starting XI", exact: true });
+      const count = chapter.locator(".bl-squad-filled-count");
+      const title = chapter.getByRole("heading", { name: "Starting XI", exact: true });
+      const identity = chapter.locator(".ballers-lineup-person");
+      await expect(count).toHaveText(/^[0-9]+\/11 positions filled$/);
+      await expect(identity.locator("small")).toHaveText("@sam_pat");
+      await expect(count).toHaveCSS("font-size", await identity.locator("small").evaluate(node => getComputedStyle(node).fontSize));
+      const titleBounds = await title.boundingBox(), countBounds = await count.boundingBox(), identityBounds = await identity.boundingBox();
+      expect(countBounds.y - titleBounds.y - titleBounds.height).toBeGreaterThanOrEqual(0);
+      expect(countBounds.y - titleBounds.y - titleBounds.height).toBeLessThan(12);
+      expect(identityBounds.y).toBeGreaterThan(countBounds.y + countBounds.height);
       const roster = main(page).getByRole("list", { name: "Community players" });
       await expect(roster.getByRole("button")).toHaveCount(members.length);
       await capture(page, info, "squad", width, theme);
@@ -278,4 +310,23 @@ test("underplayed month is shown as information, never a trophy", async ({ page 
   await expect(main(page).getByRole("region", { name: "Recorded awards" }).getByText("December " + past)).toBeVisible();
   await expect(main(page).getByRole("region", { name: "Recorded awards" }).getByText("Not enough matches played this month")).toBeVisible();
   await expect(main(page).getByRole("button", { name: /trophy showcase/i })).toHaveCount(0);
+});
+
+test("Home More from Matchday opens the existing rankings destinations and restores the originating shortcut", async ({ page }) => {
+  await fixture(page, 390, "dark");
+  await page.goto(destination({ tab: "home" }));
+  const more = page.getByRole("region", { name: "More from Matchday" });
+  for (const [label, heading, back] of [
+    ["Hall of Fame", "Hall of Fame", "Back to Home"],
+    ["Awards", "Awards", "Back to Home"],
+    ["Compare players", "Select players", "Back to Matchday"],
+  ]) {
+    const shortcut = more.getByRole("button", { name: label, exact: true });
+    await shortcut.scrollIntoViewIfNeeded();
+    await shortcut.click();
+    await expect(main(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await main(page).getByRole("button", { name: back, exact: true }).click();
+    await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
+    await expect(shortcut).toBeFocused();
+  }
 });

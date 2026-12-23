@@ -31,14 +31,16 @@ function PitchMarker({ player, position, onPlayer }) {
   </button>;
 }
 
-export default function Squad({ embedded, players, statistics = [], onPlayer, mobile, ownPlayer, polished }) {
+export default function Squad({ embedded, players, statistics = [], onPlayer, mobile, ownPlayer, ownBallersId, polished }) {
   const [formation, setFormation] = useState("4-3-3");
   const [view, setView] = useState("pitch");
   const formationId = useId();
   const { starting, bench, slots } = useMemo(() => selectSquad(mobile
     ? players.map(player => ({ ...player, preferredPositions: lineupPositions(player) })) : players,
   statistics, formation), [mobile, players, statistics, formation]);
-  const representative = players.find(player => ownPlayer && String(player._id) === String(ownPlayer)) || starting[0]?.player;
+  const ownRepresentative = players.find(player => ownPlayer && String(player._id) === String(ownPlayer));
+  const representative = ownRepresentative || starting[0]?.player;
+  const mobileChapter = mobile && polished && embedded;
   const bySlot = new Map(starting.map(({ slot, player }) => [slot, player]));
   const statsById = new Map(statistics.map(row => [String(row.playerId), row]));
   const topGoals = Math.max(0, ...statistics.map(row => row.goals || 0));
@@ -59,9 +61,12 @@ export default function Squad({ embedded, players, statistics = [], onPlayer, mo
   });
 
   return <section className="gg-squad" aria-label={embedded ? "Squad formation" : "Starting XI"} data-no-tab-swipe={polished ? "" : undefined}>
+    {mobileChapter && <p className="bl-squad-filled-count">{starting.length}/{slots.length} positions filled</p>}
     {mobile && representative && <button type="button" className="ballers-lineup-person" onClick={() => onPlayer(representative._id)}>
       <BallersAvatar player={representative} />
-      <span><strong>{representative.name}</strong><small>{starting.length}/{slots.length} positions filled</small></span>
+      <span><strong>{representative.name}</strong>{mobileChapter
+        ? <small>{ownRepresentative && ownBallersId ? "@" + ownBallersId : "Ballers ID unavailable"}</small>
+        : <small>{starting.length}/{slots.length} positions filled</small>}</span>
     </button>}
     <div className="gg-lineup-heading">
       {!embedded && <h2>Starting XI</h2>}
@@ -85,7 +90,7 @@ export default function Squad({ embedded, players, statistics = [], onPlayer, mo
     </div>
 
     {(!mobile || !representative) && starting.length < slots.length && <p className="gg-lineup-availability muted">
-      {starting.length} of {slots.length} positions filled. Open spots need players with approved positions.
+      {!mobileChapter && `${starting.length} of ${slots.length} positions filled. `}Open spots need players with approved positions.
     </p>}
     <div className="gg-lineup-content">
       {view === "pitch" ? <div className={mobile ? "ballers-pitch" : "gg-pitch"} data-companion-pitch={formation} role="group" aria-label={`${formation} football formation`}>
