@@ -1,13 +1,15 @@
+import { useState } from "react";
 import { StateCard } from "../ballers/MobileUI";
 import BallersIcon from "../ballers/BallersIcon";
 import MobileSegments from "../ballers/MobileSegments";
-import { MatchVoteDropdown } from "../matchday/MatchdayVotes";
+import { CommunityVotes, MatchVoteDropdown } from "../matchday/MatchdayVotes";
 import { FixtureGroups, MatchFixtureRow, MatchResultRows } from "./MobileMatchRows";
 import "./mobile-matches.css";
 
 export default function MobileMatches({
   route, onBrowse, results, fixtures, fixtureData, organizer, onMatch, onFixture, onBookings, calendar, clasico, voting,
 }) {
+  const [votingOpen, setVotingOpen] = useState(false);
   const { section, club, season } = route;
   const resultsView = section === "results";
   const fixturesView = section === "fixtures";
@@ -19,8 +21,11 @@ export default function MobileMatches({
   return <section className="bl-mobile-matches tab-content" aria-labelledby="bl-mobile-matches-title">
     <header className="bl-matches-heading">
       <h1 id="bl-mobile-matches-title">Matches</h1>
-      {organizer && <button className="bl-matches-text-control" type="button" onClick={organizer.onRecord}>
+      {organizer ? <button className="bl-matches-text-control" type="button" onClick={organizer.onRecord}>
         <BallersIcon name="record" /> Record match
+      </button> : <button className="bl-matches-text-control" type="button" aria-expanded={votingOpen}
+        aria-controls="bl-member-match-votes" onClick={() => setVotingOpen(open => !open)}>
+        <BallersIcon name="ballot" /> POTM voting
       </button>}
     </header>
     {next && (fixturesView || resultsView) && <section className="bl-kickoff" aria-label="Next kickoff">
@@ -29,7 +34,10 @@ export default function MobileMatches({
     </section>}
     <MobileSegments label="Matches views" value={section} onChange={browse}
       options={[["results", "Results"], ["fixtures", "Fixtures"], ["calendar", "Calendar"]]} />
-    <MatchVoteDropdown {...voting} />
+    {organizer ? <MatchVoteDropdown {...voting} /> :
+      <div id="bl-member-match-votes" className="bl-match-votes" hidden={!votingOpen} data-no-tab-swipe>
+        {votingOpen && <CommunityVotes {...voting} />}
+      </div>}
 
     <div className="bl-matches-tools">
       {resultsView && <label>Season<select value={season}

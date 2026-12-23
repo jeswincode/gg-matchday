@@ -78,6 +78,14 @@ for (const width of [320, 390]) {
       await expect(list(page).locator(".bl-match-result-row").nth(2)).toBeInViewport();
       await expect(list(page).locator(".bl-match-result-row").first().locator(".ballers-team-badge img")).toHaveCount(1);
       await expect(list(page).getByRole("button", { name: "Record match", exact: true })).toHaveCount(0);
+      const vote = list(page).locator(".bl-matches-heading").getByRole("button", { name: "POTM voting", exact: true });
+      await expect(vote).toBeVisible();
+      await expect(vote).toHaveAttribute("aria-expanded", "false");
+      await expect(list(page).locator(".bl-match-votes summary")).toHaveCount(0);
+      const [titleBox, voteBox] = await Promise.all([list(page).getByRole("heading", { name: "Matches", exact: true }).boundingBox(), vote.boundingBox()]);
+      expect(voteBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+      expect(Math.abs(titleBox.y + titleBox.height / 2 - voteBox.y - voteBox.height / 2)).toBeLessThan(2);
+      expect(voteBox.height).toBeGreaterThanOrEqual(44);
       const shot = part => width === 390 && page.screenshot({ path: info.outputPath(`matches-${part}-${palette}.png`),
         scale: "css", animations: "disabled" });
       if (width === 390) await shot("results");
@@ -134,10 +142,13 @@ test("POTM loads on demand, recovers, pages and returns to the filtered match vi
     return route.fulfill({ json: { matches: [matches[number - 1]], hasMore: number === 1 } });
   });
   await page.goto(url("fixtures"));
-  const dropdown = list(page).locator(".bl-mobile-segments + .bl-match-votes");
-  await expect(dropdown).toBeVisible();
+  const dropdown = list(page).locator("#bl-member-match-votes");
+  const toggle = list(page).getByRole("button", { name: "POTM voting", exact: true });
+  await expect(toggle).toBeVisible();
+  await expect(dropdown).toBeHidden();
   expect(pages).toEqual([]);
-  await dropdown.locator("summary").tap();
+  await toggle.tap();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(dropdown.getByRole("alert")).toHaveText("Voting list unavailable.");
   await dropdown.getByRole("button", { name: "Retry voting list" }).tap();
   await dropdown.getByRole("button", { name: "Older matches" }).tap();
@@ -150,9 +161,10 @@ test("POTM loads on demand, recovers, pages and returns to the filtered match vi
   await expect(list(page).getByRole("button", { name: "Fixtures", exact: true })).toHaveAttribute("aria-pressed", "true");
   await dropdown.getByRole("button", { name: "Newer matches" }).tap();
   await expect(dropdown.getByRole("button", { name: /Open ballot for Sunday league/ })).toBeVisible();
-  await dropdown.locator("summary").tap();
+  await toggle.tap();
   await list(page).getByRole("button", { name: "Calendar", exact: true }).tap();
-  await expect(dropdown).toBeVisible();
+  await expect(toggle).toBeVisible();
+  await expect(dropdown).toBeHidden();
   await expect(dropdown.getByRole("list")).toHaveCount(0);
 });
 
@@ -218,8 +230,8 @@ test("Back restores both origins, including the Matches filters, scroll and focu
   await expect(list(page).getByLabel("Club")).toHaveValue(home._id);
   await expect(entry).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
-  const voteList = list(page).locator(".bl-match-votes");
-  await voteList.locator("summary").click();
+  const voteList = list(page).locator("#bl-member-match-votes");
+  await list(page).getByRole("button", { name: "POTM voting", exact: true }).click();
   await expect(voteList).toContainText("No pending Player of the Match votes.");
   await expect(list(page).getByLabel("Club")).toHaveValue(home._id);
   await dock(page).getByRole("button", { name: "Home", exact: true }).click();
@@ -237,6 +249,9 @@ test("organizer controls are available from the list and member controls stay hi
   const record = list(page).getByRole("button", { name: "Record match", exact: true });
   const manage = list(page).getByLabel("Manage " + base.name, { exact: true });
   await expect(record).toBeVisible();
+  await expect(list(page).locator(".bl-match-votes summary")).toHaveText("POTM voting");
+  await expect(list(page).locator(".bl-matches-heading").getByRole("button", { name: "POTM voting", exact: true })).toHaveCount(0);
+  const recordBox = await record.boundingBox();
   await manage.click();
   const actions = manage.locator("..");
   await expect(actions.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
@@ -246,6 +261,15 @@ test("organizer controls are available from the list and member controls stay hi
   await page.goto(url("results"));
   await expect(record).toHaveCount(0);
   await expect(manage).toHaveCount(0);
+  const vote = list(page).locator(".bl-matches-heading").getByRole("button", { name: "POTM voting", exact: true });
+  await expect(vote).toBeVisible();
+  await expect(list(page).locator(".bl-match-votes summary")).toHaveCount(0);
+  const voteBox = await vote.boundingBox();
+  expect(voteBox.height).toBe(recordBox.height);
+  expect(Math.abs(voteBox.width - recordBox.width)).toBeLessThanOrEqual(2);
+  await page.goto(url("results", "admin"));
+  await expect(record).toBeVisible();
+  await expect(list(page).locator(".bl-match-votes summary")).toHaveText("POTM voting");
 });
 
 test("the same mobile dock stays fixed across navigation and yields focus to sheets", async ({ page }) => {

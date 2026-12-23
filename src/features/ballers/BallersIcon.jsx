@@ -6,6 +6,7 @@ const paths = {
   settings: "M10 3h4l.7 2.6 1.7 1L19 6l2 3.5-1.9 1.8v1.4l1.9 1.8-2 3.5-2.6-.6-1.7 1L14 21h-4l-.7-2.6-1.7-1L5 18l-2-3.5 1.9-1.8v-1.4L3 9.5 5 6l2.6.6 1.7-1L10 3ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
   pip: "M6 10h12v9H6zM8 7h8v3m-5-6h2v3m-4 7h1m4 0h1M4 21h16",
   record: "M12 5v14M5 12h14",
+  ballot: "M4 13h16v8H4zM4 13l3-3h2m6 0h2l3 3M10 16h4M8 4l7-2 3 8-7 2zM10.5 6.5l2 1.5 2-3",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6",
   leaderboard: "M4 20h16M6 16v-4m6 4V5m6 11V9",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v5m8-5v5m-8 6h2m4 0h2",
