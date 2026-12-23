@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 
+// Admin rights do not require a linked player. Use the suite's existing unlinked
+// admin instead of creating a second owner of Player Two before the community
+// linked-profile workflow (which intentionally requires a unique ownership link).
 const entry = "/?" + new URLSearchParams({
-  community: foundingCommunityId, e2eRole: "admin", e2ePlayerId: "65a000000000000000000002", tab: "home",
+  community: foundingCommunityId, e2eRole: "admin", e2ePlayerId: "unlinked", tab: "home",
 });
 const emptyCounts = {
   pendingApplications: 0, renewalRisks: 0, leadershipVotes: 0, fixtureRequests: 0, syncFailures: 0,
