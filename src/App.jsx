@@ -2841,7 +2841,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     <GroupedChapters tab="players" sections={squadChapters} renderSection={key => {
       if (key === "comparison") return <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />;
       if (key === "squad") return <Squad embedded players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer}
-        mobile ownPlayer={linkedPlayerId} polished />;
+        mobile ownPlayer={linkedPlayerId} ownBallersId={identity?.profile?.username} polished />;
       if (key === "ratings" && !polishedMobileYou) return <GroupedPlayerRatings ratings={leaderboard} ratingName={brand.rating} onPlayer={showPlayer} />;
       return <PlayersDirectory {...directoryProps} embedded polished={Boolean(rankingFeatureTitle)} showRatings={polishedMobileYou} ratingName={brand.rating}
         directory={{ view: directoryView, search: directorySearch, setView: setDirectoryView, setSearch: setDirectorySearch }}
@@ -2932,7 +2932,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           fixtureData={fixtureData} organizer={isEditor} onRecord={startRecord} onFixtures={browseFixtures}
           onSquad={() => openFeature({ tab: "players" })} onRankings={() => openFeature({ tab: "rankings" })}
           onCalendar={() => browseMatches("calendar")}
-          onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison} onHome={openJournal}
+          onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison}
+          onHonours={() => openFeature({ tab: "rankings", section: "honours" })}
+          onAwards={() => openFeature({ tab: "rankings", section: "awards" })} onHome={openJournal}
           companion={mobileHome ? companion : null} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}

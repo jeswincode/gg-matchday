@@ -46,7 +46,7 @@ function HomeShortcut({ id, icon, title, onClick, description }) {
 }
 
 export default function MobileMatchdayHome({ header, brand, theme, jump, matches, leaderboard, onPlayer, selection, onSelect, active, complete, showcaseReady, loading, error, onRetry, fixtureData, organizer,
-  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHome, onBallot,
+  onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHonours, onAwards, onHome, onBallot,
   news, companion, analytics, analyticsOpen, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
@@ -119,6 +119,9 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
+        <HomeRow id="mobile-home-honours" title="Hall of Fame" icon="trophy" onClick={onHonours} />
+        <HomeRow id="mobile-home-awards" title="Awards" icon="trophy" onClick={onAwards} />
+        <HomeRow id="mobile-home-more-compare" title="Compare players" icon="profile" onClick={onCompare} />
         <details className="bl-mobile-home-stats" onToggle={event => setStatsOpened(event.currentTarget.open)}>
           <summary className="bl-mobile-home-row">
             <BallersIcon name="leaderboard" /><strong>Season and player stats</strong><BallersIcon name="down" />

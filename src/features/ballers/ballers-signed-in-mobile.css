@@ -82,10 +82,14 @@
   }
 
   .bl-mobile-rankings .bl-ranking-shortcuts[aria-label="More rankings"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     margin: 0;
     gap: 0 6px;
-    justify-content: space-between;
+    align-items: center;
   }
+  .bl-mobile-rankings .bl-ranking-shortcuts[aria-label="More rankings"] button:nth-child(2) { text-align: center; }
+  .bl-mobile-rankings .bl-ranking-shortcuts[aria-label="More rankings"] button:last-child { text-align: end; }
   .bl-mobile-rankings .bl-ranking-shortcuts + .bl-mobile-segments { margin-block: 0 8px; }
   .bl-mobile-rankings .bl-ranking-filters { margin-top: 0; }
   .bl-ranking-help { display: flex; flex-wrap: wrap; justify-content: space-between; }
