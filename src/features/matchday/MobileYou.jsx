@@ -33,7 +33,7 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
         <div className="bl-kits" role="group" aria-label="Ballers theme">
           {["Floodlights", "Club Gold"].map((name, index) => <button key={name} type="button"
             aria-label={name} aria-pressed={(readEntryTheme(true) === "gold") === Boolean(index)} onClick={() => change("gold", Boolean(index))}>
-            <img alt="" src={index ? "/floodlights/floodlit-pitch-gold.png" : "/floodlights/floodlit-pitch-dark.png"} />
+            <img alt="" src={index ? "/floodlights/voxel-floodlit-pitch-gold.webp" : "/floodlights/voxel-floodlit-pitch-dark.webp"} />
             <span>{name}</span>
           </button>)}
         </div>

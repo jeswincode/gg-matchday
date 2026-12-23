@@ -2,6 +2,7 @@ import { HighlightRail, SectionHeader, StateCard } from "../ballers/MobileUI";
 import { useEffect, useState } from "react";
 import useResource from "../../components/useResource";
 import MatchdayShowcase from "./MatchdayShowcase";
+import MobileWorldEntrance from "./MobileWorldEntrance";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import { fixtureDateLabel, upcomingFixtures } from "../clubs/clubPresentation";
@@ -47,7 +48,7 @@ function HomeShortcut({ id, icon, title, onClick, description }) {
 
 export default function MobileMatchdayHome({ header, brand, theme, jump, matches, leaderboard, onPlayer, selection, onSelect, active, complete, showcaseReady, loading, error, onRetry, fixtureData, organizer,
   onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHonours, onAwards, onHome, onBallot,
-  news, companion, analytics, analyticsOpen, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
+  news, worldEntrance, analytics, analyticsOpen, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
   const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
@@ -112,10 +113,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
         </HomeRow>
       </div>}
 
-      {companion && <section className="bl-mobile-home-companion" aria-label={brand.companion}>
-        <div><h2>{brand.companion}</h2><p>Tap for a matchday tip</p></div>
-        {companion}
-      </section>}
+      {worldEntrance && <MobileWorldEntrance active={active} theme={theme} />}
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />

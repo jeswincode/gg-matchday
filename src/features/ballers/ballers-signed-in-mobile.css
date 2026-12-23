@@ -225,11 +225,11 @@
     --bl-focus: var(--bl-signal);
     --bl-success: #80e9b8;
     --bl-danger: #ff9aab;
-    --night-pitch: url("/floodlights/floodlit-pitch-dark.png");
-    --night-line: url("/floodlights/touchline-dark.png");
-    --night-kit: url("/floodlights/clubhouse-dark.png");
-    --night-trophy: url("/floodlights/season-dark.png");
-    --night-tunnel: url("/floodlights/tunnel-dark.png");
+    --night-pitch: url("/floodlights/voxel-floodlit-pitch-dark.webp");
+    --night-line: url("/floodlights/voxel-touchline-dark.webp");
+    --night-kit: url("/floodlights/voxel-clubhouse-dark.webp");
+    --night-trophy: url("/floodlights/voxel-season-dark.webp");
+    --night-tunnel: url("/floodlights/voxel-tunnel-dark.webp");
     --night-light: radial-gradient(ellipse at 50% 0%, #b871ff33, transparent 80%);
     --night-trim: var(--bl-line);
     --mc-bg: var(--bl-bg);
@@ -265,11 +265,11 @@
     --bl-signal: #c5f86a;
     --bl-on-accent: #171207;
     --bl-line: #454338;
-    --night-pitch: url("/floodlights/floodlit-pitch-gold.png");
-    --night-line: url("/floodlights/touchline-gold.png");
-    --night-kit: url("/floodlights/clubhouse-gold.png");
-    --night-trophy: url("/floodlights/season-gold.png");
-    --night-tunnel: url("/floodlights/tunnel-gold.png");
+    --night-pitch: url("/floodlights/voxel-floodlit-pitch-gold.webp");
+    --night-line: url("/floodlights/voxel-touchline-gold.webp");
+    --night-kit: url("/floodlights/voxel-clubhouse-gold.webp");
+    --night-trophy: url("/floodlights/voxel-season-gold.webp");
+    --night-tunnel: url("/floodlights/voxel-tunnel-gold.webp");
     --night-light: linear-gradient(125deg, #e9bc7333, transparent 45%, #28190432);
     --night-trim: #916d3d;
   }
@@ -403,7 +403,7 @@
     border: 1px solid var(--night-trim);
     padding: 8px 12px;
     background: linear-gradient(#100918ba, #1009184d), var(--night-pitch) center / cover;
-    image-rendering: pixelated;
+    image-rendering: auto;
   }
   .bl-result-header .bl-result-meta { color: var(--bl-ink); }
   .bl-result-header .bl-result-meta summary { min-height: 44px; align-content: center; }
@@ -463,7 +463,7 @@
     border-left: 4px solid var(--bl-accent);
     border-radius: 4px 16px 16px 4px;
     background: linear-gradient(100deg, var(--bl-surface) 55%, transparent 125%), var(--night-tunnel) center right / auto 100% no-repeat;
-    image-rendering: pixelated;
+    image-rendering: auto;
   }
   #matchday-content .bl-kickoff h2 {
     color: var(--bl-accent);
@@ -529,7 +529,7 @@
     margin: 0 -14px 10px;
     border-radius: 17px 17px 0 0;
     background: linear-gradient(transparent 72%, var(--bl-surface)), var(--night-kit) center / cover;
-    image-rendering: pixelated;
+    image-rendering: auto;
   }
   .bl-mobile-clubs .bl-club-section-heading.bl-kit-wall { grid-template-columns: minmax(0, 1fr) auto; }
   .bl-mobile-clubs .bl-club-identity.bl-kit-wall { grid-template-columns: auto minmax(0, 1fr); }
@@ -603,7 +603,7 @@
     border: 1px solid var(--night-trim);
     border-radius: 14px;
     background: linear-gradient(90deg, var(--bl-surface) 42%, transparent 120%), var(--night-trophy) center right / auto 100% no-repeat;
-    image-rendering: pixelated;
+    image-rendering: auto;
     text-shadow: 0 1px 4px #000;
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -618,3 +618,14 @@
 @keyframes bl-lights { from { opacity: .45; } }
 @keyframes bl-unveil { from { opacity: .5; transform: translateY(-6px); } }
 @keyframes bl-lift { 0%, 100% { translate: 0 0; } 42%, 58% { translate: 0 -5px; } }
+
+/* Higher-density voxel artwork keeps the original dimensional layouts. Do not
+   apply nearest-neighbour scaling to these native 3D renders or other UI assets. */
+@media (max-width: 767px) {
+  [data-ballers-signed-in-dock] .bl-showcase-face::before,
+  [data-ballers-signed-in-dock] #matchday-content .bl-moments li button,
+  [data-ballers-signed-in-dock] #matchday-content .bl-season-awards .bl-trophy-ticket,
+  [data-ballers-signed-in-dock] .bl-trophy-stage {
+    image-rendering: auto;
+  }
+}

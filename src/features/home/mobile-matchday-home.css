@@ -351,41 +351,65 @@
 
   .bl-mobile-home .bl-mobile-home-action:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: -5px; }
 
-  .bl-mobile-home-companion {
+  /* The old Companion tray is now the interactive World entrance. The
+     raised art is purely visual; the button never overlaps nearby tickets. */
+  .bl-mobile-home .bl-world-entrance {
+    display: block;
     position: relative;
     isolation: isolate;
-    min-height: 124px;
-    margin-top: 14px;
-    background: linear-gradient(90deg, var(--bl-surface) 28%, transparent), var(--night-line) right center / auto 100% no-repeat;
+    width: 100%;
+    min-height: 142px;
+    height: 142px;
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
     border-radius: 14px;
-    image-rendering: pixelated;
-    border-bottom: 1px solid var(--bl-home-divider);
+    background: transparent;
+    overflow: visible;
+    cursor: pointer;
+    touch-action: manipulation;
+    transform: none;
   }
-
-  .bl-mobile-home-companion > div:first-child {
+  .bl-world-tray {
     position: absolute;
-    inset: 38px 76px auto 14px;
+    inset: 0;
+    border: 1px solid var(--bl-control-edge, var(--bl-line));
+    border-radius: inherit;
+    background: radial-gradient(ellipse at 62% 30%, color-mix(in srgb, var(--bl-accent) 8%, var(--bl-surface)), var(--bl-bg) 82%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 -7px 15px rgb(0 0 0 / .35);
     pointer-events: none;
   }
-  #matchday-content :is(.bl-mobile-home-companion, .bl-mobile-home-more) h2 {
+  .bl-world-console {
+    position: absolute;
+    inset: -8px 0 0;
+    width: 100%;
+    height: calc(100% + 8px);
+    object-fit: contain;
+    object-position: center;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 3px rgb(0 0 0 / .4));
+    image-rendering: auto;
+    transform-origin: 53% 65%;
+    transition: transform 180ms ease, filter 180ms ease;
+  }
+  .bl-mobile-home .bl-world-entrance:active { transform: none; }
+  .bl-mobile-home .bl-world-entrance:active .bl-world-console {
+    animation: none;
+    transform: perspective(550px) rotateX(4deg) rotateZ(-.45deg) scale(.985);
+    filter: brightness(1.15) drop-shadow(0 2px 2px rgb(0 0 0 / .5));
+  }
+  .bl-mobile-home .bl-world-entrance:focus-visible { outline-offset: 3px; }
+  .mc-shell[data-mobile-matchday-home] .gg-companion-speech-action { min-height: 44px; }
+  #matchday-content .bl-mobile-home-more h2 {
     margin: 0;
     color: var(--bl-ink);
     font: 750 1rem/1.35 "Ballers Body", system-ui, sans-serif;
   }
-  .bl-mobile-home-companion p, .bl-mobile-home-more p {
+  .bl-mobile-home-more p {
     margin: 5px 0 0;
     color: var(--bl-muted);
     font-size: .8125rem;
   }
-  .bl-mobile-home-companion .gg-companion-stage {
-    --signature-border: var(--bl-line);
-    --signature-edge: var(--bl-line);
-    --signature-base: var(--bl-bg);
-    --signature-surface: var(--bl-surface);
-    --signature-ink: var(--bl-ink);
-    --signature-accent: var(--bl-signal);
-  }
-  .bl-mobile-home-companion .gg-companion-speech-action { min-height: 44px; }
   .bl-mobile-home-more { margin-top: 24px; }
   .bl-mobile-home-more h2 { margin-bottom: 8px; }
   .bl-mobile-home-reports { list-style: none; margin: 0; padding: 0; }
@@ -452,5 +476,99 @@
   @media (prefers-reduced-motion: no-preference) {
     .bl-result-header .bl-broadcast { animation: bl-score-settle 180ms ease-out; }
     @keyframes bl-score-settle { from { transform: translateY(-6px) scale(1.025); opacity: .68; } }
+  }
+}
+
+
+@media (max-width: 767px) {
+  .bl-mobile-home .bl-showcase-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border: 1px solid var(--bl-edge);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / .055), inset 2px 0 2px rgb(255 255 255 / .025),
+      inset -2px -5px 5px rgb(0 0 0 / .26);
+  }
+  .bl-mobile-home #mobile-home-record {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(90deg, var(--bl-signal) 4px, transparent 4px),
+      linear-gradient(180deg, rgb(255 255 255 / .045), transparent 45%, rgb(0 0 0 / .18)),
+      repeating-linear-gradient(0deg, transparent 0 23px, var(--bl-edge) 24px), var(--bl-surface);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .3), 0 2px 4px rgb(0 0 0 / .24);
+  }
+  .bl-mobile-home #mobile-home-record::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border-bottom: 2px solid color-mix(in srgb, var(--bl-edge) 68%, var(--bl-bg));
+    pointer-events: none;
+  }
+
+  /* The flight is presented in the familiar accessible modal shell, not a
+     full-screen history detour. Copy and Close remain usable throughout. */
+  html[data-ballers-entry-theme] body .gg-modal.bl-world-preview {
+    width: min(94vw, 430px);
+    max-width: 430px;
+    background: var(--bl-panel, #18181b);
+    border: 1px solid var(--bl-control-edge, var(--bl-line));
+    color: var(--bl-ink);
+  }
+  .bl-world-preview .gg-modal-head h2 { font: 800 1.4rem/1.15 var(--bl-display); }
+  .bl-world-arrival {
+    min-height: 250px;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: end center;
+    overflow: hidden;
+    border-radius: 13px;
+    padding: 20px 14px;
+    text-align: center;
+    background: radial-gradient(ellipse at 50% 32%, color-mix(in srgb, var(--bl-accent) 13%, var(--bl-bg)), var(--bl-bg) 78%);
+  }
+  .bl-world-flight, .bl-world-arrival::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .bl-world-flight { display: grid; place-items: start center; z-index: -2; }
+  .bl-world-flight img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center 34%;
+    transform-origin: 55% 48%;
+  }
+  .bl-world-arrival::before {
+    content: "";
+    z-index: -1;
+    background: linear-gradient(transparent 24%, color-mix(in srgb, var(--bl-bg) 75%, transparent) 57%, var(--bl-bg) 100%);
+  }
+  .bl-world-arrival-copy h3 { margin: 0; font: 800 1.8rem/1.2 var(--bl-display); color: var(--bl-ink); }
+  .bl-world-arrival-copy p { color: var(--bl-muted); font-size: .875rem; margin: 6px 0 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bl-world-console { animation: bl-world-console-idle 4.5s ease-in-out infinite; }
+    @keyframes bl-world-console-idle {
+      0%, 100% { transform: translateY(1px) rotate(-.2deg); }
+      50% { transform: translateY(-1px) rotate(.25deg); }
+    }
+    .bl-world-flight img { animation: bl-world-camera-flight 950ms cubic-bezier(.22,.58,.3,1) both; }
+    .bl-world-arrival::before { animation: bl-world-curtain-in 950ms ease-out both; }
+    .bl-world-arrival-copy { animation: bl-world-copy-arrive 420ms 500ms ease-out both; }
+    @keyframes bl-world-camera-flight {
+      0% { transform: perspective(600px) rotateX(-8deg) rotateZ(-1deg) scale(.90); filter: brightness(.85); }
+      28% { transform: perspective(600px) rotateX(2deg) rotateZ(0) scale(1); filter: brightness(1.35); }
+      100% { transform: scale(2.85); filter: brightness(.54); }
+    }
+    @keyframes bl-world-curtain-in { 0%, 22% { opacity: .25; } 100% { opacity: 1; } }
+    @keyframes bl-world-copy-arrive { from { opacity: 0; transform: translateY(5px); } }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bl-world-console, .bl-world-entrance:active .bl-world-console { animation: none; transition: none; transform: none; }
   }
 }
