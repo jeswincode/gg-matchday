@@ -37,8 +37,13 @@ test("native swipes follow the dock, preserve history and leave the account shee
   await expect(active("Matches")).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(url => url.searchParams.get("tab") === "matches" && !url.searchParams.has("match"));
 
-  await swipe(292, 97, -184);
+  const voteButton = page.locator(".bl-matches-heading").getByRole("button", { name: "POTM voting", exact: true });
+  await expect(voteButton).toBeVisible();
+  const voteBounds = await voteButton.boundingBox();
+  // A tap opens the vote list, but a horizontal drag over the new header action still switches tabs.
+  await swipe(voteBounds.x + voteBounds.width / 2, voteBounds.y + voteBounds.height / 2, -184);
   await expect(active("Rankings")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(url => url.searchParams.get("tab") === "rankings" && !url.searchParams.has("ballot"));
   await expect(page.locator(".bl-page-heading").getByRole("button", { name: "Squad" })).toBeVisible();
   const search = page.getByRole("button", { name: "Find player", exact: true });
   await expect(search).toBeVisible();

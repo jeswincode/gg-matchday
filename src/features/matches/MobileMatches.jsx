@@ -24,7 +24,7 @@ export default function MobileMatches({
       {organizer ? <button className="bl-matches-text-control" type="button" onClick={organizer.onRecord}>
         <BallersIcon name="record" /> Record match
       </button> : <button className="bl-matches-text-control" type="button" aria-expanded={votingOpen}
-        aria-controls="bl-member-match-votes" data-no-tab-swipe onClick={() => setVotingOpen(open => !open)}>
+        aria-controls="bl-member-match-votes" onClick={() => setVotingOpen(open => !open)}>
         <BallersIcon name="ballot" /> POTM voting
       </button>}
     </header>
