@@ -28,12 +28,12 @@ export default function MobileMatches({
         <BallersIcon name="ballot" /> POTM voting
       </button>}
     </header>
+    <MobileSegments label="Matches views" value={section} onChange={browse}
+      options={[["results", "Results"], ["fixtures", "Fixtures"], ["calendar", "Calendar"]]} />
     {next && (fixturesView || resultsView) && <section className="bl-kickoff" aria-label="Next kickoff">
       <h2>Next kickoff</h2>
       <MatchFixtureRow fixture={next} teams={fixtureData.teamsFor(next)} onOpen={() => onFixture(next._id)} />
     </section>}
-    <MobileSegments label="Matches views" value={section} onChange={browse}
-      options={[["results", "Results"], ["fixtures", "Fixtures"], ["calendar", "Calendar"]]} />
     {organizer ? <MatchVoteDropdown {...voting} /> :
       <div id="bl-member-match-votes" className="bl-match-votes" hidden={!votingOpen} data-no-tab-swipe>
         {votingOpen && <CommunityVotes {...voting} />}

@@ -687,6 +687,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     setEditorRequests,
   ] = useState([]);
 
+  // Empty request arrays are meaningful only after the authorized read succeeds.
+  const [editorRequestsStatus, setEditorRequestsStatus] = useState("idle");
+
   const [
     activeEditors,
     setActiveEditors,
@@ -834,7 +837,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const showFixture = Boolean(route.fixture && route.section === "fixtures" && (!ballersMobile || !showBallot));
   const showPanel = Boolean(route.panel && (!ballersMobile || (!showBallot && !showFixture)));
   // ActiveWorkspace remounts App on a community or account change. Keep drafts in memory only.
-  const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role]]), [accountId, backendUser?.role]);
+  const inboxCommunity = brand.founding ? "founding" : new URLSearchParams(window.location.search).get("community");
+  const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role], ["community", inboxCommunity]]), [accountId, backendUser?.role, inboxCommunity]);
   const inbox = polishedMobileYou && showPanel && inboxTitles[route.panel];
   const analyticsPanel = ballersMobile && showPanel && route.tab === "home" && /^(goals|seasons|season-)/.test(route.panel)
     ? route.panel.startsWith("season-") ? Number(route.panel.slice(7)) : route.panel : null;
@@ -2036,6 +2040,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
     try {
       setAdminLoading(true);
+      setEditorRequestsStatus("loading");
 
       const response =
         await authenticatedFetch(
@@ -2052,12 +2057,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         );
       }
 
-      setEditorRequests(
-        Array.isArray(data)
-          ? data
-          : []
-      );
+      if (!Array.isArray(data)) throw new Error("Could not verify editor requests.");
+      setEditorRequests(data);
+      setEditorRequestsStatus("loaded");
     } catch (error) {
+      setEditorRequestsStatus("error");
       console.error(error);
 
       setMessage(
@@ -2981,6 +2985,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           isSignedIn={isSignedIn}
           signIn={signIn}
           editorRequests={editorRequests}
+          editorRequestsStatus={editorRequestsStatus}
+          onRetryRequests={loadEditorRequests}
           activeEditors={activeEditors}
           adminLoading={adminLoading}
           editorsLoading={editorsLoading}
@@ -3090,7 +3096,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           header={<MatchdayChrome brand={brand} signedIn={isSignedIn} onCommunities={onCommunities} />}
           dockSwipe={swipeAccount} dock={swipeAccount ? mobileDock : null}
           profile={{
-            passOrigin, account: authUser, identity, accountLoading: authLoading, opening: openingOwnProfile,
+            passOrigin, account: authUser, identity, inboxSession: inboxMemory, accountLoading: authLoading, opening: openingOwnProfile,
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
             onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
             onMessages: () => go({ ...route, panel: "messages" }, { returnable: true }),

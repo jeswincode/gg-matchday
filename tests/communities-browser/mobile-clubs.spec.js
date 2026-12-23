@@ -349,6 +349,37 @@ test("captain opens contracts from grouped Club actions", async ({ page }, info)
   await expect(dialog.getByText("Squad contracts")).toBeVisible();
 });
 
+for (const [width, theme] of [[320, "dark"], [390, "gold"]]) {
+  test(`Club actions and Earnings use phone styling on first open at ${width}px in ${theme}`, async ({ page }) => {
+    const { home, writes } = await seedClubs(page, width, theme);
+    await page.route("**/clubs/" + home._id + "/wallet", r => r.fulfill({ json: { wallet: { balance: 3000 }, transactions: [] } }));
+    await page.route("**/clubs/wallet/me?rewards=true", r => r.fulfill({ json: { wallet: { balance: 24 }, transactions: [], rewards: [] } }));
+    await page.goto(route(editor, home._id));
+    await screen(page).getByRole("button", { name: "Club actions", exact: true }).click();
+    const operations = page.locator("[data-mobile-club-operations]:visible");
+    const panel = operations.getByRole("region", { name: "Club actions", exact: true });
+    const contracts = panel.getByRole("button", { name: "Contracts", exact: true });
+    await expect(contracts).toBeVisible();
+    // Do not open the contract dialog first: the action panel must not rely on its lazy stylesheet.
+    await expect(contracts).toHaveCSS("min-height", "44px");
+    await expect(contracts).toHaveCSS("border-radius", "9px");
+    await expect(panel).toHaveCSS("background-color", theme === "gold" ? "rgb(25, 25, 23)" : "rgb(20, 21, 25)");
+    const settings = panel.locator("summary").filter({ hasText: "Club settings" });
+    await expect(settings).toHaveCSS("display", "flex");
+    await settings.click();
+    await expect(panel.locator(".cc-formations button[aria-pressed=true]")).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await operations.getByRole("button", { name: "My Player & Wallet", exact: true }).click();
+    const wallet = operations.locator(".clubs-player-desk");
+    await expect(wallet.getByText("24", { exact: true })).toBeVisible();
+    await expect(wallet.getByRole("button", { name: "Wallet", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await wallet.getByRole("button", { name: "Rewards", exact: true }).click();
+    await expect(wallet.getByRole("heading", { name: "Personal rewards" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(writes).toEqual([]);
+  });
+}
+
 test("directory search uses visible clubs and restores its trigger on dismiss", async ({ page }) => {
   const { away, writes } = await seedClubs(page, 320, "dark");
   await page.goto(route(visitor));

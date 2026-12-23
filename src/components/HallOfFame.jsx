@@ -1,4 +1,5 @@
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
+import CareerRecordTrophy from "../features/matchday/CareerRecordTrophy";
 import { HonourRow } from "../features/matchday/MobileRankingPage";
 import { awardName } from "../lib/awards";
 import Modal from './Modal';import useResource from './useResource';import {Status,PlayerButton} from './common';import {rating} from '../lib/format';
@@ -14,11 +15,11 @@ function HallArchive({ brand, data, onPlayer }) {
       <h2>Career records</h2>
       <ul className="bl-ranking-feature-list">
         {data.records.map(record => <HonourRow key={record.key} rowId={`bl-record-${record.key}`}
-          featured={record === featured} icon={record === featured ? "trophy" : "leaderboard"}
+          featured={record === featured} illustration={<CareerRecordTrophy record={record.key} />}
           title={labels[record.key] || record.key} player={record.player}
           value={record.player && (record.key === "ggRating" ? rating(record.player[record.key]) : record.player[record.key])}
           note={!record.player ? "No record yet" : undefined} onPlayer={onPlayer} />)}
-        <HonourRow rowId="bl-record-motm" icon="leaderboard" title="Most Player of the Match awards"
+        <HonourRow rowId="bl-record-motm" illustration={<CareerRecordTrophy record="motm" />} title="Most Player of the Match awards"
           player={data.mostMotm?.player} value={data.mostMotm?.count}
           note={!data.mostMotm ? "No finalized match awards yet" : undefined} onPlayer={onPlayer} />
       </ul>

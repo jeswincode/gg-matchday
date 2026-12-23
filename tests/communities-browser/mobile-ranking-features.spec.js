@@ -52,7 +52,9 @@ async function fixture(page, width, theme, { empty = false, closed = false } = {
     } });
     if (path.endsWith("/stats/hall-of-fame")) return route.fulfill({ json: {
       years: empty ? [] : [year, past], awards: empty ? [] : awards,
-      records: [{ key: "goals", player: empty ? null : { playerId: viewer, name: members[0].name, goals: 21 } }],
+      records: [
+        ["goals", 21], ["assists", 14], ["wins", 10], ["cleanSheets", 5], ["ggRating", 8],
+      ].map(([key, value]) => ({ key, player: empty ? null : { playerId: viewer, name: members[0].name, [key]: value } })),
       mostMotm: empty ? null : { player: members[0], count: 3 },
     } });
     if (path.endsWith("/pending-votes")) {
@@ -164,6 +166,14 @@ for (const width of [320, 390]) {
       await season.selectOption(String(past));
       const winners = main(page).getByRole("region", { name: "Recorded awards" }).getByRole("button", { name: /Golden Boot/ });
       await expect(winners).toHaveCount(2);
+      await expect(main(page).getByRole("region", { name: "Current honours" })).toHaveCount(0);
+      await expect(main(page).getByRole("button", { name: "View all-time records" })).toHaveCount(0);
+      for (const winner of await winners.all()) {
+        await expect(winner.locator(".bl-honour-value")).toHaveText("9");
+        const badge = await winner.locator(".bl-honour-icon").boundingBox();
+        expect(badge.width).toBeCloseTo(badge.height, 0);
+        expect(badge.width).toBeLessThanOrEqual(44);
+      }
       await winners.last().click();
       await page.getByRole("button", { name: /Back to Awards$/ }).click();
       await expect(season).toHaveValue(String(past));
@@ -171,6 +181,17 @@ for (const width of [320, 390]) {
 
       await openShortcut(page, "Hall of Fame");
       await checkScreen(page, "Hall of Fame", width);
+      const career = main(page).getByRole("region", { name: "Career records" });
+      const trophies = career.locator("[data-career-trophy]");
+      await expect(trophies).toHaveCount(6);
+      const artworks = await trophies.evaluateAll(items => items.map(item => ({
+        shape: item.querySelector("path").getAttribute("d"),
+        size: item.getBoundingClientRect().width,
+        badge: item.closest(".bl-honour-icon").getBoundingClientRect().toJSON(),
+      })));
+      expect(new Set(artworks.map(art => art.shape)).size).toBe(6);
+      expect(artworks.every(art => art.size > 0 && Math.abs(art.badge.width - art.badge.height) < 1)).toBe(true);
+      await expect(career.getByRole("button", { name: /Highest/ }).locator(".bl-honour-value")).toHaveText("8.00");
       const archive = main(page).getByRole("region", { name: "Historic seasons" });
       await expect(archive.getByRole("heading", { name: String(past), exact: true })).toBeVisible();
       await expect(archive.getByRole("button", { name: /Golden Boot/ })).toHaveCount(2);
@@ -329,4 +350,36 @@ test("Home More from Matchday opens the existing rankings destinations and resto
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === "home");
     await expect(shortcut).toBeFocused();
   }
+});
+
+
+test("Season archive formats football counts as integers, ratings as decimals, and excludes the current honours", async ({ page }) => {
+  await fixture(page, 390, "dark");
+  const examples = [
+    { type: "golden-boot", metric: "goals", value: 15 },
+    { type: "assist-leader", metric: "assists", value: 8 },
+    { type: "motm", metric: "votes", value: 3 },
+    { type: "player", metric: "ggRating", value: 8 },
+  ].map((award, i) => ({ ...award, _id: id(950 + i), year: past, player: viewer, playerName: members[0].name }));
+  await page.route(/\/stats\/award-history\?.*$/, route => route.fulfill({ json: {
+    years: [year, past],
+    awards: Number(new URL(route.request().url()).searchParams.get("year")) === past ? examples : [],
+  } }));
+  await page.goto(destination({ section: "awards" }));
+  const selector = main(page).getByLabel("Season", { exact: true });
+  await expect(main(page).getByRole("region", { name: "Current honours" })).toBeVisible();
+  await selector.selectOption(String(past));
+  const history = main(page).getByRole("region", { name: "Recorded awards" });
+  await expect(history.locator(".bl-honour-value")).toHaveText(["15", "8", "3", "8.00"]);
+  await expect(main(page).getByRole("region", { name: "Current honours" })).toHaveCount(0);
+  await expect(main(page).getByRole("button", { name: /Vote for Player of the Match/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /trophy showcase/ }).click();
+  const room = page.getByRole("dialog", { name: past + " trophy showcase" });
+  await expect(room.locator("article").nth(0)).toContainText("15 goals");
+  await expect(room.locator("article").nth(1)).toContainText("8 assists");
+  await expect(room.locator("article").nth(2)).toContainText("3 votes");
+  await expect(room.locator("article").nth(3)).toContainText("8.00 ggRating");
+  await page.keyboard.press("Escape");
+  await selector.selectOption(String(year));
+  await expect(main(page).getByRole("region", { name: "Current honours" })).toBeVisible();
 });

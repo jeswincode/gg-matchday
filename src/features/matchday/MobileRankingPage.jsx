@@ -3,11 +3,11 @@ import { useLayoutEffect, useRef } from "react";
 import BallersIcon from "../ballers/BallersIcon";
 import "./mobile-ranking-features.css";
 
-export function HonourRow({ title, player, note, value, onPlayer, rowId, icon = "trophy", featured = false }) {
+export function HonourRow({ title, player, note, value, onPlayer, rowId, icon = "trophy", illustration, featured = false }) {
   const playerId = player?.playerId || player?._id;
   const name = player?.name || player?.playerName;
   const contents = <>
-    <span className="bl-honour-icon"><BallersIcon name={icon} /></span>
+    <span className="bl-honour-icon">{illustration || <BallersIcon name={icon} />}</span>
     <span className="bl-honour-copy">
       <strong>{title}</strong>
       {name && <span>{name}</span>}

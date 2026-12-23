@@ -38,6 +38,26 @@
     user-select: none;
     overflow: clip;
   }
+  /* The primary panel changes at the midpoint of continuous motion and only
+     after a completed manual gesture. The indicators use that same index. */
+  .bl-showcase-progress {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 12px;
+    margin-block-start: 4px;
+    pointer-events: none;
+  }
+  .bl-showcase-progress span {
+    width: 8px;
+    height: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--bl-muted) 45%, var(--bl-bg));
+    transition: width 180ms ease, background-color 180ms ease;
+  }
+  .bl-showcase-progress span[data-active] { width: 18px; background: var(--bl-accent); }
+  @media (prefers-reduced-motion: reduce) { .bl-showcase-progress span { transition: none; } }
   .bl-showcase img { pointer-events: none; }
   .bl-showcase-track { --bl-showcase-gap: 8px; display: grid; width: calc(100% + var(--bl-showcase-gap)); }
   .bl-showcase-panel {

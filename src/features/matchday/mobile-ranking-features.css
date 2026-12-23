@@ -194,9 +194,33 @@
     text-align: start;
   }
   .bl-honour-copy > span { display: block; }
-  .bl-honour-icon { align-self: flex-start; margin-top: 3px; color: var(--bl-signal); }
+  #matchday-content .bl-honour-row > .bl-honour-icon {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    align-self: center;
+    padding: 5px;
+    border-radius: 9px;
+    color: var(--bl-signal);
+  }
+  #matchday-content [data-featured-honour] .bl-honour-row > .bl-honour-icon {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+  }
+  #matchday-content .bl-honour-icon .bl-career-trophy {
+    color: var(--bl-signal);
+    width: 25px;
+    height: 25px;
+    flex: none;
+    display: block;
+  }
   .bl-honour-value { flex: none; color: var(--bl-signal); font-variant-numeric: tabular-nums; }
-  .bl-hall-archive li:not([data-featured-honour]) .bl-honour-icon { display: none; }
+  #matchday-content .bl-hall-seasons li:not([data-featured-honour]) .bl-honour-icon { display: none; }
   #matchday-content .bl-hall-season > h3 { margin: 13px 0 5px; color: var(--bl-signal); font: 800 1.5rem/1 var(--bl-display); }
   .bl-ranking-archive-awards { margin-block-start: 16px; border-block-start: 1px solid var(--bl-feature-divider); }
   .bl-ranking-archive-awards summary { min-height: 44px; align-content: center; color: var(--bl-signal); cursor: pointer; }

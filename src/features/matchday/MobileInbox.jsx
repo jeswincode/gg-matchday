@@ -5,6 +5,7 @@ import { refreshLiveTopics, useLiveRevision } from "../../lib/liveData";
 import { ActionRow, BackBar, StateCard } from "../ballers/MobileUI";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand";
 import "./mobile-inbox.css";
+import { chatStorage, markChatRead } from "./chatReadState";
 
 const Guide = lazy(() => import("../../components/GGOverview"));
 const stamp = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -60,7 +61,10 @@ function Messages({ panel, session, onOpen, brand }) {
   useLayoutEffect(() => {
     const node = stream.current;
     if (!node || !data) return;
-    if (stick.current) node.scrollTop = node.scrollHeight;
+    if (stick.current) {
+      node.scrollTop = node.scrollHeight;
+      if (!document.hidden) markChatRead(session, data.messages, Date.now(), chatStorage());
+    }
     else if (session.get("position") != null) node.scrollTop = session.get("position");
   }, [thread, data, session]);
 
@@ -96,6 +100,7 @@ function Messages({ panel, session, onOpen, brand }) {
       onScroll={({ currentTarget: el }) => {
         session.set("position", el.scrollTop);
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        if (stick.current && !document.hidden) markChatRead(session, entries, Date.now(), chatStorage());
         session.set("follow", stick.current);
       }}>
       {state || <>

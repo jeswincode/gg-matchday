@@ -109,6 +109,14 @@ for (const width of [320, 390]) {
       await expect(stats.getByText(width === 320 ? "0" : "6", { exact: true })).toBeVisible();
       const recent = profile(page).getByRole("button", { name: /Sunday league/ });
       await expect(recent).toBeVisible();
+      const categories = profile(page).getByRole("group", { name: "Player profile views" });
+      await expect(categories.getByRole("button")).toHaveText(["Overview", "Stats & history", "About"]);
+      await expect(categories.getByRole("button", { name: "Overview", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const lead = await profile(page).locator(".bl-profile-lead").boundingBox();
+      const tabs = await categories.boundingBox();
+      expect(tabs.y).toBeGreaterThanOrEqual(lead.y + lead.height);
+      expect(tabs.y + tabs.height).toBeLessThan((await recent.boundingBox()).y);
+      await expect(categories).toBeInViewport();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       if (width === 390) await page.screenshot({ path: info.outputPath("player-profile-" + theme + ".png"), animations: "disabled", scale: "css" });
@@ -263,6 +271,13 @@ test("player performance keeps full-height themed charts and range controls", as
   await setup(page, 390, "gold");
   const rows=await seed(page);
   const player=rows[0];
+  // A direct player link may resolve before the roster. Keep the mocked
+  // player detail and roster consistent so the later roster response does
+  // not (correctly for a missing player) reset the synthetic profile.
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?players(?:\?.*)?$/, route => route.fulfill({ json: [
+    { _id: viewer, name: "Sam Patel", position: "Midfielder" },
+    ...rows.map(row => ({ _id: row.playerId, name: row.name, position: row.position })),
+  ] }));
   await page.route("**/stats/player/" + player.playerId + "/performance", r => r.fulfill({json:{
     player:{_id:player.playerId,name:player.name,position:player.position},stats:player,
     analytics:{totals:{matches:12,goals:6,assists:3,wins:8,cleanSheets:4,form:80,winRate:.66,performanceRating:8.4},
