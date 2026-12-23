@@ -103,18 +103,17 @@ test("a signed-out legacy match link waits for login and the member reaches the 
   await expect(page).toHaveURL(new RegExp("match=" + match._id));
 });
 
-test("the signed-in loader can retry when the account request is unavailable", async ({ page }) => {
+test("the signed-in loader automatically retries when the account request is unavailable", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await readyProfile(page);
   let restored = false;
   await page.route("**/api/communities/me", route => restored ? route.fallback() :
     route.fulfill({ status: 503, json: { message: "Unavailable" } }));
   await page.goto(picker);
-  const retry = page.getByRole("button", { name: "Retry connection" });
-  await expect(retry).toBeVisible({ timeout: 15000 });
-  await expect(page.locator(".uf-page")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("The server may be starting. We’ll keep trying.", { timeout: 15000 });
+  await expect(page.locator(".uf-page, .bl-recovery")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry connection" })).toHaveCount(0);
   restored = true;
-  await retry.click();
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
 });
 
@@ -203,7 +202,7 @@ test("temporary API failures recover within their stage without a tap", async ({
   expect([accounts, directories]).toEqual([2, 2]);
 });
 
-test("a bounded failure and repeated retry events keep one request and resume the exact match", async ({ page, request }) => {
+test("automatic recovery survives exhausted attempts and resumes the exact match without a tap", async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 285 });
   const response = await request.get("http://127.0.0.1:5000/api/matches");
@@ -218,33 +217,18 @@ test("a bounded failure and repeated retry events keep one request and resume th
   });
   try {
     await page.goto("/?tab=calendar&match=" + match._id + "&" + viewer);
-    const panel = page.locator(".bl-recovery");
-    await expect(panel.getByRole("heading")).toHaveText("Can’t connect yet", { timeout: 15000 });
-    await expect(page.locator(".bl-matchday-shell, .uf-page")).toHaveCount(0);
-    expect(calls).toBe(3);
-    const retry = panel.locator(".bl-retry");
-    const signOut = panel.getByRole("button", { name: "Sign out" });
-    const primary = await retry.boundingBox();
-    const secondary = await signOut.boundingBox();
-    expect(primary.height).toBeGreaterThanOrEqual(44);
-    expect(secondary.height).toBeGreaterThanOrEqual(44);
-    expect(secondary.y - primary.y - primary.height).toBeGreaterThanOrEqual(10);
-    await retry.focus();
-    await page.keyboard.press("Enter");
-    await expect(panel.getByRole("heading")).toHaveText("Reconnecting…");
-    await expect(retry).toBeDisabled();
-    await expect(retry).toBeFocused();
-    await expect.poll(() => calls).toBe(4);
-    await retry.evaluate(button => {
+    await expect(page.getByRole("status")).toHaveText("The server may be starting. We’ll keep trying.", { timeout: 15000 });
+    await expect(page.locator(".bl-matchday-shell, .uf-page, .bl-recovery")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Retry connection" })).toHaveCount(0);
+    await expect.poll(() => calls, { timeout: 15000 }).toBe(4);
+    await page.evaluate(() => {
       for (let i = 0; i < 4; i++) {
-        button.click();
         window.dispatchEvent(new Event("focus"));
         window.dispatchEvent(new Event("online"));
+        document.dispatchEvent(new Event("visibilitychange"));
       }
     });
-    await page.keyboard.press("Tab");
-    await expect(signOut).toBeFocused();
-    await expect(signOut).toBeInViewport();
+    expect(calls).toBe(4);
     await expect(page).toHaveURL(new RegExp("match=" + match._id));
     release();
     await expect(page.getByRole("heading", { name: match.name, exact: true }).last()).toBeVisible();
@@ -252,7 +236,21 @@ test("a bounded failure and repeated retry events keep one request and resume th
   } finally { release(); }
 });
 
-test("a directory timeout keeps the recovery panel available until a visible check succeeds", async ({ page }) => {
+test("startup continues retrying across multiple failed cycles", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await readyProfile(page);
+  let attempts = 0;
+  await page.route("**/api/communities/me", route => ++attempts <= 6
+    ? route.fulfill({ status: 503, json: {} }) : route.fallback());
+  test.setTimeout(60_000);
+  await page.goto(picker);
+  await expect(page.getByRole("status")).toHaveText("The server may be starting. We’ll keep trying.", { timeout: 15000 });
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible({ timeout: 40_000 });
+  expect(attempts).toBe(7);
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
+});
+
+test("a directory timeout keeps the animated loading screen and retries automatically", async ({ page }) => {
   await readyProfile(page);
   await page.clock.install();
   let directories = 0;
@@ -262,9 +260,9 @@ test("a directory timeout keeps the recovery panel available until a visible che
   await page.goto(picker);
   await expect.poll(() => directories).toBe(1);
   await page.clock.fastForward(13_000);
-  await expect(page.getByRole("status")).toContainText("couldn’t load your communities");
-  await page.clock.fastForward(12_000);
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("status")).toHaveText("The server may be starting. We’ll keep trying.");
+  await expect(page.locator(".bl-recovery")).toHaveCount(0);
+  await page.clock.fastForward(6000);
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
   expect(directories).toBe(2);
 });
@@ -278,7 +276,7 @@ test("offline startup resumes on reconnect without dropping the invitation", asy
     await route.abort();
   });
   await page.goto("/?" + viewer + "&joinCommunity=" + "a".repeat(64));
-  await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("You’re offline. We’ll keep trying when you’re back online.");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("dialog", { name: "Create or join a community" })).toBeVisible();
   expect(attempts).toBe(2);

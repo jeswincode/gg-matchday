@@ -4,6 +4,7 @@ import { communityPages, communityRequest } from "./communityApi";
 const wakeWindow = 68_000;
 const ordinaryWindow = 12_000;
 const backoff = [1000, 3000];
+const startupBackoff = [5000, 10_000, 20_000];
 
 function transient(error) {
   return error.retryable || error.code === "auth/network-request-failed";
@@ -48,34 +49,39 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
     let refreshQueued = false;
     let offline = !navigator.onLine;
     let retryAt = Infinity;
-    let failedStage;
+    let retryTimer;
+    let failures = 0;
 
-    function retry() {
-      if (!established && !current && !disposed) void load("retrying");
+    function scheduleRetry() {
+      const delay = startupBackoff[Math.min(failures++, startupBackoff.length - 1)];
+      retryAt = Date.now() + delay;
+      retryTimer = window.setTimeout(checkStartup, delay);
+    }
+
+    function checkStartup() {
+      if (!established && !current && !disposed && !document.hidden && !offline && Date.now() >= retryAt) {
+        void load("waiting");
+      }
     }
 
     async function load(phase = "connecting") {
       if (disposed || current) return;
       if (offline) {
-        if (!established) report({ phase: "offline", retry });
+        if (!established) report({ phase: "offline" });
         return;
       }
+      window.clearTimeout(retryTimer);
       retryAt = Infinity;
       const startup = !established;
       current = new AbortController();
       const { signal } = current;
-      const background = phase === "refresh";
-      if (startup) report(background
-        ? { phase: "failed", stage: failedStage, retry, checking: true }
-        : { phase, retry });
-      let stage = "account";
+      if (startup) report({ phase });
       try {
         // /me synchronizes founding membership. Never start a directory read before it succeeds.
         const me = await readStage(s => communityRequest("/me", { signal: s }), signal,
-          startup ? wakeWindow : ordinaryWindow, startup && !background);
+          startup ? wakeWindow : ordinaryWindow, startup);
         signal.throwIfAborted();
-        stage = "directory";
-        const memberships = await readStage(s => communityPages("/directory", s), signal, ordinaryWindow, startup && !background);
+        const memberships = await readStage(s => communityPages("/directory", s), signal, ordinaryWindow, startup);
         signal.throwIfAborted();
         established = true;
         if (startup) report({ phase: "ready" });
@@ -87,10 +93,10 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
         } else if (error.status === 403) {
           report({ phase: "denied" });
         } else if (startup) {
-          // Keep the original visible-page checks, but do not repeatedly announce a failed probe.
-          if (transient(error) || error.name === "TimeoutError") retryAt = Date.now() + 10_000;
-          failedStage = background ? failedStage : stage;
-          report({ phase: "failed", stage: failedStage, retry });
+          // Continue with capped backoff, even after the initial stage deadline or
+          // an unexpected server response. Authentication failures remain terminal.
+          report({ phase: "waiting" });
+          scheduleRetry();
         } else {
           reportError("Couldn’t refresh your community access. Try again.");
         }
@@ -98,24 +104,26 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
         current = null;
         if (refreshQueued && !disposed && !offline) {
           refreshQueued = false;
-          void load("retrying");
+          void load("waiting");
         }
       }
     }
 
     function check() {
-      if (!document.hidden && !offline && (established || Date.now() >= retryAt)) void load("refresh");
+      if (!document.hidden && !offline && established) void load("refresh");
+      else checkStartup();
     }
     function disconnect() {
       offline = true;
       current?.abort();
-      if (!established) report({ phase: "offline", retry });
+      window.clearTimeout(retryTimer);
+      if (!established) report({ phase: "offline" });
     }
     function reconnect() {
       if (!offline) return;
       offline = false;
       if (current) refreshQueued = true;
-      else void load("retrying");
+      else void load("waiting");
     }
     requestRefresh.current = () => {
       // A mutation during a background read needs a fresh snapshot after that read.
@@ -126,6 +134,7 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
     queueMicrotask(() => void load());
     const timer = window.setInterval(check, 20_000);
     window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", checkStartup);
     window.addEventListener("online", reconnect);
     window.addEventListener("offline", disconnect);
     return () => {
@@ -133,6 +142,8 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
       requestRefresh.current = null;
       current?.abort();
       window.clearInterval(timer);
+      window.clearTimeout(retryTimer);
+      document.removeEventListener("visibilitychange", checkStartup);
       window.removeEventListener("focus", check);
       window.removeEventListener("online", reconnect);
       window.removeEventListener("offline", disconnect);
