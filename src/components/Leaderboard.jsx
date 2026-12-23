@@ -78,7 +78,7 @@ export default function Leaderboard({
   const category = mobileRankings.find(item => item.key === view) || mobileRankings[0];
   const [showUnrated, setShowUnrated] = useState(false);
   const { year, month } = useSeasonCalendar();
-  const history = useResource(enabled ? "/stats/award-history" : null, refreshKey);
+  const history = useResource(enabled ? "/stats/award-history" : null, `${refreshKey}:${year}:${month}`);
   const period = selectedPeriod ?? String(year);
   const query = new URLSearchParams();
   if (period !== "all") query.set("year", period === "month" ? year : period);

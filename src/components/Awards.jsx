@@ -1,12 +1,12 @@
 import { useSeasonCalendar } from "../lib/useSeasonCalendar.js";
-import { seasonYear, SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
+import { SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
 import SeasonShowcase from "../features/matchday/SeasonShowcase";
 import { HighlightRail } from "../features/ballers/MobileUI";
 import {useId,useState} from 'react';import Modal from './Modal';import useResource from './useResource';import {PlayerButton,Status} from './common';import {rating} from '../lib/format';
 import HallOfFame from './HallOfFame';
 import {awardName} from '../lib/awards';
 import { HonourRow } from "../features/matchday/MobileRankingPage";
-export default function Awards({onClose,onPlayer,refreshKey}){const [year,setYear]=useState(seasonYear()),{data,error,loading}=useResource(`/stats/award-history?year=${year}`,refreshKey);return <Modal title="Awards" onClose={onClose}><label>Season <select value={year} onChange={e=>setYear(Number(e.target.value))}>{[...new Set([seasonYear(),...(data?.years||[])])].map(y=><option key={y}>{y}</option>)}</select></label>{loading||error?<Status loading={loading} error={error}/>:!data?.awards?.length&&!data?.unawardedMonths?.length?<Status empty="No finalized awards for this season yet."/>:<><div className="gg-award-grid">{data.awards.map(a=><article key={a._id} className="card gg-award"><span className="gg-medal">★</span><p className="eyebrow">{a.month?new Date(Date.UTC(a.year,a.month-1,1)).toLocaleString(undefined,{month:'long',timeZone:'UTC'}):`${a.year} Season`}</p><h3>{awardName(a.type,a.month)}</h3><PlayerButton player={{playerId:a.player,name:a.playerName}} onPlayer={onPlayer}/><strong>{rating(a.value)} <small>{a.metric}</small></strong></article>)}</div><UnawardedMonths months={data?.unawardedMonths} year={year}/></>}</Modal>;}
+export default function Awards({onClose,onPlayer,refreshKey}){const {year:currentYear,month}=useSeasonCalendar(),[selected,setYear]=useState(null),year=selected??currentYear,{data,error,loading}=useResource(`/stats/award-history?year=${year}`,`${refreshKey}:${currentYear}:${month}`);return <Modal title="Awards" onClose={onClose}><label>Season <select value={year} onChange={e=>setYear(Number(e.target.value))}>{[...new Set([currentYear,...(data?.years||[])])].map(y=><option key={y}>{y}</option>)}</select></label>{loading||error?<Status loading={loading} error={error}/>:!data?.awards?.length&&!data?.unawardedMonths?.length?<Status empty="No finalized awards for this season yet."/>:<><div className="gg-award-grid">{data.awards.map(a=><article key={a._id} className="card gg-award"><span className="gg-medal">★</span><p className="eyebrow">{a.month?new Date(Date.UTC(a.year,a.month-1,1)).toLocaleString(undefined,{month:'long',timeZone:'UTC'}):`${a.year} Season`}</p><h3>{awardName(a.type,a.month)}</h3><PlayerButton player={{playerId:a.player,name:a.playerName}} onPlayer={onPlayer}/><strong>{rating(a.value)} <small>{a.metric}</small></strong></article>)}</div><UnawardedMonths months={data?.unawardedMonths} year={year}/></>}</Modal>;}
 
 const insufficient = "Not enough matches played this month";
 const monthName = (year, month) => new Date(Date.UTC(year, month - 1, 1)).toLocaleString(undefined, { month: "long", timeZone: "UTC" });
@@ -94,7 +94,7 @@ export function SquadAwards({voting, onPlayer, refreshKey, active, mobile, polis
   const setHall = polished && onHallOpen ? onHallOpen : setLocalHall;
   const monthly = useResource(active ? `/stats/awards?year=${currentYear}&month=${month}` : null, refreshKey);
   const yearly = useResource(active ? `/stats/awards?year=${currentYear}` : null, refreshKey);
-  const history = useResource(active ? `/stats/award-history?year=${year}` : null, refreshKey);
+  const history = useResource(active ? `/stats/award-history?year=${year}` : null, `${refreshKey}:${currentYear}:${month}`);
   const historyYears = [...new Set([currentYear, year, ...(history.data?.years || [])])].sort((a,b) => b-a);
   const monthLabel = now.toLocaleString(undefined, { month: "long", timeZone: SEASON_TIME_ZONE });
   if (polished) return <MobileAwards voting={voting} year={year} onSeason={setYear} years={historyYears} currentYear={currentYear}
