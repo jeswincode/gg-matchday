@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 const seasonStatsSchema = new mongoose.Schema({
   playerId: { type: mongoose.Schema.Types.ObjectId, ref: "Player", required: true, index: true },
   year: { type: Number, required: true, min: 2000, max: 2100, index: true },
+  calendarVersion: { type: String },
   stats: { type: mongoose.Schema.Types.Mixed, required: true },
   matchCount: { type: Number, min: 0, required: true, default: 0 },
   sourceLatestMatchAt: { type: Date, default: null },

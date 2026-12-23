@@ -1,3 +1,4 @@
+import { seasonYear } from "../../../shared/seasonCalendar.js";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { upcomingFixtures } from "../clubs/clubPresentation";
@@ -29,7 +30,7 @@ export function useBallersPreview(enabled) {
       publicRead: true,
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]),
     });
-    const year = new Date().getUTCFullYear();
+    const year = seasonYear();
     function receive(name, path, map) {
       function update(result) {
         if (!controller.signal.aborted) setPreview(current => ({ ...current, [name]: result }));

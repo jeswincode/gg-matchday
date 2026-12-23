@@ -1,3 +1,4 @@
+import { nextSeasonMidnight } from "../shared/seasonCalendar.js";
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import app from './app.js';
@@ -38,7 +39,15 @@ async function startServer(){
     const workspaces = communitiesEnabled() ? forMatchdayWorkspaces : task => task();
     const scheduleHistory = () => workspaces(syncHistory).catch(() => console.error('Historical recognition could not be refreshed.'));
     void scheduleHistory();
-    setInterval(scheduleHistory,86400000).unref();
+    let historyTimer;
+    const scheduleNextHistory = () => {
+      historyTimer = setTimeout(() => {
+        void scheduleHistory();
+        scheduleNextHistory();
+      }, Math.max(10, +nextSeasonMidnight() - Date.now() + 10));
+      historyTimer.unref();
+    };
+    scheduleNextHistory();
 
     startClubSyncWorker(undefined, workspaces);
     startClubsMaintenanceWorker(undefined, workspaces);
@@ -52,6 +61,7 @@ async function startServer(){
       console.log(`GG Matchday shutting down (${signal})`);
       closeLiveData();
       clearInterval(retentionTimer);
+      clearTimeout(historyTimer);
       server.close(async()=>{
         await Promise.allSettled([
           mongoose.disconnect(),

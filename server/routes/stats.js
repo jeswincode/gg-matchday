@@ -1,3 +1,4 @@
+import { seasonYear, isClosedPeriod, SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
 import express from "express";
 import mongoose from "mongoose";
 import Player from "../models/Player.js";
@@ -15,6 +16,7 @@ import {
   isClasico,
   milestones,
   selectAwards,
+  unawardedMonths,
   id,
   compareByGG,
   sortOverall,
@@ -62,7 +64,7 @@ const positionMatches = (stats, position) => {
 };
 const groupMatchYears = () => Match.aggregate([
   { $group: {
-    _id: { $year: "$date" },
+    _id: { $year: { date: "$date", timezone: SEASON_TIME_ZONE } },
     matches: { $sum: 1 },
     goals: { $sum: { $add: [
       { $ifNull: ["$teamA.score", 0] },
@@ -211,7 +213,7 @@ router.get("/leaderboard", safe(async (req, res) => {
   let rows;
 
   if (clasico || month !== null) {
-    const year = requestedYear || new Date().getUTCFullYear();
+    const year = requestedYear || seasonYear();
     const filter = dateQuery(year, month);
     let matches = await Match.find(filter).lean();
     if (clasico) matches = matches.filter(match => isClasico(match));
@@ -231,6 +233,7 @@ router.get("/leaderboard", safe(async (req, res) => {
   }));
   res.json({
     leaderboard,
+    hasMatches: rows.some(stats => stats.matches > 0),
     offensive: filtered.filter(stats => stats.eligible).sort(sortOffensive),
     defensive: filtered.filter(stats => stats.eligible && stats.defensiveEligible).sort(sortDefensive),
   });
@@ -277,27 +280,35 @@ router.get("/companion-trends", safe(async (_req, res) => {
 }));
 
 router.get("/awards", safe(async (req, res) => {
-  const year = Number(req.query.year) || new Date().getUTCFullYear();
+  const year = Number(req.query.year) || seasonYear();
   const month = req.query.month ? Number(req.query.month) : undefined;
   const matches = await Match.find(dateQuery(year, month)).lean();
   const players = await Player.find().lean();
-  const awards = selectAwards(players, matches, { year, month });
+  const computed = selectAwards(players, matches, { year, month });
+  const closed = isClosedPeriod(year, month);
+  const awards = closed ? await Award.find({ year, month: month ?? null, type: { $ne: "motm" } }).lean() : computed;
   const winner = awards.find(award => award.type === "player");
-  res.json({ winner: winner ? { ...winner, name: winner.playerName, ggRating: winner.value } : null, awards, provisional: true });
+  res.json({
+    winner: winner ? { ...winner, name: winner.playerName, ggRating: winner.value, finalized: closed } : null,
+    awards, provisional: !closed, pendingFinalization: closed && computed.length > 0 && !awards.length,
+    insufficientMatches: Boolean(month) && !computed.some(award => award.type === "offensive") && !awards.length,
+  });
 }));
 
 router.get("/award-history", safe(async (req, res) => {
-  const year = req.query.year ? Number(req.query.year) : new Date().getUTCFullYear();
+  const year = req.query.year ? Number(req.query.year) : seasonYear();
   dateQuery(year);
-  const [awards, years] = await Promise.all([
+  const [awards, years, players, matches] = await Promise.all([
     Award.find({ year }).sort({ month: 1, type: 1 }).lean(),
     groupMatchYears(),
+    Player.find().select("_id").lean(),
+    Match.find(dateQuery(year)).select("date participants.player").lean(),
   ]);
-  res.json({ awards, years: years.map(item => item._id) });
+  res.json({ awards, years: years.map(item => item._id), unawardedMonths: unawardedMonths(players, matches, awards, year, new Date(), years.some(item => item._id < year)) });
 }));
 
 router.get("/calendar", safe(async (req, res) => {
-  const year = req.query.year ? Number(req.query.year) : new Date().getUTCFullYear();
+  const year = req.query.year ? Number(req.query.year) : seasonYear();
   const matches = await Match.find(dateQuery(year, req.query.month))
     .populate("participants.player", "name profileImage")
     .populate("events.player", "name")
@@ -325,7 +336,7 @@ router.get("/player/:id", safe(async (req, res) => {
   currentStats.recent = own.slice(0, 5).map(match => ({
     matchId: id(match), date: match.date, result: resultForPlayer(match, id(player)),
   }));
-  const years = [...new Set(own.map(match => new Date(match.date).getUTCFullYear()))].sort((a, b) => b - a);
+  const years = [...new Set(own.map(match => seasonYear(match.date)))].sort((a, b) => b - a);
   const seasons = await Promise.all(years.map(async year => ({
     year,
     ...(await loadPlayerStatistics([player], { year }))[0],
@@ -381,7 +392,7 @@ router.get("/seasons", safe(async (req, res) => {
     Award.find({ month: null }).lean(),
   ]);
   const seasons = [];
-  const currentYear = new Date().getUTCFullYear();
+  const currentYear = seasonYear();
   for (const yearData of aggregate) {
     const year = Number(yearData._id);
     const rows = await loadPlayerStatistics(players, { year });

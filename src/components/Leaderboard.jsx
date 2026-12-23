@@ -1,3 +1,4 @@
+import { useSeasonCalendar } from "../lib/useSeasonCalendar.js";
 import { DirectorySearch, FilterSheet } from "../features/ballers/MobileUI";
 import { useState } from "react";
 import MobileSegments from "../features/ballers/MobileSegments";
@@ -76,11 +77,9 @@ export default function Leaderboard({
   const [clasico, setClasico] = useState(false);
   const category = mobileRankings.find(item => item.key === view) || mobileRankings[0];
   const [showUnrated, setShowUnrated] = useState(false);
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth() + 1;
+  const { year, month } = useSeasonCalendar();
   const history = useResource(enabled ? "/stats/award-history" : null, refreshKey);
-  const period = selectedPeriod ?? (history.data && !history.data.years?.includes(year) ? "all" : String(year));
+  const period = selectedPeriod ?? String(year);
   const query = new URLSearchParams();
   if (period !== "all") query.set("year", period === "month" ? year : period);
   if (period === "month") query.set("month", month);
@@ -91,7 +90,9 @@ export default function Leaderboard({
   const { data, error, loading } = useResource(enabled ? path : null, refreshKey, { keepPreviousData: true });
   const monthly = useResource(mobile || !enabled || embedded ? null : `/stats/awards?year=${year}&month=${month}`, refreshKey);
   const yearly = useResource(mobile || !enabled || embedded ? null : `/stats/awards?year=${year}`, refreshKey);
-  const rows = data?.leaderboard || [];
+  const noMatches = !loading && data?.hasMatches === false && !clasico;
+  const periodEmpty = noMatches ? "No matches played yet" : "No eligible players yet.";
+  const rows = noMatches ? [] : data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
   const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll">
@@ -131,7 +132,7 @@ export default function Leaderboard({
   if (mobile) {
     const combined = category.key === "overall";
     const eligible = rows.filter(player => player.rank && player.ggRating != null);
-    const ranked = combined ? eligible.length && !showUnrated ? eligible : rows : data?.[category.key] || [];
+    const ranked = combined ? eligible.length && !showUnrated ? eligible : rows : (noMatches ? [] : data?.[category.key]) || [];
     const categoryTitle = combined ? "Player rankings" : category.key === "offensive" ? "Attack rankings" : "Defense rankings";
     if (polished) {
       const ratingLabel = combined ? brand.rating : category.key === "offensive" ? "Attack rating" : "Defence rating";
@@ -172,7 +173,7 @@ export default function Leaderboard({
         {updating && <span className="sr-only" role="status">Updating rankings…</span>}
         <div aria-busy={updating}>
           {ranked.length ? <MobileRankings polished rows={ranked} onPlayer={onPlayer} ratingName={ratingLabel} scoreKey={category.score} />
-            : <Status loading={loading} error={error} empty="No eligible players yet." />}
+            : <Status loading={loading} error={error} empty={periodEmpty} />}
         </div>
       </section>;
     }
@@ -204,17 +205,17 @@ export default function Leaderboard({
         <details className="mc-ratings-note"><summary>How {brand.rating} works</summary>{ratingExplanation}</details>
         {ranked.length ? <MobileRankings rows={ranked} onPlayer={onPlayer}
           ratingName={combined ? "Player rankings" : category.title} scoreKey={category.score} />
-          : <Status loading={loading} error={error} empty="No eligible players yet." />}
+          : <Status loading={loading} error={error} empty={periodEmpty} />}
       </div>
     </section>;
   }
 
   if (!mobile && !["overall", undefined].includes(view)) {
-    const leaders = data?.[category.key];
+    const leaders = noMatches ? [] : data?.[category.key];
     return <section className="bl-rank-detail" aria-label={category.title}>
       {filters}
       {leaders?.length ? <MobileRankings rows={leaders} onPlayer={onPlayer} ratingName={category.title} scoreKey={category.score} />
-        : <Status loading={loading} error={error} empty="No eligible players yet." />}
+        : <Status loading={loading} error={error} empty={periodEmpty} />}
     </section>;
   }
 
@@ -233,8 +234,8 @@ export default function Leaderboard({
           <PlayerButton player={player} onPlayer={onPlayer} />
           <strong className="gg-rating">{rating(player.ggRating)} <small>★</small></strong>
         </article>)}
-      </div> : <Status empty={`No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />)}
-      {rankingTable}{!embedded && <div className="gg-two-column">
+      </div> : <Status empty={noMatches ? periodEmpty : `No eligible rated players yet. ${clasico ? 3 : 5} matches, ratings, and 3 defensive records are needed for the full ${brand.rating}.`} />)}
+      {noMatches ? embedded && <Status empty={periodEmpty} /> : rankingTable}{!embedded && <div className="gg-two-column">
         {[["Best Offensive", data.offensive, "offensiveRating"], ["Best Defensive", data.defensive, "defensiveRating"]].map(([title, list, key]) =>
           <section className="card" key={key}><h3>{title}</h3>
             {list?.slice(0, 10).map(player => <div className="gg-ranking" key={player.playerId}>
@@ -254,7 +255,7 @@ export default function Leaderboard({
         {resource.data?.winner ? <>
           <PlayerButton player={{ ...resource.data.winner, playerId: resource.data.winner.player }} onPlayer={onPlayer} />
           <strong className="gg-rating">{rating(resource.data.winner.value)}</strong>
-        </> : <p className="muted">No eligible rated player yet.</p>}
+        </> : <p className="muted">{title === "Player of the Month" && resource.data?.insufficientMatches ? "Not enough matches played this month" : "No eligible rated player yet."}</p>}
         <small>Finalized after the period ends.</small>
       </section>)}</div>
     <section className="card gg-awards-entry">
