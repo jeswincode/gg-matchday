@@ -2823,7 +2823,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     onPanelChange={setHomeAnalytics} players={overview?.players ?? players.length} matches={overview?.matches ?? "—"}
     goals={overview?.goals ?? "—"} onPlayers={() => navigateMatchdayTab(TABS.PLAYERS)} onRecord={browseResults} onPlayer={showPlayer} />;
   const companion = preferences.companion !== false && (!ballersMobile || !preferences.pipDocked) &&
-    (!mobileHome || accountId) && <CompanionWorld mobile={ballersMobile} inFlow={mobileHome}
+    (!mobileHome || accountId) && <CompanionWorld mobile={ballersMobile}
       enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
       onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
@@ -2939,7 +2939,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison}
           onHonours={() => openFeature({ tab: "rankings", section: "honours" })}
           onAwards={() => openFeature({ tab: "rankings", section: "awards" })} onHome={openJournal}
-          companion={mobileHome ? companion : null} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
+          worldEntrance={ballersMobile && isSignedIn} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError, onStory: id => openHighlight("news", id),
@@ -3188,7 +3188,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       onClose={() => leaveDetail({ ...route, highlight: null })}
       onMatch={(id, detail) => openMatchDetail(id, detail, true)} onPlayer={showPlayer} />
     </Suspense>}
-    {!mobileHome && !inboxOnly && companion}
+    {!inboxOnly && companion}
     </div>;
 }
 

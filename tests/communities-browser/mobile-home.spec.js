@@ -108,6 +108,42 @@ for (const width of [320, 390]) {
       const tile = await dock.getByRole("button", { name: "You" }).boundingBox();
       expect(tile.x + tile.width).toBeCloseTo(frame.x + frame.width, 0);
       expect(tile.height).toBeGreaterThanOrEqual(44);
+      const arcade = page.getByRole("button", { name: "Open Community World" });
+      await expect(arcade).toHaveAttribute("aria-haspopup", "dialog");
+      await expect(arcade).toHaveText("");
+      await arcade.scrollIntoViewIfNeeded();
+      const artwork = arcade.locator("img");
+      await expect.poll(() => artwork.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(artwork).toHaveAttribute("src", "/floodlights/arcade-world-" + palette + ".webp");
+      const tray = await arcade.boundingBox();
+      const art = await artwork.boundingBox();
+      const moments = await page.getByRole("region", { name: "Matchday moments" }).boundingBox();
+      const moreBox = await more.boundingBox();
+      expect(tray.height).toBe(142);
+      expect(art.y).toBeLessThan(tray.y);
+      expect(art.y).toBeGreaterThanOrEqual(moments.y + moments.height);
+      expect(art.y + art.height).toBeLessThan(moreBox.y);
+      expect(art.x).toBeGreaterThanOrEqual(0);
+      expect(art.x + art.width).toBeLessThanOrEqual(width);
+      await arcade.tap();
+      const preview = page.getByRole("dialog", { name: "Community World" });
+      await expect(preview).toBeVisible();
+      await expect(preview.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+      await expect(preview.locator(".bl-world-flight img")).toHaveCSS("animation-name", "none");
+      await preview.getByRole("button", { name: "Close Community World" }).click();
+      await expect(preview).toHaveCount(0);
+      await expect(arcade).toBeFocused();
+      await arcade.tap();
+      await expect(preview).toBeVisible();
+      await page.goBack();
+      await expect(preview).toHaveCount(0);
+      await expect(arcade).toBeFocused();
+      await page.goForward();
+      await expect(preview).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(preview).toHaveCount(0);
+      await expect(arcade).toHaveAttribute("aria-expanded", "false");
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
       const path = info.outputPath(`ballers-home-${width}-${palette}.png`);
       await page.screenshot({ path, scale: "css", animations: "disabled" });
       await info.attach(`Ballers Home ${width} ${palette}`, { path, contentType: "image/png" });
@@ -240,7 +276,7 @@ test("confirmed fixture leads in an unplayed community, and empty Home respects 
   await expect(page.getByText("No confirmed fixtures yet.", { exact: true })).toBeVisible();
 });
 
-test("the in-flow Companion opens the Club fixture and voting through their existing routes", async ({ page }) => {
+test("the floating Companion opens the Club fixture and voting through their existing routes", async ({ page }) => {
   test.slow();
   await phone(page, 390);
   const playerId = id(89);
@@ -254,14 +290,17 @@ test("the in-flow Companion opens the Club fixture and voting through their exis
     await route.fulfill({ json: { message } });
   });
   await page.goto(pageUrl + "&e2eRole=viewer");
-  const stage = page.locator(".gg-companion-stage[data-in-flow]");
+  const stage = page.locator(".gg-companion-stage:not([data-in-flow])");
   const companion = stage.getByRole("button", { name: "GG Companion" });
   await expect(companion).toBeVisible();
-  const stageBox = await stage.boundingBox();
-  const companionBox = await companion.boundingBox();
-  const shortcuts = await page.getByRole("region", { name: "Matchday shortcuts" }).boundingBox();
-  expect(companionBox.y).toBeGreaterThanOrEqual(stageBox.y);
-  expect(companionBox.y).toBeGreaterThanOrEqual(shortcuts.y + shortcuts.height);
+  await expect(stage).toHaveCSS("position", "fixed");
+  await expect(companion).toBeInViewport();
+  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  await expect.poll(async () => {
+    const actor = await companion.boundingBox();
+    const tabs = await dock.boundingBox();
+    return Math.abs(actor.y + actor.height - tabs.y);
+  }).toBeLessThan(3);
   const homeVote = page.getByRole("button", { name: /Vote for POTM/ });
   await expect(homeVote).toBeVisible();
   await homeVote.tap();
@@ -458,6 +497,39 @@ test("showcase starts when statistics resolve and drifts uniformly without loadi
   } finally { release(); }
 });
 
+
+test("the arcade animates and keeps page swipes separate from its tap action", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await loadMatchday(page);
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const arcade = page.getByRole("button", { name: "Open Community World" });
+  await arcade.scrollIntoViewIfNeeded();
+  await expect(arcade.locator("img")).toHaveCSS("animation-name", "bl-world-console-idle");
+  await arcade.tap();
+  const preview = page.getByRole("dialog", { name: "Community World" });
+  await expect(preview.locator(".bl-world-flight img")).toHaveCSS("animation-name", "bl-world-camera-flight");
+  await expect(preview.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+  await preview.getByRole("button", { name: "Close Community World" }).tap();
+  await expect(preview).toHaveCount(0);
+  await expect(arcade).toBeFocused();
+  await arcade.scrollIntoViewIfNeeded();
+  const arcadeBox = await arcade.boundingBox();
+  const y = Math.round(arcadeBox.y + arcadeBox.height / 2);
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 294, y }] });
+    for (let step = 1; step <= 16; step++) {
+      await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 294 - step * 10, y }] });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally { await session.detach(); }
+  await expect(page).toHaveURL(url => url.searchParams.get("tab") === "matches");
+  await expect(preview).toHaveCount(0);
+  const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  await dock.getByRole("button", { name: "Home", exact: true }).tap();
+  await expect(arcade).toHaveAttribute("aria-expanded", "false");
+});
 
 test("long Matchday Moments story uses an expandable bottom sheet and preserves its match link", async ({ page }) => {
   await phone(page, 390);

@@ -60,7 +60,8 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
   const clubs = workspace?.dataset.companionWorkspace === "clubs" || (workspace?.classList.contains("clubs-app") ?? false);
   if (!workspace) return { ...viewport, workspace, tabs: [], surfaces: [], perch: null, blocked };
 
-  const matchdayDock = workspace.querySelector(".mc-nav, .bottom-nav");
+  // Signed-in Ballers has five floating tiles rather than the legacy dock.
+  const matchdayDock = workspace.querySelector(".bl-phone-dock:not([hidden])") || workspace.querySelector(".mc-nav, .bottom-nav");
   const clubsDock = workspace.querySelector(".clubs-destination-nav");
   const dock = matchdayDock || clubsDock || workspace.querySelector(".admin-sidebar-nav, .clubs-admin-rail nav");
   const isVerticalDock = Boolean(dock && !matchdayDock && (!clubsDock || getComputedStyle(clubsDock).display !== "flex"));

@@ -9,7 +9,7 @@ import { gripOffset, gripPose } from "./companionGrip";
 
 function activeTab(workspace) {
   return workspace.dataset.companionView || workspace.querySelector('[data-pane="current"][data-tab]:not([hidden] *)')?.dataset.tab
-    || workspace.querySelector('.mc-nav [aria-current="page"]')?.dataset.primaryTab || "admin";
+    || workspace.querySelector('.bl-phone-dock [aria-current="page"], .mc-nav [aria-current="page"]')?.dataset.primaryTab || "admin";
 }
 function coversContent(workspace, { x, y }, radius) {
   return Array.from(workspace.querySelectorAll(
@@ -1204,7 +1204,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     schedule();
   }
 
-  const tabsSelector = ".mc-nav, .bottom-nav, .clubs-destination-nav, .admin-sidebar-nav, .clubs-admin-rail, " + clubsPeekSelector;
+  const tabsSelector = ".bl-phone-dock, .mc-nav, .bottom-nav, .clubs-destination-nav, .admin-sidebar-nav, .clubs-admin-rail, " + clubsPeekSelector;
   const surfaceSelector = '[data-companion-world], [data-companion-surface], [data-companion-pitch], [data-companion-player], .clubs-admin-navigation, .gg-workspace-transition, [aria-modal="true"], ' + tabsSelector;
   const layout = new MutationObserver(records => {
     const relevant = records.some(record => {

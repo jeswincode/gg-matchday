@@ -27,7 +27,7 @@ export function BallersMobileDock({ active, navigate, onAccount, swipe, signedIn
   useDockSwipe(swipe, dockTabs, active, openTab);
   return <nav className="bl-phone-dock" aria-label="Ballers mobile navigation" data-companion-surface="matchday-dock"
     data-signed-in={signedIn || undefined} data-no-tab-swipe>
-    {mobileDestinations.map(([tab, label, icon]) => <button key={tab} type="button"
+    {mobileDestinations.map(([tab, label, icon]) => <button key={tab} type="button" data-primary-tab={tab}
       aria-current={active === tab ? "page" : undefined}
       aria-haspopup={tab === "you" ? "dialog" : undefined}
       id={tab === "you" ? "bl-dock-you" : undefined} data-mobile-you-return={tab === "you" ? "" : undefined}
