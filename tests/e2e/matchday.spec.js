@@ -736,8 +736,24 @@ test("Matchday keeps the next panel ready during a deep page swipe and resets th
   await expect(nextPane).toBeHidden();
   await expect(nextPane).toHaveCSS("display", "flow-root");
   await expect(page.locator("#gg-background-video")).toHaveCount(0);
-  await pager.evaluate(element => window.scrollBy({ top: element.getBoundingClientRect().top + 320, behavior: "instant" }));
-  await expect.poll(() => pager.evaluate(element => element.getBoundingClientRect().top)).toBeLessThan(0);
+  // A visible dock and the prepared neighbor's calendar response do not
+  // guarantee the current Home's lazy component/data have finished rendering.
+  const currentHome = pager.locator('[data-pane="current"][data-tab="home"]');
+  await expect(currentHome.getByRole("heading", { name: "Matchday", exact: true })).toBeVisible();
+  await expect(currentHome.getByText("No matches recorded yet.", { exact: true })).toBeVisible();
+  await expect(currentHome.getByText("No more stories yet.", { exact: true })).toBeVisible();
+  await expect.poll(() => pager.evaluate(element => {
+    const viewport = document.scrollingElement;
+    const pagerTop = element.getBoundingClientRect().top + viewport.scrollTop;
+    return viewport.scrollHeight - viewport.clientHeight - pagerTop;
+  })).toBeGreaterThan(0);
+  // Keep the same deep-scroll target, clamped naturally by the document.
+  // Retry the scroll itself if the initial layout settles in the next frame.
+  await expect.poll(() => pager.evaluate(async element => {
+    window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY + 320, behavior: "instant" });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return element.getBoundingClientRect().top;
+  })).toBeLessThan(0);
   const homeScroll = await page.evaluate(() => window.scrollY);
   const touch = await nativeTouch(page);
   await touch("touchStart", 320, 470);
