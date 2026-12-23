@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { awardName } from "../../lib/awards";
-import { rating } from "../../lib/format";
+import { awardName, formatAwardValue } from "../../lib/awards";
 import BallersIcon from "../ballers/BallersIcon";
 import "./season-showcase.css";
 
@@ -40,7 +39,7 @@ function TrophyRoom({ year, awards, close }) {
         <small>{award.month ? monthFormat.format(Date.UTC(award.year, award.month - 1, 1)) + " " : ""}{award.year}</small>
         <h2>{awardName(award.type, award.month)}</h2>
         <strong>{award.playerName}</strong>
-        {Number.isFinite(award.value) && <p>{Number.isInteger(award.value) ? award.value : rating(award.value)} {award.metric}</p>}
+        {Number.isFinite(award.value) && <p>{formatAwardValue(award.value, award.metric)} {award.metric}</p>}
       </article>)}
     </div>
     <footer>

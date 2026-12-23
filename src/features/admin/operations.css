@@ -61,7 +61,7 @@
   .admin-workspace .admin-hero, .clubs-workspace--admin .clubs-dashboard-heading { padding-block: .75rem; }
   .admin-workspace .admin-hero-row { display: grid; gap: .5rem; }
   .admin-workspace .admin-hero-row h2 { font-size: clamp(1.65rem,8vw,2.1rem); }
-  .admin-workspace .admin-kpi-grid, .clubs-workspace--admin .clubs-operations-metric-grid {
+  .clubs-workspace--admin .clubs-operations-metric-grid {
     grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem;
   }
   :is(.admin-workspace,.clubs-workspace--admin) :is(.admin-request,.admin-request-actions,.clubs-operations-actions,.clubs-admin-directory-expanded-heading) {
@@ -80,3 +80,54 @@
 .ops-record fieldset {min-width:0;display:flex;gap:1rem;border:0;padding:0}
 .ops-record fieldset input {display:block;width:5rem}
 .ops-record textarea {display:block;width:100%;min-height:6rem}
+
+
+.ops-clear-title { display: none; }
+@media (max-width: 767px) {
+  .admin-workspace .ops-clear {
+    display: grid;
+    gap: .2rem;
+    margin: .25rem 0 0;
+    padding: .8rem .85rem;
+    border: 1px solid var(--ops-line);
+    border-radius: .75rem;
+    background: var(--bl-surface, var(--mc-surface, #19191c));
+    color: var(--bl-muted, var(--muted));
+    line-height: 1.45;
+  }
+  .admin-workspace .ops-clear-title {
+    display: block;
+    color: var(--ops-ink);
+    font-size: .95rem;
+  }
+  /* Exactly three equal, aligned count cards: no lonely third card on phones. */
+  .admin-workspace .admin-overview .admin-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .45rem;
+  }
+  .admin-workspace .admin-overview .admin-kpi-grid .admin-kpi {
+    display: grid;
+    grid-template-rows: minmax(2.1rem, auto) minmax(1.8rem, 1fr) minmax(2rem, auto);
+    gap: .2rem;
+    min-height: 108px;
+    align-items: start;
+    padding: .65rem .45rem;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  .admin-workspace .admin-overview .admin-kpi-grid .admin-kpi > span,
+  .admin-workspace .admin-overview .admin-kpi-grid .admin-kpi > small {
+    font-size: clamp(.68rem, 3.1vw, .75rem);
+    line-height: 1.3;
+    min-width: 0;
+    align-self: start;
+    margin: 0;
+  }
+  .admin-workspace .admin-overview .admin-kpi-grid .admin-kpi > strong {
+    font-size: clamp(1.5rem, 6.6vw, 2rem);
+    margin: 0;
+    align-self: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-workspace .admin-overview .admin-kpi-grid .admin-kpi > small .admin-icon { flex: none; }
+}

@@ -228,5 +228,9 @@ export default function MatchdayShowcase({ matches, leaderboard, complete, ready
         </div>;
       })}
     </div>
+    {multiple && <div className="bl-showcase-progress" role="img"
+      aria-label={`Panel ${index + 1} of ${slides.length}: ${slide.title}`}>
+      {slides.map((item, position) => <span key={item.key} aria-hidden="true" data-active={position === index || undefined} />)}
+    </div>}
   </section>;
 }

@@ -27,7 +27,7 @@ async function phone(page, width, theme, profile = {}) {
     const response = await route.fetch();
     const info = await response.json();
     await route.fulfill({ response, json: {
-      ...info, profile: { ...info.profile, displayName: width === 320 ? longName : savedName },
+      ...info, profile: { ...info.profile, displayName: width === 320 ? longName : savedName, username: "sam_pat" },
       linkNeedsReview: Boolean(profile.review),
     } });
   });
@@ -69,7 +69,7 @@ for (const width of [320, 390]) {
       expect((await sheet.boundingBox()).height).toBe(await page.evaluate(() => innerHeight));
       await expect(sheet.locator(".bl-you-identity")).toContainText(width === 320 ? longName : savedName);
       await expect(sheet.locator(".bl-you-identity")).toContainText("GG Matchday");
-      await expect(sheet.locator(".bl-you-identity")).not.toContainText("@");
+      await expect(sheet.locator(".bl-you-ballers-id")).toHaveText("@sam_pat");
       const snapshot = sheet.getByRole("region", { name: "2026 season" });
       await expect(snapshot.getByText("Appearances", { exact: true })).toBeVisible();
       await expect(snapshot.getByText(width === 320 ? "—" : "8.61", { exact: true })).toHaveCount(width === 320 ? 2 : 1);

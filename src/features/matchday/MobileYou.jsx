@@ -1,5 +1,7 @@
 import { ActionRow as Row, BackBar } from "../ballers/MobileUI";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLiveRevision } from "../../lib/liveData";
+import { chatStorage, hasUnreadChat } from "./chatReadState";
 import Modal from "../../components/Modal";
 import useResource from "../../components/useResource";
 import PlayerSeasonSnapshot from "../players/PlayerSeasonSnapshot";
@@ -65,8 +67,49 @@ function YouSettings({ preferences, change, account, identity, canCustomize, lin
   </div>;
 }
 
+function subscribeToNotificationBadge(callback) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-notifications-unread"] });
+  return () => observer.disconnect();
+}
+const notificationBadge = () => document.documentElement.dataset.notificationsUnread === "true";
+
+function useInboxBadges(session) {
+  const revision = useLiveRevision("chat");
+  const [refresh, setRefresh] = useState(0);
+  const notice = useSyncExternalStore(subscribeToNotificationBadge, notificationBadge);
+  const { data, error } = useResource(session?.get("account") ? "/chat" : null, revision + refresh);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const update = () => {
+      if (!document.hidden) { setRefresh(value => value + 1); setNow(Date.now()); }
+    };
+    const syncRead = event => { if (!event.key || event.key.startsWith("ballers-chat-read:")) update(); };
+    document.addEventListener("visibilitychange", update);
+    window.addEventListener("online", update);
+    window.addEventListener("storage", syncRead);
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("online", update);
+      window.removeEventListener("storage", syncRead);
+    };
+  }, []);
+  const expiry = Math.min(...(Array.isArray(data?.messages) ? data.messages : [])
+    .map(entry => Number(entry.expiresAt)).filter(value => Number.isFinite(value) && value > now));
+  useEffect(() => {
+    if (!Number.isFinite(expiry)) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(1, expiry - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expiry]);
+  return { chat: !error && hasUnreadChat(session, data?.messages, now, chatStorage()), notice };
+}
+
+function UnreadBadge({ id, label }) {
+  return <span id={id} className="bl-you-unread-dot" aria-label={label} role="img" />;
+}
+
 function YouProfile({
-  passOrigin, identity, account, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
+  passOrigin, identity, account, inboxSession, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
   onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
   onRequestEditor, onAdmin, onSettings, message,
 }) {
@@ -86,6 +129,7 @@ function YouProfile({
   }, [passOrigin]);
 
   const [requesting, setRequesting] = useState(false);
+  const badges = useInboxBadges(inboxSession);
   const { data, loading, error } = useResource(playerId ? "/stats/player/" + playerId : null, message.revision);
   const name = identity?.profile?.displayName || account.displayName || "Player";
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase() || "P";
@@ -104,7 +148,7 @@ function YouProfile({
         <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b><i className="bl-pass-mark" aria-hidden="true" /> Ballers pass</div>
         <div className="bl-you-identity">
           {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
-          <div><strong>{name}</strong><p>{brand.name}</p></div>
+          <div><strong>{name}</strong>{identity?.profile?.username && <p className="bl-you-ballers-id" aria-label="Ballers ID">@{identity.profile.username}</p>}<p>{brand.name}</p></div>
         </div>
         <div className="bl-pass-stub" aria-hidden="true" />
         {playerId && <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
@@ -121,8 +165,8 @@ function YouProfile({
     {message.error && <p role="alert">{message.error}</p>}
     <section className="bl-you-section" aria-label="Account actions">
       <div className="bl-you-rows">
-        {onMessages && <ActionRow icon="messages" id="bl-you-messages" onClick={onMessages}>Messages</ActionRow>}
-        <ActionRow icon="notifications" id="bl-you-notifications" onClick={onNotifications}>Notifications<span className="bl-unread" aria-label="Unread notifications" /></ActionRow>
+        {onMessages && <ActionRow icon="messages" id="bl-you-messages" onClick={onMessages} aria-label="Messages" aria-describedby={badges.chat ? "bl-you-chat-dot" : undefined}>Messages{badges.chat && <UnreadBadge id="bl-you-chat-dot" label="Unread messages" />}</ActionRow>}
+        <ActionRow icon="notifications" id="bl-you-notifications" onClick={onNotifications} aria-label="Notifications" aria-describedby={badges.notice ? "bl-you-notification-dot" : undefined}>Notifications{badges.notice && <UnreadBadge id="bl-you-notification-dot" label="Unread notifications" />}</ActionRow>
         <ActionRow icon="settings" id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
       </div>
     </section>

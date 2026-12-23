@@ -204,15 +204,22 @@
     background: repeating-linear-gradient(90deg,var(--bl-accent) 0 5px,transparent 5px 10px);
     content: "";
   }
-  html[data-notifications-unread="true"] .bl-unread {
+  .bl-mobile-you .bl-you-unread-dot {
     display: inline-block;
-    width: 9px;
-    height: 9px;
-    margin-inline-start: 10px;
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    margin-inline-start: 8px;
+    vertical-align: 2px;
     background: var(--bl-signal);
     border-radius: 50%;
   }
-  .bl-unread { display: none; }
+  .bl-mobile-you .bl-you-identity .bl-you-ballers-id {
+    color: var(--bl-signal);
+    font-size: .8125rem;
+    font-weight: 650;
+    margin-block-start: 2px;
+  }
 
   .bl-pass-wrap { position: relative; isolation: isolate; }
   .bl-pass-light {

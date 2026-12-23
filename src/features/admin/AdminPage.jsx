@@ -53,6 +53,8 @@ export default function AdminPage({
   onOpenClubsAdmin,
   onOpenProfileAdmin,
   editorRequests,
+  editorRequestsStatus,
+  onRetryRequests,
   activeEditors,
   adminLoading,
   editorsLoading,
@@ -136,7 +138,7 @@ export default function AdminPage({
           <nav aria-label="Administration sections" className="admin-sidebar-nav">
             {groups.map(group => <div className="admin-nav-group" key={group.heading}>
               <span className="admin-nav-heading">{group.heading}</span>
-              {group.items.map(([id,label,icon]) => <button key={id} type="button" className={"admin-nav-item" + (section === id ? " admin-nav-item--active" : "")} aria-current={section === id ? "page" : undefined} onClick={() => choose(id)}><AdminIcon name={icon}/><span>{label}</span>{id === "requests" && !adminLoading && editorRequests.length > 0 && <small className="admin-queue-count">{editorRequests.length}</small>}{id === "clubs" && <span className="admin-external-mark">↗</span>}</button>)}
+              {group.items.map(([id,label,icon]) => <button key={id} type="button" className={"admin-nav-item" + (section === id ? " admin-nav-item--active" : "")} aria-current={section === id ? "page" : undefined} onClick={() => choose(id)}><AdminIcon name={icon}/><span>{label}</span>{id === "requests" && !adminLoading && editorRequestsStatus === "loaded" && editorRequests.length > 0 && <small className="admin-queue-count">{editorRequests.length}</small>}{id === "clubs" && <span className="admin-external-mark">↗</span>}</button>)}
             </div>)}
           </nav>
           <div className="admin-session"><span className="admin-session-light"/><span><strong>Administrator session</strong><small>Permission-protected controls</small></span></div>
@@ -149,9 +151,10 @@ export default function AdminPage({
           <div className="admin-section-body">
             {section === "overview" && (
               <div className="admin-overview">
-                <OperationsSummary onClubs={() => choose("clubs")} onRequests={() => choose("requests")} requests={editorRequests.length} />
+                <OperationsSummary onClubs={() => choose("clubs")} onRequests={() => choose("requests")} requests={editorRequests.length}
+                  requestsStatus={adminLoading ? "loading" : editorRequestsStatus} />
                 <div className="admin-kpi-grid">
-                  <button type="button" className="admin-kpi" onClick={() => choose("requests")}><span>Pending requests</span><strong>{adminLoading ? "—" : editorRequests.length}</strong><small>Review requests <AdminIcon name="next"/></small></button>
+                  <button type="button" className="admin-kpi" onClick={() => choose("requests")}><span>Pending requests</span><strong>{adminLoading || editorRequestsStatus !== "loaded" ? "—" : editorRequests.length}</strong><small>Review requests <AdminIcon name="next"/></small></button>
                   <button type="button" className="admin-kpi" onClick={() => choose("editors")}><span>Active editors</span><strong>{editorsLoading ? "—" : activeEditors.length}</strong><small>Manage access <AdminIcon name="next"/></small></button>
                   <button type="button" className="admin-kpi" onClick={() => choose("attributes")}><span>Player profiles</span><strong>{players.length}</strong><small>Manage players <AdminIcon name="next"/></small></button>
                 </div>
@@ -173,11 +176,16 @@ export default function AdminPage({
                 <p className="eyebrow">REQUESTS</p>
                 <h3>Editor Requests</h3>
               </div>
-              <span className="muted">{editorRequests.length}</span>
+              <span className="muted">{editorRequestsStatus === "loaded" && !adminLoading ? editorRequests.length : "—"}</span>
             </div>
 
-            {adminLoading ? (
+            {adminLoading || editorRequestsStatus === "idle" ? (
               <div className="loading-panel">Loading requests...</div>
+            ) : editorRequestsStatus === "error" ? (
+              <div className="empty-state" role="alert">
+                <h3>Editor requests unavailable</h3>
+                <button type="button" className="secondary-button" onClick={onRetryRequests}>Retry requests</button>
+              </div>
             ) : editorRequests.length === 0 ? (
               <div className="empty-state">
                 <span>✅</span>

@@ -58,3 +58,39 @@ test("Notifications uses server unread state, validates targets and returns from
   await expect(page.getByText("Team meeting", { exact: true })).toBeVisible();
   expect(reads).toBe(1);
 });
+
+test("You displays truthful unread dots and clears them after opening the corresponding feed", async ({ page }) => {
+  let reads = 0;
+  const now = Date.now();
+  const chats = [{ id: "a", name: "Sam", text: "Kickoff update", createdAt: now - 1000, expiresAt: now + 600000 }];
+  await page.route("**/chat", r => r.fulfill({ json: { messages: chats, messagesRemaining: 3 } }));
+  await page.route("**/notifications", r => r.fulfill({ json: { unread: !reads, notifications: [{ ...notice, message: "Pitch confirmed.", read: !!reads }] } }));
+  await page.route("**/notifications/read-all", r => { reads++; return r.fulfill({ json: { ok: true } }); });
+  await page.goto(url("account"));
+  const chatDot = page.locator("#bl-you-chat-dot");
+  const notificationDot = page.locator("#bl-you-notification-dot");
+  await expect(chatDot).toBeVisible();
+  await expect(notificationDot).toBeVisible();
+  await page.locator("#bl-you-messages").click();
+  await expect(page.locator("#bl-community-thread")).toContainText("Kickoff update");
+  // The preview list isn't a read receipt.
+  await page.goBack();
+  await expect(chatDot).toBeVisible();
+  await page.locator("#bl-you-messages").click();
+  await page.locator("#bl-community-thread").click();
+  await expect(page.getByRole("log")).toContainText("Kickoff update");
+  await page.goBack();
+  await page.goBack();
+  await expect(page.locator("#bl-you-messages")).toBeVisible();
+  await expect(chatDot).toHaveCount(0);
+  await expect(notificationDot).toBeVisible();
+  await page.locator("#bl-you-notifications").click();
+  await expect.poll(() => reads).toBe(1);
+  await page.goBack();
+  await expect(notificationDot).toHaveCount(0);
+  // A new message after the local read cursor becomes unread, even after reload.
+  chats.push({ id: "b", name: "Alex", text: "New kickoff", createdAt: now, expiresAt: now + 600000 });
+  await page.reload();
+  await expect(chatDot).toBeVisible();
+  await expect(notificationDot).toHaveCount(0);
+});

@@ -222,6 +222,8 @@ export default function PlayerProfile({
       </section>}
 
       {polished && <>
+        <MobileSegments className="bl-profile-categories" label="Player profile views"
+          value={profileView} onChange={setProfileView} options={["Overview", "Stats & history", "About"].map(view => [view, view])} />
         {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
         <div className="bl-profile-actions">
           <PlayerStyles profile={stats.data?.styles} />
@@ -241,9 +243,7 @@ export default function PlayerProfile({
         </div></div>}
         {profileLinkMenu}
       </section>}
-      {polished ? <MobileSegments className="bl-profile-categories" label="Player profile views"
-        value={profileView} onChange={setProfileView} options={["Overview", "Stats & history", "About"].map(view => [view, view])} />
-        : mobile && <div className="ballers-segments ballers-profile-switch"
+      {mobile && !polished && <div className="ballers-segments ballers-profile-switch"
         role="group" aria-label="Player profile views">
         {["Overview", "Stats & history", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}

@@ -73,6 +73,11 @@ for (const width of [320, 390]) {
       await page.goto(url());
       await expect(list(page).getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
       await expect(list(page).getByRole("button", { name: "Results", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const viewSelector = list(page).getByRole("group", { name: "Matches views" });
+      const kickoff = list(page).getByRole("region", { name: "Next kickoff" });
+      await expect(kickoff).toBeVisible();
+      expect((await viewSelector.boundingBox()).y + (await viewSelector.boundingBox()).height)
+        .toBeLessThanOrEqual((await kickoff.boundingBox()).y + 1);
       await expect.poll(() => page.evaluate(() => [...document.fonts].some(face =>
         face.family === "Ballers Display" && face.weight === "800" && face.status === "loaded"))).toBe(true);
       await expect(list(page).locator(".bl-match-result-row").nth(2)).toBeInViewport();
@@ -114,6 +119,9 @@ for (const width of [320, 390]) {
       await expect(page.getByRole("region", { name: "Recorded lineups" })).toBeInViewport();
       await back(page).click();
       await list(page).getByRole("button", { name: "Fixtures", exact: true }).click();
+      await expect(kickoff).toBeVisible();
+      expect((await viewSelector.boundingBox()).y + (await viewSelector.boundingBox()).height)
+        .toBeLessThanOrEqual((await kickoff.boundingBox()).y + 1);
       const rows = list(page).locator(".bl-match-fixture-row");
       await expect(rows.first()).toContainText("Time to be agreed");
       await expect(rows.nth(1)).toContainText(/6:30.*IST.*Northbank Ground/);
@@ -363,3 +371,83 @@ test("report jumps keep player ratings and the ballot scoped to this match", asy
   await page.goto(url() + "&match=" + game._id + "&detail=lineups");
   await expect(pitch).toBeInViewport();
 });
+
+for (const [width, palette] of [[320, "dark"], [390, "gold"]]) {
+  test(`the recording wizard keeps a live score and an accessible Review action at ${width}px in ${palette}`, async ({ page }) => {
+    await appearance(page, width, palette);
+    await mockMatchday(page);
+    // The earlier identity workflow intentionally renames Player Two. Read each
+    // current roster label by immutable ID, rather than assuming its old name.
+    const rosterResponse = page.waitForResponse(response => response.ok() &&
+      new URL(response.url()).pathname === "/api/players" && response.request().method() === "GET");
+    await page.goto(url("results", "editor"));
+    await list(page).getByRole("button", { name: "Record match", exact: true }).click();
+    const roster = await (await rosterResponse).json();
+    const one = roster.find(player => player._id === editor)?.name;
+    const two = roster.find(player => player._id === viewer)?.name;
+    expect(one).toBeTruthy();
+    expect(two).toBeTruthy();
+    const form = page.getByRole("region", { name: "Record match", exact: true });
+    await expect(form.getByRole("heading", { name: "Match details", exact: true })).toBeVisible();
+    await form.getByLabel("Match name").fill("Mobile running-score fixture");
+    const continueButton = form.getByRole("button", { name: "Continue to players", exact: true });
+    await expect(continueButton).toBeVisible();
+    await continueButton.click();
+
+    const running = form.getByRole("status", { name: "Running match score" });
+    const search = form.getByRole("searchbox", { name: "Find a player in the match roster" });
+    const review = form.getByRole("button", { name: "Review match", exact: true });
+    const controls = form.locator(".ballers-record-controls");
+    await expect(running).toContainText("0 participating");
+    await expect(running.locator(".bl-record-running-numbers")).toHaveText("0–0");
+    expect((await running.boundingBox()).y + (await running.boundingBox()).height)
+      .toBeLessThanOrEqual((await search.boundingBox()).y + 1);
+    await expect(controls).toHaveCSS("position", "sticky");
+    await expect(review).toBeInViewport();
+
+    await form.getByRole("button", { name: `${one} Side 1`, exact: true }).click();
+    await form.getByRole("button", { name: `Add goals for ${one}`, exact: true }).click();
+    await expect(running).toContainText("1 participating");
+    await expect(running.locator(".bl-record-running-numbers")).toHaveText("1–0");
+    await form.getByRole("button", { name: `${two} Side 2`, exact: true }).click();
+    await form.getByRole("button", { name: `Add own goal for ${two}`, exact: true }).click();
+    await expect(running).toContainText("2 participating");
+    await expect(running.locator(".bl-record-running-numbers")).toHaveText("2–0");
+    await form.getByRole("button", { name: `Remove own goal for ${two}`, exact: true }).click();
+    await expect(running.locator(".bl-record-running-numbers")).toHaveText("1–0");
+
+    await search.fill(two);
+    await expect(controls).toHaveCSS("position", "static");
+    await search.press("Enter");
+    await expect(form.getByRole("heading", { name: "Player performances", exact: true })).toBeVisible();
+    await expect(running).toContainText("2 participating");
+    await search.blur();
+    await form.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(controls).toHaveCSS("position", "sticky");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(form.locator(".match-detection")).not.toContainText("Detecting sides");
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    const [scoreBox, searchBox, barBox] = await Promise.all([running.boundingBox(), search.boundingBox(), controls.boundingBox()]);
+    expect(scoreBox.y + scoreBox.height).toBeLessThanOrEqual(barBox.y);
+    expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(barBox.y);
+
+    // Check Review rather than the whole bar: it must be a reachable action
+    // even when the roster is very long and at both ends of the scroll range.
+    for (const fraction of [0.3, 0.85]) {
+      await page.evaluate(part => window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * part, behavior: "instant" }), fraction);
+      await expect(review).toBeInViewport();
+      if (await dock(page).isVisible()) {
+        const action = await review.boundingBox();
+        expect(action.y + action.height).toBeLessThan((await dock(page).boundingBox()).y);
+      }
+    }
+    await review.click();
+    await expect(form.getByRole("heading", { name: "Review and save", exact: true })).toBeVisible();
+    await expect(form.getByText("1–0", { exact: true })).toBeVisible();
+    await expect(form.getByText("1 players on Side 1 · 1 players on Side 2", { exact: true })).toBeVisible();
+    await form.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(running).toContainText("2 participating");
+    await expect(running.locator(".bl-record-running-numbers")).toHaveText("1–0");
+    // This visual regression never submits a match or mutates the fixture database.
+  });
+}

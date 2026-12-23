@@ -2659,7 +2659,7 @@ export default function ClubsMode({
     </main>;
   }
 
-  if (grouped) return <main className="clubs-app bl-grouped-clubs" data-companion-world>
+  if (grouped) return <main className="clubs-app bl-grouped-clubs" data-mobile-club-operations={polishedMobile || undefined} data-companion-world>
     {(error || myClubError) && <div className="clubs-error" role="alert">
       {error || myClubError}
       {myClubError && <button className="clubs-error-retry" type="button" onClick={() => {
@@ -2679,7 +2679,7 @@ export default function ClubsMode({
 
   return (
     <main className={"clubs-app clubs-workspace" + (adminOnlyView ? " clubs-workspace--admin" : "")}
-      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-companion-world>
+      inert={transitioning || undefined} data-page-swipes={adminOnlyView ? undefined : ""} data-mobile-club-operations={polishedMobile && !adminOnlyView || undefined} data-companion-world>
       {sharedShell ? <header className="mc-club-heading"><h1>{adminOnlyView ? "Clubs admin" : touchline && activeSection === "myClub" ? "My Club" : "Clubs"}</h1></header> : <header className="clubs-topbar clubs-compact-header">
         <div className="clubs-header-identity">
           <span><ClubCrest club={currentClub} name={currentClub?.name || brand.monogram} /></span>

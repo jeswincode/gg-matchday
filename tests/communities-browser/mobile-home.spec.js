@@ -334,6 +334,12 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   const current = hero.locator(".bl-showcase-panel:not([inert])");
   const heading = hero.locator("#journal-matchday-moment");
   await expect(heading).toHaveText("Latest result");
+  const progress = hero.locator(".bl-showcase-progress");
+  const activeMark = progress.locator("[data-active]");
+  await expect(progress).toHaveAttribute("aria-label", "Panel 1 of 5: Latest result");
+  await expect(progress.locator("span")).toHaveCount(5);
+  await expect(activeMark).toHaveCount(1);
+  await expect(activeMark).toHaveCSS("transition-property", "none");
   await expect(page.locator(".bl-launch")).toHaveCount(0);
   await expect(page.locator("#mobile-home-record")).toBeVisible();
   const tops = await page.locator(".bl-mobile-home-body").evaluate(el =>
@@ -350,6 +356,8 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   await expect.poll(async () => (await current.boundingBox()).x).toBeCloseTo(left - 128, 0);
   await touch("touchEnd");
   await expect(heading).toHaveText("Day’s standout");
+  await expect(progress).toHaveAttribute("aria-label", "Panel 2 of 5: Day’s standout");
+  await expect(progress.locator("span").nth(1)).toHaveAttribute("data-active", "true");
   await expect(current).toContainText("Sam");
   await expect(current).toContainText("9.25");
   const playerLabel = current.locator(".bl-mobile-home-result-label");
@@ -357,13 +365,17 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   await expect(playerLabel).toHaveCSS("background-color", await current.locator(".bl-showcase-face").evaluate(node => getComputedStyle(node).backgroundColor));
   await hero.press("ArrowRight");
   await expect(heading).toHaveText("Highest rated");
+  await expect(progress).toHaveAttribute("aria-label", "Panel 3 of 5: Highest rated");
   await expect(current).toContainText("Robin");
   await hero.press("ArrowRight");
   await expect(current.locator("strong")).toHaveText(["Alex", "Taylor", "Robin"]);
+  await expect(progress).toHaveAttribute("aria-label", "Panel 4 of 5: Top assisters");
   await hero.press("ArrowRight");
   await expect(current.locator("strong")).toHaveText(["Taylor", "Alex", "Sam"]);
+  await expect(progress).toHaveAttribute("aria-label", "Panel 5 of 5: Top scorers");
   await hero.press("ArrowRight");
   await expect(heading).toHaveText("Latest result");
+  await expect(progress).toHaveAttribute("aria-label", "Panel 1 of 5: Latest result");
   await expect(page.getByRole("button", { name: "View match", exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await touch("touchStart", 294);
@@ -415,6 +427,8 @@ test("showcase starts when statistics resolve and drifts uniformly without loadi
     const track = hero.locator(".bl-showcase-track");
     const face = hero.locator(".bl-showcase-panel:not([inert]) .bl-showcase-face");
     await expect(hero.getByRole("heading", { name: "Latest result" })).toBeVisible();
+    const progress = hero.locator(".bl-showcase-progress");
+    await expect(progress).toHaveCount(0);
     await expect(face).toHaveCSS("border-radius", "0px");
     const first = await face.boundingBox();
     expect(first.x).toBe(0);
@@ -422,6 +436,7 @@ test("showcase starts when statistics resolve and drifts uniformly without loadi
     expect((await track.boundingBox()).width - first.width).toBe(8);
     release();
     await expect(hero.getByRole("button", { name: "Pause showcase" })).toBeVisible();
+    await expect(progress).toHaveAttribute("aria-label", "Panel 1 of 5: Latest result");
     const offset = () => track.evaluate(node => {
       const transform = getComputedStyle(node).transform;
       return transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
@@ -438,6 +453,8 @@ test("showcase starts when statistics resolve and drifts uniformly without loadi
     await hero.getByRole("button", { name: "Resume showcase" }).tap();
     await expect.poll(offset).toBeLessThan(paused - 6);
     await expect(hero.getByText("Match result", { exact: true })).toHaveCount(0);
+    await expect(progress).toHaveAttribute("aria-label", "Panel 2 of 5: Day’s standout", { timeout: 12_000 });
+    await expect(progress.locator("span").nth(1)).toHaveAttribute("data-active", "true");
   } finally { release(); }
 });
 

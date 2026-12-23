@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import PerformancePicker from "../ratings/PerformancePicker";
 import { calculateMatchRatings } from "../ratings/matchCalculator";
 import useResource from "../../components/useResource";
+import "./mobile-match-record.css";
 
 function BookedFixturePicker({ selected, onChoose, revision }) {
   const fixtures = useResource("/clubs/matches/recordable", revision);
@@ -31,6 +32,17 @@ function PointsLine({ items }) {
   );
 }
 
+
+function RunningScore({ teamALabel, teamBLabel, teamAScore, teamBScore, teamACount, teamBCount }) {
+  return <div className="bl-record-running-score" role="status" aria-label="Running match score" aria-atomic="true">
+    <div className="bl-record-running-meta"><small>Running score</small><span>{teamACount + teamBCount} participating</span></div>
+    <div className="bl-record-running-teams">
+      <div><strong>{teamALabel}</strong><small>{teamACount} {teamACount === 1 ? "player" : "players"}</small></div>
+      <b className="bl-record-running-numbers">{teamAScore}–{teamBScore}</b>
+      <div><strong>{teamBLabel}</strong><small>{teamBCount} {teamBCount === 1 ? "player" : "players"}</small></div>
+    </div>
+  </div>;
+}
 
 export default function MatchRecordForm({
   onSubmit, date, setDate, matchName, setMatchName, teamALabel: inputA, setTeamALabel, teamBLabel: inputB, setTeamBLabel,
@@ -65,7 +77,7 @@ export default function MatchRecordForm({
   }
 
   return (
-    <section className="card gg-match-form-card">
+    <section className="card gg-match-form-card" data-mobile-step={mobile && wizard ? step : undefined}>
       <form onSubmit={async event => {
         if (!wizard || step === 2) {
           if (detecting) { event.preventDefault(); return; }
@@ -114,10 +126,12 @@ export default function MatchRecordForm({
 
 
         <div className="subsection" hidden={wizard && step !== 1}>
-          <div className="section-heading">
-            {!wizard && <h3>Player performances</h3>}
-            <span className="muted">{assignedPlayers.length} participating</span>
-          </div>
+          {mobile && wizard ? step === 1 && <RunningScore teamALabel={teamALabel} teamBLabel={teamBLabel}
+            teamAScore={teamAScore} teamBScore={teamBScore} teamACount={teamACount} teamBCount={teamBCount} /> :
+            <div className="section-heading">
+              {!wizard && <h3>Player performances</h3>}
+              <span className="muted">{assignedPlayers.length} participating</span>
+            </div>}
 
           {players.length > 1 && <div className="gg-match-player-search">
             <input type="search" aria-label="Find a player in the match roster" placeholder="Find a player"
