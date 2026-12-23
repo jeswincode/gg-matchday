@@ -376,8 +376,17 @@ for (const [width, palette] of [[320, "dark"], [390, "gold"]]) {
   test(`the recording wizard keeps a live score and an accessible Review action at ${width}px in ${palette}`, async ({ page }) => {
     await appearance(page, width, palette);
     await mockMatchday(page);
+    // The earlier identity workflow intentionally renames Player Two. Read each
+    // current roster label by immutable ID, rather than assuming its old name.
+    const rosterResponse = page.waitForResponse(response => response.ok() &&
+      new URL(response.url()).pathname === "/api/players" && response.request().method() === "GET");
     await page.goto(url("results", "editor"));
     await list(page).getByRole("button", { name: "Record match", exact: true }).click();
+    const roster = await (await rosterResponse).json();
+    const one = roster.find(player => player._id === editor)?.name;
+    const two = roster.find(player => player._id === viewer)?.name;
+    expect(one).toBeTruthy();
+    expect(two).toBeTruthy();
     const form = page.getByRole("region", { name: "Record match", exact: true });
     await expect(form.getByRole("heading", { name: "Match details", exact: true })).toBeVisible();
     await form.getByLabel("Match name").fill("Mobile running-score fixture");
@@ -396,18 +405,18 @@ for (const [width, palette] of [[320, "dark"], [390, "gold"]]) {
     await expect(controls).toHaveCSS("position", "sticky");
     await expect(review).toBeInViewport();
 
-    await form.getByRole("button", { name: "E2E Player One Side 1", exact: true }).click();
-    await form.getByRole("button", { name: "Add goals for E2E Player One", exact: true }).click();
+    await form.getByRole("button", { name: `${one} Side 1`, exact: true }).click();
+    await form.getByRole("button", { name: `Add goals for ${one}`, exact: true }).click();
     await expect(running).toContainText("1 participating");
     await expect(running.locator(".bl-record-running-numbers")).toHaveText("1–0");
-    await form.getByRole("button", { name: "E2E Player Two Side 2", exact: true }).click();
-    await form.getByRole("button", { name: "Add own goal for E2E Player Two", exact: true }).click();
+    await form.getByRole("button", { name: `${two} Side 2`, exact: true }).click();
+    await form.getByRole("button", { name: `Add own goal for ${two}`, exact: true }).click();
     await expect(running).toContainText("2 participating");
     await expect(running.locator(".bl-record-running-numbers")).toHaveText("2–0");
-    await form.getByRole("button", { name: "Remove own goal for E2E Player Two", exact: true }).click();
+    await form.getByRole("button", { name: `Remove own goal for ${two}`, exact: true }).click();
     await expect(running.locator(".bl-record-running-numbers")).toHaveText("1–0");
 
-    await search.fill("player two");
+    await search.fill(two);
     await expect(controls).toHaveCSS("position", "static");
     await search.press("Enter");
     await expect(form.getByRole("heading", { name: "Player performances", exact: true })).toBeVisible();
