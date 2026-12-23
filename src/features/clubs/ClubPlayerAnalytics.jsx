@@ -173,8 +173,8 @@ export default function ClubPlayerAnalytics({ playerId, isCaptain = false, onClo
   const anyError = performance.error || attributesResource.error || clubResource.error;
 
   return (
-    <Modal title={identityName + " · Player Card & Analytics"} onClose={onClose} className="clubs-player-analytics-modal">
-      <div className="club-player-analytics" data-player-analytics>
+    <Modal title={identityName + " · Player Card & Analytics"} onClose={onClose} className="clubs-player-analytics-modal bl-analytics-dialog bl-analytics-club">
+      <div className="club-player-analytics" data-player-analytics data-analytics-section={section}>
         {loading ? (
           <div className="club-analytics-state" role="status"><span className="club-analytics-loading-mark">{brand.monogram}</span><strong>Building player view…</strong><p>Loading Matchday performance, player attributes and Clubs career.</p></div>
         ) : (

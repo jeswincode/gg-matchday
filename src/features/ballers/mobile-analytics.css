@@ -1,0 +1,243 @@
+/* Large mobile analytics stay full-height dialogs with the same visual tokens as Matchday.
+   Intentional: this is not a bottom sheet. Leave desktop and unrelated dialogs untouched. */
+@media (max-width: 767px) {
+  html[data-ballers-entry-theme] body:has([data-ballers-signed-in-dock]) .gg-modal.bl-analytics-dialog {
+    min-height: 0;
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    background: var(--bl-surface);
+    color: var(--bl-ink);
+    border-color: var(--bl-line);
+    border-radius: 18px;
+    font-family: "Ballers Body", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overscroll-behavior: contain;
+  }
+
+  html[data-ballers-entry-theme] body:has([data-ballers-signed-in-dock]) .bl-analytics-dialog > .gg-modal-head {
+    position: sticky;
+    top: -14px;
+    z-index: 7;
+    align-items: center;
+    margin: 0 0 14px;
+    padding: 10px 0 12px;
+    background: var(--bl-surface);
+    border-bottom: 1px solid var(--bl-line);
+  }
+  html[data-ballers-entry-theme] body:has([data-ballers-signed-in-dock]) .bl-analytics-dialog > .gg-modal-head > div {
+    min-width: 0;
+  }
+  html[data-ballers-entry-theme] body:has([data-ballers-signed-in-dock]) .bl-analytics-dialog > .gg-modal-head .eyebrow {
+    color: var(--bl-muted);
+    font-size: .68rem;
+    letter-spacing: .1em;
+    margin-bottom: 5px;
+  }
+  .bl-analytics-dialog > .gg-modal-head h2 {
+    font: 800 1.25rem/1.12 var(--bl-display);
+    overflow-wrap: anywhere;
+  }
+  .bl-analytics-dialog > .gg-modal-head button {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 12px;
+    color: var(--bl-ink);
+    background: var(--bl-panel);
+    border: 1px solid var(--bl-line);
+  }
+  .bl-analytics-dialog :is(button, a, select):focus-visible {
+    outline: 2px solid var(--bl-focus);
+    outline-offset: -2px;
+  }
+
+  /* Comparison: preserve the existing 2–3 column stat table, row order and numbers. */
+  .bl-analytics-comparison .bl-stat-table { color: var(--bl-ink); }
+  .bl-analytics-comparison .bl-stat-table :is(th, td) { border-color: var(--bl-line); }
+  .bl-analytics-comparison .bl-stat-table small { color: var(--bl-muted); }
+  .bl-analytics-comparison .bl-stat-table tr[data-rating] {
+    color: var(--bl-signal);
+    background: color-mix(in srgb, var(--bl-signal) 8%, var(--bl-surface));
+  }
+  .bl-analytics-comparison :is(.compare-block, .h2h-table-row) { border-color: var(--bl-line); }
+  .bl-analytics-comparison .compare-block h3 { font: 800 1.2rem/1.15 var(--bl-display); }
+
+  /* Club player card: neutral programme surfaces, a compact identity row and grouped metrics. */
+  html[data-ballers-entry-theme] body:has([data-ballers-signed-in-dock]) .bl-analytics-club .club-player-analytics {
+    --analytics-bg: var(--bl-bg);
+    --analytics-panel: var(--bl-surface);
+    --analytics-panel-raised: var(--bl-panel);
+    --analytics-border: var(--bl-line);
+    --analytics-text: var(--bl-ink);
+    --analytics-muted: var(--bl-muted);
+    --analytics-accent: var(--bl-accent);
+    --analytics-accent-secondary: var(--bl-signal);
+    font-family: "Ballers Body", system-ui, sans-serif;
+  }
+  .bl-analytics-club .club-player-analytics { display: flex; flex-direction: column; gap: 12px; }
+  .bl-analytics-club .club-analytics-hero { display: contents; }
+  .bl-analytics-club .club-analytics-player-card { order: 0; }
+  .bl-analytics-club .club-analytics-tabs { order: 1; }
+  .bl-analytics-club .club-analytics-hero-detail { order: 2; }
+  .bl-analytics-club .club-analytics-content { order: 3; }
+  /* Keep the primary identity and tabs visible immediately; the overview metrics
+     belong to Overview while other tabs lead directly to their own content. */
+  .bl-analytics-club .club-player-analytics:not([data-analytics-section="overview"]) .club-analytics-hero-detail {
+    display: none;
+  }
+  .bl-analytics-club .club-analytics-player-card {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) minmax(56px, auto);
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 6px;
+    padding: 13px;
+    border: 1px solid var(--bl-line);
+    border-top: 2px solid var(--bl-accent);
+    border-radius: 16px;
+    background: var(--bl-panel);
+    box-shadow: none;
+  }
+  .bl-analytics-club .club-analytics-card-top,
+  .bl-analytics-club .club-analytics-card-confidence,
+  .bl-analytics-club .club-analytics-card-meta { grid-column: 1 / -1; }
+  .bl-analytics-club .club-analytics-card-top { margin-bottom: 3px; }
+  .bl-analytics-club :is(.club-analytics-mark, .club-analytics-loading-mark) {
+    color: var(--bl-on-accent);
+    background: var(--bl-accent);
+    box-shadow: none;
+  }
+  .bl-analytics-club .club-analytics-player-identity { display: contents; }
+  .bl-analytics-club .club-analytics-portrait {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    width: 64px;
+    border-radius: 50%;
+    background: var(--bl-surface);
+    border-color: var(--bl-line);
+  }
+  .bl-analytics-club .club-analytics-card-rating { grid-column: 3; grid-row: 2 / 4; }
+  .bl-analytics-club .club-analytics-card-rating strong {
+    font: 800 clamp(1.8rem, 9vw, 2.6rem)/1 var(--bl-display);
+    letter-spacing: 0;
+    color: var(--bl-accent);
+  }
+  .bl-analytics-club .club-analytics-player-card h3 {
+    grid-column: 2; grid-row: 2; align-self: end;
+    margin: 0;
+    font: 800 1.18rem/1.1 var(--bl-display);
+  }
+  .bl-analytics-club .club-analytics-player-card > p {
+    grid-column: 2; grid-row: 3; align-self: start;
+    margin: 0;
+    font-size: .72rem;
+    overflow-wrap: anywhere;
+  }
+  .bl-analytics-club .club-analytics-card-confidence {
+    margin-top: 4px;
+    padding-top: 10px;
+    font-size: .72rem;
+  }
+  .bl-analytics-club .club-analytics-card-meta { margin-top: 1px; font-size: .63rem; }
+  .bl-analytics-club :is(.club-analytics-hero-detail, .club-analytics-section) {
+    padding: 13px;
+    border-radius: 15px;
+    background: var(--bl-surface);
+    border-color: var(--bl-line);
+  }
+  .bl-analytics-club .club-analytics-hero-detail { display: grid; gap: 9px; }
+  .bl-analytics-club :is(.club-analytics-hero-detail, .club-analytics-section) .clubs-eyebrow {
+    color: var(--bl-muted);
+    font-size: .68rem;
+    letter-spacing: .08em;
+  }
+  .bl-analytics-club :is(.club-analytics-hero-detail h3, .club-analytics-section-head h3) {
+    font: 800 1.18rem/1.15 var(--bl-display);
+    margin: 0;
+    letter-spacing: 0;
+  }
+  .bl-analytics-club .club-analytics-metrics-grid { margin: 0; }
+  .bl-analytics-club .club-analytics-metric {
+    padding: 10px;
+    background: var(--bl-panel);
+    border-color: var(--bl-line);
+    border-radius: 12px;
+  }
+  .bl-analytics-club .club-analytics-kpi-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .bl-analytics-club .club-analytics-metric > span { font-size: .65rem; letter-spacing: .06em; }
+  .bl-analytics-club .club-analytics-metric > strong { font-size: 1.22rem; letter-spacing: 0; }
+  .bl-analytics-club .club-analytics-metric > small { font-size: .69rem; }
+  .bl-analytics-club .club-analytics-muted { font-size: .78rem; line-height: 1.45; }
+  .bl-analytics-club .club-analytics-tabs {
+    margin: 0;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bl-surface);
+    border-color: var(--bl-line);
+    border-radius: 14px;
+  }
+  .bl-analytics-club .club-analytics-tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: .75rem;
+    white-space: normal;
+  }
+  .bl-analytics-club :is(.club-analytics-tabs, .club-analytics-range) button.active {
+    color: var(--bl-signal);
+    background: color-mix(in srgb, var(--bl-signal) 12%, var(--bl-panel));
+    border: 1px solid color-mix(in srgb, var(--bl-signal) 45%, var(--bl-line));
+  }
+  .bl-analytics-club .club-analytics-range button { min-height: 44px; }
+  .bl-analytics-club .club-analytics-chart-dot { fill: var(--bl-signal); }
+  .bl-analytics-club .club-analytics-two-column { grid-template-columns: minmax(0, 1fr); }
+
+  /* Career performance: compact summary tiles and unclipped charts, same data, one scroll. */
+  .bl-analytics-performance .perf-dashboard,
+  .bl-analytics-performance :is(.perf-grid, .perf-section, .perf-hero, .perf-kpis, .perf-highlights) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .bl-analytics-performance .perf-dashboard { padding: 0; gap: 12px; }
+  .bl-analytics-performance .perf-hero {
+    gap: 10px;
+    padding: 13px;
+    background: var(--bl-panel);
+    border-color: var(--bl-line);
+    border-top: 2px solid var(--bl-accent);
+    border-radius: 15px;
+  }
+  .bl-analytics-performance .perf-hero > div:first-child { min-width: 0; }
+  .bl-analytics-performance .perf-hero h3 { font: 800 1.35rem/1.1 var(--bl-display); overflow-wrap: anywhere; }
+  .bl-analytics-performance .perf-hero .muted { font-size: .78rem; line-height: 1.45; }
+  .bl-analytics-performance .perf-hero-rating { flex: 0 0 auto; color: var(--bl-accent); }
+  .bl-analytics-performance .perf-hero-rating strong { font: 800 1.85rem/1.05 var(--bl-display); }
+  .bl-analytics-performance .perf-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .bl-analytics-performance .perf-kpis > div { padding: 10px 12px; border-radius: 12px; }
+  .bl-analytics-performance .perf-kpis strong { font-size: 1.2rem; }
+  .bl-analytics-performance :is(.perf-kpis > div, .perf-highlights > div) {
+    background: var(--bl-panel);
+    border-color: var(--bl-line);
+    min-width: 0;
+  }
+  .bl-analytics-performance .perf-section {
+    background: var(--bl-surface);
+    border-color: var(--bl-line);
+    border-radius: 15px;
+    padding: 12px;
+  }
+  .bl-analytics-performance .perf-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .bl-analytics-performance .perf-section h4 { font: 800 1.15rem/1.15 var(--bl-display); }
+  .bl-analytics-performance .perf-section-head { flex-wrap: wrap; }
+  .bl-analytics-performance .perf-toggle button { min-height: 44px; min-width: 44px; }
+  .bl-analytics-performance .perf-toggle button.active {
+    color: var(--bl-signal);
+    border: 1px solid color-mix(in srgb, var(--bl-signal) 45%, var(--bl-line));
+    background: color-mix(in srgb, var(--bl-signal) 12%, var(--bl-panel));
+  }
+  .bl-analytics-performance .perf-chart-wrap { min-width: 0; }
+  .bl-analytics-performance .perf-line { stroke: var(--bl-accent); }
+  .bl-analytics-performance .perf-dot { fill: var(--bl-accent); }
+  .bl-analytics-performance .perf-highlights { grid-template-columns: minmax(0, 1fr); }
+}
