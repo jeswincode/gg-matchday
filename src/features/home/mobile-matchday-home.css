@@ -15,6 +15,12 @@
     margin-inline: var(--bl-home-inset);
   }
 
+  /* The signed-in Home flows directly into its stadium; other tabs keep
+     their existing header separator. */
+  [data-mobile-matchday-home][data-ballers-signed-in-dock] .bl-matchday-corners[data-mobile][data-night-bar] {
+    border-bottom: 0;
+  }
+
   .bl-mobile-home :is(.bl-mobile-home-header, .bl-mobile-home-lead, .bl-mobile-home-body) {
     max-width: 560px;
     margin-inline: auto;
@@ -72,9 +78,9 @@
     overflow: hidden;
     padding: 14px 12px 12px;
     border-radius: 0;
-    min-height: clamp(236px, 58vw, 270px);
+    min-height: clamp(216px, calc(58vw - 20px), 250px);
     background: var(--bl-surface);
-    box-shadow: inset 0 0 0 1px var(--bl-edge);
+    box-shadow: inset 1px 0 var(--bl-edge), inset -1px 0 var(--bl-edge), inset 0 -1px var(--bl-edge);
     display: grid;
     grid-template-rows: auto 1fr;
     gap: 6px;
@@ -89,7 +95,7 @@
     image-rendering: pixelated;
   }
   #matchday-content .bl-mobile-home-lead.bl-showcase .bl-showcase-title { font-size: clamp(1.18rem, 5.8vw, 1.65rem); }
-  .bl-showcase-frame { min-height: 161px; display: grid; align-items: stretch; }
+  .bl-showcase-frame { min-height: 141px; display: grid; align-items: stretch; }
   .bl-showcase .bl-broadcast { padding: 5px 0 7px; align-items: start; }
   .bl-showcase .bl-broadcast-side { gap: 3px; font-size: .8rem; }
   .bl-showcase .bl-broadcast-side .ballers-team-badge { width: 41px; height: 46px; font-size: 1.17rem; }
@@ -171,7 +177,7 @@
   .bl-mobile-home-result-hit-area {
     position: relative;
     display: flow-root;
-    padding-block-end: 52px;
+    padding-block-end: 32px;
   }
   .bl-mobile-home .bl-mobile-home-action[data-home-score-action] {
     position: absolute;
@@ -189,26 +195,25 @@
   .bl-mobile-home .bl-mobile-home-action[data-home-score-action]:active {
     background: transparent;
   }
-  /* Keep showcase links on the same quiet surface as the score and player panels.
-     The whole result/player card remains a large, accessible touch target. */
+  /* The match and player cards are still large, keyboard-accessible
+     targets; only their visible call-to-action is now plain text. */
   .bl-mobile-home .bl-showcase .bl-mobile-home-result-label {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    background: var(--bl-surface);
-    border: 1px solid var(--bl-edge);
-    border-radius: 10px;
-    color: var(--bl-ink);
+    min-height: 32px;
+    padding: 4px 12px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--bl-signal);
     font-size: .875rem;
   }
-  .bl-mobile-home .bl-showcase .bl-mobile-home-result-label svg {
-    width: 15px;
-    height: 15px;
-    color: var(--bl-muted);
-  }
-  .bl-mobile-home .bl-showcase :is(.bl-mobile-home-action,.bl-showcase-star):active .bl-mobile-home-result-label {
-    background: color-mix(in srgb, var(--bl-surface) 88%, var(--bl-edge));
+  .bl-mobile-home .bl-showcase :is(.bl-mobile-home-action,.bl-showcase-star):is(:focus-visible,:active) .bl-mobile-home-result-label {
+    color: var(--bl-ink);
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .bl-mobile-home-shortcuts {
@@ -351,41 +356,35 @@
 
   .bl-mobile-home .bl-mobile-home-action:focus-visible { outline: 2px solid var(--bl-ink); outline-offset: -5px; }
 
-  /* The old Companion tray is now the interactive World entrance. The
-     raised art is purely visual; the button never overlaps nearby tickets. */
+  /* Display the console directly on the Home background. Its transparent
+     artwork already has a small baked-in margin; compensate for that margin
+     so its opaque silhouette aligns with the neighboring cards. */
   .bl-mobile-home .bl-world-entrance {
     display: block;
     position: relative;
     isolation: isolate;
     width: 100%;
-    min-height: 142px;
-    height: 142px;
+    min-height: 0;
+    height: auto;
     margin: 14px 0 0;
     padding: 0;
     border: 0;
-    border-radius: 14px;
+    border-radius: 0;
     background: transparent;
     overflow: visible;
     cursor: pointer;
     touch-action: manipulation;
     transform: none;
   }
-  .bl-world-tray {
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--bl-control-edge, var(--bl-line));
-    border-radius: inherit;
-    background: radial-gradient(ellipse at 62% 30%, color-mix(in srgb, var(--bl-accent) 8%, var(--bl-surface)), var(--bl-bg) 82%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 -7px 15px rgb(0 0 0 / .35);
-    pointer-events: none;
-  }
   .bl-world-console {
-    position: absolute;
-    inset: -8px 0 0;
-    width: 100%;
-    height: calc(100% + 8px);
+    display: block;
+    position: relative;
+    left: 50%;
+    translate: -50% 0;
+    width: min(110%, calc(100% + 32px));
+    max-width: none;
+    height: auto;
     object-fit: contain;
-    object-position: center;
     pointer-events: none;
     filter: drop-shadow(0 4px 3px rgb(0 0 0 / .4));
     image-rendering: auto;
@@ -488,7 +487,8 @@
     z-index: 1;
     pointer-events: none;
     border: 1px solid var(--bl-edge);
-    box-shadow: inset 0 2px 0 rgb(255 255 255 / .055), inset 2px 0 2px rgb(255 255 255 / .025),
+    border-top: 0;
+    box-shadow: inset 2px 0 2px rgb(255 255 255 / .025),
       inset -2px -5px 5px rgb(0 0 0 / .26);
   }
   .bl-mobile-home #mobile-home-record {

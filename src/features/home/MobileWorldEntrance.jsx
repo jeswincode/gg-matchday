@@ -33,7 +33,6 @@ export default function MobileWorldEntrance({ active, theme }) {
   return <>
     <button ref={opener} type="button" className="bl-world-entrance" aria-label="Open Community World"
       aria-haspopup="dialog" aria-expanded={open} onClick={show}>
-      <span className="bl-world-tray" aria-hidden="true" />
       <img className="bl-world-console" src={art} alt="" loading="lazy" decoding="async" draggable={false} />
     </button>
     {open && <Modal title="Community World" showBrand={false} className="bl-world-preview" onClose={close} closeLabel="Close Community World" closeIcon="×">
