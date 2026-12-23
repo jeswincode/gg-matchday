@@ -196,13 +196,13 @@
   z-index: -4;
   background: radial-gradient(ellipse at 50% 52%, var(--bl-soft), transparent 75%), var(--bl-bg);
 }
-.bl-launch:not([data-recovery]) {
+.bl-launch {
   overflow: hidden;
   background: transparent;
   padding: 0;
 }
-.bl-launch:not([data-recovery]) .bl-launch-content { width: 100%; }
-.bl-launch:not([data-recovery]) .bl-launch-word { width: clamp(224px, 40vw, 630px); }
+.bl-launch .bl-launch-content { width: 100%; }
+.bl-launch .bl-launch-word { width: clamp(224px, 40vw, 630px); }
 .bl-launch-blackout, .bl-launch-light { position: absolute; inset: 0; z-index: -3; pointer-events: none; }
 .bl-launch-blackout { background: var(--bl-bg); }
 .bl-launch-light {
@@ -268,60 +268,6 @@
   line-height: 1.5;
   color: var(--bl-muted);
 }
-.bl-launch[data-recovery] .bl-pixel-fill { animation: none; transition: none; }
-.bl-recovery {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  padding: clamp(20px, 6vw, 28px);
-  border: 1px solid var(--bl-line);
-  border-radius: 22px;
-  background: linear-gradient(155deg, var(--bl-panel), var(--bl-surface) 75%);
-  text-align: left;
-}
-.bl-recovery h1 {
-  margin: 0;
-  color: var(--bl-ink);
-  font: 800 clamp(2rem, 9.7vw, 2.55rem)/1 var(--bl-display);
-  letter-spacing: -.01em;
-  text-transform: uppercase;
-}
-.bl-recovery p {
-  margin: 12px 0 24px;
-  color: var(--bl-muted);
-  font: 450 1rem/1.5 "Ballers Body", sans-serif;
-  overflow-wrap: anywhere;
-}
-html[data-theme] .bl-launch .bl-recovery button {
-  width: 100%;
-  min-height: 50px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  padding: 12px;
-  background: var(--bl-signal);
-  color: var(--bl-on-accent);
-  font: 750 1rem/1.25 "Ballers Body", sans-serif;
-  cursor: pointer;
-}
-html[data-theme] .bl-launch .bl-recovery .bl-recovery-signout {
-  margin-top: 12px;
-  min-height: 46px;
-  background: transparent;
-  color: var(--bl-ink);
-  border-color: var(--bl-line);
-  font-size: .94rem;
-}
-html[data-theme] .bl-launch .bl-recovery button[aria-disabled] {
-  cursor: default;
-  background: var(--bl-soft);
-  color: var(--bl-ink);
-}
-.bl-launch .bl-recovery button:focus-visible { outline: 3px solid var(--bl-signal); outline-offset: 3px; }
-.bl-launch .bl-recovery button:not([aria-disabled]):active { filter: brightness(.84); }
-@media (prefers-reduced-motion: no-preference) {
-  .bl-recovery { animation: bl-recovery-in 180ms ease-out both; }
-}
-@keyframes bl-recovery-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: no-preference) {
   #root:has(> .bl-launch:not([data-mobile-launch])) { --bl-transition: 4650ms; }
   #root:has(> .bl-launch[data-warm]:not([data-mobile-launch])) { --bl-transition: 3200ms; }
@@ -346,7 +292,7 @@ html[data-theme] .bl-launch .bl-recovery button[aria-disabled] {
     animation: bl-controls-reveal var(--bl-transition) both;
   }
 }
-.bl-launch[data-reveal] :is(.bl-launch-feedback, .bl-recovery) { visibility: hidden; }
+.bl-launch[data-reveal] .bl-launch-feedback { visibility: hidden; }
 #root:has(> .bl-launch) .bl-floor-lights span,
 #root:has(> .bl-launch) .bl-floor-lights span::before,
 #root:has(> .bl-launch) .bl-floor-lights span::after { animation-play-state: paused; }

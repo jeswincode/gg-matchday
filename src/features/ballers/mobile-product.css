@@ -478,9 +478,6 @@
     min-height: 46px;
     align-content: center;
   }
-  html[data-ballers] .bl-launch .bl-recovery { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  html[data-ballers] .bl-recovery .bl-retry { min-height: var(--bl-row-height); border-radius: var(--bl-round); }
-  html[data-ballers] .bl-recovery .bl-recovery-signout { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
   html[data-ballers] .bl-community-page .bl-plate-caption { overflow-wrap: anywhere; }
   @media (max-height: 520px) {
     html[data-ballers] .bl-auth-dialog:focus-within .bl-entry-content { padding-block-start: 12px; }

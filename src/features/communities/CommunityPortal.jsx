@@ -385,32 +385,39 @@ export default function CommunityPortal({ Matchday }) {
   useEffect(() => {
     if (!auth || testMode) return;
     let active = true;
-    const timeout = window.setTimeout(() => {
-      if (active) setSession({ error: "Ballers couldn’t verify your session. Check your connection and retry." });
-    }, 20000);
-    const unsubscribe = onIdTokenChanged(auth, value => {
-      window.clearTimeout(timeout);
-      if (!active) return;
-      invalidateResources();
-      if (value && isSignInWithEmailLink(auth, window.location.href)) {
-        window.history.replaceState(null, "", entryUrl());
-      }
-      setSession({ user: value });
-      if (value) {
-        setSignInOpen(false);
-        if (window.history.state?.entrySteps || window.history.state?.ballersEntry) {
-          window.history.replaceState(null, "", window.location.href);
+    let retryTimer;
+    let unsubscribe;
+    function observeSession() {
+      unsubscribe?.();
+      unsubscribe = onIdTokenChanged(auth, value => {
+        if (!active) return;
+        invalidateResources();
+        if (value && isSignInWithEmailLink(auth, window.location.href)) {
+          window.history.replaceState(null, "", entryUrl());
         }
-      }
-      else {
+        setSession({ user: value });
+        if (value) {
+          setSignInOpen(false);
+          if (window.history.state?.entrySteps || window.history.state?.ballersEntry) {
+            window.history.replaceState(null, "", window.location.href);
+          }
+        }
+        else {
+          setReadyAccount(null);
+          setStartup(null);
+          setShown("landing");
+        }
+      }, () => {
+        if (!active) return;
+        setSession(null);
         setReadyAccount(null);
         setStartup(null);
-        setShown("landing");
-      }
-    }, () => {
-      window.clearTimeout(timeout);
-      if (active) setSession({ error: "Sign-in could not load. Try again to reconnect." });
-    });
+        setShown(null);
+        window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(observeSession, 10_000);
+      });
+    }
+    observeSession();
     // The auth observer waits for Firebase's initial redirect and persisted session.
     void getRedirectResult(auth).catch(() => {
       if (active && !auth.currentUser) {
@@ -418,7 +425,7 @@ export default function CommunityPortal({ Matchday }) {
         setError("Sign-in was interrupted. Try again.");
       }
     });
-    return () => { active = false; window.clearTimeout(timeout); unsubscribe(); };
+    return () => { active = false; window.clearTimeout(retryTimer); unsubscribe?.(); };
   }, []);
 
   async function login() {
@@ -457,7 +464,7 @@ export default function CommunityPortal({ Matchday }) {
     } catch { setError("Sign-out was interrupted. Try again."); }
   }
 
-  const sessionReady = testMode || !auth || Boolean(session && !session.error);
+  const sessionReady = testMode || !auth || Boolean(session);
   const user = sessionReady ? session?.user : null;
   const unverifiedUser = user && !user.emailVerified ? user : null;
   const accountKey = (user?.emailVerified ? user.uid : null) || (testIdentity && !session ? "test-account" : null);
@@ -498,7 +505,7 @@ export default function CommunityPortal({ Matchday }) {
   useLayoutEffect(() => {
     if (showLanding || unverifiedUser) document.getElementById("bl-first-frame")?.remove();
   }, [showLanding, unverifiedUser]);
-  const launchError = session?.error || (startup?.phase === "failed" || startup?.phase === "offline");
+  const launchError = startup?.phase === "offline";
   const interactive = !showLaunch || (mobile && ready && !launchError);
   const finishLaunch = useCallback(() => {
     if (ready && !launchError) setShown(scene);
@@ -515,15 +522,6 @@ export default function CommunityPortal({ Matchday }) {
       setSignInOpen(true);
       setError("Your session expired. Sign in again to continue.");
     } else setStartup(next);
-  }
-
-  function retryLaunch() {
-    if (!sessionReady) {
-      window.location.reload();
-      return;
-    }
-    setError("");
-    startup?.retry?.();
   }
 
   function openSignIn(event, destination) {
@@ -596,8 +594,7 @@ export default function CommunityPortal({ Matchday }) {
     </div>}
     {showLaunch && <BallersLaunch sessionReady={sessionReady} fallbackArena={!readyAccount?.arena}
       ready={ready} warm={Boolean(shown)} mobile={mobile} onComplete={finishLaunch}
-      phase={session?.error ? "failed" : startup?.phase}
-      stage={startup?.stage} checking={startup?.checking} error={error || session?.error} onRetry={retryLaunch} onSignOut={showHub ? logout : undefined} />}
+      phase={startup?.phase} />}
     {(mobile || !showLaunch) && unverifiedUser && <VerifyBallersEmail key={unverifiedUser.uid} user={unverifiedUser}
       sending={sendingVerification} sent={verificationSentTo === unverifiedUser.uid} onVerified={completeVerification} onSignOut={logout} deferDialog={showLaunch} />}
     {showLanding && signInOpen && badInvite && <PlatformEntry title="Check your invite" onClose={closeSignIn}>
