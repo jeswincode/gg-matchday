@@ -8,7 +8,7 @@ const preview = new URLSearchParams(window.location.search).get("companion") ===
 export default function CompanionWorld({ account, enabled, clasicoSide, guide, onVote, onFixture, mobile, inFlow }) {
   const legacy = preview && !enabled;
   return <>
-    {!inFlow && <>
+    {!mobile && !inFlow && <>
       <span className="gg-companion-rail gg-companion-rail--left" aria-hidden="true" />
       <span className="gg-companion-rail gg-companion-rail--right" aria-hidden="true" />
     </>}

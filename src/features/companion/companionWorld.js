@@ -47,9 +47,9 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
     return { left, right, top, bottom, workspace, blocked, perch, tabs: [surface], surfaces: [surface],
       platforms: [], contentTabs: [], peekTabs: [], playTop: top, playBottom: floor };
   }
-  const leftRail = rails[0].getBoundingClientRect();
-  const rightRail = rails[1].getBoundingClientRect();
-  const railMode = leftRail.width > 0 && rightRail.width > 0;
+  const leftRail = rails[0]?.getBoundingClientRect();
+  const rightRail = rails[1]?.getBoundingClientRect();
+  const railMode = (leftRail?.width ?? 0) > 0 && (rightRail?.width ?? 0) > 0;
   const viewport = {
     left: railMode ? leftRail.right : bounds.left,
     right: railMode ? rightRail.left : bounds.right,
