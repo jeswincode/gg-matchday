@@ -111,10 +111,19 @@ for (const width of [320, 390]) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const footer = await page.locator("#ballers-app").boundingBox();
       expect(footer.y + footer.height).toBeLessThan((await dock.boundingBox()).y);
-      if (width === 390 && palette === "dark") {
-        await page.getByRole("button", { name: news[0].headline }).click();
-        await expect(page.getByRole("dialog", { name: news[0].headline })).toContainText(news[0].body);
-      }
+      const ticket = page.getByRole("button", { name: news[0].headline });
+      await ticket.click();
+      const story = page.getByRole("dialog", { name: news[0].headline });
+      await expect(story).toContainText(news[0].body);
+      await expect(story).toHaveClass(/mc-bottom-sheet/);
+      await expect(story.locator(".mc-sheet-body")).toBeVisible();
+      const bounds = await story.boundingBox();
+      expect(bounds.y).toBeGreaterThan(0);
+      expect(bounds.height).toBeLessThanOrEqual((await page.evaluate(() => window.innerHeight)) * .56);
+      expect(bounds.y + bounds.height).toBeCloseTo(await page.evaluate(() => window.innerHeight), 0);
+      await story.getByRole("button", { name: "Close highlights" }).click();
+      await expect(story).toHaveCount(0);
+      await expect(ticket).toBeFocused();
     });
   }
 }
@@ -427,4 +436,31 @@ test("showcase starts when statistics resolve and drifts uniformly without loadi
     await expect.poll(offset).toBeLessThan(paused - 6);
     await expect(hero.getByText("Match result", { exact: true })).toHaveCount(0);
   } finally { release(); }
+});
+
+
+test("long Matchday Moments story uses an expandable bottom sheet and preserves its match link", async ({ page }) => {
+  await phone(page, 390);
+  const long = { ...news[0], body: "A detailed account of the match and its performances. ".repeat(55) };
+  await loadMatchday(page, { stories: [long] });
+  await page.goto(pageUrl + "&e2eRole=viewer");
+  const ticket = page.getByRole("button", { name: long.headline });
+  await ticket.click();
+  const sheet = page.getByRole("dialog", { name: long.headline });
+  await expect(sheet).toHaveClass(/mc-bottom-sheet/);
+  const body = sheet.locator(".mc-sheet-body");
+  await expect.poll(() => body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
+  const initial = (await sheet.boundingBox()).height;
+  await sheet.getByRole("button", { name: "Expand sheet" }).click();
+  await expect.poll(async () => (await sheet.boundingBox()).height).toBeGreaterThan(initial + 60);
+  await sheet.getByRole("button", { name: "Show less" }).click();
+  await expect.poll(async () => (await sheet.boundingBox()).height).toBeLessThan(initial + 10);
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(ticket).toBeFocused();
+  await ticket.click();
+  await sheet.getByRole("button", { name: "View match result" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(url => url.searchParams.get("match") === result._id);
+  await expect(page.getByRole("heading", { name: result.name })).toBeVisible();
 });

@@ -428,28 +428,7 @@
     padding: 4px 7px;
     transform: rotate(-3deg);
   }
-  html[data-theme] body > .gg-backdrop:has(.bl-story-page) { padding: 0; }
-  html[data-theme] body > .gg-backdrop > .gg-modal.bl-story-page {
-    width: 100%;
-    height: 100dvh;
-    max-height: none;
-    border-radius: 0;
-    padding: max(12px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));
-    background: var(--bl-bg);
-    color: var(--bl-ink);
-    overflow: auto;
-    overflow-wrap: anywhere;
-  }
-  .bl-story-page .mc-quick-summary { line-height: 1.65; }
-  .bl-story-page .mc-quick-summary::before {
-    content: "";
-    display: block;
-    aspect-ratio: 2.45;
-    background: var(--night-tunnel) center / cover;
-    image-rendering: pixelated;
-    border-radius: 18px;
-    margin-bottom: 16px;
-  }
+  .bl-story-sheet .mc-quick-summary { line-height: 1.65; }
   @media (prefers-reduced-motion: no-preference) {
     .bl-result-header .bl-broadcast { animation: bl-score-settle 180ms ease-out; }
     @keyframes bl-score-settle { from { transform: translateY(-6px) scale(1.025); opacity: .68; } }

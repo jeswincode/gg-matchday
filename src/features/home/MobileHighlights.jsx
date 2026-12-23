@@ -70,7 +70,7 @@ export default function MobileHighlights({ highlight, fullStory, news, newsLoadi
   const articleMatchId = article?.match?._id || article?.match;
 
   const reading = fullStory && type === "news";
-  return <Modal title={reading && article?.headline || title} showBrand={false} closeLabel="Close highlights" closeIcon="Close" onClose={onClose} className={reading ? "bl-story-page" : ""} bottomSheet={!reading}>
+  return <Modal title={reading && article?.headline || title} showBrand={reading} closeLabel="Close highlights" closeIcon="Close" onClose={onClose} className={reading ? "bl-story-sheet" : ""} bottomSheet>
     {type === "news" ? article ? <article className="mc-quick-summary">
       {!reading && <h3>{article.headline}</h3>}
       {article.createdAt && <p className="muted">{date(article.createdAt)}</p>}
