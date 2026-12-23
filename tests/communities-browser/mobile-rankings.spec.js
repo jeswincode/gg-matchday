@@ -246,7 +246,7 @@ test("new season stays selected before its first match, archive remains accessib
     return route.fulfill({ json: { leaderboard: current ? [] : rows, offensive: [], defensive: [], hasMatches: !current } });
   });
   await page.goto(pageUrl());
-  const selector = rankings(page).getByLabel("Season", { exact: true });
+  const selector = rankings(page).getByLabel("Season");
   await expect(selector).toHaveValue(String(year));
   await expect(rankings(page).getByText("No matches played yet")).toBeVisible();
   await selector.selectOption(season);
