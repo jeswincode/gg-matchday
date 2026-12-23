@@ -99,7 +99,9 @@ for (const width of [320, 390]) {
       const face = field.locator(".bl-showcase-panel:not([inert]) .bl-showcase-face");
       expect((await face.boundingBox()).height).toBeCloseTo(Math.max(216, Math.min(250, width * .58 - 20)), 0);
       await expect.poll(() => face.evaluate(node => getComputedStyle(node, "::after").borderTopWidth)).toBe("0px");
-      await expect(page.locator(".bl-matchday-corners[data-night-bar]")).toHaveCSS("border-bottom-width", "0px");
+      const header = page.locator(".bl-matchday-corners[data-night-bar]");
+      await expect(header).toHaveCSS("border-bottom-width", "1px");
+      await expect(header).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
       const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
       await expect(dock.getByRole("button")).toHaveText(["Home", "Matches", "Rankings", "Clubs", "You"]);
       await expect(dock.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");

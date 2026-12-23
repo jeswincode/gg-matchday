@@ -18,7 +18,8 @@
   /* The signed-in Home flows directly into its stadium; other tabs keep
      their existing header separator. */
   [data-mobile-matchday-home][data-ballers-signed-in-dock] .bl-matchday-corners[data-mobile][data-night-bar] {
-    border-bottom: 0;
+    /* Reserve the same pixel for identical header/wordmark alignment on every tab. */
+    border-bottom-color: transparent;
   }
 
   .bl-mobile-home :is(.bl-mobile-home-header, .bl-mobile-home-lead, .bl-mobile-home-body) {
