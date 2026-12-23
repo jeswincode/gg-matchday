@@ -260,3 +260,21 @@ test("Awards opens eligible voting and a reversible showcase for recorded winner
   await expect(open).toHaveCount(0);
   expect(vote()).toEqual({ submitted: members.at(-1)._id, attempts: 2 });
 });
+
+test("underplayed month is shown as information, never a trophy", async ({ page }) => {
+  await fixture(page, 390, "dark", { empty: true });
+  await page.route(/\/stats\/awards\?.*$/, route => route.fulfill({ json: {
+    winner: null, awards: [], provisional: true, insufficientMatches: new URL(route.request().url()).searchParams.has("month"),
+  } }));
+  await page.route(/\/stats\/award-history\?.*$/, route => {
+    const selected = Number(new URL(route.request().url()).searchParams.get("year"));
+    return route.fulfill({ json: { years: [year, past], awards: [], unawardedMonths: selected === past ? [12] : [] } });
+  });
+  await page.goto(destination());
+  await openShortcut(page, "Awards");
+  await expect(main(page).getByText("Not enough matches played this month", { exact: false })).toBeVisible();
+  await main(page).getByLabel("Season", { exact: true }).selectOption(String(past));
+  await expect(main(page).getByRole("region", { name: "Recorded awards" }).getByText("December " + past)).toBeVisible();
+  await expect(main(page).getByRole("region", { name: "Recorded awards" }).getByText("Not enough matches played this month")).toBeVisible();
+  await expect(main(page).getByRole("button", { name: /trophy showcase/i })).toHaveCount(0);
+});

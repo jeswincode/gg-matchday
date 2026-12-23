@@ -1,3 +1,4 @@
+import { seasonYear, SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
 import mongoose from "mongoose";
 import Player from "../models/Player.js";
 import Match from "../models/Match.js";
@@ -53,7 +54,7 @@ async function rebuildPlayer(player, history) {
 
   const byYear = new Map();
   for (const match of matches) {
-    const year = new Date(match.date).getUTCFullYear();
+    const year = seasonYear(match.date);
     if (!Number.isInteger(year) || year < 2000 || year > 2100) continue;
     if (!byYear.has(year)) byYear.set(year, []);
     byYear.get(year).push(match);
@@ -66,7 +67,7 @@ async function rebuildPlayer(player, history) {
     const seasonStats = buildStatistics([player], seasonMatches)[0];
     await SeasonStats.findOneAndUpdate(
       { playerId: player._id, year },
-      { $set: { stats: seasonStats, matchCount: seasonMatches.length, sourceLatestMatchAt: latestSourceTime(seasonMatches) } },
+      { $set: { calendarVersion: SEASON_TIME_ZONE, stats: seasonStats, matchCount: seasonMatches.length, sourceLatestMatchAt: latestSourceTime(seasonMatches) } },
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
   }
@@ -159,7 +160,7 @@ export async function loadPlayerStatistics(players, { year = null } = {}) {
     const snapshotTime = snapshot?.sourceLatestMatchAt
       ? new Date(snapshot.sourceLatestMatchAt).getTime()
       : null;
-    return !snapshot || snapshotCount !== expectedCount || snapshotTime !== expectedTime;
+    return !snapshot || (numericYear !== null && snapshot.calendarVersion !== SEASON_TIME_ZONE) || snapshotCount !== expectedCount || snapshotTime !== expectedTime;
   });
 
   const rows = new Map(

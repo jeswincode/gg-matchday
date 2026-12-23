@@ -235,3 +235,22 @@ test("Rankings opens a labelled comparison and returns to the same category", as
   await compare.getByRole("button", { name: "Back to Rankings" }).click();
   await expect(rankings(page).getByRole("button", { name: "Attack", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("new season stays selected before its first match, archive remains accessible", async ({ page }) => {
+  await setup(page, 390, "dark");
+  const rows = await seed(page);
+  await page.route(/\/stats\/award-history(?:\?.*)?$/, route => route.fulfill({ json: { years: [Number(season)], awards: [] } }));
+  await page.route(/\/stats\/leaderboard(?:\?.*)?$/, route => {
+    const selected = new URL(route.request().url()).searchParams.get("year");
+    const current = selected === String(year);
+    return route.fulfill({ json: { leaderboard: current ? [] : rows, offensive: [], defensive: [], hasMatches: !current } });
+  });
+  await page.goto(pageUrl());
+  const selector = rankings(page).getByLabel("Season");
+  await expect(selector).toHaveValue(String(year));
+  await expect(rankings(page).getByText("No matches played yet")).toBeVisible();
+  await selector.selectOption(season);
+  await expect(leaderboard(page)).toHaveCount(rows.length);
+  await selector.selectOption(String(year));
+  await expect(rankings(page).getByText("No matches played yet")).toBeVisible();
+});

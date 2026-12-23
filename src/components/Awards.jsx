@@ -1,10 +1,24 @@
+import { useSeasonCalendar } from "../lib/useSeasonCalendar.js";
+import { SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
 import SeasonShowcase from "../features/matchday/SeasonShowcase";
 import { HighlightRail } from "../features/ballers/MobileUI";
 import {useId,useState} from 'react';import Modal from './Modal';import useResource from './useResource';import {PlayerButton,Status} from './common';import {rating} from '../lib/format';
 import HallOfFame from './HallOfFame';
 import {awardName} from '../lib/awards';
 import { HonourRow } from "../features/matchday/MobileRankingPage";
-export default function Awards({onClose,onPlayer,refreshKey}){const [year,setYear]=useState(new Date().getUTCFullYear()),{data,error,loading}=useResource(`/stats/award-history?year=${year}`,refreshKey);return <Modal title="Awards" onClose={onClose}><label>Season <select value={year} onChange={e=>setYear(Number(e.target.value))}>{[...new Set([new Date().getUTCFullYear(),...(data?.years||[])])].map(y=><option key={y}>{y}</option>)}</select></label>{loading||error?<Status loading={loading} error={error}/>:!data?.awards.length?<Status empty="No finalized awards for this season yet."/>:<div className="gg-award-grid">{data.awards.map(a=><article key={a._id} className="card gg-award"><span className="gg-medal">★</span><p className="eyebrow">{a.month?new Date(Date.UTC(a.year,a.month-1,1)).toLocaleString(undefined,{month:'long',timeZone:'UTC'}):`${a.year} Season`}</p><h3>{awardName(a.type,a.month)}</h3><PlayerButton player={{playerId:a.player,name:a.playerName}} onPlayer={onPlayer}/><strong>{rating(a.value)} <small>{a.metric}</small></strong></article>)}</div>}</Modal>;}
+export default function Awards({onClose,onPlayer,refreshKey}){const {year:currentYear,month}=useSeasonCalendar(),[selected,setYear]=useState(null),year=selected??currentYear,{data,error,loading}=useResource(`/stats/award-history?year=${year}`,`${refreshKey}:${currentYear}:${month}`);return <Modal title="Awards" onClose={onClose}><label>Season <select value={year} onChange={e=>setYear(Number(e.target.value))}>{[...new Set([currentYear,...(data?.years||[])])].map(y=><option key={y}>{y}</option>)}</select></label>{loading||error?<Status loading={loading} error={error}/>:!data?.awards?.length&&!data?.unawardedMonths?.length?<Status empty="No finalized awards for this season yet."/>:<><div className="gg-award-grid">{data.awards.map(a=><article key={a._id} className="card gg-award"><span className="gg-medal">★</span><p className="eyebrow">{a.month?new Date(Date.UTC(a.year,a.month-1,1)).toLocaleString(undefined,{month:'long',timeZone:'UTC'}):`${a.year} Season`}</p><h3>{awardName(a.type,a.month)}</h3><PlayerButton player={{playerId:a.player,name:a.playerName}} onPlayer={onPlayer}/><strong>{rating(a.value)} <small>{a.metric}</small></strong></article>)}</div><UnawardedMonths months={data?.unawardedMonths} year={year}/></>}</Modal>;}
+
+const insufficient = "Not enough matches played this month";
+const monthName = (year, month) => new Date(Date.UTC(year, month - 1, 1)).toLocaleString(undefined, { month: "long", timeZone: "UTC" });
+function UnawardedMonths({ months = [], year }) {
+  if (!months.length) return null;
+  return <div className="bl-ranking-feature-list" aria-label="Months without awards">
+    {months.map(month => <article key={month} className="ballers-award-card">
+      <h4>{monthName(year, month)} {year}</h4>
+      <p className="muted">{insufficient}</p>
+    </article>)}
+  </div>;
+}
 
 function MobileAwards({ voting, year, onSeason, years, currentYear, monthLabel, monthly, yearly, history, showHall, hall, setHall, onPlayer, refreshKey, active }) {
   const seasonId = useId();
@@ -20,7 +34,7 @@ function MobileAwards({ voting, year, onSeason, years, currentYear, monthLabel, 
         const [title, resource, period] = item;
         const winner = resource.data?.winner;
         const finalized = winner?.finalized || resource.data?.provisional === false;
-        const state = resource.loading ? "Loading…" : resource.error || (finalized
+        const state = resource.loading ? "Loading…" : resource.error || (title === "Player of the Month" && resource.data?.insufficientMatches ? insufficient : finalized
           ? winner ? "Finalized winner" : "No result recorded"
           : winner ? "Current leader · Winner not announced" : "Winner not announced");
         return <HonourRow key={title} rowId={`bl-current-award-${period}`} title={title} featured={item === featured}
@@ -57,7 +71,8 @@ function MobileAwards({ voting, year, onSeason, years, currentYear, monthLabel, 
           note={[award.month ? new Date(Date.UTC(award.year, award.month - 1, 1)).toLocaleString(undefined, {
             month: "long", timeZone: "UTC",
           }) : String(award.year), award.metric].filter(Boolean).join(" · ")} onPlayer={onPlayer} />)}
-      </ul> : <Status loading={history.loading} error={history.error} empty="No recorded awards for this season." />}
+      </ul> : !history.data?.unawardedMonths?.length && <Status loading={history.loading} error={history.error} empty="No recorded awards for this season." />}
+      <UnawardedMonths months={history.data?.unawardedMonths} year={year} />
     </section>
     {year !== currentYear && currentHonours}
     {showHall && <section className="bl-honours-section">
@@ -70,20 +85,18 @@ function MobileAwards({ voting, year, onSeason, years, currentYear, monthLabel, 
 }
 
 export function SquadAwards({voting, onPlayer, refreshKey, active, mobile, polished, season, onSeason, hallOpen, onHallOpen, showHall = true}) {
-  const now = new Date();
-  const currentYear = now.getUTCFullYear();
-  const month = now.getUTCMonth() + 1;
-  const [localYear, setLocalYear] = useState(currentYear);
-  const year = polished && Number.isInteger(season) ? season : localYear;
+  const { now, year: currentYear, month } = useSeasonCalendar();
+  const [localYear, setLocalYear] = useState(null);
+  const year = polished && Number.isInteger(season) ? season : localYear ?? currentYear;
   const setYear = polished && onSeason ? onSeason : setLocalYear;
   const [localHall, setLocalHall] = useState(false);
   const hall = polished && onHallOpen ? hallOpen : localHall;
   const setHall = polished && onHallOpen ? onHallOpen : setLocalHall;
   const monthly = useResource(active ? `/stats/awards?year=${currentYear}&month=${month}` : null, refreshKey);
   const yearly = useResource(active ? `/stats/awards?year=${currentYear}` : null, refreshKey);
-  const history = useResource(active ? `/stats/award-history?year=${year}` : null, refreshKey);
+  const history = useResource(active ? `/stats/award-history?year=${year}` : null, `${refreshKey}:${currentYear}:${month}`);
   const historyYears = [...new Set([currentYear, year, ...(history.data?.years || [])])].sort((a,b) => b-a);
-  const monthLabel = now.toLocaleString(undefined, { month: "long", timeZone: "UTC" });
+  const monthLabel = now.toLocaleString(undefined, { month: "long", timeZone: SEASON_TIME_ZONE });
   if (polished) return <MobileAwards voting={voting} year={year} onSeason={setYear} years={historyYears} currentYear={currentYear}
     monthLabel={monthLabel} monthly={monthly} yearly={yearly} history={history} showHall={showHall} hall={hall}
     setHall={setHall} onPlayer={onPlayer} refreshKey={refreshKey} active={active} />;
@@ -100,7 +113,7 @@ export function SquadAwards({voting, onPlayer, refreshKey, active, mobile, polis
       {winner ? <div className="ballers-award-winner">
         <PlayerButton player={{...winner, playerId: winner.playerId || winner.player}} onPlayer={onPlayer} />
         <strong>{rating(winner.value)}</strong>
-      </div> : <Status loading={resource.loading} error={resource.error} empty="No eligible rated player yet." />}
+      </div> : <Status loading={resource.loading} error={resource.error} empty={title === "Player of the Month" && resource.data?.insufficientMatches ? insufficient : "No eligible rated player yet."} />}
     </article>;
   };
   const honours = <>
@@ -126,7 +139,8 @@ export function SquadAwards({voting, onPlayer, refreshKey, active, mobile, polis
           <strong>{rating(award.value)}</strong>
         </div>
       </article>)}
-    </div> : <Status loading={history.loading} error={history.error} empty="No finalized awards for this season yet." />}
+    </div> : !history.data?.unawardedMonths?.length && <Status loading={history.loading} error={history.error} empty="No finalized awards for this season yet." />}
+    <UnawardedMonths months={history.data?.unawardedMonths} year={year} />
     {showHall && <>
       <h3>Hall of Fame</h3>
       <button type="button" className="secondary-button" aria-expanded={hall}

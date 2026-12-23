@@ -303,6 +303,20 @@ test('GG audit detects stored rating inconsistencies without rewriting them',asy
 });
 
 test('closed-period awards and career achievements remain immutable across subsequent corrections',async()=>{for(let i=0;i<9;i++)await Match.create({...payload(),date:new Date('2025-06-01'),teamA:{label:'A',score:1},teamB:{label:'B',score:0}});await syncHistory();const original=await Award.findOne({key:'player:2025:0'}).lean();assert.ok(original);await Match.updateMany({date:{$lt:new Date('2026-01-01')}},{$set:{'participants.0.rating':0,'participants.1.rating':10}});await syncHistory();const kept=await Award.findOne({key:'player:2025:0'}).lean();assert.equal(String(kept.player),String(original.player));assert.ok(await Achievement.exists({player:p1._id,key:'goals:10'}));});
+test("closed underplayed month has a display-only notice, not an Award record", async () => {
+  await Match.create({ ...payload(), date: new Date("2024-12-22T00:00:00Z") });
+  await syncHistory();
+  assert.equal(await Award.countDocuments({ year: 2024, month: 12, type: { $in: ["player", "offensive", "defensive"] } }), 0);
+  const response = await request("/stats/award-history?year=2024");
+  assert.equal(response.status, 200, JSON.stringify(response.data));
+  assert.ok(response.data.unawardedMonths.includes(12));
+  assert.equal(response.data.awards.some(a => a.month === 12), false);
+  const monthly = await request("/stats/awards?year=2024&month=12");
+  assert.equal(monthly.status, 200);
+  assert.equal(monthly.data.insufficientMatches, true);
+  assert.equal(monthly.data.winner, null);
+});
+
 test('concurrent first sign-ins for one Firebase UID safely reuse the created user',async()=>{
   const results=await Promise.all(Array.from({length:12},()=>request('/auth/me',{token:'racer'})));
   assert.ok(results.every(result=>result.status===200),JSON.stringify(results.map(result=>({status:result.status,data:result.data}))));

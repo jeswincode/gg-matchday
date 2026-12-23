@@ -1,3 +1,4 @@
+import { useSeasonCalendar } from "../../lib/useSeasonCalendar.js";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { upcomingFixtures } from "../clubs/clubPresentation";
@@ -21,6 +22,7 @@ export function useBallersScenePaint(key) {
 
 
 export function useBallersPreview(enabled) {
+  const { year } = useSeasonCalendar();
   const [preview, setPreview] = useState(null);
   useEffect(() => {
     if (!enabled) return;
@@ -29,7 +31,6 @@ export function useBallersPreview(enabled) {
       publicRead: true,
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]),
     });
-    const year = new Date().getUTCFullYear();
     function receive(name, path, map) {
       function update(result) {
         if (!controller.signal.aborted) setPreview(current => ({ ...current, [name]: result }));
@@ -42,6 +43,6 @@ export function useBallersPreview(enabled) {
     receive("leader", "/stats/leaderboard?year=" + year, data =>
       data?.leaderboard?.find(player => player.rank && player.ggRating != null));
     return () => controller.abort();
-  }, [enabled]);
+  }, [enabled, year]);
   return preview;
 }

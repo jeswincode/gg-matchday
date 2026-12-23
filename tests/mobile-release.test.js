@@ -57,7 +57,7 @@ test("hand-calculated season and corrected match agree with the rating pipeline"
     participants: [{ player: "p", team: "A", rating: 8, defensivePerformance: 7 }, { player: "q", team: "B" }],
     events: [{ type: "goal", player: "p" }],
   }));
-  const season = inPeriod([...games, { date: "2025-12-31T23:59:59Z" }, { date: "2027-01-01" }], 2026);
+  const season = inPeriod([...games, { date: "2025-12-31T18:29:59Z" }, { date: "2026-12-31T18:30:00Z" }], 2026);
   const stats = matches => buildStatistics(roster, matches).find(s => s.playerId === "p");
   assert.equal(stats([]).ggRating, null);
   assert.equal(stats(games.slice(0, 4)).ggRating, null);
