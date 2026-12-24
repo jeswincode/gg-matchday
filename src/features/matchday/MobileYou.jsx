@@ -158,6 +158,18 @@ function ExpandedPass({ passProps, origin, close, openPlayer, opening }) {
     const oldOverflow = parent?.style.overflow;
     if (parent) parent.style.overflow = "hidden";
     closeButton.current?.focus({ preventScroll: true });
+    // Follow the real dock icon rather than using a guessed viewport offset.
+    const dockIcon = document.querySelector("#bl-dock-you .bl-pass-mark");
+    function alignSpotlight() {
+      if (!dockIcon) return;
+      const bounds = dockIcon.getBoundingClientRect();
+      const frame = node.getBoundingClientRect();
+      node.style.setProperty("--pass-dock-x", `${bounds.left + bounds.width / 2 - frame.left}px`);
+      node.style.setProperty("--pass-dock-y", `${bounds.top + bounds.height / 2 - frame.top}px`);
+    }
+    alignSpotlight();
+    window.addEventListener("resize", alignSpotlight);
+    window.visualViewport?.addEventListener("resize", alignSpotlight);
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let flight, timer;
     if (!motion.matches && origin && card.current) {
@@ -184,6 +196,8 @@ function ExpandedPass({ passProps, origin, close, openPlayer, opening }) {
     document.addEventListener("keydown", keyboard, true);
     return () => {
       clearTimeout(timer); flight?.cancel();
+      window.removeEventListener("resize", alignSpotlight);
+      window.visualViewport?.removeEventListener("resize", alignSpotlight);
       document.removeEventListener("keydown", keyboard, true);
       if (parent) parent.style.overflow = oldOverflow;
       requestAnimationFrame(visitPassPerch);
@@ -193,6 +207,7 @@ function ExpandedPass({ passProps, origin, close, openPlayer, opening }) {
     onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="bl-pass-preview-scene" aria-hidden="true">
       <i className="bl-pass-preview-beam" />
+      <span className="bl-pass-preview-source"><i className="bl-pass-mark" /></span>
       {Array.from({length: 18}, (_, i) => <i key={i} className="bl-pass-preview-spark" style={{"--spark-x": `${(i*37+11)%98}%`, "--spark-y": `${(i*29+17)%96}%`, "--spark-delay": `${i%6*-.35}s`}} />)}
     </div>
     <button type="button" ref={closeButton} className="bl-pass-preview-close" aria-label="Close Ballers Pass" onClick={close}><BallersIcon name="close" /></button>

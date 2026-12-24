@@ -8,7 +8,7 @@ const pageUrl = "/?community=" + foundingCommunityId + "&tab=home&e2eRole=viewer
 const sealed = { ...communityWorldReleaseStatus(COMMUNITY_WORLD_RELEASE_AT - 600_000), revealed: true };
 
 for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
-  test(`World parcel is opaque and size-stable at ${width}px in ${palette}`, async ({ page }) => {
+  test(`World parcel is opaque and matches the coupon at ${width}px in ${palette}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript(value => {
@@ -39,15 +39,20 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
     expect(arcadeArtRequests).toBe(0);
     const giftBox = await gift.boundingBox();
     const surface = await gift.locator(".bl-world-gift").boundingBox();
-    const moments = await page.getByRole("region", { name: "Matchday moments" }).boundingBox();
+    const momentsRegion = page.getByRole("region", { name: "Matchday moments" });
+    const moments = await momentsRegion.boundingBox();
+    const coupon = await momentsRegion.locator(".bl-moments li[data-depth='0'] button").boundingBox();
     const more = await page.getByRole("region", { name: "More from Matchday" }).boundingBox();
     expect(giftBox.width).toBeCloseTo(moments.width, 0);
-    expect(surface.width).toBeCloseTo(Math.min(giftBox.width * 1.1, giftBox.width + 32), 0);
-    expect(surface.height).toBeCloseTo(surface.width / 2, 0);
+    expect(surface.width).toBeCloseTo(coupon.width, 0);
+    expect(surface.height).toBeCloseTo(coupon.height, 0);
+    expect(surface.x).toBeCloseTo(coupon.x, 0);
+    await expect(gift.locator(".bl-gift-object")).toHaveCSS("border-radius", "14px");
     expect(giftBox.height).toBeCloseTo(surface.height, 0);
     expect(giftBox.y).toBeGreaterThanOrEqual(moments.y + moments.height);
     expect(giftBox.y + giftBox.height).toBeLessThanOrEqual(more.y);
-    await expect(gift.locator(".bl-gift-front")).toHaveCSS("transform", /matrix3d/);
+    await expect(gift.locator(".bl-gift-front")).toHaveCSS("background-image", /gradient/);
+    await expect(gift.locator(".bl-gift-object")).toHaveCSS("overflow", "hidden");
     const url = page.url();
     // The device clock does not grant access; an authoritative response is required.
     await page.evaluate(() => { window.giftRealDateNow = Date.now; Date.now = () => 1798828200000; });
@@ -74,7 +79,8 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
     await expect(image).toHaveAttribute("src", "/floodlights/arcade-world-" + palette + ".webp");
     const actual = await opener.boundingBox();
     expect(actual.width).toBeCloseTo(giftBox.width, 0);
-    expect(actual.height).toBeCloseTo(giftBox.height, 0);
+    // Post-release console retains its original art dimensions.
+    expect(actual.height).toBeCloseTo(Math.min(actual.width * 1.1, actual.width + 32) / 2, 0);
     await opener.tap();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "Coming soon" })).toBeVisible();

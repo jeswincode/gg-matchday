@@ -373,6 +373,17 @@ for (const [width, palette, reduced] of [[320, "gold", true], [390, "dark", fals
       return a && b ? Math.abs(a.y + a.height - b.y) : Infinity;
     }, { timeout: 8000 }).toBeLessThan(3);
     await expect(pip).toHaveAttribute("data-tap-pass-identity", "same");
+    const centered = await reveal.locator(".bl-pass-preview-card").boundingBox();
+    const title = await reveal.getByRole("heading", { name: "Your Matchday identity" }).boundingBox();
+    const frame = await reveal.boundingBox();
+    expect(Math.abs(centered.x + centered.width / 2 - (frame.x + frame.width / 2))).toBeLessThan(5);
+    expect(Math.abs(title.x + title.width / 2 - (frame.x + frame.width / 2))).toBeLessThan(2);
+    expect(centered.y + centered.height / 2).toBeLessThan(frame.y + frame.height * .53);
+    expect(title.y + title.height).toBeLessThan(centered.y);
+    const source = await reveal.locator(".bl-pass-preview-source").boundingBox();
+    const dockIcon = await page.locator("#bl-dock-you .bl-pass-mark").boundingBox();
+    expect(Math.abs(source.x + source.width / 2 - dockIcon.x - dockIcon.width / 2)).toBeLessThan(2);
+    expect(Math.abs(source.y + source.height / 2 - dockIcon.y - dockIcon.height / 2)).toBeLessThan(2);
     await page.keyboard.press("Escape");
     await expect(reveal).toHaveCount(0);
     await expect(opener).toBeFocused();
