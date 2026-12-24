@@ -1,4 +1,4 @@
-import { seasonYear, seasonMonth } from "../../shared/seasonCalendar.js";
+import { seasonYear, seasonMonth, isClosedPeriod } from "../../shared/seasonCalendar.js";
 import Player from '../models/Player.js';
 import Match from '../models/Match.js';
 import Award from '../models/Award.js';
@@ -6,6 +6,21 @@ import Achievement from '../models/Achievement.js';
 import {buildStatistics,milestoneRules,selectAwards} from './statistics.js';
 import {workspaceId} from '../config/workspaceModels.js';
 const tasks = new Map();
+
+// Shared, idempotent finalization used by scheduled rollovers and the first
+// authenticated Wrapped request after the cutoff. Never overwrite an honour
+// already finalized by the scheduler (including an award from a cold start).
+export async function finalizePeriodAwards(players, matches, period, now = new Date()) {
+ if (!isClosedPeriod(period.year, period.month, now)) return;
+ for (const a of selectAwards(players, matches, period)) {
+  const key = `${a.type}:${a.year}:${a.month || 0}`;
+  try {
+   await Award.updateOne({key}, {$setOnInsert:{...a,key}}, {upsert:true});
+  } catch (error) {
+   if (error?.code !== 11000 || !await Award.exists({key})) throw error;
+  }
+ }
+}
 export function syncHistory(){
  const scope=workspaceId();
  if(tasks.has(scope))return tasks.get(scope);
@@ -17,7 +32,7 @@ export function syncHistory(){
  const now=new Date(),currentYear=seasonYear(now),currentMonth=seasonMonth(now),periods=new Map();
  // Only write closed periods; never remove previously finalized honours.
  for(const m of matches){const d=new Date(m.date),y=seasonYear(d),mo=seasonMonth(d);if(y<currentYear)periods.set(`${y}`,{year:y});if(y<currentYear||(y===currentYear&&mo<currentMonth))periods.set(`${y}-${mo}`,{year:y,month:mo});}
- for(const period of periods.values())for(const a of selectAwards(players,matches,period))await Award.updateOne({key:`${a.type}:${a.year}:${a.month||0}`},{$setOnInsert:{...a,key:`${a.type}:${a.year}:${a.month||0}`}},{upsert:true});
+ for(const period of periods.values())await finalizePeriodAwards(players,matches,period,now);
  })().finally(()=>{tasks.delete(scope);});
  tasks.set(scope,pending);
  return pending;
