@@ -243,3 +243,58 @@ html[data-ballers-entry-theme="gold"] .bl-wrapped-overlay {
   .bl-wrapped-arrival-ball { display: none; }
   .bl-wrapped-slide { animation: none; transition: none; }
 }
+
+/* Wrapped is a story, not a row of form controls. Close lives at the left
+   and the current-card export is the sole top-right action. */
+.bl-wrapped-dialog-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  padding-inline: 5px;
+  justify-items: center;
+  gap: 6px;
+}
+.bl-wrapped-overlay[data-phase="intro"] .bl-wrapped-dialog-head { grid-template-columns: 44px minmax(0,1fr) auto; }
+.bl-wrapped-dialog-head > strong { justify-content: center; flex: none; white-space: nowrap; font-size:clamp(1rem,4.7vw,1.35rem); }
+.bl-wrapped-dialog-head > strong small { font-size:clamp(.64rem,3.1vw,.88rem); }
+.bl-wrapped-share-slot { width:44px; min-height:44px; display:grid; place-items:center; }
+.bl-wrapped-dialog-head .bl-wrapped-share { color:var(--wrap-accent); }
+.bl-wrapped-controls {
+  padding:8px 10px 1px;
+  gap:2px;
+  border-radius:12px;
+  background:linear-gradient(160deg,#27233199,var(--wrap-panel) 70%);
+  box-shadow:0 4px 12px #10051b70,inset 0 1px #fff1;
+}
+.bl-wrapped-controls .bl-wrapped-progress { padding:0; }
+.bl-wrapped-controls .bl-wrapped-count {
+  position:absolute; clip-path:inset(50%);
+  width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; white-space:nowrap;
+}
+.bl-wrapped-controls .bl-wrapped-segments { gap:3px; height:4px; }
+.bl-wrapped-controls .bl-wrapped-replay { min-height:44px; padding:4px 12px; font-size:.70rem; }
+.bl-wrapped-overlay .bl-wrapped-access-nav {
+  position:absolute; top:50%; z-index:3;
+  width:1px; height:1px; min-height:0; padding:0; margin:-1px;
+  clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+  pointer-events:none;
+}
+.bl-wrapped-overlay .bl-wrapped-access-prev { left:12px; }
+.bl-wrapped-overlay .bl-wrapped-access-next { right:12px; }
+.bl-wrapped-overlay .bl-wrapped-access-nav:focus-visible {
+  width:auto; height:auto; min-height:44px; margin:0; padding:8px 12px;
+  clip-path:none; overflow:visible; pointer-events:auto;
+  display:flex; gap:4px; align-items:center;
+}
+.bl-wrapped-overlay .bl-wrapped-access-nav svg { width:17px; height:17px; }
+@media(max-width:350px) {
+  .bl-wrapped-dialog-head { gap:4px; }
+  .bl-wrapped-overlay[data-phase="intro"] .bl-wrapped-dialog-head > strong { font-size:1rem; }
+  .bl-wrapped-overlay[data-phase="intro"] .bl-wrapped-dialog-head > strong small { font-size:.61rem; }
+  .bl-wrapped-dialog-head .bl-wrapped-skip { font-size:.67rem; }
+}
+.bl-wrapped-dialog-head,.bl-wrapped-controls { pointer-events:none; }
+.bl-wrapped-dialog-head button,.bl-wrapped-controls button { pointer-events:auto; }
+@media(max-height:620px) {
+  .bl-wrapped-recap-caption { display:block; top:calc(max(10px,env(safe-area-inset-top)) + 58px); padding:4px 8px; font-size:.62rem; }
+}

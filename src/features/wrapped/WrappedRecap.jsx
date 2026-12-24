@@ -1,13 +1,15 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import BallersIcon from "../ballers/BallersIcon";
 import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
 import { clamp, smooth } from "./wrappedAnimation";
 import { dragRotation, drawWrappedGlobe, faceRotation, globeTextures, interpolateRotation, nearestWrappedSlide } from "./wrappedGlobe";
 import { createWrappedShareCard, downloadWrappedCard } from "./wrappedShare";
+import WrappedStorySlide from "./WrappedStorySlide";
 
 const number = value => String(value).padStart(2, "0");
 
-export default function WrappedRecap({ data, communityName, reduced, replay }) {
+export default function WrappedRecap({ data, communityName, reduced, replay, shareTarget }) {
   const slides = data.slides;
   const [index, setIndex] = useState(0);
   const [explore, setExplore] = useState(false);
@@ -143,9 +145,19 @@ export default function WrappedRecap({ data, communityName, reduced, replay }) {
     if (!start || start.id !== event.pointerId) return;
     gesture.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    if (!start.moved) return;
-    setDragging(false);
     const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!start.moved) {
+      // Tap anywhere on the reading surface. A scrolling gesture (or
+      // cancellation) never advances, and a real drag has its own route.
+      if (!cancelled && Math.hypot(dx, dy) < 8) {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX >= bounds.left + bounds.width / 2) next();
+        else previous();
+      }
+      return;
+    }
+    setDragging(false);
     if (cancelled) { settle(index); return; }
     if (explore && !reduced) focusSlide(nearestWrappedSlide(rotation.current, slides.length, index));
     else if (dx < -32 && index < slides.length - 1) focusSlide(index + 1);
@@ -187,26 +199,27 @@ export default function WrappedRecap({ data, communityName, reduced, replay }) {
       onPointerCancel={event => releaseGesture(event, true)} onLostPointerCapture={event => releaseGesture(event, true)}>
       <canvas className="bl-wrapped-globe" ref={canvas} aria-hidden="true" />
       {!reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball" src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_FILTER }} />}
-      <article className="bl-wrapped-slide" aria-live="polite" key={slide.id}>
-        <p className="bl-wrapped-eyebrow">{slide.eyebrow}</p>
-        <span className="bl-wrapped-stat-rule" aria-hidden="true"><i /></span>
-        <strong className="bl-wrapped-value" data-long-value={String(slide.value).length > 7 || undefined}>{slide.value}</strong>
-        <h2>{slide.title}</h2>
-        <p className="bl-wrapped-detail">{slide.detail}</p>
-      </article>
+      <WrappedStorySlide slide={slide} data={data} key={slide.id} />
+      {/* Screen-reader and keyboard users have real, labelled controls.
+          A pointer tap travels through the full stage, not an overlay that
+          intercepts swipes. The buttons surface visually on keyboard focus. */}
+      <button type="button" className="bl-wrapped-access-nav bl-wrapped-access-prev" onClick={previous}
+        disabled={index === 0 && !explore} aria-label="Previous Wrapped slide"><BallersIcon name="left" /> Previous</button>
+      <button type="button" className="bl-wrapped-access-nav bl-wrapped-access-next" onClick={next}
+        aria-label={index === slides.length - 1 && !explore ? "Explore the ball" : "Next Wrapped slide"}>
+        {index === slides.length - 1 && !explore ? "Explore the ball" : "Next"} <BallersIcon name="right" />
+      </button>
     </div>
-    <div className="bl-wrapped-recap-caption">{explore ? "Drag the ball to explore your season." : communityName + " · " + data.year}</div>
+    <div className="bl-wrapped-recap-caption">{explore ? "Drag the ball to explore your season." :
+      index === 0 ? "Tap either side · " + communityName : index === slides.length - 1 ? "Tap right to explore the ball" : communityName + " · " + data.year}</div>
+    {shareTarget && createPortal(<button type="button" className="bl-wrapped-icon-control bl-wrapped-share"
+      onClick={share} disabled={sharing} aria-label="Share this season card"><BallersIcon name="download" /></button>, shareTarget)}
     <div className="bl-wrapped-controls" data-no-tab-swipe>
       <div className="bl-wrapped-progress">
         <p className="bl-wrapped-count" aria-label={"Slide " + (index + 1) + " of " + slides.length}><b>{number(index + 1)}</b> / {number(slides.length)}</p>
         <div className="bl-wrapped-segments" aria-hidden="true">
           {slides.map((item, i) => <i key={item.id} data-passed={i < index || undefined} data-current={i === index || undefined} />)}
         </div>
-      </div>
-      <div className="bl-wrapped-controls-row">
-        <button type="button" className="bl-wrapped-icon-control" onClick={previous} disabled={index === 0 && !explore} aria-label="Previous Wrapped slide"><BallersIcon name="left" /></button>
-        <button type="button" className="bl-wrapped-next" onClick={next}>{index === slides.length - 1 && !explore ? "Explore the ball" : "Next"} <BallersIcon name="right" /></button>
-        <button type="button" className="bl-wrapped-icon-control bl-wrapped-share" onClick={share} disabled={sharing} aria-label="Share this season card"><BallersIcon name="download" /></button>
       </div>
       <button type="button" className="bl-wrapped-replay" onClick={replay}><BallersIcon name="play" /> Replay reveal</button>
       <p className="bl-wrapped-share-status" role="status">{shareStatus}</p>

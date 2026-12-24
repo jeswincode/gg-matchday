@@ -1,0 +1,358 @@
+/* Every story occupies the illuminated hexagon of the actual rotating ball.
+   Oversized type, Ballers' voxel match artwork, and distinct football visual
+   language replace the previous identical centered stat card. */
+.bl-wrapped-slide.bl-wrapped-editorial {
+  --story-accent: #542a8b;
+  --story-mid: #8050b5;
+  --story-pale: #d4b9fa;
+  --story-stadium: url("/floodlights/voxel-floodlit-pitch-dark.webp");
+  --story-tunnel: url("/floodlights/voxel-tunnel-dark.webp");
+  --story-trophy: url("/floodlights/voxel-season-dark.webp");
+  --story-ink: #1b1027;
+  width: min(79%, 400px);
+  max-height: min(calc(100% - 220px), 42dvh, 390px);
+  padding: 7px 8px 8px;
+  border-radius: 0;
+  background: radial-gradient(ellipse at center, #f8f4fcee, #f8f4fc68 56%, transparent 78%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: clamp(5px, 1dvh, 9px);
+  color: var(--story-ink);
+  animation: bl-story-appear 430ms ease-out;
+  scrollbar-width: thin;
+}
+.bl-wrapped-editorial[data-scope="personal"] {
+  --story-accent: #315b72;
+  --story-mid: #5485a3;
+  --story-pale: #b9d8e8;
+}
+.bl-wrapped-editorial[data-kind="honour"] {
+  --story-accent: #734b16;
+  --story-mid: #b9873c;
+  --story-pale: #f9dfa6;
+}
+html[data-ballers-entry-theme="gold"] .bl-wrapped-editorial {
+  --story-accent: #7a5019;
+  --story-mid: #a77e39;
+  --story-pale: #f4d49a;
+  --story-stadium: url("/floodlights/voxel-floodlit-pitch-gold.webp");
+  --story-tunnel: url("/floodlights/voxel-tunnel-gold.webp");
+  --story-trophy: url("/floodlights/voxel-season-gold.webp");
+}
+html[data-ballers-entry-theme="gold"] .bl-wrapped-editorial[data-scope="personal"]:not([data-kind="honour"]) {
+  --story-accent: #385c31;
+  --story-mid: #6d9550;
+  --story-pale: #cde2ae;
+}
+.bl-wrapped-editorial .bl-wrapped-eyebrow {
+  color: var(--story-accent);
+  font: 800 clamp(.60rem, 2.55vw, .78rem)/1.18 "Ballers Body", system-ui, sans-serif;
+  letter-spacing: .095em;
+  align-self: center;
+  max-width: 90%;
+  text-wrap: balance;
+}
+.bl-wrapped-editorial > h2 {
+  margin: 0 auto;
+  max-width: 95%;
+  color: var(--story-ink);
+  font: 800 clamp(1.42rem, 6.25vw, 2.18rem)/.98 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .005em;
+  text-wrap: balance;
+  animation: bl-story-title 460ms 65ms ease-out both;
+}
+.bl-wrapped-editorial .bl-wrapped-detail {
+  max-width: 30ch;
+  margin: 0 auto;
+  color: #33273c;
+  font: 650 clamp(.75rem, 3.45vw, .94rem)/1.3 "Ballers Body", system-ui, sans-serif;
+  text-wrap: pretty;
+  animation: bl-story-title 420ms 210ms ease-out both;
+}
+.bl-story-hero {
+  isolation: isolate;
+  flex: none;
+  min-width: 0;
+  position: relative;
+  width: 100%;
+  min-height: clamp(66px, 12dvh, 120px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  color: var(--story-accent);
+  animation: bl-story-hero-in 480ms 90ms ease-out both;
+}
+.bl-wrapped-editorial .bl-wrapped-value {
+  z-index: 2;
+  color: var(--story-accent);
+  position: relative;
+  display: block;
+  margin: 0;
+  font: 800 clamp(3.3rem, 18vw, 6rem)/.88 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  text-shadow: 0 1px 0 #fff8;
+  animation: bl-story-value-in 650ms 160ms cubic-bezier(.17,.84,.34,1.15) both;
+}
+.bl-wrapped-editorial .bl-wrapped-value[data-long-value] {
+  font-size: clamp(1.75rem, 8.3vw, 3.1rem);
+  line-height: .98;
+  text-wrap: balance;
+  letter-spacing: -.015em;
+}
+.bl-story-poster, .bl-story-scoreboard, .bl-story-crest, .bl-story-contributions {
+  color: #f9f3ff;
+  background: linear-gradient(150deg, color-mix(in srgb,var(--story-accent) 80%,#0b0812), #160d23 72%);
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+}
+.bl-story-poster::after, .bl-story-scoreboard::after, .bl-story-crest::after, .bl-story-contributions::after {
+  z-index: 1;
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  border: 1px solid #fff4;
+  box-shadow: inset 0 3px #fff1, inset 0 -3px #0004;
+}
+.bl-story-poster {
+  min-height: clamp(91px, 15dvh, 136px);
+  overflow: hidden;
+}
+.bl-story-poster-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg,#130a26b5,transparent 70%,#130a26a8),var(--story-stadium) 50% 52% / cover no-repeat;
+  transform: scale(1.04);
+  animation: bl-story-stadium-pan 1800ms ease-out forwards;
+}
+.bl-story-poster-closing .bl-story-poster-art {
+  background: linear-gradient(90deg,#160c24a8,transparent 70%,#160c24a8),var(--story-tunnel) 50% 55% / cover no-repeat;
+}
+.bl-story-poster .bl-wrapped-value {
+  color: #fff;
+  font-size: clamp(4.25rem, 21vw, 6.8rem);
+  -webkit-text-stroke: 1px #160c33;
+  paint-order: stroke fill;
+  text-shadow: 3px 4px 0 #140b25aa, 0 0 14px var(--story-mid);
+}
+.bl-story-poster-closing .bl-wrapped-value {
+  color: #e3c9ff;
+  text-shadow: 3px 4px 0 #140b25aa, 0 0 20px #be8aff;
+}
+.bl-story-goal {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: clamp(90px, 14dvh, 130px);
+  padding-left: 3%;
+  overflow: hidden;
+}
+.bl-story-goal .bl-wrapped-value {
+  font-size: clamp(4.4rem, 21vw, 7rem);
+  text-shadow: 2px 3px 0 #976fb650, 0 1px #fff;
+}
+.bl-story-goal-net {
+  position: absolute; right: 0; top: 5%; bottom: 3%;
+  width: 54%; color: var(--story-mid); z-index: -1;
+}
+.bl-story-goal-net svg { width: 100%; height: 100%; opacity: .76; transform: skewY(-3deg); }
+.bl-story-goal-net img {
+  position: absolute; width: 24%; height: auto; max-width: 32px;
+  bottom: 25%; left: 44%; transform: rotate(-12deg);
+  animation: bl-story-net-shot 700ms 240ms cubic-bezier(.12,.8,.28,1) both;
+  filter: drop-shadow(1px 4px 3px #2b114f65);
+}
+.bl-story-players {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center; gap: 11px; padding-inline: 3px;
+  min-height: 91px;
+}
+.bl-story-players .bl-wrapped-value { font-size: clamp(3.75rem, 19vw, 6.4rem); }
+.bl-story-crowd {
+  display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 5px 2px;
+  align-content: center; justify-items: center;
+  padding: 10px 4px 8px;
+  position: relative;
+  border-block: 1px solid color-mix(in srgb,var(--story-mid) 40%,transparent);
+}
+.bl-story-crowd i {
+  display: block; width: 12px; max-width: 100%; height: 20px;
+  background: linear-gradient(var(--story-mid) 0 26%,var(--story-accent) 26% 100%);
+  clip-path: polygon(33% 0,67% 0,67% 24%,80% 24%,80% 35%,100% 35%,100% 72%,79% 72%,79% 100%,21% 100%,21% 72%,0 72%,0 35%,20% 35%,20% 24%,33% 24%);
+  animation: bl-story-person-in 320ms calc(180ms + var(--mark-index) * 20ms) ease-out both;
+}
+.bl-story-crowd span { grid-column: 1/-1; font-size: .8rem; font-weight: 800; }
+.bl-story-scoreboard {
+  padding: 7px 10px 9px; gap: 5px;
+  background: linear-gradient(#140e20a6,#110918e3),var(--story-stadium) 50% 50% / cover;
+}
+.bl-story-board-tag { font: 800 .65rem/1 "Ballers Body",sans-serif; letter-spacing: .12em; display: flex; gap: 5px; align-items: center; color: #e8d6ff; }
+.bl-story-board-tag i { width: 5px; height: 5px; display: block; border-radius: 50%; background: #9cf4ad; box-shadow: 0 0 8px #9cf4ad; }
+.bl-story-score-teams { display: grid; grid-template-columns: 1fr 14px 1fr; width: 100%; align-items: center; gap: 4px; color: #e9ddfa; font: 750 .67rem/1.15 "Ballers Body",sans-serif; text-align: center; }
+.bl-story-score-teams i { display: block; height: 1px; width: 100%; background: #cbb2eb99; }
+.bl-story-scoreboard .bl-wrapped-value { color: #f3e5ff; text-shadow: 2px 3px 0 #5f359966; font-size: clamp(3.4rem, 17.8vw, 5.7rem); line-height: .87; }
+.bl-story-board-line { display:flex; gap: 4px; margin-top: 3px; width: 32%; }
+.bl-story-board-line i { flex:1; height: 2px; background:#b296d2; transform: skewX(-28deg); }
+.bl-story-board-line i:nth-child(3) { background:#fff; }
+.bl-story-calendar { gap: 10px; min-height: 100px; }
+.bl-story-months {
+  display:grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 3px; width:100%;
+}
+.bl-story-months span {
+  aspect-ratio: 1;
+  display:grid; place-items:center;
+  background: #e8dfed; border: 1px solid #cdbdd9;
+  color:#766885; font: 750 .59rem/1 "Ballers Body", sans-serif; border-radius: 3px;
+}
+.bl-story-months span[data-picked] {
+  color:#fff; background:var(--story-accent); border-color:var(--story-accent);
+  box-shadow:0 2px #b3a2c4; transform:translateY(-2px) scale(1.12);
+  animation:bl-story-calendar-hit 420ms 240ms ease-out both;
+}
+.bl-story-calendar .bl-wrapped-value { font-size:clamp(2.55rem, 12vw, 4.35rem); letter-spacing:-.02em; line-height:.95; }
+.bl-story-record { padding: 5px 9px; min-height: 90px; }
+.bl-story-pitch { position:absolute; inset: 0; height: 100%; width:100%; color:inherit; opacity:.18; z-index:-1; pointer-events:none; }
+.bl-story-record .bl-wrapped-value { font-size:clamp(3.3rem,16vw,5.5rem); }
+.bl-story-record-detail { width:100%; margin-top:9px; }
+.bl-story-record-meter { height:7px; display:flex; gap:2px; overflow:hidden; border-radius:3px; background:#c2b6cb; }
+.bl-story-record-meter i { width:var(--result-width); height:100%; display:block; transform-origin:left; animation:bl-story-meter-in 650ms 210ms ease-out both; }
+.bl-story-record-meter i[data-result="Wins"] { background:#336e59; }
+.bl-story-record-meter i[data-result="Draws"] { background:#bd8531; }
+.bl-story-record-meter i[data-result="Losses"] { background:#76586d; }
+.bl-story-record-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; margin-top:5px; text-align:center; }
+.bl-story-record-grid span { color:#35273e; }
+.bl-story-record-grid b { font: 800 clamp(1rem,5vw,1.45rem)/1 "Ballers Display",sans-serif; display:block; }
+.bl-story-record-grid small { font:750 .61rem/1.2 "Ballers Body",sans-serif; display:block; color:#5d4f65; }
+.bl-story-contributions { padding: 9px 8px 5px; gap:5px; }
+.bl-story-contribution-labels { display:grid; grid-template-columns:1fr 1fr; gap:17px; width:100%; color:#c9e3f4; font:800 .64rem/1 "Ballers Body",sans-serif; letter-spacing:.08em; }
+.bl-story-contributions .bl-wrapped-value { display:flex; width:100%; justify-content:center; gap:8px; align-items:baseline; color:#fff; font-size:clamp(2.9rem,14vw,4.9rem); text-shadow:0 2px #0005; }
+.bl-story-contributions .bl-wrapped-value span { flex:1; min-width:0; text-align:center; font-size:clamp(2.6rem,13vw,4.7rem); }
+.bl-story-contributions .bl-wrapped-value i { font: 700 .9rem/1 "Ballers Body",sans-serif; color:#b9d2e4; font-style:normal; }
+.bl-story-contribution-icons { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; justify-items:center; }
+.bl-story-contribution-icons img,.bl-story-contribution-icons .bl-story-emblem { width:21px; height:21px; }
+.bl-story-contribution-icons .bl-story-emblem { color:#bfe2ed; }
+.bl-story-rating { min-height:clamp(88px,14.2dvh,122px); padding-top:20px; align-content:end; padding-bottom:2px; }
+.bl-story-rating-meter { position:absolute; top:0; left:50%; translate:-50% 0; width:68%; max-width:195px; height:100%; overflow:visible; z-index:-1; }
+.bl-story-rating-fill { animation:bl-story-gauge-fill 750ms 190ms ease-out both; }
+.bl-story-rating .bl-wrapped-value { font-size:clamp(2.9rem,14.8vw,5rem); line-height:.95; }
+.bl-story-rating-scale { color:var(--story-accent); font:800 .66rem/1.25 "Ballers Body",sans-serif; letter-spacing:.10em; margin-top:3px; }
+.bl-story-rating-highlight .bl-story-rating-meter { filter:drop-shadow(0 0 3px #b892d580); }
+.bl-story-crest { grid-template-columns:auto 1fr; align-items:center; gap:10px; padding:8px 14px; min-height:95px; }
+.bl-story-crest .bl-story-emblem { width:62px; height:62px; color:#e2ccff; }
+.bl-story-crest .bl-wrapped-value { color:#fff; text-shadow:0 3px #0903146b; font-size:clamp(3.4rem,17vw,5.7rem); }
+.bl-story-crest-rivalry { background:linear-gradient(112deg,#492373 0 48%,#120c21 49% 51%,#173d57 52% 100%); }
+.bl-story-crest-rivalry .bl-story-emblem { color:#f0e9ff; }
+.bl-story-honour {
+  min-height:clamp(88px,14dvh,130px);
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-content:center; align-items:center; gap:10px; text-align:left;
+}
+.bl-story-medal {
+  width:clamp(58px,17vw,83px); aspect-ratio:1; display:grid; place-items:center;
+  color:var(--story-accent);
+  clip-path:polygon(50% 0,94% 23%,94% 77%,50% 100%,6% 77%,6% 23%);
+  background:linear-gradient(144deg,#fff4db,#bd8c38 27%,#ecd2a1 40%,#805521 68%,#f8e2b3 95%);
+  transform:rotate(-5deg);
+  animation:bl-story-medal-in 720ms 140ms cubic-bezier(.12,.8,.3,1.2) both;
+}
+.bl-story-medal > div {
+  display:grid; place-items:center; width:88%; aspect-ratio:1;
+  background:linear-gradient(145deg,#fff8df,#d9c0e7 45%,#fff4d5);
+  clip-path:inherit; color:#6b4514;
+}
+.bl-story-medal .bl-story-emblem { width:68%; height:68%; }
+.bl-story-honour-partner .bl-story-medal,.bl-story-honour-standout .bl-story-medal {
+  background:linear-gradient(144deg,#e0daf8,var(--story-mid),#dfc7ff 50%,var(--story-accent) 80%);
+}
+.bl-story-honour-partner .bl-story-medal > div,.bl-story-honour-standout .bl-story-medal > div {
+  background:linear-gradient(145deg,#e8f3fb,#d2c4e7,#eee8f7); color:var(--story-accent);
+}
+.bl-story-honour .bl-wrapped-value {
+  max-width:100%;
+  text-align:left;
+  color:var(--story-ink);
+  font-size:clamp(1.75rem,8vw,3rem);
+  line-height:.96;
+  letter-spacing:-.01em;
+  text-wrap:balance;
+}
+.bl-story-honour .bl-wrapped-value[data-long-value] {
+  font-size:clamp(1.58rem,7.35vw,2.65rem);
+}
+.bl-story-standard { min-height:76px; }
+@keyframes bl-story-appear { from { opacity:0; } to { opacity:1; } }
+@keyframes bl-story-title { from { opacity:0;transform:translateY(8px); } to { opacity:1;transform:none; } }
+@keyframes bl-story-hero-in { from { opacity:0;transform:scale(.94); } to { opacity:1;transform:scale(1); } }
+@keyframes bl-story-value-in { from { opacity:0;transform:translateY(9px) scale(.78);filter:blur(2px); } to { opacity:1;transform:none;filter:none; } }
+@keyframes bl-story-stadium-pan { from { transform:scale(1.15) translateY(3px); } to { transform:scale(1.04); } }
+@keyframes bl-story-net-shot { from { opacity:0;transform:translate(-210%,115%) scale(1.35) rotate(-110deg); } 25% { opacity:1; } to { opacity:1;transform:rotate(-12deg); } }
+@keyframes bl-story-person-in { from { opacity:0;transform:translateY(6px) scale(.75); } to { opacity:1;transform:none; } }
+@keyframes bl-story-calendar-hit { from { transform:translateY(0) scale(.86); } 60% { transform:translateY(-2px) scale(1.18); } to { transform:translateY(-2px) scale(1.12); } }
+@keyframes bl-story-meter-in { from { transform:scaleX(0); } to { transform:none; } }
+@keyframes bl-story-gauge-fill { from { stroke-dasharray:0 100; } to { stroke-dasharray:var(--rating-length) 100; } }
+@keyframes bl-story-medal-in { from { opacity:0; transform:rotateY(95deg) rotate(-5deg) scale(.80); } to { opacity:1;transform:rotateY(0) rotate(-5deg) scale(1); } }
+@media (max-width: 350px), (max-height: 680px) {
+  .bl-wrapped-slide.bl-wrapped-editorial { width:min(80%,390px); gap:5px; max-height:min(calc(100% - 210px),44dvh,350px); padding:5px 5px 7px; }
+  .bl-wrapped-editorial > h2 { font-size:clamp(1.32rem,6.1vw,1.76rem); }
+  .bl-wrapped-editorial .bl-wrapped-detail { font-size:clamp(.70rem,3.3vw,.82rem); }
+  .bl-story-hero { min-height:clamp(68px,12dvh,95px); }
+  .bl-story-poster,.bl-story-goal { min-height:clamp(82px,13.5dvh,108px); }
+  .bl-story-crowd i { height:17px; width:10px; }
+  .bl-story-crowd { gap:3px 2px; padding-block:6px; }
+  .bl-story-record-detail { margin-top:4px; }
+  .bl-story-record-meter { height:5px; }
+  .bl-story-crest .bl-story-emblem { width:49px; height:49px; }
+  .bl-story-calendar { gap:6px; }
+  .bl-story-months { gap:2px; }
+  .bl-story-months span { font-size:.5rem; }
+  .bl-story-rating { min-height:84px;padding-top:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .bl-wrapped-editorial,.bl-wrapped-editorial *, .bl-wrapped-editorial *::after { animation:none !important; transition:none !important; }
+}
+
+/* A different match-story banner for the widest margin, and a real
+   twelve-month calendar with readable full abbreviations. */
+.bl-story-scoreboard[data-biggest-win] {
+  background:linear-gradient(112deg,#1d392ce7 0 48%,#0b181be8 49% 100%),var(--story-stadium) 50% 50% / cover;
+}
+.bl-story-scoreboard[data-biggest-win] .bl-story-board-tag { color:#caf0bb; }
+.bl-story-scoreboard[data-biggest-win] .bl-wrapped-value { color:#f3ffe4; text-shadow:2px 3px #263d2d88; }
+.bl-story-months { grid-template-columns:repeat(6,minmax(0,1fr)); max-width:240px; gap:4px; }
+.bl-story-months span { aspect-ratio:1.8; font-size:clamp(.49rem,2.1vw,.66rem); }
+.bl-story-calendar .bl-wrapped-value[data-long-value] { font-size:clamp(2.3rem,10.5vw,4rem); }
+.bl-story-rating-highlight::before {
+  content:""; position:absolute; z-index:-2; inset:3% 13% 0;
+  border-radius:50% 50% 2px 2px;
+  background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--story-mid) 18%,transparent),transparent 72%);
+}
+.bl-wrapped-editorial[data-kind="honour"] .bl-story-honour {
+  min-height:clamp(96px,15dvh,139px);
+  overflow:hidden;
+  padding:9px 9px;
+  gap:10px;
+  border:1px solid #b88e4f;
+  background:linear-gradient(90deg,#211429ce,#191022ed 52%,#120c1cf2),var(--story-trophy) 50% 51% / cover;
+  clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);
+}
+.bl-wrapped-editorial[data-kind="honour"] .bl-story-honour::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(120deg,transparent 25%,#ffe9bd2b 49%,transparent 66%);
+  transform:translateX(-100%); animation:bl-story-award-foil 900ms 180ms ease-out both;
+}
+.bl-wrapped-editorial[data-kind="honour"] .bl-story-medal { width:clamp(67px,22vw,99px); filter:drop-shadow(0 3px 8px #b9842b88); }
+.bl-wrapped-editorial[data-kind="honour"] .bl-story-honour .bl-wrapped-value {
+  color:#fff2d8;
+  font-size:clamp(1.7rem,7.9vw,3rem);
+  text-shadow:0 2px #0006;
+}
+.bl-wrapped-editorial[data-kind="honour"] .bl-story-honour .bl-wrapped-value[data-long-value] { font-size:clamp(1.55rem,7.25vw,2.65rem); }
+@keyframes bl-story-award-foil { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+@media(max-width:350px),(max-height:680px) {
+  .bl-story-months { gap:3px; }
+  .bl-story-months span { aspect-ratio:2.1; }
+  .bl-wrapped-editorial[data-kind="honour"] .bl-story-honour { padding:7px; gap:8px; min-height:94px; }
+}

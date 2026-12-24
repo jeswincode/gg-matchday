@@ -297,12 +297,12 @@
 /* Wrapped's one-off slow-motion strike is performed with the existing sprite
    layers. Keep its front-facing jersey, face, hair and kit intact; neither
    switch to a second drawing nor scale/stretch the whole character. The
-   physical contact at 1500ms is synchronized with the ball flight. */
+   physical contact at 1200ms is synchronized with the ball flight. */
 .gg-footballer[data-action="wrapped-kick"] {
-  --wrapped-kick-time: 2200ms;
+  --wrapped-kick-time: 2000ms;
 }
 .gg-footballer[data-action="wrapped-kick"] .gg-player-art {
-  animation: gg-wrapped-body var(--wrapped-kick-time) ease-in-out both;
+  animation: gg-wrapped-body var(--wrapped-kick-time) linear both;
 }
 .gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="right"] .gg-player-leg--right,
 .gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="left"] .gg-player-leg--left {
@@ -327,59 +327,60 @@
 }
 @keyframes gg-wrapped-body {
   0%, 100% { rotate: 0deg; translate: 0 0; }
-  18% { rotate: calc(-9deg * var(--wrapped-direction)); translate: calc(-7px * var(--wrapped-direction)) 1px; }
-  37% { rotate: calc(7deg * var(--wrapped-direction)); translate: calc(-3px * var(--wrapped-direction)) -2px; }
-  55% { rotate: calc(-14deg * var(--wrapped-direction)); translate: calc(-1px * var(--wrapped-direction)) 2px; }
-  68.1818% { rotate: calc(6deg * var(--wrapped-direction)); translate: calc(2px * var(--wrapped-direction)) 0; }
-  79% { rotate: calc(16deg * var(--wrapped-direction)); translate: calc(5px * var(--wrapped-direction)) -1px; }
-  91% { rotate: calc(4deg * var(--wrapped-direction)); translate: calc(1px * var(--wrapped-direction)) 1px; }
+  15% { rotate: calc(-7deg * var(--wrapped-direction)); translate: calc(-6px * var(--wrapped-direction)) 1px; }
+  40% { rotate: calc(-15deg * var(--wrapped-direction)); translate: calc(-4px * var(--wrapped-direction)) 2px; animation-timing-function: cubic-bezier(.7,0,.9,.3); }
+  54% { rotate: calc(-9deg * var(--wrapped-direction)); translate: 0 1px; animation-timing-function: linear; }
+  60% { rotate: calc(7deg * var(--wrapped-direction)); translate: calc(4px * var(--wrapped-direction)) -1px; }
+  72% { rotate: calc(19deg * var(--wrapped-direction)); translate: calc(6px * var(--wrapped-direction)) -3px; animation-timing-function: ease-out; }
+  88% { rotate: calc(5deg * var(--wrapped-direction)); translate: calc(2px * var(--wrapped-direction)) 0; }
 }
 @keyframes gg-wrapped-strike-leg {
   0%, 100% { rotate: 0deg; }
-  18% { rotate: calc(22deg * var(--wrapped-direction)); }
-  37% { rotate: calc(-20deg * var(--wrapped-direction)); }
-  55% { rotate: calc(52deg * var(--wrapped-direction)); }
-  68.1818% { rotate: calc(-48deg * var(--wrapped-direction)); }
-  79% { rotate: calc(-78deg * var(--wrapped-direction)); }
-  91% { rotate: calc(-12deg * var(--wrapped-direction)); }
+  15% { rotate: calc(15deg * var(--wrapped-direction)); }
+  40% { rotate: calc(57deg * var(--wrapped-direction)); animation-timing-function: cubic-bezier(.8,0,1,.4); }
+  54% { rotate: calc(8deg * var(--wrapped-direction)); animation-timing-function: linear; }
+  60% { rotate: calc(-46deg * var(--wrapped-direction)); }
+  72% { rotate: calc(-82deg * var(--wrapped-direction)); animation-timing-function: ease-out; }
+  88% { rotate: calc(-17deg * var(--wrapped-direction)); }
 }
 @keyframes gg-wrapped-strike-shin {
   0%, 100% { rotate: 0deg; }
-  18% { rotate: calc(11deg * var(--wrapped-direction)); }
-  37% { rotate: calc(24deg * var(--wrapped-direction)); }
-  55% { rotate: calc(57deg * var(--wrapped-direction)); }
-  68.1818% { rotate: 0deg; }
-  79% { rotate: calc(-7deg * var(--wrapped-direction)); }
-  91% { rotate: calc(20deg * var(--wrapped-direction)); }
+  15% { rotate: calc(15deg * var(--wrapped-direction)); }
+  40% { rotate: calc(67deg * var(--wrapped-direction)); }
+  54% { rotate: calc(38deg * var(--wrapped-direction)); animation-timing-function: cubic-bezier(.48,.1,1,.48); }
+  60% { rotate: 0deg; }
+  72% { rotate: calc(-14deg * var(--wrapped-direction)); }
+  88% { rotate: calc(18deg * var(--wrapped-direction)); }
 }
 @keyframes gg-wrapped-plant {
   0%, 100% { rotate: 0deg; }
-  18% { rotate: calc(-15deg * var(--wrapped-direction)); }
-  37% { rotate: calc(14deg * var(--wrapped-direction)); }
-  55%, 79% { rotate: calc(7deg * var(--wrapped-direction)); }
-  91% { rotate: calc(-5deg * var(--wrapped-direction)); }
+  15% { rotate: calc(-9deg * var(--wrapped-direction)); }
+  40% { rotate: calc(15deg * var(--wrapped-direction)); }
+  54%, 60% { rotate: calc(5deg * var(--wrapped-direction)); }
+  72% { rotate: calc(-10deg * var(--wrapped-direction)); }
+  88% { rotate: calc(-4deg * var(--wrapped-direction)); }
 }
 @keyframes gg-wrapped-arm-left {
   0%, 100% { rotate: 0deg; }
-  18% { rotate: 20deg; }
-  37% { rotate: 48deg; }
-  55% { rotate: 65deg; }
-  68.1818% { rotate: 52deg; }
-  79% { rotate: 35deg; }
-  91% { rotate: 15deg; }
+  15% { rotate: calc(25deg + 12deg * var(--wrapped-direction)); }
+  40% { rotate: calc(46deg - 25deg * var(--wrapped-direction)); }
+  54% { rotate: calc(41deg - 20deg * var(--wrapped-direction)); }
+  60% { rotate: calc(48deg + 20deg * var(--wrapped-direction)); }
+  72% { rotate: calc(30deg + 24deg * var(--wrapped-direction)); }
+  88% { rotate: 12deg; }
 }
 @keyframes gg-wrapped-arm-right {
   0%, 100% { rotate: 0deg; }
-  18% { rotate: -20deg; }
-  37% { rotate: -48deg; }
-  55% { rotate: -65deg; }
-  68.1818% { rotate: -45deg; }
-  79% { rotate: -35deg; }
-  91% { rotate: -15deg; }
+  15% { rotate: calc(-25deg + 12deg * var(--wrapped-direction)); }
+  40% { rotate: calc(-46deg - 25deg * var(--wrapped-direction)); }
+  54% { rotate: calc(-41deg - 20deg * var(--wrapped-direction)); }
+  60% { rotate: calc(-48deg + 20deg * var(--wrapped-direction)); }
+  72% { rotate: calc(-30deg + 24deg * var(--wrapped-direction)); }
+  88% { rotate: -12deg; }
 }
 @keyframes gg-wrapped-head {
   0%, 100% { rotate: 0deg; }
-  18% { rotate: calc(4deg * var(--wrapped-direction)); }
-  55% { rotate: calc(7deg * var(--wrapped-direction)); }
-  68.1818%, 79% { rotate: calc(-5deg * var(--wrapped-direction)); }
+  15% { rotate: calc(5deg * var(--wrapped-direction)); }
+  40% { rotate: calc(12deg * var(--wrapped-direction)); }
+  60%, 72% { rotate: calc(-6deg * var(--wrapped-direction)); }
 }
