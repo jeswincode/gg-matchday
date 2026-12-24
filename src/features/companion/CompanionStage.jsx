@@ -6,7 +6,7 @@ import runCompanion from "./runCompanion";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
-export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, onPlayerSettings, inFlow }) {
+export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
   const token = useRef(null);
@@ -23,12 +23,9 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   function selectAction(action) {
     setMenuMode(null);
     token.current?.focus({ preventScroll: true });
-    if (action === "player" && onPlayerSettings) {
-      onPlayerSettings();
-      return;
-    }
-    const detail = action === "world" || action === "games" || action === "player" ? { type: "say", text: action === "player" ? "Open your account to customize your player." : "Work in Progress" }
-      : { type: action === "emote" ? "skill" : "emote" };
+    // Pending features dismiss the menu quietly; skills and celebrations
+    // remain available without a speech bubble announcing the selection.
+    const detail = { type: action === "emote" ? "skill" : action === "celebration" ? "emote" : "dismiss", quiet: true };
     window.dispatchEvent(new CustomEvent("gg:companion", { detail }));
   }
   const selectFromGesture = useEffectEvent(selectAction);

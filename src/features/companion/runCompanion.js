@@ -183,11 +183,11 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     }
   }
 
-  function startEmote() {
+  function startEmote(quiet = false) {
     if (emote || drag || token.hidden) return;
     const celebration = options.celebration();
     if (!celebration) {
-      speech.say("Choose an El Clásico side to unlock an Iconic Celebration.");
+      if (!quiet) speech.say("Choose an El Clásico side to unlock an Iconic Celebration.");
       return;
     }
     stopSkill();
@@ -202,7 +202,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     idle = false;
     const timing = celebrationTiming(celebration);
     speech.hide();
-    emote = { timing };
+    emote = { timing, quiet };
     function begin() {
       if (!emote) return;
       const room = measure();
@@ -249,7 +249,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     }
     if (action && action !== rig.dataset.action) rig.dataset.action = action;
     emote.facing = climb && action === "climb" ? "left" : facing;
-    if (timing.ronaldo && elapsed >= impactAt && !emote.spoke) {
+    if (!emote.quiet && timing.ronaldo && elapsed >= impactAt && !emote.spoke) {
       emote.spoke = true;
       speech.say("SIUUU", { duration: 2100, priority: 2 });
     }
@@ -515,11 +515,11 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     return true;
   }
 
-  function playSkill(room, random) {
+  function playSkill(room, random, quiet = false) {
     const current = room.tabs.find(surface => surface.element === actor.surface) || attachedPlatform(room, actor.surface);
     const destination = current || currentTab(room);
     if (!destination) {
-      speech.say("I need a tab to land that trick.");
+      if (!quiet) speech.say("I need a tab to land that trick.");
       return;
     }
     idle = false;
@@ -539,7 +539,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       lastSkill = name;
       lastSkillWall = name === "juggle" ? wall : undefined;
       if (motion.matches) {
-        speech.say({ "ball-juggle": "Ball juggles", rainbow: "Rainbow flick", stepovers: "Stepovers", juggle: "Wall juggles" }[name]);
+        if (!quiet) speech.say({ "ball-juggle": "Ball juggles", rainbow: "Rainbow flick", stepovers: "Stepovers", juggle: "Wall juggles" }[name]);
       } else {
         startSkill(name, direction, direction < 0 ? room.left : room.right);
       }
@@ -1235,20 +1235,25 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function command(event) {
     const action = event.detail;
     if (!action || !measure().workspace) return;
+    if (action.quiet) {
+      speech.hide();
+      pingIdle();
+      pingCommentary(11_000);
+    }
     if (action.type === "say" && typeof action.text === "string" && !token.hidden) {
       const duration = Number.isFinite(action.duration) ? clamp(action.duration, 1500, 15000) : undefined;
       speech.say(action.text, { duration });
     }
     if (action.type === "emote" && !options.legacy) {
       endPitch(world);
-      startEmote();
+      startEmote(action.quiet);
     }
     if (action.type === "skill" && !options.legacy && !drag && !emote && !token.hidden) {
       endPitch(world);
       stopSkill();
       speech.hide();
       pingIdle();
-      playSkill(world, true);
+      playSkill(world, true, action.quiet);
     }
     if (drag || emote || !contactPoses.has(action.pose)) return;
     idle = false;

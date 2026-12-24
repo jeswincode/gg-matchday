@@ -2846,8 +2846,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     (!mobileHome || accountId) && <CompanionWorld mobile={ballersMobile}
       enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
-      onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture}
-      onPlayerSettings={accountId ? () => setModal("companion") : undefined} />;
+      onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
   const squadChapters = polishedMobileYou ? mobileSquadSections : squadSections;
   const groupedContent = groupedRankings && !mobileRanking && !polishedVotes ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature}>

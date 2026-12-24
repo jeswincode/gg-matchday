@@ -12,7 +12,7 @@ const rows = Array.from({ length: 24 }, (_, index) => ({
 
 test.skip(({ isMobile }) => !isMobile, "Exercises the signed-in phone dock and touch gestures.");
 
-test("Companion follows page ledges but stays fixed on the dock and opens all five actions", async ({ page }) => {
+test("Companion follows page ledges but stays fixed on the dock and opens all four actions", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 390, height: 700 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -78,25 +78,26 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fi
   try {
     await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
     await expect(character).toHaveAttribute("aria-expanded", "true");
-    await expect(stage.locator(".gg-companion-touch-menu [data-companion-action]")).toHaveCount(5);
-    for (const action of ["games", "world", "player", "emote", "celebration"]) {
+    await expect(stage.locator(".gg-companion-touch-menu [data-companion-action]")).toHaveCount(4);
+    for (const action of ["games", "world", "emote", "celebration"]) {
       await expect(stage.locator(".gg-companion-touch-menu [data-companion-action=" + action + "]")).toHaveCount(1);
     }
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(character).toHaveAttribute("aria-expanded", "false");
     await expect(character).toHaveAttribute("data-pose", "stand");
-    // A second hold chooses Player, not a drag or a navigation tap.
+    // A second hold chooses the pending Games action quietly, not a drag or navigation tap.
     await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
     await expect(character).toHaveAttribute("aria-expanded", "true");
-    const icon = await stage.locator('.gg-companion-touch-menu [data-companion-action="player"] circle').boundingBox();
+    const icon = await stage.locator('.gg-companion-touch-menu [data-companion-action="games"] circle').boundingBox();
     await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{
       x: Math.round(icon.x + icon.width / 2), y: Math.round(icon.y + icon.height / 2),
     }] });
-    await expect(stage).toHaveAttribute("data-menu-direction", "player");
+    await expect(stage).toHaveAttribute("data-menu-direction", "games");
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(page.getByLabel("Character", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save companion" })).toBeVisible();
-    await page.getByLabel("Back", { exact: true }).click();
+    await expect(character).toHaveAttribute("aria-expanded", "false");
+    await expect(stage.locator(".gg-companion-touch-menu")).toHaveCount(0);
+    await expect(stage.locator(".gg-companion-speech")).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Games" })).toHaveCount(0);
     await expect(tile).toHaveAttribute("aria-current", "page");
     await expect(character).toBeVisible();
     // Real touch fling in the no-preference mode; observe a transient edge
