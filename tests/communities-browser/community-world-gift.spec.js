@@ -6,6 +6,12 @@ test.skip(({ isMobile }) => !isMobile, "Community World entrance is rendered on 
 
 const pageUrl = "/?community=" + foundingCommunityId + "&tab=home&e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
 const sealed = { ...communityWorldReleaseStatus(COMMUNITY_WORLD_RELEASE_AT - 600_000), revealed: true };
+// Editorial generation is intentionally disabled in the isolated CI database.
+// Supply real-shaped synthetic stories so the intended coupon is rendered.
+const stories = [
+  { _id: "000000000000000000000087", headline: "Northbank edge a five-goal thriller", summary: "A one-goal win for Northbank Athletic.", createdAt: "2026-12-13" },
+  { _id: "000000000000000000000088", headline: "A late goal seals a memorable comeback", summary: "The team fought back in the second half.", createdAt: "2026-12-12" },
+];
 
 for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
   test(`World parcel is opaque and matches the coupon at ${width}px in ${palette}`, async ({ page }) => {
@@ -24,7 +30,11 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
       // Contradictory pre-release availability must still fail closed.
       return route.fulfill({ json: status });
     });
+    await page.route(/\/api\/(?:communities\/[^/]+\/)?news(?:\?.*)?$/, route => route.fulfill({ json: stories }));
     await page.goto(pageUrl);
+    const momentsRegion = page.getByRole("region", { name: "Matchday moments" });
+    const frontCoupon = momentsRegion.locator(".bl-moments li[data-depth='0'] button");
+    await expect(frontCoupon).toBeVisible();
     const gift = page.getByRole("img", { name: /Sealed New Year gift/ });
     const opener = page.getByRole("button", { name: "Open Community World" });
     const dialog = page.getByRole("dialog", { name: "Community World" });
@@ -37,11 +47,16 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
     await expect(opener).toHaveCount(0);
     await expect(dialog).toHaveCount(0);
     expect(arcadeArtRequests).toBe(0);
+    // The read occurs after the lazy editorial subtree and ResizeObserver
+    // have both committed the current coupon geometry.
+    await expect.poll(async () => {
+      const [surface, coupon] = await Promise.all([gift.locator(".bl-world-gift").boundingBox(), frontCoupon.boundingBox()]);
+      return surface && coupon ? Math.max(Math.abs(surface.width - coupon.width), Math.abs(surface.height - coupon.height)) : Infinity;
+    }).toBeLessThan(.51);
     const giftBox = await gift.boundingBox();
     const surface = await gift.locator(".bl-world-gift").boundingBox();
-    const momentsRegion = page.getByRole("region", { name: "Matchday moments" });
     const moments = await momentsRegion.boundingBox();
-    const coupon = await momentsRegion.locator(".bl-moments li[data-depth='0'] button").boundingBox();
+    const coupon = await frontCoupon.boundingBox();
     const more = await page.getByRole("region", { name: "More from Matchday" }).boundingBox();
     expect(giftBox.width).toBeCloseTo(moments.width, 0);
     expect(surface.width).toBeCloseTo(coupon.width, 0);
@@ -94,10 +109,15 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
 }
 
 test("World entrance remains sealed when time status is unavailable", async ({ page }) => {
+  await page.route(/\/api\/(?:communities\/[^/]+\/)?news(?:\?.*)?$/, route => route.fulfill({ json: [] }));
   await page.route("**/api/community-world/status", route => route.fulfill({ status: 503, json: {} }));
   await page.goto(pageUrl);
   const gift = page.getByRole("img", { name: /Sealed New Year gift/ });
   await expect(gift).toBeVisible();
+  const outer = await gift.boundingBox();
+  const fallback = await gift.locator(".bl-world-gift").boundingBox();
+  expect(fallback.height).toBe(146);
+  expect(fallback.width).toBeCloseTo(outer.width - 14, 0);
   await expect(page.getByRole("button", { name: "Open Community World" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Community World" })).toHaveCount(0);
 });

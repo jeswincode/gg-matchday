@@ -12,10 +12,13 @@ function SealedGift({ momentsRegion }) {
     if (!region) return;
     const syncSize = () => {
       // Match the actual ticket, not the title or the fanned-out deck.
-      const ticket = region.querySelector(".bl-moments li button");
+      const ticket = region.querySelector(".bl-moments li[data-depth='0'] button");
       if (ticket?.offsetHeight && ticket.offsetWidth) {
         parcel.current?.style.setProperty("--gift-ticket-height", `${ticket.offsetHeight}px`);
         parcel.current?.style.setProperty("--gift-ticket-width", `${ticket.offsetWidth}px`);
+      } else if (!ticket) {
+        parcel.current?.style.removeProperty("--gift-ticket-height");
+        parcel.current?.style.removeProperty("--gift-ticket-width");
       }
     };
     syncSize();
