@@ -48,7 +48,8 @@ export function readCompanionWorld(stage, rails, bodyHeight, origin) {
   const dialogs = [...document.querySelectorAll('[aria-modal="true"]')];
   // The full-height mobile You page is itself a navigable workspace. Other
   // modals still block the actor, including Settings and account-detail sheets.
-  const accountPage = !stage.hasAttribute("data-in-flow") && dialogs.length === 1 &&
+  const passPreview = dialogs.length === 2 && dialogs[1].matches(".bl-you-pass-preview[open]") && dialogs[0].contains(dialogs[1]);
+  const accountPage = !stage.hasAttribute("data-in-flow") && (dialogs.length === 1 || passPreview) &&
     dialogs[0].matches(".bl-mobile-you--profile[data-dock-swipe]") ? dialogs[0] : null;
   const workspace = accountPage || document.querySelector(workspaceSelector);
   // Mobile inbox pages replace (and hide) the underlying dock/content, but

@@ -1,5 +1,5 @@
 import { ActionRow as Row, BackBar } from "../ballers/MobileUI";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLiveRevision } from "../../lib/liveData";
 import { chatStorage, hasUnreadChat } from "./chatReadState";
 import Modal from "../../components/Modal";
@@ -9,6 +9,7 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand";
 import { readEntryTheme } from "../ballers/entryAppearance";
 import { supportsBallersPassword } from "../communities/ballersPassword";
 import BallersIcon from "../ballers/BallersIcon";
+import { seasonYear } from "../../../shared/seasonCalendar";
 import "./mobile-you.css";
 
 function ActionRow({ children, returnable, detail, trailing, ...props }) {
@@ -110,10 +111,10 @@ function UnreadBadge({ id, label }) {
   return <span id={id} className="bl-you-unread-dot" aria-label={label} role="img" />;
 }
 
-function PassFace({ account, identity, brand, playerId, accountLoading, companion, name, initials, decoration = false, children }) {
+function PassFace({ account, identity, brand, playerId, accountLoading, companion, name, initials, decoration = false, onPreview, preview = false, children }) {
   const linkState = playerId ? "Linked to " + brand.name : accountLoading ? "Checking player link…"
     : brand.founding && identity?.linkNeedsReview ? "Player link · awaiting review" : "No linked player";
-  return <div className="bl-player-pass" data-linked={playerId ? "" : undefined} data-pass-companion={companion || undefined}>
+  return <div className="bl-player-pass" data-linked={playerId ? "" : undefined} data-pass-companion={companion || undefined} data-pass-preview={preview || undefined}>
     <div className="bl-pass-cap">
       <b className="bl-night-wordmark">BALLERS<span>.</span></b>
       <span className="bl-pass-label"><i className="bl-pass-mark" aria-hidden="true" /> Ballers pass</span>
@@ -129,14 +130,91 @@ function PassFace({ account, identity, brand, playerId, accountLoading, companio
           {!playerId && <p className="bl-pass-community-name">{brand.name}</p>}
         </div>
       </div>
-      {companion && <span className="bl-pass-perch" data-companion-surface={decoration ? undefined : "you-pass"} />}
+      {companion && !preview && <span className="bl-pass-perch" data-companion-surface={decoration ? undefined : "you-pass"} />}
     </div>
     <div className="bl-pass-stub">
       <span className="bl-pass-barcode" aria-hidden="true" />
-      <span className="bl-pass-stamp"><small>Matchday identity</small><b>{playerId ? "PLAYER PASS" : "BALLERS PASS"}</b></span>
+      <span className="bl-pass-stamp"><small>{preview ? `${seasonYear()} season` : "Matchday identity"}</small><b>{playerId ? "PLAYER PASS" : "BALLERS PASS"}</b></span>
     </div>
+    {onPreview && <button type="button" id="bl-you-open-pass" aria-label="Open Ballers Pass" aria-haspopup="dialog"
+      className="bl-pass-open" onClick={onPreview} data-no-tab-swipe />}
     {children}
   </div>;
+}
+
+const passHistoryKey = "you-pass-preview";
+function visitPassPerch() {
+  window.dispatchEvent(new CustomEvent("gg:companion", { detail: { type: "pass-reveal", quiet: true } }));
+}
+
+function ExpandedPass({ passProps, origin, close, openPlayer, opening }) {
+  const dialog = useRef(null);
+  const card = useRef(null);
+  const closeButton = useRef(null);
+  const onClose = useEffectEvent(close);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    const parent = node.closest(".bl-mobile-you--profile");
+    const oldOverflow = parent?.style.overflow;
+    if (parent) parent.style.overflow = "hidden";
+    closeButton.current?.focus({ preventScroll: true });
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let flight, timer;
+    if (!motion.matches && origin && card.current) {
+      const target = card.current.getBoundingClientRect();
+      flight = card.current.animate([
+        { transform: `translate3d(${origin.left + origin.width/2 - target.left - target.width/2}px,${origin.top + origin.height/2 - target.top - target.height/2}px,0) scale(${Math.min(1, origin.width/target.width)}) rotateZ(0deg)`, opacity: .7 },
+        { transform: "perspective(900px) rotateY(-9deg) rotateZ(-8deg) scale(1.025)", opacity: 1, offset: .75 },
+        { transform: "perspective(900px) rotateY(-4deg) rotateZ(-5deg) scale(1)", opacity: 1 },
+      ], { duration: 450, easing: "cubic-bezier(.15,.75,.24,1)" });
+      timer = setTimeout(visitPassPerch, 460);
+    } else timer = setTimeout(visitPassPerch, 0);
+    function keyboard(event) {
+      if (event.key === "Escape") {
+        event.preventDefault(); event.stopPropagation(); onClose(); return;
+      }
+      if (event.key !== "Tab") return;
+      const controls = [...node.querySelectorAll("button:not(:disabled)")];
+      const first = controls[0], last = controls.at(-1);
+      if (!first) return;
+      if (!node.contains(document.activeElement)) { event.preventDefault(); first.focus(); }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", keyboard, true);
+    return () => {
+      clearTimeout(timer); flight?.cancel();
+      document.removeEventListener("keydown", keyboard, true);
+      if (parent) parent.style.overflow = oldOverflow;
+      requestAnimationFrame(visitPassPerch);
+    };
+  }, [origin]);
+  return <dialog open ref={dialog} aria-modal="true" aria-label="Ballers Pass" className="bl-you-pass-preview" data-no-tab-swipe
+    onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <div className="bl-pass-preview-scene" aria-hidden="true">
+      <i className="bl-pass-preview-beam" />
+      {Array.from({length: 18}, (_, i) => <i key={i} className="bl-pass-preview-spark" style={{"--spark-x": `${(i*37+11)%98}%`, "--spark-y": `${(i*29+17)%96}%`, "--spark-delay": `${i%6*-.35}s`}} />)}
+    </div>
+    <button type="button" ref={closeButton} className="bl-pass-preview-close" aria-label="Close Ballers Pass" onClick={close}><BallersIcon name="close" /></button>
+    <section className="bl-pass-preview-center">
+      <h2>Your Matchday identity</h2>
+      <div className="bl-pass-preview-card" ref={card} onClick={event => {
+        // A touch on the rotated footer can be retargeted to its clipped
+        // ancestor by mobile browsers. Honor its painted hit region while
+        // preserving the ordinary button, keyboard and focus semantics.
+        if (!passProps.playerId || opening || event.target.closest("button")) return;
+        const button = card.current?.querySelector("#bl-you-preview-player");
+        const rect = button?.getBoundingClientRect();
+        if (rect && event.clientX >= rect.left && event.clientX <= rect.right &&
+            event.clientY >= rect.top - 3 && event.clientY <= rect.bottom + 3) openPlayer();
+      }}>
+        <PassFace {...passProps} preview>
+          {passProps.playerId && <ActionRow className="bl-pass-preview-profile" id="bl-you-preview-player" disabled={opening} onClick={openPlayer}>{opening ? "Opening profile…" : "My player profile"}</ActionRow>}
+        </PassFace>
+        {passProps.companion && <span className="bl-pass-perch bl-pass-preview-perch" data-companion-surface="you-pass" />}
+      </div>
+    </section>
+  </dialog>;
 }
 
 function YouProfile({
@@ -167,6 +245,47 @@ function YouProfile({
   }, [passOrigin, animatePass]);
 
   const [requesting, setRequesting] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [previewOrigin, setPreviewOrigin] = useState(null);
+  const returnFocus = useRef(null);
+  function showPreview(event) {
+    if (preview) return;
+    returnFocus.current = event.currentTarget;
+    const bounds = pass.current?.querySelector(":scope > .bl-player-pass")?.getBoundingClientRect();
+    setPreviewOrigin(bounds || null);
+    if (history.state?.directory !== passHistoryKey) history.pushState({ ...history.state, directory: passHistoryKey }, "");
+    setPreview(true);
+  }
+  function dismissPreview() {
+    if (history.state?.directory === passHistoryKey) history.back();
+    else {
+      setPreview(false);
+      requestAnimationFrame(() => returnFocus.current?.focus({preventScroll:true}));
+    }
+  }
+  async function openExpandedProfile() {
+    // App.go replaces transient directory entries when opening a detail.
+    // Do not race browser Back against the profile navigation itself.
+    setPreview(false);
+    try { await onPlayer(); }
+    finally {
+      if (history.state?.directory === passHistoryKey) history.back();
+    }
+  }
+  useEffect(() => {
+    function restore() {
+      const next = history.state?.directory === passHistoryKey;
+      setPreview(next);
+      if (next) return;
+      requestAnimationFrame(() => returnFocus.current?.focus({ preventScroll: true }));
+    }
+    // A hard reload must not restore a stale transient preview entry.
+    if (history.state?.directory === passHistoryKey) {
+      const state = {...history.state}; delete state.directory; history.replaceState(state, "");
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const badges = useInboxBadges(inboxSession);
   const { data, loading, error } = useResource(playerId ? "/stats/player/" + playerId : null, message.revision);
   const name = identity?.profile?.displayName || account?.displayName || "Player";
@@ -182,12 +301,13 @@ function YouProfile({
     finally { setRequesting(false); }
   }
 
-  return <div className="bl-you-content bl-you-profile-content">
+  return <>
+  <div className="bl-you-content bl-you-profile-content" inert={preview || undefined}>
     <div className="bl-pass-wrap" ref={pass}>
       {animatePass && <div className="bl-pass-light" aria-hidden="true">
         <PassFace {...passProps} decoration>{playerId && <span className="bl-pass-link-preview">View my player profile <BallersIcon name="right" /></span>}</PassFace>
       </div>}
-      <PassFace {...passProps}>
+      <PassFace {...passProps} onPreview={showPreview}>
         {playerId && <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
           {opening ? "Opening profile…" : "View my player profile"}
         </ActionRow>}
@@ -225,7 +345,10 @@ function YouProfile({
     </section>
     {identity && <div className="bl-you-pass"><ActionRow icon="recap" id="bl-you-pass" onClick={onPass}>Lifetime Pass</ActionRow></div>}
     {message.text && <p role="status">{message.text}</p>}
-  </div>;
+  </div>
+  {preview && <ExpandedPass passProps={passProps} origin={previewOrigin} opening={opening}
+    close={dismissPreview} openPlayer={openExpandedProfile} />}
+  </>;
 }
 
 export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe, dock, header }) {
