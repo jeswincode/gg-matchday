@@ -108,21 +108,71 @@ function boundary(face, rotation) {
   return visible;
 }
 
+// Make a seamless two-dimensional tile from a pure material patch. A smooth
+// overlap of four quadrants makes opposite edges meet at the same sampled
+// position; no repeated patch boundaries or mirrored checker blocks. Keeping
+// the texture small also preserves the fine carbon fibre weave at close zoom.
+export function seamlessMaterialTile(source, size, contrast, lift) {
+  const width = size * 2;
+  const means = [0, 0, 0];
+  for (let i = 0; i < source.length; i += 4) {
+    for (let channel = 0; channel < 3; channel++) means[channel] += source[i + channel];
+  }
+  for (let channel = 0; channel < 3; channel++) means[channel] /= width * width;
+  const output = new Uint8ClampedArray(size * size * 4);
+  const smooth = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = smooth(x / size);
+    const v = smooth(y / size);
+    const first = (y * width + x) * 4;
+    const right = first + size * 4;
+    const below = first + size * width * 4;
+    const opposite = below + size * 4;
+    const target = (y * size + x) * 4;
+    for (let c = 0; c < 3; c++) {
+      const material =
+        source[opposite + c] * (1 - u) * (1 - v) +
+        source[below + c] * u * (1 - v) +
+        source[right + c] * (1 - u) * v +
+        source[first + c] * u * v;
+      // Retain the sampled weave and palette, but flatten patch-scale
+      // specular contrast. The globe's broad sheen supplies the lighting.
+      output[target + c] = Math.min(246, means[c] + lift[c]) + (material - means[c]) * contrast;
+    }
+    output[target + 3] = 255;
+  }
+  return output;
+}
+
 export function globeTextures(context, image, filter) {
   if (!image || !image.complete || !image.naturalWidth) return null;
-  const crop = (x, y, span) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 96;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.filter = filter;
-    const box = image.naturalWidth * span;
-    ctx.drawImage(image, image.naturalWidth * x, image.naturalHeight * y, box, box, 0, 0, 96, 96);
-    return context.createPattern(canvas, "repeat");
+  const size = 24;
+  function material(x, y, span, contrast, lift, adjustment) {
+    const sample = document.createElement("canvas");
+    sample.width = sample.height = size * 2;
+    const sampleContext = sample.getContext("2d", { willReadFrequently: true });
+    if (!sampleContext) return null;
+    sampleContext.imageSmoothingQuality = "high";
+    sampleContext.filter = adjustment;
+    sampleContext.drawImage(image, image.naturalWidth * x, image.naturalHeight * y,
+      image.naturalWidth * span, image.naturalHeight * span, 0, 0, sample.width, sample.height);
+    const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = size;
+    const tileContext = tile.getContext("2d");
+    if (!tileContext) return null;
+    const texture = seamlessMaterialTile(pixels, size, contrast, lift);
+    tileContext.putImageData(new ImageData(texture, size, size), 0, 0);
+    return context.createPattern(tile, "repeat");
+  }
+  // The approved image's central violet star and upper white panel have
+  // verified, fully interior material patches. Neither includes a seam,
+  // neighbouring panel or sphere edge. Use the same brighter violet filter
+  // and preserve subtle white weave without clipping white highlights.
+  return {
+    purple: material(.46, .45, .12, .55, [8, 5, 13], filter),
+    white: material(.54, .21, .10, .65, [17, 17, 19], "none"),
   };
-  // These two interior samples retain the actual woven carbon-fibre material
-  // and approved violet/white colours rather than synthesising replacement art.
-  return { purple: crop(.466, .438, .065), white: crop(.44, .20, .065) };
 }
 
 export function drawWrappedGlobe(ctx, viewport, rotation, textures) {
