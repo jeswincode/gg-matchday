@@ -1545,6 +1545,37 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       ], { duration: 400, easing: "ease-in-out" });
     }
 
+    // Measure the original articulated boot at its contact keyframe, once,
+    // before the next paint. Custom Pip proportions (captain/winger) then
+    // use their own accurate point without guessing at pixel offsets.
+    const strikeAnimations = () => (rig.getAnimations?.({ subtree: true }) || [])
+      .filter(animation => animation.animationName?.startsWith("gg-wrapped-"));
+    function contactOffset() {
+      const box = token.getBoundingClientRect();
+      const fallback = { x: direction * 26, y: -13 };
+      if (!rig.getAnimations) return fallback;
+      rig.dataset.action = "wrapped-kick";
+      const animations = strikeAnimations();
+      try {
+        if (!animations.length) return fallback;
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = WRAPPED_KICK_CONTACT;
+        }
+        const boot = rig.querySelector(
+          `.gg-player-shin--${direction === 1 ? "right" : "left"} .gg-pixel-front[fill="var(--player-boot)"]`,
+        )?.getBoundingClientRect();
+        if (boot?.width && boot.height) {
+          return { x: (direction === 1 ? boot.right : boot.left) + direction * 6 - (box.left + box.width / 2),
+            y: clamp((boot.top + boot.bottom) / 2 - box.bottom, -23, -8) };
+        }
+        return fallback;
+      } finally {
+        delete rig.dataset.action;
+        for (const animation of animations) animation.cancel();
+      }
+    }
+    const strike = contactOffset();
     let kicked = false;
     const session = {
       getGeometry() {
@@ -1553,7 +1584,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         if (!rect.width || !rect.height) return null;
         const x = rect.left + rect.width / 2;
         const y = rect.bottom;
-        return { x, y, direction, contactX: x + direction * 26, contactY: y - 13,
+        return { x, y, direction, contactX: x + strike.x, contactY: y + strike.y,
           tokenRect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height } };
       },
       kick() {
@@ -1561,6 +1592,8 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         approach?.finish();
         kicked = true;
         rig.dataset.action = "wrapped-kick";
+        // Start all original sprite layer animations from the same timestamp.
+        for (const animation of strikeAnimations()) animation.currentTime = 0;
         return { duration: WRAPPED_KICK_DURATION, contactAt: WRAPPED_KICK_CONTACT };
       },
       release(resume = true) {
