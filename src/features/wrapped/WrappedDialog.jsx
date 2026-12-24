@@ -12,7 +12,7 @@ function StoryDialog({ entry, communityName, onClose, getOrigin }) {
   const dialog = useRef(null);
   const closeButton = useRef(null);
   const lease = useRef(entry.run.session);
-  const lifetime = useRef(0);
+  const lifetime = useRef({ generation: 0 });
   const [run, setRun] = useState(entry.run);
   const [phase, setPhase] = useState(entry.intro ? "intro" : "story");
   const [reduced, setReduced] = useState(entry.reduced);
@@ -35,7 +35,7 @@ function StoryDialog({ entry, communityName, onClose, getOrigin }) {
     // The existing Companion world must be able to discover the real dock.
     // Keep the window blocked again before the next browser paint.
     if (root) root.inert = false;
-    let session = null;
+    let session;
     try { session = prepareWrappedCompanion(); }
     finally { if (root) root.inert = Boolean(inert); }
     lease.current = session;
@@ -51,7 +51,8 @@ function StoryDialog({ entry, communityName, onClose, getOrigin }) {
     const prior = document.activeElement;
     const previousInert = root?.inert;
     const overflow = body.style.overflow;
-    const generation = ++lifetime.current;
+    const lifecycle = lifetime.current;
+    const generation = ++lifecycle.generation;
     if (root) root.inert = true;
     body.style.overflow = "hidden";
     closeButton.current?.focus({ preventScroll: true });
@@ -85,7 +86,7 @@ function StoryDialog({ entry, communityName, onClose, getOrigin }) {
       // Dev StrictMode repeats mount/cleanup. Release the live actor only
       // after a genuine unmount and leave the lease intact on the probe.
       queueMicrotask(() => {
-        if (lifetime.current !== generation) return;
+        if (lifecycle.generation !== generation) return;
         lease.current?.release();
         lease.current = null;
         if (prior?.isConnected && typeof prior.focus === "function") prior.focus({ preventScroll: true });
