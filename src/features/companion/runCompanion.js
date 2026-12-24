@@ -11,14 +11,16 @@ function activeTab(workspace) {
   return workspace.dataset.companionView || workspace.querySelector('[data-pane="current"][data-tab]:not([hidden] *)')?.dataset.tab
     || workspace.querySelector('.bl-phone-dock [aria-current="page"], .mc-nav [aria-current="page"]')?.dataset.primaryTab || "admin";
 }
-function coversContent(workspace, { x, y }, radius) {
-  return Array.from(workspace.querySelectorAll(
+function coversContent(room, { x, y }, radius) {
+  // Reuse control geometry for moving/animation frames. Scroll, resize and
+  // workspace measurements replace the room and refresh these bounds.
+  const controls = room.controlRects ??= [...room.workspace.querySelectorAll(
     ".mc-header button, main :is(button, a[href], input, select, textarea, summary)"
-  )).some(control => {
-    const box = control.getBoundingClientRect();
-    return box.width && box.height && box.left < x + radius && box.right > x - radius &&
-      box.top < y && box.bottom > y - radius * 2;
-  });
+  )].filter(control => !control.closest("[inert], [hidden], [aria-hidden=true]"))
+    .map(control => control.getBoundingClientRect())
+    .filter(box => box.width && box.height && box.bottom > room.top && box.top < room.bottom);
+  return controls.some(box => box.left < x + radius && box.right > x - radius &&
+    box.top < y && box.bottom > y - radius * 2);
 }
 
 const contactPoses = new Set(["stand", "sit", "hang", "peek", "celebrate"]);
@@ -86,6 +88,32 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     return room.tabs.find(item => item.element.hasAttribute("aria-current")) || room.tabs[0];
   }
 
+  function attachedPlatform(room, element) {
+    return element && room?.attachedPlatforms?.find(surface => surface.element === element);
+  }
+
+  function supportFor(room, element) {
+    if (!element) return null;
+    return room.tabs.find(surface => surface.element === element) || attachedPlatform(room, element) ||
+      (room.perch?.element === element ? room.perch : null);
+  }
+
+  function showContentClip(room, attached, feet = actor.y) {
+    stage.toggleAttribute("data-content-anchored", Boolean(attached));
+    stage.toggleAttribute("data-content-offscreen", Boolean(attached &&
+      (feet <= room.playTop || feet - radius * 2 >= room.playBottom)));
+    if (attached) {
+      setStyle(stage, "--companion-content-top", Math.max(0, room.playTop - room.top) + "px");
+      setStyle(stage, "--companion-content-bottom", Math.max(0, room.bottom - room.playBottom) + "px");
+    }
+  }
+
+  function visibleAnchor(room) {
+    if (attachedPlatform(room, actor.surface) && !room.tabs.some(tab => tab.element === actor.surface))
+      return actor.y > room.playTop && actor.y - radius * 2 < room.playBottom;
+    return true;
+  }
+
   function targetFor(surface, room, pose) {
     const onTop = pose === "footing";
     const edge = room.vertical && !onTop && room.tabs.includes(surface) && surface.element !== room.perch?.element;
@@ -124,6 +152,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       schedule();
       return;
     }
+    const fromSupport = supportFor(room, actor.surface);
     actor.rail = actor.edge = "";
     actor.surface = null;
     actor.vx = actor.vy = 0;
@@ -131,6 +160,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     peek = undefined;
     travel = {
       element: surface.element, mode, pose, x: actor.x, y: actor.y,
+      source: fromSupport?.element,
       landingX, platformJump, windup,
       direction: Math.sign(target.x - actor.x),
       started: performance.now(),
@@ -164,7 +194,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     pingIdle();
     const room = measure();
     const controls = room.tabs;
-    const current = !travel && controls.find(surface => surface.element === actor.surface);
+    const current = !travel && (controls.find(surface => surface.element === actor.surface) || attachedPlatform(room, actor.surface));
     const closest = current || controls.toSorted((a, b) =>
       Math.abs(room.vertical ? targetFor(a, room).y - actor.y : targetFor(a, room).x - actor.x) -
       Math.abs(room.vertical ? targetFor(b, room).y - actor.y : targetFor(b, room).x - actor.x))[0] || room.perch;
@@ -174,18 +204,23 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     speech.hide();
     emote = { timing };
     function begin() {
+      if (!emote) return;
+      const room = measure();
+      const support = supportFor(room, closest.element) || closest;
       emote.start = performance.now();
+      emote.origin = support.element;
       emote.x = actor.x;
       emote.y = actor.y;
-      const edge = room.vertical && closest !== room.perch;
-      const next = edge && timing.ronaldo && !motion.matches ? nextTabOnDock(room, closest, 1) : null;
+      const edge = room.vertical && room.tabs.includes(support);
+      const next = edge && timing.ronaldo && !motion.matches ? nextTabOnDock(room, support, 1) : null;
       emote.climb = Boolean(next);
       emote.destinationY = next ? targetFor(next, room).y : actor.y;
-      emote.support = next?.element || closest.element;
-      const row = room.surfaces.filter(surface => Math.abs(surface.top - closest.top) < 3);
+      emote.support = next?.element || support.element;
+      const row = attachedPlatform(room, support.element) && !room.tabs.includes(support)
+        ? [support] : room.surfaces.filter(surface => Math.abs(surface.top - support.top) < 3);
       const min = room.left + radius;
       const max = room.right - radius;
-      emote.destination = motion.matches || edge || closest === room.perch ? actor.x
+      emote.destination = motion.matches || edge || support === room.perch ? actor.x
         : celebrationDestination(actor.x, row, min, max, timing.ronaldo);
       emote.direction = Math.sign(emote.destination - actor.x) || 1;
       setStyle(rig, "--run-direction", String(emote.direction));
@@ -230,8 +265,10 @@ export default function runCompanion(stage, token, bubble, rails, options) {
           return;
         }
       }
-      const support = world.surfaces.find(surface => Math.abs(surface.top - y) < 3 &&
-        actor.x >= surface.left && actor.x <= surface.right);
+      const anchored = attachedPlatform(world, endTab);
+      const support = anchored && !world.tabs.some(tab => tab.element === endTab) ? anchored
+        : world.surfaces.find(surface => Math.abs(surface.top - y) < 3 &&
+          actor.x >= surface.left && actor.x <= surface.right);
       actor.surface = support?.element ?? null;
       actor.pose = support || motion.matches ? "stand" : "air";
     }
@@ -249,8 +286,43 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function measure() {
     if (dirty) {
-      const previousTop = world?.top;
+      const previous = world;
+      const previousTop = previous?.top;
       world = readCompanionWorld(stage, rails, radius * 2);
+      const shift = element => {
+        // Use each support's actual measured geometry, never a global scroll
+        // delta. A fixed dock has no document-scroll motion; it can still move
+        // when the phone viewport resizes.
+        if (!element || !previous?.workspace) return null;
+        const before = supportFor(previous, element);
+        const after = supportFor(world, element);
+        return before && after ? { x: after.left - before.left, y: after.top - before.top } : null;
+      };
+      if (!inFlow && !drag) {
+        const delta = shift(actor.surface);
+        if (delta) { actor.x += delta.x; actor.y += delta.y; }
+        if (travel) {
+          const source = shift(travel.source);
+          const destination = shift(travel.element);
+          if (source) { travel.x += source.x; travel.y += source.y; }
+          if (destination && Number.isFinite(travel.landingX)) travel.landingX += destination.x;
+        }
+        if (emote?.start) {
+          const delta = shift(emote.origin);
+          if (delta) {
+            emote.x += delta.x; emote.y += delta.y;
+            emote.destination += delta.x; emote.destinationY += delta.y;
+          }
+        }
+        if (skill && !skill.destination) {
+          const delta = shift(skill.support);
+          if (delta) { skill.x += delta.x; skill.y += delta.y; }
+        }
+        if (skill?.destination) {
+          const delta = shift(skill.destination.element);
+          if (delta) { skill.targetX += delta.x; skill.targetY += delta.y; }
+        }
+      }
       if (inFlow) {
         setStyle(stage, "--companion-origin-x", world.left + "px");
         setStyle(stage, "--companion-origin-y", world.top + "px");
@@ -365,6 +437,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function followShutters() {
     if (!shutters && !squeezed) return false;
     if (!squeezed) {
+      showContentClip(world, false);
       squeezed = { y: actor.y };
       idle = false;
       stopSkill();
@@ -417,7 +490,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function startSkill(name, direction, wallX, destination) {
     const target = destination ? targetFor(destination, measure()) : actor;
     skill = { name, direction, wallX, destination, x: actor.x, y: actor.y,
-      targetX: target.x, targetY: target.y, start: performance.now() };
+      targetX: target.x, targetY: target.y, support: actor.surface, start: performance.now() };
     if (name === "juggle") {
       skill.juggle = wallJuggle(actor.x, direction, wallX);
       setStyle(rig, "--juggle-period", skill.juggle.period + "ms");
@@ -443,7 +516,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function playSkill(room, random) {
-    const current = room.tabs.find(item => item.element === actor.surface);
+    const current = room.tabs.find(surface => surface.element === actor.surface) || attachedPlatform(room, actor.surface);
     const destination = current || currentTab(room);
     if (!destination) {
       speech.say("I need a tab to land that trick.");
@@ -454,7 +527,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       const index = room.tabs.indexOf(destination);
       const end = !room.vertical && room.tabs.length > 1
         ? index === 0 ? -1 : index === room.tabs.length - 1 ? 1 : 0 : 0;
-      const pole = end && room.railMode ? "juggle" : null;
+      const pole = index >= 0 && end && room.railMode ? "juggle" : null;
       const choices = pole ? [...footballSkills, pole] : footballSkills;
       const available = choices.filter(name => name !== lastSkill);
       const wall = end < 0 ? room.left : room.right;
@@ -477,6 +550,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function startIdleSkill() {
     if (idle || token.hidden || document.hidden) return;
+    if (!visibleAnchor(measure())) { pingIdle(); return; }
     if (drag || travel || emote || skill || tour || !contactPoses.has(actor.pose) ||
       token.getAttribute("aria-expanded") === "true" || shutters) {
       pingIdle();
@@ -551,12 +625,12 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function pitchCanStart(field, now) {
-    if (!field?.players.length) return false;
+    if (!field?.visiblePlayers.length) return false;
     if (field.element !== pitchHistory?.element || field.formation !== pitchHistory?.formation ||
       (pitchHistory.seen.size >= field.lineupSize && now >= nextPitch)) {
       pitchHistory = { element: field.element, formation: field.formation, seen: new Set() };
     }
-    return field.players.some(player => !pitchHistory.seen.has(player.id));
+    return field.visiblePlayers.some(player => !pitchHistory.seen.has(player.id));
   }
 
   function endPitch(room, exit = "dock") {
@@ -589,7 +663,18 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       endPitch(room, "fall");
       return false;
     }
-    if (pitchPoint && token.getAttribute("aria-expanded") === "true") return true;
+    if (pitchPoint && token.getAttribute("aria-expanded") === "true") {
+      // Even a paused tour follows its pitch during scrolling.
+      const dx = field.rect.left - tour.lastLeft;
+      const dy = field.rect.top - tour.lastTop;
+      pitchPoint.x += dx; pitchPoint.y += dy;
+      tour.lastLeft = field.rect.left; tour.lastTop = field.rect.top;
+      setStyle(stage, "--companion-x", pitchPoint.x + "px");
+      setStyle(stage, "--companion-y", (pitchPoint.y + radius) + "px");
+      showContentClip(room, true, pitchPoint.y + radius);
+      return true;
+    }
+    tour.lastLeft = field.rect.left; tour.lastTop = field.rect.top;
     if (!motion.matches && now < tour.entry + tour.entryDuration) {
       const elapsed = Math.max(0, now - tour.entry);
       const progress = elapsed / tour.entryDuration;
@@ -599,13 +684,18 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       token.dataset.pose = "air";
       setStyle(stage, "--companion-x", x + "px");
       setStyle(stage, "--companion-y", y + "px");
+      showContentClip(room, true, y);
       schedule();
       return true;
     }
     if (!tour.player) tour.at = Math.min(tour.at, now);
     if (tour.at <= now) {
+      // Continue with an on-screen player if possible; the current path stays
+      // in pitch coordinates even if the user scrolls during the explanation.
       const remaining = field.players.filter(player => !tour.seen.has(player.id));
-      const target = remaining[Math.floor(Math.random() * remaining.length)];
+      const visible = field.visiblePlayers.filter(player => !tour.seen.has(player.id));
+      const candidates = visible.length ? visible : remaining;
+      const target = candidates[Math.floor(Math.random() * candidates.length)];
       if (!target) {
         endPitch(room);
         return false;
@@ -638,6 +728,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       moving ? dy : target.faceY - target.y) + "deg");
     setStyle(stage, "--companion-x", pitchPoint.x + "px");
     setStyle(stage, "--companion-y", (pitchPoint.y + radius) + "px");
+    showContentClip(room, true, pitchPoint.y + radius);
     if (!moving && !Number.isFinite(tour.at)) {
       tour.seen.add(target.id);
       tour.x = to.x;
@@ -658,6 +749,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function commentate() {
     const room = measure();
     if (!room.workspace || token.hidden || room.blocked) return;
+    if (!visibleAnchor(room)) { pingCommentary(4500); return; }
     if (drag || travel || emote || skill || tour || shutters || speech.active() || !contactPoses.has(actor.pose) ||
       document.activeElement?.matches("input, select, textarea, [contenteditable=true]") ||
       token.getAttribute("aria-expanded") === "true") {
@@ -752,6 +844,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       }
     }
     if (token.hidden) {
+      showContentClip(room, false);
       endPitch(room, "discard");
       fallingFromPitch = false;
       stopSkill();
@@ -820,11 +913,13 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     let platformJumpPhase;
     if (idle && !drag && !travel) {
       if (room.perch) placeAt(room.perch, "sit");
-      else if (room.tabs.length) beginFall();
+      else if (room.tabs.length && motion.matches) {
+        idle = false;
+        placeAt(currentTab(room), "stand");
+      } else if (room.tabs.length) beginFall();
     }
     if (travel) {
-      const destination = [...room.tabs, ...room.platforms].find(surface => surface.element === travel.element) ||
-        (room.perch?.element === travel.element ? room.perch : null);
+      const destination = supportFor(room, travel.element);
       if (!destination) {
         if (emote && !emote.start) emote = undefined;
         travel = undefined;
@@ -858,8 +953,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     } else if (actor.pose === "peek") {
       updatePeek(room);
     } else if (!emote && !skill?.destination && contactPoses.has(actor.pose)) {
-      const support = [...room.tabs, ...room.platforms].find(surface => surface.element === actor.surface) ||
-        (room.perch?.element === actor.surface ? room.perch : null);
+      const support = supportFor(room, actor.surface);
       if (support) {
         const point = targetFor(support, room, actor.footing ? "footing" : actor.pose);
         if (point.edge) actor.x = point.x;
@@ -879,6 +973,13 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       }
     }
 
+    if (emote?.start && emote.origin && !supportFor(room, emote.origin)) {
+      emote = undefined;
+      delete rig.dataset.action;
+      delete rig.dataset.temporaryKit;
+      beginFall();
+    }
+    if (skill && !skill.destination && skill.support && !supportFor(room, skill.support)) stopSkill();
     animateEmote(now);
     const wasAirborne = actor.pose === "air" || Boolean(actor.rail);
     if (!drag && !travel && !emote && !skill && wasAirborne) {
@@ -917,10 +1018,17 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     }
     const swinging = swingFromGrip(now);
     const halfWidth = actor.rail ? radius * .54 : radius;
-    actor.x = clamp(actor.x, room.left + halfWidth, room.right - halfWidth);
-    const lowerLimit = room.clubs && room.railMode && wasAirborne ? room.bottom + radius * 2 : room.bottom - 8;
-    actor.y = clamp(actor.y, room.top + radius * 2, lowerLimit);
-    if (options.mobile && !inFlow) token.toggleAttribute("data-over-content", !drag && coversContent(room.workspace, actor, radius));
+    const platformAnchor = !drag?.moved && (attachedPlatform(room, actor.surface) ||
+      attachedPlatform(room, travel?.element) || attachedPlatform(room, travel?.source));
+    const onDock = room.tabs.some(surface => surface.element === actor.surface);
+    const contentAnchored = platformAnchor && !onDock;
+    showContentClip(room, contentAnchored);
+    if (!contentAnchored) {
+      actor.x = clamp(actor.x, room.left + halfWidth, room.right - halfWidth);
+      const lowerLimit = room.clubs && room.railMode && wasAirborne ? room.bottom + radius * 2 : room.bottom - 8;
+      actor.y = clamp(actor.y, room.top + radius * 2, lowerLimit);
+    }
+    if (options.mobile && !inFlow) token.toggleAttribute("data-over-content", !drag && visibleAnchor(room) && coversContent(room, actor, radius));
     setStyle(stage, "--companion-x", actor.x.toFixed(1) + "px");
     setStyle(stage, "--companion-y", actor.y.toFixed(1) + "px");
     const pose = actor.rail && actor.cling > 0 ? "hang" : actor.pose;
@@ -953,7 +1061,12 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function pickUp(event) {
-    if (drag || emote || !event.isPrimary || event.button !== 0) return;
+    if (drag || !event.isPrimary || event.button !== 0) return;
+    if (emote) {
+      emote = undefined;
+      delete rig.dataset.action;
+      delete rig.dataset.temporaryKit;
+    }
     if (tour) {
       endPitch(measure(), "grab");
       actor.pose = "air";
@@ -963,7 +1076,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     stopPeekHide();
     options.hideMenu();
     speech.hide();
-    if (!options.legacy && event.pointerType !== "mouse") {
+    if (!options.legacy) {
       holdTimer = window.setTimeout(() => {
         if (!drag || drag.moved || document.hidden) return;
         drag.menu = touchMenuLayout(actor.x, actor.y - radius, measure());
@@ -992,7 +1105,8 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function menuDirection(event) {
-    return touchMenuAction(drag.menu, event.clientX - drag.startX, event.clientY - drag.startY);
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 16) return "";
+    return touchMenuAction(drag.menu, event.clientX - drag.menu.x, event.clientY - drag.menu.y);
   }
 
   function move(event) {
@@ -1068,7 +1182,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         recoverToDock(room, dockLanding);
         return;
       }
-      if (released && field?.players.length && options.guide().pitch &&
+      if (released && field?.visiblePlayers.length && options.guide().pitch &&
         x >= field.rect.left && x <= field.rect.right && y >= Math.max(field.rect.top, room.playTop) &&
         y <= Math.min(field.rect.bottom, room.playBottom)) {
         drag = undefined;
@@ -1109,6 +1223,9 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       actor.pose = "stand";
     } else {
       actor.pose = "air";
+      // A hand pulled beneath a floating dock releases from its top so an
+      // upward throw can still leave the platform instead of snapping back.
+      if (!room.railMode && room.dockTop != null) actor.y = Math.min(actor.y, room.dockTop);
       if (released && !options.legacy) gripReleasedCompanion(actor, room, event.clientX, radius);
     }
     drag = undefined;
@@ -1234,13 +1351,15 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function activity(event) {
     if (event.key === "Escape") cancelTouchMenu();
-    if (skill && !skill.destination) stopSkill();
+    if (event.key === "Escape" && skill && !skill.destination) stopSkill();
     pingIdle();
     pingCommentary();
     if (tour) schedule();
   }
 
   function scroll() {
+    if (drag?.menu) cancelTouchMenu();
+    else if (token.getAttribute("aria-expanded") === "true") options.hideMenu();
     invalidate();
     if (!tour) pingCommentary();
   }
@@ -1275,6 +1394,8 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   document.addEventListener("load", invalidate, true);
   document.addEventListener("transitionend", repositionPitch);
   window.addEventListener("resize", invalidate);
+  window.visualViewport?.addEventListener("resize", invalidate);
+  window.visualViewport?.addEventListener("scroll", invalidate);
   window.addEventListener("gg:companion", command);
   token.addEventListener("pointerdown", pickUp);
   token.addEventListener("pointermove", move);
@@ -1307,6 +1428,8 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     document.removeEventListener("load", invalidate, true);
     document.removeEventListener("transitionend", repositionPitch);
     window.removeEventListener("resize", invalidate);
+    window.visualViewport?.removeEventListener("resize", invalidate);
+    window.visualViewport?.removeEventListener("scroll", invalidate);
     window.removeEventListener("gg:companion", command);
     token.removeEventListener("pointerdown", pickUp);
     token.removeEventListener("pointermove", move);

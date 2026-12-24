@@ -1,0 +1,97 @@
+import { expect, test } from "@playwright/test";
+import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+import { COMMUNITY_WORLD_RELEASE_AT, communityWorldReleaseStatus } from "../../shared/communityWorldRelease.js";
+
+test.skip(({ isMobile }) => !isMobile, "Community World entrance is rendered on signed-in mobile Home.");
+
+const pageUrl = "/?community=" + foundingCommunityId + "&tab=home&e2eRole=viewer&e2ePlayerId=65a000000000000000000002";
+const sealed = { ...communityWorldReleaseStatus(COMMUNITY_WORLD_RELEASE_AT - 600_000), revealed: true };
+
+for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
+  test(`World parcel is opaque and size-stable at ${width}px in ${palette}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(value => {
+      localStorage.setItem("gg-ballers-theme", value);
+      localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: value === "gold", companion: true }));
+    }, palette);
+    let status = sealed;
+    let requests = 0;
+    let arcadeArtRequests = 0;
+    page.on("request", request => { if (request.url().includes("/floodlights/arcade-world-")) arcadeArtRequests++; });
+    await page.route("**/api/community-world/status", route => {
+      requests++;
+      // Contradictory pre-release availability must still fail closed.
+      return route.fulfill({ json: status });
+    });
+    await page.goto(pageUrl);
+    const gift = page.getByRole("img", { name: /Sealed New Year gift/ });
+    const opener = page.getByRole("button", { name: "Open Community World" });
+    const dialog = page.getByRole("dialog", { name: "Community World" });
+    await expect(gift).toBeVisible();
+    await expect.poll(() => requests).toBeGreaterThanOrEqual(1);
+    await gift.scrollIntoViewIfNeeded();
+    await expect(gift).toContainText("1 Jan · 12:00 AM IST");
+    await expect(gift).not.toContainText(/Community World|arcade/i);
+    await expect(gift.locator("button, img")).toHaveCount(0);
+    await expect(opener).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+    expect(arcadeArtRequests).toBe(0);
+    const giftBox = await gift.boundingBox();
+    const surface = await gift.locator(".bl-world-gift").boundingBox();
+    const moments = await page.getByRole("region", { name: "Matchday moments" }).boundingBox();
+    const more = await page.getByRole("region", { name: "More from Matchday" }).boundingBox();
+    expect(giftBox.width).toBeCloseTo(moments.width, 0);
+    expect(surface.width).toBeCloseTo(Math.min(giftBox.width * 1.1, giftBox.width + 32), 0);
+    expect(surface.height).toBeCloseTo(surface.width / 2, 0);
+    expect(giftBox.height).toBeCloseTo(surface.height, 0);
+    expect(giftBox.y).toBeGreaterThanOrEqual(moments.y + moments.height);
+    expect(giftBox.y + giftBox.height).toBeLessThanOrEqual(more.y);
+    await expect(gift.locator(".bl-gift-front")).toHaveCSS("transform", /matrix3d/);
+    const url = page.url();
+    // The device clock does not grant access; an authoritative response is required.
+    await page.evaluate(() => { window.giftRealDateNow = Date.now; Date.now = () => 1798828200000; });
+    await gift.tap();
+    await page.evaluate(() => { Date.now = window.giftRealDateNow; delete window.giftRealDateNow; });
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toHaveCount(0);
+    expect(page.url()).toBe(url);
+    // Even an old direct history entry cannot reveal the wrapped contents.
+    await page.evaluate(() => {
+      history.pushState({ ...history.state, directory: "home-arcade-world" }, "");
+      window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    });
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => history.state?.directory)).not.toBe("home-arcade-world");
+    // Foreground reconnect across the exact boundary activates the old arcade.
+    status = communityWorldReleaseStatus(COMMUNITY_WORLD_RELEASE_AT);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(opener).toBeVisible();
+    await expect(gift).toHaveCount(0);
+    await expect(dialog).toHaveCount(0);
+    const image = opener.locator("img");
+    await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(image).toHaveAttribute("src", "/floodlights/arcade-world-" + palette + ".webp");
+    const actual = await opener.boundingBox();
+    expect(actual.width).toBeCloseTo(giftBox.width, 0);
+    expect(actual.height).toBeCloseTo(giftBox.height, 0);
+    await opener.tap();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await page.goForward();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close Community World" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test("World entrance remains sealed when time status is unavailable", async ({ page }) => {
+  await page.route("**/api/community-world/status", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto(pageUrl);
+  const gift = page.getByRole("img", { name: /Sealed New Year gift/ });
+  await expect(gift).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Community World" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Community World" })).toHaveCount(0);
+});

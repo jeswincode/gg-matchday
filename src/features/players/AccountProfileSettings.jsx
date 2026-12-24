@@ -91,7 +91,7 @@ function AccountOverview({ name, photo, email, role, playerId, providers, onEdit
 export default function AccountProfileSettings({
   account, role, linked, onOpenPlayer, onEditPlayer, identity, onProfileSaved,
   canEdit, opening, error, onClose, companion, clasicoSide, onCompanionSave, appearance, initialSection = "account",
-  mobilePage = false,
+  mobilePage = false, mobileCloseLabel = "Back to settings",
 }) {
   const id = useId();
   const [section, setSection] = useState(initialSection);
@@ -136,7 +136,7 @@ export default function AccountProfileSettings({
   const selectedSection = sections.find(item => item.id === section);
   if (mobilePage && selectedSection) {
     return <Modal title={section === "account" ? "Account information" : selectedSection.label}
-      titleAs="h1" className="bl-mobile-you bl-you-account-detail" onClose={onClose} closeLabel="Back to settings"
+      titleAs="h1" className="bl-mobile-you bl-you-account-detail" onClose={onClose} closeLabel={mobileCloseLabel}
       closeIcon="Back" showBrand={false} initialFocusId={id + section}>
       <section id={id + section} tabIndex={-1} className="bl-you-content">{selectedSection.content}</section>
     </Modal>;

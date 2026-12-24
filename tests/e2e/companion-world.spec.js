@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { closeAccountSettings, enterSignedInMatchday, openCalendar, openAccount, clubNavigation, mainNavigation,
   openStartingXI, isPhone, openClubsAdmin } from "./entry-helpers.js";
 
-const actionLabels = { games: "Games", world: "Community World", emote: "Emote", celebration: "Iconic Celebration" };
+const actionLabels = { games: "Games", world: "Community World", player: "Player", emote: "Emote", celebration: "Celebration" };
 
 async function standAt(character, target) {
   const tab = await target.boundingBox();
@@ -211,7 +211,10 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
 async function openActions(character, project, gesture) {
   if (project === "chromium-mobile") {
     await keepTouchTargetClear(character);
-    const stage = character.locator("..");
+    // Keep a stable DOM locator: choosing Player opens a modal and masks the
+    // underlying Companion from the accessibility tree while it stays mounted.
+    const stage = character.page().locator(".gg-companion-stage").filter({ has: character.page().locator(".gg-companion-token") });
+    const token = stage.locator(".gg-companion-token");
     const menu = stage.locator(".gg-companion-touch-menu");
     const point = await character.boundingBox();
     const client = await character.page().context().newCDPSession(character.page());
@@ -222,7 +225,7 @@ async function openActions(character, project, gesture) {
       // The menu must appear with the finger still down.
       await expect(character).toHaveAttribute("aria-expanded", "true");
       expect(Date.now() - start).toBeGreaterThanOrEqual(750);
-      await expect(menu.locator(".gg-companion-touch-icon")).toHaveCount(4);
+      await expect(menu.locator(".gg-companion-touch-icon")).toHaveCount(5);
       await expect(stage.getByRole("group", { name: "Companion actions" })).toHaveCount(0);
       const side = await menu.getAttribute("data-arc-side");
       const arc = await menu.boundingBox();
@@ -235,7 +238,7 @@ async function openActions(character, project, gesture) {
         await expect(stage).toHaveAttribute("data-menu-direction", gesture);
       }
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(character).toHaveAttribute("aria-expanded", "false");
+      await expect(token).toHaveAttribute("aria-expanded", "false");
       await expect(menu).toHaveCount(0);
       await expect(stage.locator(".gg-companion-confirmation")).toHaveCount(0);
       return side;
@@ -245,7 +248,7 @@ async function openActions(character, project, gesture) {
   } else {
     await character.click({ button: "right" });
     const menu = character.page().getByRole("group", { name: "Companion actions" });
-    await expect(menu.locator("button svg")).toHaveCount(4);
+    await expect(menu.locator("button svg")).toHaveCount(5);
     await expect(menu.locator(".gg-companion-touch-track")).toHaveCSS("stroke-linecap", "round");
     const anchor = await character.boundingBox();
     const arc = await menu.boundingBox();
@@ -524,6 +527,14 @@ test("Community World shows the work-in-progress message on the Companion", asyn
   await openActions(page.getByRole("button", { name: "GG Companion", exact: true }), info.project.name, "world");
   await expect(page.locator(".gg-companion-speech > span:nth-child(2)")).toHaveText("Work in Progress");
   await expect(page.getByRole("dialog", { name: "Community World" })).toHaveCount(0);
+});
+
+test("Player opens existing Companion character customization", async ({ page }, info) => {
+  await page.goto("/?e2eRole=editor");
+  await enterSignedInMatchday(page);
+  await openActions(page.getByRole("button", { name: "GG Companion", exact: true }), info.project.name, "player");
+  await expect(page.getByLabel("Character", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save companion" })).toBeVisible();
 });
 
 test("Games shows the work-in-progress message on the Companion", async ({ page }, info) => {
