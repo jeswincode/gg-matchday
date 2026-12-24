@@ -283,3 +283,66 @@ test("one mobile Companion follows the You Pass or its active dock and returns t
   await expect(stage).toHaveCount(1);
   expect(await page.evaluate(() => window.youActor === document.querySelector(".gg-companion-token"))).toBe(true);
 });
+
+test("Pip walks across the same dock into and out of You without teleporting", async ({ page }) => {
+  test.slow();
+  await phone(page, 390, "dark");
+  await page.goto(url());
+  const token = page.locator(".gg-companion-token");
+  const stage = page.locator(".gg-companion-stage");
+  const nav = page.getByRole("navigation", { name: "Ballers mobile navigation" });
+  const move = target => page.evaluate(target => window.dispatchEvent(new CustomEvent("gg:companion", {
+    detail: { type: "move", target, pose: "stand", quiet: true },
+  })), target);
+  const centre = async target => {
+    const b = await target.boundingBox();
+    return b.x + b.width / 2;
+  };
+  const actorX = () => stage.evaluate(node => parseFloat(node.style.getPropertyValue("--companion-x")));
+  const gap = async () => {
+    const actor = await token.boundingBox();
+    const dock = await nav.boundingBox();
+    return Math.abs(actor.y + actor.height - dock.y);
+  };
+  const intermediateWalk = async (start, end) => {
+    // A snap to the destination or a jump across the dock cannot pass
+    // this check: the original actor must walk at an intermediate x.
+    await expect.poll(async () => {
+      const x = await actorX();
+      return (await token.getAttribute("data-travel")) === "walk" &&
+        x > Math.min(start, end) + 5 && x < Math.max(start, end) - 5 &&
+        (await stage.getAttribute("data-dock-attached")) !== null && await gap() < 2;
+    }, { timeout: 2400, intervals: [50, 70, 100] }).toBe(true);
+  };
+  await expect(token).toBeVisible();
+  await token.evaluate(node => { window.youWalkingActor = node; });
+  await move("home");
+  const home = await centre(nav.getByRole("button", { name: "Home", exact: true }));
+  await expect.poll(async () => Math.abs(await actorX() - home)).toBeLessThan(2);
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await nav.getByRole("button", { name: "You", exact: true }).tap();
+  const sheet = you(page);
+  await expect(sheet).toBeVisible();
+  const youCentre = await centre(nav.getByRole("button", { name: "You", exact: true }));
+  await intermediateWalk(home, youCentre);
+  const pass = sheet.locator('[data-companion-surface="you-pass"]');
+  await expect.poll(async () => {
+    const actor = await token.boundingBox();
+    const perch = await pass.boundingBox();
+    return Math.abs(actor.y + actor.height - perch.y);
+  }, { timeout: 9000 }).toBeLessThan(2);
+
+  // Put the actor on the active You tile before the return handoff so
+  // walking, rather than dropping off a content ledge, is observable.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await move("you");
+  await expect.poll(async () => Math.abs(await actorX() - youCentre)).toBeLessThan(2);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await nav.getByRole("button", { name: "Home", exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  await intermediateWalk(youCentre, home);
+  await expect.poll(async () => Math.abs(await actorX() - home), { timeout: 6000 }).toBeLessThan(2);
+  await expect.poll(gap).toBeLessThan(2);
+  expect(await page.evaluate(() => window.youWalkingActor === document.querySelector(".gg-companion-token"))).toBe(true);
+});

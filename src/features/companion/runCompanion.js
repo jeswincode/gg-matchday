@@ -70,7 +70,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   let world, frame, lastFrame, drag, travel, holdTimer, guideTimer, idleTimer, commentTimer, scrollSettleTimer, emote, skill, landingUntil;
   let idle = !options.legacy;
   let tab, ignoreTapUntil = 0;
-  let workspace, shutters, squeezed, peek;
+  let workspace, lastRoom, shutters, squeezed, peek;
   let peekTimer, lastPeek;
   let alternatePeek = false;
   let lastSkill, lastSkillWall;
@@ -914,6 +914,8 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       return;
     }
     const changedWorkspace = workspace !== room.workspace;
+    const previousAccountPage = workspace?.matches(".bl-mobile-you--profile");
+    const accountHandoff = changedWorkspace && (room.accountPage || previousAccountPage) && !drag;
     if (!actor.x) {
       actor.x = room.right - 48;
       actor.y = world.bottom - radius * 2.5;
@@ -922,7 +924,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         showPeek(room);
         pingIdle();
       }
-    } else if (changedWorkspace && workspace) {
+    } else if (changedWorkspace && workspace && !accountHandoff) {
       stopSkill();
       travel = undefined;
       beginFall();
@@ -930,13 +932,17 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       pingIdle();
     }
     if (changedWorkspace) {
-      const previousAccountPage = workspace?.matches(".bl-mobile-you--profile");
       accountLayout.disconnect();
       if (room.accountPage) accountLayout.observe(room.accountPage, accountLayoutOptions);
-      if ((room.accountPage || previousAccountPage) && !drag) {
-        // You opens as a full phone workspace. The one existing actor arrives
-        // on its active tab, then jumps to the reserved ticket perch without
-        // announcing an onboarding tip. Closing restores the previous dock.
+      if (accountHandoff) {
+        // You uses a portalled copy of the same five-tile dock. Transfer
+        // contact to its corresponding logical tile, NOT the newly selected
+        // tile. This keeps the actor's physical location (including an
+        // interrupted walk between tiles) as the next journey's start.
+        const oldDock = lastRoom?.tabs.find(surface => surface.element === actor.surface ||
+          (travel?.mode === "walk" && surface.element === travel.source) ||
+          (emote?.start && surface.element === emote.origin));
+        const equivalent = oldDock && room.tabs.find(surface => surface.key === oldDock.key);
         endPitch(room, "discard");
         stopSkill();
         stopPeekHide();
@@ -945,15 +951,33 @@ export default function runCompanion(stage, token, bubble, rails, options) {
         delete rig.dataset.action;
         delete rig.dataset.temporaryKit;
         idle = false;
+        actor.surface = equivalent?.element ?? null;
+        actor.footing = false;
+        actor.rail = actor.edge = "";
+        actor.vx = actor.vy = 0;
+        if (equivalent) {
+          actor.x += equivalent.left - oldDock.left;
+          actor.y = equivalent.top;
+          actor.pose = "stand";
+        }
         const dock = currentTab(room);
-        const pass = room.accountPage && room.platforms.find(surface => surface.key === "you-pass");
-        if (dock) placeAt(dock, "stand");
-        if (pass && dock) travelTo(pass, "stand");
-        else if (pass) placeAt(pass, "stand");
+        // Walk across the new copy of the dock; if Pip was on a content
+        // ledge, jump from that position instead. Only after reaching You
+        // may he jump onto its pass. Leaving the page uses the same motion.
+        const visitPass = () => {
+          const next = measure();
+          if (next.accountPage !== room.accountPage || !next.accountPage) return;
+          const pass = next.platforms.find(surface => surface.key === "you-pass");
+          if (pass) travelTo(pass, "stand");
+        };
+        if (dock) travelTo(dock, "stand", room.accountPage ? visitPass : undefined);
+        else if (room.accountPage) visitPass();
+        else beginFall();
         pingIdle();
       }
     }
     workspace = room.workspace;
+    lastRoom = room;
 
     const nextTab = activeTab(room.workspace);
     if (nextTab !== tab || changedWorkspace) {
