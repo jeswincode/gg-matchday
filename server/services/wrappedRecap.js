@@ -161,7 +161,8 @@ export function buildWrappedRecap({
     comm("goals", "THE SEASON IN NUMBERS", "Goals on the record", community.goals, "Across all recorded matches.");
     comm("players", "THE SEASON IN NUMBERS", "The players", community.players,
       plural(community.players, "player") + " appeared on the pitch.");
-    if (highestScoringMatch) comm("highest-scoring", "MATCHDAY MOMENTS", "Highest-scoring match",
+    if (highestScoringMatch) comm("highest-scoring", "MATCHDAY MOMENTS",
+      biggestWin?.matchId === highestScoringMatch.matchId ? "Highest-scoring match & biggest win" : "Highest-scoring match",
       scoreline(highestScoringMatch), resultTitle(highestScoringMatch));
     if (biggestWin && biggestWin.matchId !== highestScoringMatch?.matchId) comm("biggest-win", "MATCHDAY MOMENTS", "Biggest win",
       scoreline(biggestWin), resultTitle(biggestWin));

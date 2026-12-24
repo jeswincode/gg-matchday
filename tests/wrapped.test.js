@@ -96,6 +96,8 @@ test("Wrapped includes only finalized annual honours and accurate personal achie
   assert.equal(result.community.awards.length, selections.length);
   assert.ok(result.personal.awards.every(award => award.playerId === "alice"));
   assert.ok(result.slides.length <= 20);
+  assert.equal(result.slides.find(slide => slide.id === "highest-scoring").title,
+    "Highest-scoring match & biggest win");
   const noAwards = buildWrappedRecap({ players, matches, playerId: "alice" });
   assert.deepEqual(noAwards.community.awards, []);
   assert.ok(!noAwards.slides.some(slide => slide.id.startsWith("honour-")));
