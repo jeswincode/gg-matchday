@@ -255,3 +255,196 @@
     }
   }
 }
+
+/* The phone Pass is an identity ticket, not a second account navigation or
+   premium entitlement. Keep the approved theme signal and real account data. */
+@media (max-width: 767px) {
+  html[data-theme] body:has(.bl-matchday-shell) > .gg-backdrop > .bl-mobile-you--profile {
+    scroll-padding-block: 56px calc(85px + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-theme] .bl-mobile-you--profile .bl-you-content { padding-block-start: 11px; }
+  .bl-mobile-you--profile .bl-pass-wrap { margin-block-end: 14px; }
+  .bl-mobile-you--profile .bl-pass-wrap > .bl-player-pass {
+    margin: 0;
+    border-radius: 20px;
+    border-color: color-mix(in srgb, var(--bl-accent) 45%, var(--bl-line));
+    background: var(--bl-panel);
+    box-shadow: 0 8px 22px rgb(0 0 0 / .35);
+  }
+  .bl-mobile-you--profile .bl-player-pass .bl-pass-cap {
+    gap: 7px;
+    padding: 12px 14px;
+    min-height: 43px;
+  }
+  .bl-mobile-you--profile .bl-pass-cap::after { display: none; }
+  .bl-mobile-you--profile .bl-pass-cap .bl-night-wordmark { font: 800 clamp(1.05rem, 5.2vw, 1.3rem)/1 var(--bl-display); }
+  .bl-mobile-you--profile .bl-pass-cap .bl-night-wordmark span { color: inherit; }
+  .bl-pass-label { display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; font-size: clamp(.57rem, 2.68vw, .69rem); }
+  .bl-pass-label .bl-pass-mark { flex: none; width: 22px; height: 16px; }
+  .bl-pass-face {
+    position: relative;
+    min-height: 104px;
+    display: grid;
+    align-items: center;
+    background:
+      linear-gradient(125deg, transparent 58%, color-mix(in srgb, var(--bl-signal) 9%, transparent) 58% 72%, transparent 72%),
+      linear-gradient(120deg, var(--bl-panel), color-mix(in srgb, var(--bl-signal) 6%, var(--bl-panel)) 65%, var(--bl-surface));
+  }
+  .bl-mobile-you--profile .bl-player-pass .bl-you-identity {
+    border: 0;
+    margin: 0;
+    padding: 15px 14px;
+    grid-template-columns: clamp(40px, 13.5vw, 53px) minmax(0, 1fr);
+    gap: 11px;
+  }
+  .bl-mobile-you--profile [data-pass-companion] .bl-you-identity { padding-inline-end: calc(clamp(51px, 16vw, 67px) + 8px); }
+  .bl-mobile-you--profile .bl-you-identity > :is(img, span) {
+    width: clamp(40px, 13.5vw, 53px);
+    height: clamp(40px, 13.5vw, 53px);
+    border: 1px solid var(--bl-line);
+    background: var(--bl-surface);
+  }
+  .bl-pass-identity-copy { min-width: 0; overflow-wrap: anywhere; }
+  .bl-pass-eyebrow { color: var(--bl-muted); font-size: .61rem; line-height: 1.3; font-weight: 750; letter-spacing: .115em; text-transform: uppercase; }
+  .bl-mobile-you--profile .bl-pass-identity-copy strong {
+    display: block;
+    margin-top: 3px;
+    font: 760 clamp(1rem, 4.8vw, 1.28rem)/1.19 "Ballers Body", system-ui, sans-serif;
+    letter-spacing: -.025em;
+  }
+  .bl-mobile-you--profile .bl-you-identity .bl-you-ballers-id { margin-top: 3px; font-size: .78rem; line-height: 1.28; }
+  .bl-mobile-you--profile .bl-pass-identity-copy .bl-pass-link-state,
+  .bl-mobile-you--profile .bl-pass-identity-copy .bl-pass-community-name { margin-top: 4px; color: var(--bl-muted); font-size: .6875rem; line-height: 1.35; }
+  .bl-pass-link-state { display: flex; gap: 5px; align-items: flex-start; }
+  .bl-pass-link-state i { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; margin-top: .36em; background: var(--bl-muted); }
+  .bl-pass-link-state[data-linked] i { background: var(--bl-success); }
+  /* A real, narrow, empty ledge along the ticket's perforation. It never
+     occupies identity text or an action. Only the shared actor can land here. */
+  .bl-pass-perch {
+    position: absolute;
+    inset-inline-end: 7px;
+    inset-block-end: -7px;
+    width: clamp(46px, 15vw, 60px);
+    height: 8px;
+    pointer-events: none;
+  }
+  .bl-mobile-you--profile .bl-player-pass .bl-pass-stub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    border-block-start: 1px dashed color-mix(in srgb, var(--bl-muted) 58%, transparent);
+    background: var(--bl-panel);
+  }
+  .bl-mobile-you--profile .bl-pass-stub::before { display: none; }
+  .bl-pass-barcode {
+    display: block;
+    flex: 1 1 auto;
+    max-width: 64%;
+    height: 16px;
+    color: var(--bl-muted);
+    background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 4px, currentColor 4px 6px, transparent 6px 7px, currentColor 7px 9px, transparent 9px 13px, currentColor 13px 14px, transparent 14px 16px);
+    opacity: .77;
+  }
+  .bl-pass-stamp { display: grid; text-align: end; gap: 2px; white-space: nowrap; }
+  .bl-pass-stamp small { color: var(--bl-muted); font: 650 .55rem/1.2 "Ballers Body", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+  .bl-pass-stamp b { color: var(--bl-ink); font-size: .62rem; letter-spacing: .035em; }
+  html[data-ballers] .bl-mobile-you--profile .bl-player-pass #bl-you-player,
+  .bl-mobile-you--profile .bl-pass-link-preview {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    color: var(--bl-signal);
+    background: color-mix(in srgb, var(--bl-signal) 12%, var(--bl-panel));
+    font: 750 .84rem/1.25 "Ballers Body", sans-serif;
+    border: 0;
+    border-block-start: 1px solid color-mix(in srgb, var(--bl-accent) 24%, var(--bl-line));
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .bl-mobile-you--profile .bl-pass-light {
+    z-index: 3;
+    border-radius: 20px;
+    background: transparent;
+    box-shadow: none;
+    transform-style: preserve-3d;
+    will-change: transform, opacity;
+  }
+  .bl-mobile-you--profile .bl-pass-light .bl-player-pass {
+    margin: 0;
+    box-shadow: 0 10px 40px color-mix(in srgb, var(--bl-accent) 35%, transparent), 0 0 0 1px var(--bl-accent);
+    border-color: var(--bl-accent);
+    border-radius: 20px;
+  }
+  html[data-theme] .bl-mobile-you--profile .bl-you-section { margin-block: 12px 15px; }
+  html[data-ballers] .bl-mobile-you--profile .bl-you-rows {
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    border: 0;
+    border-block-start: 1px solid var(--bl-rank-divider);
+  }
+  html[data-ballers] .bl-mobile-you--profile .bl-you-rows .bl-you-row { min-height: 44px; border-block-end: 1px solid var(--bl-rank-divider); }
+  .bl-mobile-you--profile .bl-you-row > span { flex: 1 1 0; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 9px; }
+  .bl-mobile-you--profile .bl-you-row-copy { min-width: 0; overflow-wrap: anywhere; }
+  .bl-mobile-you--profile .bl-you-row-copy small { display: block; color: var(--bl-muted); margin-top: 3px; font-size: .6875rem; font-weight: 500; line-height: 1.3; }
+  .bl-mobile-you--profile .bl-you-rows button > svg:first-child:not(:last-child),
+  .bl-mobile-you--profile .bl-you-pass button > svg:first-child:not(:last-child) { color: var(--bl-signal); }
+  .bl-mobile-you--profile .bl-you-unread-dot { width: 6px; height: 6px; flex: 0 0 6px; }
+  .bl-mobile-you--profile .bl-profile-season { margin-block: 14px 6px; }
+  .bl-mobile-you--profile .bl-season-heading { margin-bottom: 8px; }
+  .bl-mobile-you--profile .bl-season-section-label { font: 750 .9rem/1.3 "Ballers Body", sans-serif; }
+  html[data-ballers-entry-theme] .bl-mobile-you--profile .bl-you-content .bl-season-heading h3 {
+    margin: 0; color: var(--bl-muted); font: 500 .72rem/1.3 "Ballers Body", sans-serif; margin-inline-start: auto;
+  }
+  html[data-ballers] .bl-mobile-you--profile .bl-profile-season dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 1px solid var(--bl-rank-divider);
+    background: var(--bl-surface);
+    border-radius: 12px;
+    padding: 0;
+  }
+  .bl-mobile-you--profile .bl-profile-season dl > div {
+    padding: 10px clamp(5px, 2vw, 9px);
+    border: 0;
+    border-inline-start: 1px solid var(--bl-rank-divider);
+    gap: 5px;
+    min-width: 0;
+  }
+  .bl-mobile-you--profile .bl-profile-season dl > div:first-child { border-inline-start: 0; }
+  .bl-mobile-you--profile .bl-profile-season dt { font-size: clamp(.58rem, 2.7vw, .68rem); overflow-wrap: anywhere; }
+  .bl-mobile-you--profile .bl-profile-season dd { font-size: clamp(1.2rem, 6vw, 1.65rem); overflow-wrap: anywhere; }
+  /* Same stable React actor, inside the visible dialog rather than beneath
+     the scrim. Free flight remains viewport-relative; the dock layer retains
+     its shared compositor geometry from the main mobile shell. */
+  .bl-you-companion-layer { display: contents; }
+  .bl-mobile-you--profile .gg-companion-token[data-over-content] { pointer-events: none; }
+  .bl-mobile-you--profile .gg-companion-stage:not([data-content-offscreen], [data-shutters])
+    .gg-companion-token[data-over-content]:not([data-pitch-walk]) .gg-footballer path { pointer-events: visiblePainted; }
+  @media (prefers-reduced-motion: reduce) {
+    .bl-mobile-you--profile .bl-pass-light { display: none; }
+  }
+}
+
+@media (max-width: 767px) {
+  /* Modal control-icon sizing must not shrink the actual 58px Companion. */
+  html[data-theme] .bl-mobile-you--profile button.gg-companion-token > .gg-footballer {
+    width: 100%;
+    height: 100%;
+    flex: none;
+  }
+  html[data-theme] body:has(.bl-matchday-shell) > .gg-backdrop > .bl-mobile-you--profile > .gg-modal-head {
+    padding-block-start: max(12px, env(safe-area-inset-top));
+  }
+  .bl-mobile-you--profile .bl-player-pass .bl-you-identity { padding-block: 12px; }
+  .bl-mobile-you--profile .bl-pass-face { min-height: 98px; }
+  html[data-ballers-entry-theme][data-theme] .bl-mobile-you--profile .bl-you-profile-content .bl-season-heading h3 {
+    color: var(--bl-muted);
+    font: 500 .72rem/1.3 "Ballers Body", sans-serif;
+    margin: 0 0 0 auto;
+  }
+}

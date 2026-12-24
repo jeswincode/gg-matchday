@@ -689,6 +689,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   // Empty request arrays are meaningful only after the authorized read succeeds.
   const [editorRequestsStatus, setEditorRequestsStatus] = useState("idle");
+  const [activeEditorsStatus, setActiveEditorsStatus] = useState("idle");
 
   const [
     activeEditors,
@@ -2098,6 +2099,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
     try {
       setEditorsLoading(true);
+      setActiveEditorsStatus("loading");
 
       const response =
         await authenticatedFetch(
@@ -2114,12 +2116,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         );
       }
 
-      setActiveEditors(
-        Array.isArray(data)
-          ? data
-          : []
-      );
+      if (!Array.isArray(data)) throw new Error("Could not verify active editors.");
+      setActiveEditors(data);
+      setActiveEditorsStatus("loaded");
     } catch (error) {
+      setActiveEditorsStatus("error");
       console.error(error);
 
       setMessage(
@@ -2831,7 +2832,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const showMobileDock = signedInMobileDock ||
     (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
   const mobileDock = showMobileDock && <BallersMobileDock
-    active={route.panel === "account" || signedInMobileDock && route.panel === "settings"
+    active={route.panel === "account" || signedInMobileDock && (route.panel === "settings" || adminOpen)
       ? "you" : route.tab === "players" ? "rankings" : route.tab}
     signedIn={signedInMobileDock}
     navigate={tab => signedInMobileDock ? navigateMatchdayTab(tab) : openFeature({ tab })}
@@ -2960,6 +2961,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onHonours={() => openFeature({ tab: "rankings", section: "honours" })}
           onAwards={() => openFeature({ tab: "rankings", section: "awards" })} onHome={openJournal}
           worldEntrance={ballersMobile && isSignedIn} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
+          wrappedScope={platform && accountId ? JSON.stringify([inboxCommunity, accountId, linkedPlayerId || ""]) : ""}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError, onStory: id => openHighlight("news", id),
@@ -2999,6 +3001,13 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         <Suspense fallback={<section className="tab-content"><div className="loading-panel" role="status">Preparing administration…</div></section>}>
         <AdminPage
           isAdmin={isAdmin}
+          mobile={ballersMobile && platform}
+          playersAvailable={!loadingPlayers && !playersError}
+          onBackToYou={() => { setAdminOpen(false); go({ ...route, panel: "account" }, { replace: true }); }}
+          onRecordMatch={isAdmin ? startRecord : null}
+          onCommunitySettings={isAdmin ? onCommunitySettings : null}
+          activeEditorsStatus={activeEditorsStatus}
+          onRetryEditors={loadActiveEditors}
           players={players}
           onUpdatePlayerBackgroundVideo={updatePlayerBackgroundVideo}
           onUpdatePlayerOvrAttributes={updatePlayerOvrAttributes}
@@ -3117,6 +3126,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           dockSwipe={swipeAccount} dock={swipeAccount ? mobileDock : null}
           profile={{
             passOrigin, account: authUser, identity, inboxSession: inboxMemory, accountLoading: authLoading, opening: openingOwnProfile,
+            role: backendUser?.role, companion: Boolean(accountId && preferences.companion !== false && !preferences.pipDocked),
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
             onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
             onMessages: () => go({ ...route, panel: "messages" }, { returnable: true }),

@@ -65,9 +65,8 @@
   rotate: var(--ball-spin);
   filter: drop-shadow(0 0 2px var(--companion-neon));
 }
-.gg-ball-shell { fill: #eeeef8; stroke: #181729; stroke-width: 2; }
-.gg-ball-panels { fill: #28243e; }
-.gg-ball-shine, .gg-spark-wave { fill: var(--companion-neon); }
+.gg-spark-wave { fill: var(--companion-neon); }
+.gg-companion-stage[data-wrapped] .gg-companion-token { pointer-events: none; }
 .gg-spark-fire { fill: #ffb36b; }
 .gg-companion-stage[data-sparks] .gg-companion-sparks {
   display: block;

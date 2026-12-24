@@ -11,7 +11,7 @@ function SeasonNumbers({ season, ratingName }) {
   </dl>;
 }
 
-export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loading, error }) {
+export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loading, error, sectionLabel }) {
   const strip = useRef(null);
   const [index, setIndex] = useState(0);
   const count = seasons?.length || 0;
@@ -26,6 +26,7 @@ export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loa
 
   return <section className="bl-profile-season" aria-labelledby={titleId}>
     <div className="bl-season-heading">
+      {sectionLabel && <span className="bl-season-section-label">{sectionLabel}</span>}
       <h3 id={titleId} aria-live="polite">{season ? season.year + " season" : "Season stats"}</h3>
       {count > 1 && <div className="bl-season-controls" data-no-tab-swipe>
         <button type="button" disabled={!current} aria-label="Previous season summary" onClick={() => move(-1)}>

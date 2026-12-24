@@ -45,8 +45,13 @@ function visibleTab(element, viewport, clips, fixedDock = false) {
 // Read only the perch and the visible destination controls in the active workspace.
 export function readCompanionWorld(stage, rails, bodyHeight, origin) {
   const bounds = (origin || stage).getBoundingClientRect();
-  const workspace = document.querySelector(workspaceSelector);
-  const blocked = Boolean(document.querySelector('[aria-modal="true"]'));
+  const dialogs = [...document.querySelectorAll('[aria-modal="true"]')];
+  // The full-height mobile You page is itself a navigable workspace. Other
+  // modals still block the actor, including Settings and account-detail sheets.
+  const accountPage = !stage.hasAttribute("data-in-flow") && dialogs.length === 1 &&
+    dialogs[0].matches(".bl-mobile-you--profile[data-dock-swipe]") ? dialogs[0] : null;
+  const workspace = accountPage || document.querySelector(workspaceSelector);
+  const blocked = dialogs.length > 0 && !accountPage;
   if (stage.hasAttribute("data-in-flow")) {
     const { left, right, top, bottom } = bounds;
     const floor = bottom - 18;
@@ -99,7 +104,8 @@ export function readCompanionWorld(stage, rails, bodyHeight, origin) {
   const seatBounds = seat && visibleTab(seat, viewport, clips);
   const perch = seatBounds && seatBounds.top >= viewport.top + bodyHeight ? seatBounds : null;
   const currentPane = workspace.querySelector('[data-pane="current"]') || workspace;
-  const header = workspace.querySelector('[data-companion-surface="companion-seat"]')?.closest(".mc-header, .account-bar");
+  const header = accountPage ? accountPage.querySelector("[data-night-bar]")
+    : workspace.querySelector('[data-companion-surface="companion-seat"]')?.closest(".mc-header, .account-bar");
   const playTop = Math.max(viewport.top, header?.getBoundingClientRect().bottom ?? viewport.top);
   const playBottom = Math.min(viewport.bottom, !headerDock && !vertical && footing != null && footing > playTop ? footing : viewport.bottom);
   const platformElements = [...currentPane.querySelectorAll(platformSelector)];
@@ -116,7 +122,7 @@ export function readCompanionWorld(stage, rails, bodyHeight, origin) {
       (dockTop == null || tab.bottom <= dockTop)) : [];
   const peekTabs = [...contentTabs, ...tabs.filter(tab => tab.top >= viewport.top + bodyHeight * .65)];
   const pitch = currentPane.querySelector("[data-companion-pitch]");
-  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, fixedDock: fixedDock ? dockLayer : null, perch, vertical, blocked,
+  return { ...viewport, workspace, accountPage, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, fixedDock: fixedDock ? dockLayer : null, perch, vertical, blocked,
     pitch: pitch?.closest(unavailableSelector) ? null : pitch, playTop, playBottom };
 }
 

@@ -91,3 +91,33 @@ test("unavailable club information or a real club alert is not a clear queue", a
   await expect(inbox.getByRole("button", { name: "Contract reviews 2" })).toBeVisible();
   await expect(inbox.getByText("All caught up", { exact: true })).toHaveCount(0);
 });
+
+test("mobile editor approvals expose accurate totals and review one person at a time", async ({page}) => {
+  const requests = [
+    {_id:"65a000000000000000000099", name:"Sam Patel", email:"sam@example.test", createdAt:"2025-01-01"},
+    {_id:"65a000000000000000000098", name:"Taylor Fernandes", email:"taylor@example.test"},
+  ];
+  await page.route("**/auth/admin/requests", route => route.fulfill({json:requests}));
+  await page.route("**/auth/admin/editors", route => route.fulfill({json:[{name:"Existing editor", email:"editor@example.test", _id:"65a000000000000000000097"}]}));
+  await page.route("**/clubs/admin/overview", route => route.fulfill({json:{counts:{...emptyCounts,renewalRisks:1}}}));
+  const inbox = await openAdmin(page);
+  await expect(page.getByRole("button",{name:"3 Needs attention"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"1 Active editors"})).toBeVisible();
+  await inbox.getByRole("button",{name:"Editor requests 2"}).tap();
+  const card = page.locator(".admin-approval-card");
+  await expect(card.getByText("Sam Patel")).toBeVisible();
+  await expect(card.getByText("sam@example.test")).toBeVisible();
+  await expect(card.getByText("Requested on")).toHaveCount(0); // account creation != request date
+  await expect(card.getByText("Matchday editor",{exact:true})).toBeVisible();
+  await page.getByRole("region",{name:"Other requests"}).getByRole("button",{name:/Taylor Fernandes/}).tap();
+  await expect(card.getByText("Taylor Fernandes")).toBeVisible();
+  let writes=0;
+  await page.route("**/auth/admin/requests/*/approve",async route=>{writes++;await route.abort();});
+  page.once("dialog", dialog=>dialog.dismiss());
+  await card.getByRole("button",{name:"Approve editor"}).tap();
+  expect(writes).toBe(0);
+  await page.getByRole("group",{name:"Editor access views"}).getByRole("button",{name:"Active editors"}).tap();
+  await expect(page.getByText("Existing editor")).toBeVisible();
+  await page.getByRole("button",{name:"Admin",exact:true}).tap();
+  await expect(page.getByRole("heading",{name:"Admin workspace"})).toBeVisible();
+});

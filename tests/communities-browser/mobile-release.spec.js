@@ -16,26 +16,24 @@ test.beforeEach(async ({ page, isMobile }) => {
   });
 });
 
-test("Admin sections can be closed by touch and Escape without header interference", async ({ page }) => {
+test("Mobile admin operations open from the workspace and return to You", async ({ page }) => {
   await page.goto(entry + "&tab=home");
   await page.locator("#bl-dock-you").tap();
   await page.getByRole("dialog", { name: "You", exact: true }).getByRole("button", { name: "Admin", exact: true }).tap();
-  const menu = page.getByRole("button", { name: "Open admin sections" });
-  const close = page.locator(".admin-mobile-close");
-  await menu.tap();
-  await expect(close).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeFocused();
-  await expect(close).toBeHidden();
-  await menu.tap();
-  await close.tap();
-  await expect(menu).toHaveAttribute("aria-expanded", "false");
-  await menu.tap();
-  await page.locator(".admin-nav-item").filter({ hasText: "Clubs operations" }).tap();
-  const sections = page.getByRole("button", { name: "Open Clubs admin sections" });
+  const workspace = page.getByRole("region", {name:"GG Matchday admin control center"});
+  await expect(workspace.getByRole("heading",{name:"Admin workspace"})).toBeVisible();
+  await workspace.getByRole("button",{name:/People & access Editors/}).tap();
+  await expect(workspace.getByRole("region",{name:"People & access actions"})).toBeVisible();
+  await workspace.getByRole("button",{name:"Admin",exact:true}).tap();
+  await workspace.getByRole("button",{name:"You",exact:true}).tap();
+  await expect(page.getByRole("dialog",{name:"You",exact:true})).toBeVisible();
+  await page.getByRole("dialog",{name:"You",exact:true}).getByRole("button",{name:"Admin",exact:true}).tap();
+  await workspace.getByRole("button",{name:/Clubs Applications/}).tap();
+  await workspace.getByRole("button",{name:"Clubs operations",exact:true}).tap();
+  const sections = page.getByRole("button", {name:"Open Clubs admin sections"});
   await sections.tap();
   await page.locator(".clubs-admin-menu-close").tap();
-  await expect(sections).toHaveAttribute("aria-expanded", "false");
+  await expect(sections).toHaveAttribute("aria-expanded","false");
 });
 
 test("narrow squad controls keep formation names readable and markers inside the pitch", async ({ page }) => {
