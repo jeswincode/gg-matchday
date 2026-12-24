@@ -52,6 +52,21 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
   expect(await x()).toBeCloseTo(initialX, 0);
   expect(await feet()).toBeCloseTo(initialY, 0);
   await expect(character).toHaveAttribute("data-pose", "stand");
+  // Simulate a dynamic mobile browser toolbar moving the dock before JS
+  // receives another animation frame. The character must move in that frame.
+  await expect(stage).toHaveAttribute("data-native-anchor", "");
+  const dockShift = await dock.evaluate(node => {
+    const token = document.querySelector(".gg-companion-token");
+    const prior = node.style.bottom;
+    const before = node.getBoundingClientRect().top;
+    node.style.bottom = "72px";
+    const next = node.getBoundingClientRect().top;
+    const result = { movement: next - before, gap: token.getBoundingClientRect().bottom - next };
+    node.style.bottom = prior;
+    return result;
+  });
+  expect(Math.abs(dockShift.movement)).toBeGreaterThan(30);
+  expect(Math.abs(dockShift.gap)).toBeLessThan(2);
   await panel.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await move(panel);
@@ -59,7 +74,29 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
   await expect.poll(async () => Math.abs(await feet() - (await panel.boundingBox()).y)).toBeLessThan(2);
   const panelBefore = (await panel.boundingBox()).y;
   const feetBefore = await feet();
-  await page.evaluate(() => scrollBy(0, 120));
+  // The browser's compositor must keep the sprite attached without the
+  // Companion animation loop updating coordinates, even on a busy frame.
+  const immediate = await panel.evaluate(async node => {
+    const actor = document.querySelector(".gg-companion-token");
+    const stage = actor.parentElement;
+    const prior = stage.style.getPropertyValue("--companion-y");
+    const before = node.getBoundingClientRect().top;
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+    try {
+      scrollBy(0, 120);
+      await new Promise(resolve => setTimeout(resolve, 160));
+      const after = node.getBoundingClientRect().top;
+      return { movement: after - before, gap: actor.getBoundingClientRect().bottom - after,
+        prior, current: stage.style.getPropertyValue("--companion-y") };
+    } finally {
+      window.requestAnimationFrame = raf;
+      window.dispatchEvent(new Event("resize"));
+    }
+  });
+  expect(Math.abs(immediate.movement)).toBeGreaterThan(20);
+  expect(immediate.current).toBe(immediate.prior);
+  expect(Math.abs(immediate.gap)).toBeLessThan(2);
   await expect.poll(async () => Math.abs((await panel.boundingBox()).y - panelBefore)).toBeGreaterThan(20);
   await expect.poll(async () => Math.abs((await feet() - feetBefore) - ((await panel.boundingBox()).y - panelBefore))).toBeLessThan(2);
   await page.evaluate(() => scrollBy(0, 700));

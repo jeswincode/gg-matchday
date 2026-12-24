@@ -56,8 +56,15 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   const shell = document.getElementById("root");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const inFlow = stage.hasAttribute("data-in-flow");
+  // Native positioning follows browser-composited scrolling even if the main
+  // thread is busy. The fallback uses bottom-relative geometry for fixed docks.
+  const nativeAnchors = options.mobile && !inFlow &&
+    CSS.supports("anchor-name", "--gg-companion-support") &&
+    CSS.supports("position-anchor", "--gg-companion-support") &&
+    CSS.supports("top", "anchor(top, 0px)");
+  let nativeSupport = null;
   const actor = { x: 0, y: 0, vx: 0, vy: 0, pose: "stand" };
-  let world, frame, lastFrame, drag, travel, holdTimer, guideTimer, idleTimer, commentTimer, emote, skill, landingUntil;
+  let world, frame, lastFrame, drag, travel, holdTimer, guideTimer, idleTimer, commentTimer, scrollSettleTimer, emote, skill, landingUntil;
   let idle = !options.legacy;
   let tab, ignoreTapUntil = 0;
   let workspace, shutters, squeezed, peek;
@@ -105,6 +112,25 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     if (attached) {
       setStyle(stage, "--companion-content-top", Math.max(0, room.playTop - room.top) + "px");
       setStyle(stage, "--companion-content-bottom", Math.max(0, room.bottom - room.playBottom) + "px");
+    }
+  }
+
+  function setScrollAnchor(room, support = null, dock = false) {
+    if (!options.mobile || inFlow) return;
+    const element = support?.element ?? null;
+    const useNative = nativeAnchors && Boolean(element);
+    const next = useNative ? element : null;
+    if (nativeSupport !== next) {
+      nativeSupport?.removeAttribute("data-companion-native-support");
+      nativeSupport = next;
+      nativeSupport?.setAttribute("data-companion-native-support", "");
+    }
+    stage.toggleAttribute("data-native-anchor", useNative);
+    stage.toggleAttribute("data-dock-anchor", Boolean(dock && support));
+    if (support) {
+      setStyle(stage, "--companion-anchor-left", support.left + "px");
+      setStyle(stage, "--companion-anchor-top", support.top + "px");
+      if (dock) setStyle(stage, "--companion-anchor-bottom", (room.bottom - support.top) + "px");
     }
   }
 
@@ -671,6 +697,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       tour.lastLeft = field.rect.left; tour.lastTop = field.rect.top;
       setStyle(stage, "--companion-x", pitchPoint.x + "px");
       setStyle(stage, "--companion-y", (pitchPoint.y + radius) + "px");
+      setScrollAnchor(room, { element: field.element, left: field.rect.left, top: field.rect.top });
       showContentClip(room, true, pitchPoint.y + radius);
       return true;
     }
@@ -684,6 +711,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       token.dataset.pose = "air";
       setStyle(stage, "--companion-x", x + "px");
       setStyle(stage, "--companion-y", y + "px");
+      setScrollAnchor(room);
       showContentClip(room, true, y);
       schedule();
       return true;
@@ -728,6 +756,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       moving ? dy : target.faceY - target.y) + "deg");
     setStyle(stage, "--companion-x", pitchPoint.x + "px");
     setStyle(stage, "--companion-y", (pitchPoint.y + radius) + "px");
+    setScrollAnchor(room, { element: field.element, left: field.rect.left, top: field.rect.top });
     showContentClip(room, true, pitchPoint.y + radius);
     if (!moving && !Number.isFinite(tour.at)) {
       tour.seen.add(target.id);
@@ -829,6 +858,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       endPitch(room, "shutter");
       setStyle(stage, "--companion-x", actor.x + "px");
     }
+    if (shutters) setScrollAnchor(room);
     if (actor.x && followShutters()) return;
     const blocked = !options.legacy && room.blocked;
     if (tour && blocked && room.workspace) endPitch(room, "fall");
@@ -844,6 +874,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       }
     }
     if (token.hidden) {
+      setScrollAnchor(room);
       showContentClip(room, false);
       endPitch(room, "discard");
       fallingFromPitch = false;
@@ -1028,7 +1059,21 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       const lowerLimit = room.clubs && room.railMode && wasAirborne ? room.bottom + radius * 2 : room.bottom - 8;
       actor.y = clamp(actor.y, room.top + radius * 2, lowerLimit);
     }
-    if (options.mobile && !inFlow) token.toggleAttribute("data-over-content", !drag && visibleAnchor(room) && coversContent(room, actor, radius));
+    // A dock-relative actor stays aligned through Chrome's address-bar
+    // expansion/collapse, without chasing the viewport from JavaScript.
+    const dockWalking = travel?.mode === "walk" && room.tabs.some(surface => surface.element === travel.source) &&
+      room.tabs.some(surface => surface.element === travel.element);
+    const dockCelebration = emote?.start && room.tabs.some(surface => surface.element === emote.origin);
+    const dockSupport = !drag?.moved && !shutters && !room.vertical && room.fixedDock && room.dockBounds &&
+      (onDock || dockWalking || dockCelebration);
+    const contentSupport = !drag?.moved && !shutters && !travel && contentAnchored &&
+      attachedPlatform(room, actor.surface);
+    if (dockSupport) setScrollAnchor(room, {
+      element: room.fixedDock, left: room.dockBounds.left, top: room.dockBounds.top,
+    }, true);
+    else setScrollAnchor(room, contentSupport || null);
+    if (options.mobile && !inFlow) token.toggleAttribute("data-over-content",
+      !drag && visibleAnchor(room) && coversContent(room, actor, radius));
     setStyle(stage, "--companion-x", actor.x.toFixed(1) + "px");
     setStyle(stage, "--companion-y", actor.y.toFixed(1) + "px");
     const pose = actor.rail && actor.cling > 0 ? "hang" : actor.pose;
@@ -1365,7 +1410,21 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function scroll() {
     if (drag?.menu) cancelTouchMenu();
     else if (token.getAttribute("aria-expanded") === "true") options.hideMenu();
-    invalidate();
+    // For stationary anchored poses the browser already positions the sprite.
+    // Avoid full workspace/control scans on every scroll frame; use a cheap
+    // offscreen check for a document ledge, then refresh when scrolling settles.
+    clearTimeout(scrollSettleTimer);
+    const stationary = !drag && !travel && !emote && !skill && !tour && !shutters && contactPoses.has(actor.pose);
+    const nativeContent = nativeSupport && stage.hasAttribute("data-content-anchored");
+    if (stationary && (stage.hasAttribute("data-dock-anchor") || nativeContent)) {
+      dirty = true;
+      if (nativeContent && world) {
+        const oldTop = parseFloat(stage.style.getPropertyValue("--companion-anchor-top"));
+        const top = nativeSupport.getBoundingClientRect().top;
+        if (Number.isFinite(oldTop)) showContentClip(world, true, actor.y + top - oldTop);
+      }
+      scrollSettleTimer = setTimeout(invalidate, 120);
+    } else invalidate();
     if (!tour) pingCommentary();
   }
 
@@ -1381,6 +1440,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       lastFrame = 0;
       clearTimeout(idleTimer);
       clearTimeout(commentTimer);
+      clearTimeout(scrollSettleTimer);
       clearTimeout(pitchTimer);
       pitchTimer = undefined;
       clearTimeout(holdTimer);
@@ -1422,8 +1482,10 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     clearTimeout(guideTimer);
     clearTimeout(holdTimer);
     speech.release();
+    setScrollAnchor(world ?? {});
     clearTimeout(idleTimer);
     clearTimeout(commentTimer);
+    clearTimeout(scrollSettleTimer);
     clearTimeout(pitchTimer);
     stopPeekHide();
     clearTimeout(finishGaze);
