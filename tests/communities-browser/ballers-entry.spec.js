@@ -472,7 +472,12 @@ test("removing an active community membership closes the workspace at its reques
   await expect(page.locator(".bl-matchday-shell")).toHaveCount(0);
   expect(new URL(page.url()).searchParams.get("community")).toBe(foundingCommunityId);
   await page.getByRole("button", { name: "Go to communities" }).click();
-  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Start with your community" })).toBeVisible();
+  await expect(page.locator(".bl-matchday-shell")).toHaveCount(0);
+  await expect(page.locator(".bl-community-plate[aria-current='true']")).toHaveAccessibleName(/Create or join a community/);
+  const destination = new URL(page.url());
+  expect(destination.searchParams.has("community")).toBe(false);
+  expect(destination.searchParams.get("communities")).toBe("1");
 });
 
 test("returning to the mobile workspace rechecks organizer access without a reload", async ({ page, isMobile }) => {

@@ -201,7 +201,6 @@ export async function dispatchVoteSync(mainMatchId) {
 
 export async function retryPendingClubSyncJobs({ limit = 10 } = {}) {
   if (!clubsIntegrationConfigured()) return { attempted: 0, completed: 0 };
-  const now = new Date();
   // A row already queued (including long-backoff or processing jobs) must
   // not consume the discovery budget for other committed core intents.
   const pending = Match.find({ $or: [{ clubVotePending: true }, { clubSyncPending: true }, { "correction.version": { $exists: true } }] })
@@ -233,6 +232,8 @@ export async function retryPendingClubSyncJobs({ limit = 10 } = {}) {
   } finally {
     await pending.close();
   }
+  // Discovery may have enqueued jobs with a newer nextAttemptAt.
+  const now = new Date();
   const jobs = await ClubSyncJob.find({
     $or: [
       { status: "pending", nextAttemptAt: { $lte: now } },
