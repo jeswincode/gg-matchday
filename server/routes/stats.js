@@ -62,20 +62,59 @@ const positionMatches = (stats, position) => {
   })[position] || /.*/;
   return pattern.test([stats.position, ...(stats.preferredPositions || [])].join(" ").toUpperCase());
 };
+// Matchday shows event-derived scores when goal detail exists, falling back to
+// the stored score for legacy games without goals/own goals. Both aggregate
+// endpoints must use the same rule so historical rows don't disagree.
+const normalizedMatchGoalStages = [
+  { $project: {
+    date: 1,
+    storedScoreTotal: { $add: [{ $ifNull: ["$teamA.score", 0] }, { $ifNull: ["$teamB.score", 0] }] },
+    goalEvents: {
+      $filter: { input: { $ifNull: ["$events", []] }, as: "event", cond: { $eq: ["$$event.type", "goal"] } },
+    },
+    participants: {
+      $map: {
+        input: { $ifNull: ["$participants", []] },
+        as: "participant",
+        in: {
+          player: "$$participant.player",
+          validSide: { $in: ["$$participant.team", ["A", "B"]] },
+          ownGoals: { $max: [0, { $convert: { input: "$$participant.ownGoals", to: "double", onError: 0, onNull: 0 } }] },
+        },
+      },
+    },
+  } },
+  { $project: {
+    date: 1,
+    totalGoals: {
+      $cond: [
+        { $or: [{ $gt: [{ $size: "$goalEvents" }, 0] }, { $gt: [{ $sum: "$participants.ownGoals" }, 0] }] },
+        { $let: {
+          vars: { eligible: { $filter: { input: "$participants", as: "p", cond: "$$p.validSide" } } },
+          in: { $add: [
+            { $size: { $filter: {
+              input: "$goalEvents", as: "event", cond: { $in: ["$$event.player", "$$eligible.player"] },
+            } } },
+            { $sum: "$$eligible.ownGoals" },
+          ] },
+        } },
+        "$storedScoreTotal",
+      ],
+    },
+  } },
+];
 const groupMatchYears = () => Match.aggregate([
+  ...normalizedMatchGoalStages,
   { $group: {
     _id: { $year: { date: "$date", timezone: SEASON_TIME_ZONE } },
     matches: { $sum: 1 },
-    goals: { $sum: { $add: [
-      { $ifNull: ["$teamA.score", 0] },
-      { $ifNull: ["$teamB.score", 0] },
-    ] } },
+    goals: { $sum: "$totalGoals" },
   } },
   { $sort: { _id: -1 } },
 ]);
 const annualAwardsFromSnapshots = (rows, year) => {
   const selections = [];
-  const rated = rows.filter(row => row.ggRating !== null).sort(compareByGG);
+  const rated = rows.filter(row => row.ggRating !== null).sort(sortOverall);
   const eligible = rows.filter(row => row.eligible);
   const defensiveEligible = eligible.filter(row => row.defensiveEligible);
   const bestOffensive = [...eligible].sort(sortOffensive)[0];
@@ -104,101 +143,7 @@ router.get("/overview", safe(async (req, res) => {
     Player.countDocuments(),
     Match.countDocuments(),
     Match.aggregate([
-      {
-        $project: {
-          storedScoreTotal: {
-            $add: [
-              { $ifNull: ["$teamA.score", 0] },
-              { $ifNull: ["$teamB.score", 0] },
-            ],
-          },
-          normalGoalCount: {
-            $size: {
-              $filter: {
-                input: { $ifNull: ["$events", []] },
-                as: "event",
-                cond: { $eq: ["$$event.type", "goal"] },
-              },
-            },
-          },
-          ownGoalCount: {
-            $sum: {
-              $map: {
-                input: { $ifNull: ["$participants", []] },
-                as: "participant",
-                in: {
-                  $max: [
-                    0,
-                    {
-                      $convert: {
-                        input: "$$participant.ownGoals",
-                        to: "double",
-                        onError: 0,
-                        onNull: 0,
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          hasDetailedData: {
-            $or: [
-              {
-                $gt: [
-                  {
-                    $size: {
-                      $filter: {
-                        input: { $ifNull: ["$events", []] },
-                        as: "event",
-                        cond: { $eq: ["$event.type", "goal"] },
-                      },
-                    },
-                  },
-                  0,
-                ],
-              },
-              {
-                $gt: [
-                  {
-                    $size: {
-                      $filter: {
-                        input: { $ifNull: ["$participants", []] },
-                        as: "participant",
-                        cond: {
-                          $gt: [
-                            {
-                              $convert: {
-                                input: "$$participant.ownGoals",
-                                to: "double",
-                                onError: 0,
-                                onNull: 0,
-                              },
-                            },
-                            0,
-                          ],
-                        },
-                      },
-                    },
-                  },
-                  0,
-                ],
-              },
-            ],
-          },
-        },
-      },
-      {
-        $project: {
-          totalGoals: {
-            $cond: [
-              "$hasDetailedData",
-              { $add: ["$normalGoalCount", "$ownGoalCount"] },
-              "$storedScoreTotal",
-            ],
-          },
-        },
-      },
+      ...normalizedMatchGoalStages,
       { $group: { _id: null, goals: { $sum: "$totalGoals" } } },
     ]),
   ]);

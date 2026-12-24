@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { communityPages, communityRequest } from "./communityApi";
+import { auth } from "../../firebase";
+import { createEntrySessionRecovery } from "./entrySession";
 
 const wakeWindow = 68_000;
 const ordinaryWindow = 12_000;
@@ -46,6 +48,7 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
     let disposed = false;
     let current = null;
     let established = false;
+    let terminal = false;
     let refreshQueued = false;
     let offline = !navigator.onLine;
     let retryAt = Infinity;
@@ -65,7 +68,7 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
     }
 
     async function load(phase = "connecting") {
-      if (disposed || current) return;
+      if (disposed || terminal || current) return;
       if (offline) {
         if (!established) report({ phase: "offline" });
         return;
@@ -76,21 +79,24 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
       current = new AbortController();
       const { signal } = current;
       if (startup) report({ phase });
+      const recover = createEntrySessionRecovery(() => auth?.currentUser);
       try {
         // /me synchronizes founding membership. Never start a directory read before it succeeds.
-        const me = await readStage(s => communityRequest("/me", { signal: s }), signal,
+        const me = await readStage(s => recover(sig => communityRequest("/me", { signal: sig }), s), signal,
           startup ? wakeWindow : ordinaryWindow, startup);
         signal.throwIfAborted();
-        const memberships = await readStage(s => communityPages("/directory", s), signal, ordinaryWindow, startup);
+        const memberships = await readStage(s => recover(sig => communityPages("/directory", sig), s), signal, ordinaryWindow, startup);
         signal.throwIfAborted();
         established = true;
         if (startup) report({ phase: "ready" });
         accept(me, memberships);
       } catch (error) {
-        if (disposed || signal.aborted) return;
+        if (disposed || signal.aborted || error.name === "AbortError") return;
         if (error.status === 401 || ["auth/user-token-expired", "auth/invalid-user-token", "auth/user-disabled"].includes(error.code)) {
+          terminal = true;
           report({ phase: "expired" });
         } else if (error.status === 403) {
+          terminal = true;
           report({ phase: "denied" });
         } else if (startup) {
           // Continue with capped backoff, even after the initial stage deadline or
@@ -102,7 +108,7 @@ export default function useCommunityAccess({ onMemberships, onStartup, onError }
         }
       } finally {
         current = null;
-        if (refreshQueued && !disposed && !offline) {
+        if (refreshQueued && !disposed && !terminal && !offline) {
           refreshQueued = false;
           void load("waiting");
         }

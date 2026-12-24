@@ -92,8 +92,16 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(transparent, rgb(9 6 16 / .25) 30%, var(--bl-surface) 99%),
+    /* Recede the art into a floodlit stage, rather than beveling the panel
+       edges. The panel and its interactive contents remain completely flat. */
+    background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--bl-accent) 9%, transparent), transparent 65%),
+      linear-gradient(transparent, rgb(9 6 16 / .25) 30%, var(--bl-surface) 99%),
       var(--night-light), var(--night-pitch) center top / 100% 100% no-repeat;
+    transform: perspective(760px) rotateX(3deg) scale(1.055);
+    transform-origin: 50% 45%;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
     image-rendering: pixelated;
   }
   #matchday-content .bl-mobile-home-lead.bl-showcase .bl-showcase-title { font-size: clamp(1.18rem, 5.8vw, 1.65rem); }
@@ -489,6 +497,20 @@
       linear-gradient(180deg, rgb(255 255 255 / .045), transparent 45%, rgb(0 0 0 / .18)),
       repeating-linear-gradient(0deg, transparent 0 23px, var(--bl-edge) 24px), var(--bl-surface);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), inset 0 -3px 0 rgb(0 0 0 / .3), 0 2px 4px rgb(0 0 0 / .24);
+    overflow: hidden;
+  }
+  /* A moving light catches the raised face; don't animate the button itself
+     (its hit target and neighbouring layout must never drift). */
+  .bl-mobile-home #mobile-home-record::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(114deg, transparent 17%, color-mix(in srgb, var(--bl-signal) 12%, transparent) 48%, transparent 80%),
+      linear-gradient(180deg, rgb(255 255 255 / .035), transparent 54%);
+    pointer-events: none;
+    transform: perspective(380px) rotateX(3deg) scale(1.08);
   }
   .bl-mobile-home #mobile-home-record::after {
     content: "";
@@ -543,11 +565,18 @@
   .bl-world-arrival-copy p { color: var(--bl-muted); font-size: .875rem; margin: 6px 0 0; }
 
   @media (prefers-reduced-motion: no-preference) {
-    .bl-world-console { animation: bl-world-console-idle 4.5s ease-in-out infinite; }
+    .bl-world-entrance[data-world-revealed] .bl-world-console { animation: bl-world-console-idle 5.2s ease-in-out infinite; }
     @keyframes bl-world-console-idle {
-      0%, 100% { transform: translateY(1px) rotate(-.2deg); }
-      50% { transform: translateY(-1px) rotate(.25deg); }
+      0%, 100% { transform: perspective(700px) translateY(1px) rotateX(-2deg) rotateY(-3deg) rotateZ(-.5deg) scale(.988); }
+      50% { transform: perspective(700px) translateY(-4px) rotateX(3deg) rotateY(3deg) rotateZ(.55deg) scale(.988); }
     }
+    .bl-mobile-home #mobile-home-record::before { animation: bl-record-light-rock 5.2s ease-in-out infinite; }
+    @keyframes bl-record-light-rock {
+      0%, 100% { transform: perspective(380px) translateX(-7%) rotateX(4deg) rotateY(-3deg) scale(1.20); opacity: .52; }
+      50% { transform: perspective(380px) translateX(7%) rotateX(-3deg) rotateY(3deg) scale(1.20); opacity: 1; }
+    }
+    .bl-mobile-home #mobile-home-record:active::before { animation: none; opacity: 1; transform: perspective(380px) rotateX(8deg) scale(1.08); }
+    .bl-mobile-home .bl-world-entrance[data-world-revealed]:active .bl-world-console { animation: none; }
     .bl-world-flight img { animation: bl-world-camera-flight 950ms cubic-bezier(.22,.58,.3,1) both; }
     .bl-world-arrival::before { animation: bl-world-curtain-in 950ms ease-out both; }
     .bl-world-arrival-copy { animation: bl-world-copy-arrive 420ms 500ms ease-out both; }

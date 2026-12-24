@@ -15,7 +15,7 @@ import { calculateGGParticipantRatings } from "../services/ratings/match.js";
 import { refreshPlayerAttributes } from "../services/playerAttributes.js";
 import { rebuildPlayerStatistics } from "../services/persistedStatistics.js";
 import { getClubsWorkspaceConnection } from "../config/clubsDatabase.js";
-import { clubsIntegrationConfigured, enqueueClubSyncJob, syncMainMatchToClubs } from "../services/clubsSync.js";
+import { clubsIntegrationConfigured, enqueueClubSyncJob, enqueueClubSyncJobForOutbox, syncMainMatchToClubs } from "../services/clubsSync.js";
 import ClubMatch from "../models/clubs/ClubMatch.js";
 import mongoose from "mongoose";
 import { validateBookedFixtureResult } from "../services/clubsMatchSync.js";
@@ -50,13 +50,15 @@ function ensureClubsMutationSafety(res) {
 }
 
 async function syncClubsOrQueue(mainMatch) {
-  if (!clubsIntegrationConfigured()) return { pending: false };
+  if (!clubsIntegrationConfigured() || mainMatch.classification?.clubMatch === false) return { pending: false };
   try {
     const result = await syncMainMatchToClubs(mainMatch);
     return { pending: false, result };
   } catch (error) {
-    await enqueueClubSyncJob(mainMatch._id, error?.message || "Clubs synchronization failed.");
-    console.error("Clubs match sync queued for retry:", error?.message || error);
+    const message = error?.message || "Clubs synchronization failed.";
+    if (mainMatch.clubSyncPending) await enqueueClubSyncJobForOutbox(mainMatch._id, message);
+    else await enqueueClubSyncJob(mainMatch._id, message);
+    console.error("Clubs match synchronization pending.", { errorName: error?.name || "Error" });
     return { pending: true };
   }
 }
@@ -416,7 +418,7 @@ router.post("/:id/correction", requireAuth, requireAdmin, async (req, res) => {
   if (!ensureClubsMutationSafety(res)) return;
   try {
     const result = await reviewCorrection(req.params.id, req.body, req.user._id);
-    if (result.status === "Queued") await enqueueClubSyncJob(req.params.id);
+    if (result.status === "Queued") await enqueueClubSyncJobForOutbox(req.params.id);
     res.json(result);
   } catch (error) { res.status(409).json({ message: error.message }); }
 });

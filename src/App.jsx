@@ -1,5 +1,5 @@
 import {lazy, useMemo, Suspense, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore} from 'react';
-import {API_URL, api, authenticatedFetch, invalidate, matchdayApiBase} from './lib/api';
+import {API_URL, api, authenticatedFetch, invalidate, invalidateResources, matchdayApiBase} from './lib/api';
 import { useWorkspaceBrand } from './features/communities/WorkspaceBrand.jsx';
 import { createAccountSync, fetchMatchdayAccount } from "./lib/accountSync";
 import { subscribeToProfileUpdates } from './lib/profileLive';
@@ -75,7 +75,7 @@ import {
 
 import {
   getRedirectResult,
-  onAuthStateChanged,
+  onIdTokenChanged,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -741,17 +741,21 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     let active = true;
     let unsubscribe;
     let testHeaders;
+    let lastAccount = null;
 
     const accountSync = createAccountSync({
       onIdentity(user) {
+        lastAccount = null;
         setAuthUser(user);
         setBackendUser(null);
         setAccountSyncError("");
         setAuthLoading(Boolean(user));
       },
-      onStart() {
-        setAccountSyncError("");
-        setAuthLoading(true);
+      onStart({ background }) {
+        if (!background) {
+          setAccountSyncError("");
+          setAuthLoading(true);
+        }
       },
       async load(firebaseUser, signal) {
         if (testHeaders) return fetchMatchdayAccount(matchdayApiBase(), testHeaders, signal);
@@ -767,20 +771,34 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           throw error;
         }
       },
-      onResult(user, { recovered }) {
+      onResult(user, { recovered, background }) {
+        const changedPermissions = lastAccount && (
+          lastAccount.role !== user.role || lastAccount.accessRequest !== user.accessRequest ||
+          String(lastAccount.playerProfile) !== String(user.playerProfile)
+        );
+        lastAccount = user;
         setBackendUser(user);
-        if (recovered) refreshLiveTopics(["matchday", "news", "clubs"]);
+        setAccountSyncError("");
+        if (changedPermissions) invalidateResources();
+        if (changedPermissions || recovered && !background) refreshLiveTopics(["matchday", "news", "clubs"]);
       },
-      onError(error) {
-        setAccountSyncError(error?.retryable === false
+      onError(_error, { background, terminal: rejected }) {
+        if (background && !rejected) return;
+        if (rejected) {
+          lastAccount = null;
+          setBackendUser(null);
+          invalidateResources();
+        }
+        setAccountSyncError(rejected
           ? "We couldn't verify your Matchday account. Try again or sign out and back in."
           : "Matchday is taking longer than expected to sync your account.");
       },
-      onSettled() { setAuthLoading(false); },
+      onSettled({ background }) { if (!background) setAuthLoading(false); },
     });
 
     function retryWhenAvailable() {
-      if (!document.hidden) void accountSync.retry({ automatic: true });
+      if (document.hidden) return;
+      if (!accountSync.retry({ automatic: true })) void accountSync.refresh();
     }
 
     if (testSecret) {
@@ -795,8 +813,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       };
       void accountSync.sync({ uid: `e2e-test:${role}:${playerId || "unlinked"}`, displayName: `Playwright ${role}` });
     } else {
-      unsubscribe = onAuthStateChanged(auth, user => {
-        if (active) void accountSync.sync(user);
+      unsubscribe = onIdTokenChanged(auth, user => {
+        if (active && !accountSync.sync(user) && user) void accountSync.refresh();
       });
 
       // The Ballers entry handles its own provider return before mounting Matchday.
@@ -819,6 +837,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
     retryAccountSync.current = accountSync.retry;
     window.addEventListener("online", retryWhenAvailable);
+    window.addEventListener("focus", retryWhenAvailable);
     document.addEventListener("visibilitychange", retryWhenAvailable);
     return () => {
       active = false;
@@ -826,6 +845,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       unsubscribe?.();
       retryAccountSync.current = null;
       window.removeEventListener("online", retryWhenAvailable);
+      window.removeEventListener("focus", retryWhenAvailable);
       document.removeEventListener("visibilitychange", retryWhenAvailable);
     };
   }, [platform]);

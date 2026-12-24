@@ -1,4 +1,5 @@
 import {auth} from '../firebase';
+import { createResourceCache } from './resourceCache';
 
 const VITE_ENV = import.meta.env || {};
 export const API_URL = VITE_ENV.VITE_API_URL || 'http://localhost:5000/api';
@@ -24,9 +25,7 @@ export function inPrivateWorkspace() {
 function apiUrl(path) {
   return (/^\/(?:communities|workspaces|health|presence)(?:\/|\?|$)/.test(path) ? API_URL : matchdayApiBase()) + path;
 }
-const cache = new Map();
-const pending = new Map();
-let cacheRevision = 0;
+const resources = createResourceCache();
 
 function safeRequestPath(path) {
   return String(path || '').split('?')[0].slice(0, 200);
@@ -98,14 +97,7 @@ function logApiFailure(error, event = 'request_failed') {
 }
 
 export function invalidateResources(prefixes) {
-  cacheRevision++;
-  for (const entries of [cache, pending]) {
-    for (const [key, entry] of entries) {
-      if (!prefixes || prefixes.some(prefix => (
-        entry.path === prefix || entry.path.startsWith(prefix + '/') || entry.path.startsWith(prefix + '?')
-      ))) entries.delete(key);
-    }
-  }
+  resources.invalidate(prefixes);
 }
 
 export function invalidate(path) {
@@ -127,20 +119,20 @@ export async function authenticatedFetch(url, options = {}) {
 export async function api(path, { method = 'GET', body, signal, publicRead = false, headers, ...options } = {}) {
   const normalizedMethod = String(method || 'GET').toUpperCase();
   const platform = communitiesPreview || communitiesProduction;
+  const user = auth?.currentUser;
+  const testHeaders = e2eAuthHeaders();
   const publicPath = /^\/(?:players|matches|stats|news|weather|clubs|rating-explanations)(?:\/|\?|$)/.test(path);
   const anonymous = !activeWorkspace && normalizedMethod === 'GET' && (
     (publicWorkspace && publicPath) ||
-    (publicRead && (!platform || (!auth?.currentUser && Object.keys(e2eAuthHeaders()).length === 0)))
+    (publicRead && (!platform || (!user && Object.keys(testHeaders).length === 0)))
   );
   const destination = apiUrl(path);
-  const key = `${anonymous ? 'anonymous' : auth?.currentUser?.uid || 'public'}:${destination}`;
-  const hit = cache.get(key);
-  if (normalizedMethod === 'GET' && !signal && hit && hit.until > Date.now()) return hit.data;
-  if (normalizedMethod === 'GET' && !signal && pending.has(key)) return pending.get(key).task;
-  const revision = cacheRevision;
-
-  const task = (async () => {
-    const token = anonymous ? null : await auth?.currentUser?.getIdToken();
+  const identity = anonymous ? ['anonymous'] : testHeaders['X-E2E-Test-Role']
+    ? ['test', testHeaders['X-E2E-Test-Role'], testHeaders['X-E2E-Test-Player-Id'] || '']
+    : ['account', user?.uid || null];
+  const key = JSON.stringify([identity, destination]);
+  const load = async () => {
+    const token = anonymous ? null : await user?.getIdToken();
     let response;
     try {
       response = await fetch(destination, {
@@ -151,7 +143,7 @@ export async function api(path, { method = 'GET', body, signal, publicRead = fal
           ...headers,
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(anonymous ? {} : e2eAuthHeaders()),
+          ...(anonymous ? {} : testHeaders),
         },
         ...(body !== undefined ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}),
       });
@@ -193,16 +185,20 @@ export async function api(path, { method = 'GET', body, signal, publicRead = fal
         status: response.status, method: normalizedMethod, path, retryable: true,
       });
     }
-    if (normalizedMethod === 'GET') {
-      if (revision === cacheRevision && !/^\/(chat|notifications)(?:[/?]|$)/.test(path)) cache.set(key, { path, data: data ?? {}, until: Date.now() + 15_000 });
-    } else if (path !== "/matches/detect" && !(/^\/matches\/[^/]+\/correction$/.test(path) && !body?.confirm)) {
+    if (normalizedMethod !== 'GET' && path !== "/matches/detect" && !(/^\/matches\/[^/]+\/correction$/.test(path) && !body?.confirm)) {
       invalidate(path);
     }
     return data ?? {};
-  })().finally(() => {
-    if (pending.get(key)?.task === task) pending.delete(key);
-  });
+  };
 
-  if (normalizedMethod === 'GET' && !signal) pending.set(key, { path, task });
-  return task;
+  if (normalizedMethod !== 'GET') return load();
+  const fresh = ['no-store', 'reload', 'no-cache'].includes(options.cache);
+  // Callers with an abort signal or custom headers own their request lifecycle.
+  // In particular, a manual fresh read must not resolve cached data or reuse
+  // an older request, and neither may overwrite another request's cache.
+  return resources.read(key, path, load, {
+    share: !signal && !headers,
+    store: !/^\/(chat|notifications)(?:[/?]|$)/.test(path),
+    fresh,
+  });
 }
