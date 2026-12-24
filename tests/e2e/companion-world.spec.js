@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { closeAccountSettings, enterSignedInMatchday, openCalendar, openAccount, clubNavigation, mainNavigation,
   openStartingXI, isPhone, openClubsAdmin } from "./entry-helpers.js";
 
-const actionLabels = { games: "Games", world: "Community World", player: "Player", emote: "Emote", celebration: "Celebration" };
+const actionLabels = { games: "Games", world: "Community World", emote: "Emote", celebration: "Celebration" };
 
 async function standAt(character, target) {
   const tab = await target.boundingBox();
@@ -211,8 +211,6 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
 async function openActions(character, project, gesture) {
   if (project === "chromium-mobile") {
     await keepTouchTargetClear(character);
-    // Keep a stable DOM locator: choosing Player opens a modal and masks the
-    // underlying Companion from the accessibility tree while it stays mounted.
     const stage = character.page().locator(".gg-companion-stage").filter({ has: character.page().locator(".gg-companion-token") });
     const token = stage.locator(".gg-companion-token");
     const menu = stage.locator(".gg-companion-touch-menu");
@@ -225,7 +223,8 @@ async function openActions(character, project, gesture) {
       // The menu must appear with the finger still down.
       await expect(character).toHaveAttribute("aria-expanded", "true");
       expect(Date.now() - start).toBeGreaterThanOrEqual(750);
-      await expect(menu.locator(".gg-companion-touch-icon")).toHaveCount(5);
+      await expect(menu.locator(".gg-companion-touch-icon")).toHaveCount(4);
+      await expect(menu.locator('[data-companion-action="player"]')).toHaveCount(0);
       await expect(stage.getByRole("group", { name: "Companion actions" })).toHaveCount(0);
       const side = await menu.getAttribute("data-arc-side");
       const arc = await menu.boundingBox();
@@ -248,7 +247,8 @@ async function openActions(character, project, gesture) {
   } else {
     await character.click({ button: "right" });
     const menu = character.page().getByRole("group", { name: "Companion actions" });
-    await expect(menu.locator("button svg")).toHaveCount(5);
+    await expect(menu.locator("button svg")).toHaveCount(4);
+    await expect(menu.getByRole("button", { name: "Player", exact: true })).toHaveCount(0);
     await expect(menu.locator(".gg-companion-touch-track")).toHaveCSS("stroke-linecap", "round");
     const anchor = await character.boundingBox();
     const arc = await menu.boundingBox();
@@ -521,27 +521,19 @@ test("desktop Companion volleys back onto the dock and does skills after inactiv
   }
 });
 
-test("Community World shows the work-in-progress message on the Companion", async ({ page }, info) => {
+test("Community World closes the Companion menu without an announcement", async ({ page }, info) => {
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   await openActions(page.getByRole("button", { name: "GG Companion", exact: true }), info.project.name, "world");
-  await expect(page.locator(".gg-companion-speech > span:nth-child(2)")).toHaveText("Work in Progress");
+  await expect(page.locator(".gg-companion-speech")).toBeHidden();
   await expect(page.getByRole("dialog", { name: "Community World" })).toHaveCount(0);
 });
 
-test("Player opens existing Companion character customization", async ({ page }, info) => {
-  await page.goto("/?e2eRole=editor");
-  await enterSignedInMatchday(page);
-  await openActions(page.getByRole("button", { name: "GG Companion", exact: true }), info.project.name, "player");
-  await expect(page.getByLabel("Character", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save companion" })).toBeVisible();
-});
-
-test("Games shows the work-in-progress message on the Companion", async ({ page }, info) => {
+test("Games closes the Companion menu without an announcement", async ({ page }, info) => {
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   await openActions(page.getByRole("button", { name: "GG Companion", exact: true }), info.project.name, "games");
-  await expect(page.locator(".gg-companion-speech > span:nth-child(2)")).toHaveText("Work in Progress");
+  await expect(page.locator(".gg-companion-speech")).toBeHidden();
   await expect(page.getByRole("dialog", { name: "Games" })).toHaveCount(0);
 });
 
@@ -560,7 +552,8 @@ test("Ronaldo swaps into the Madrid kit, runs along the dock and lands the SIUUU
   await expect(rig).toHaveAttribute("data-action", "run");
   await expect(rig).toHaveAttribute("data-temporary-kit", "madrid");
   await expect(rig.locator(".gg-player-leg--right > .gg-player-shin")).toHaveCSS("animation-name", "gg-run-shin");
-  await expect(page.locator(".gg-companion-speech > span:nth-child(2)")).toHaveText("SIUUU");
+  await expect(rig).toHaveAttribute("data-action", "impact");
+  await expect(page.locator(".gg-companion-speech")).toBeHidden();
 });
 
 test("mobile Companion cancels a bare hold and fans inward at either edge", async ({ page }, info) => {
@@ -575,7 +568,7 @@ test("mobile Companion cancels a bare hold and fans inward at either edge", asyn
   const home = nav.getByRole("button", { name: "Home", exact: true });
   await standAt(companion, home);
   expect(await openActions(companion, info.project.name, "world")).toBe("left");
-  await expect(page.locator(".gg-companion-speech > span:nth-child(2)")).toHaveText("Work in Progress");
+  await expect(page.locator(".gg-companion-speech")).toBeHidden();
 });
 
 test("the Companion stays available through scrolling and the transition to Clubs", async ({ page }) => {
@@ -611,6 +604,7 @@ test("Clubs Admin has a peek instead of a header perch, and Emote plays a footba
   await openActions(companion, info.project.name, "emote");
   await expect(companion).toHaveAttribute("data-skill", /^(ball-juggle|rainbow|stepovers)$/);
   await expect(page.locator(".gg-companion-ball")).toBeVisible();
+  await expect(page.locator(".gg-companion-speech")).toBeHidden();
 });
 
 test("mobile Clubs peeks behind fixture tabs and throws rebound onto the dock", async ({ page }, info) => {

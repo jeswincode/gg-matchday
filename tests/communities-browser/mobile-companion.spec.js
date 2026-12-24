@@ -12,7 +12,7 @@ const rows = Array.from({ length: 24 }, (_, index) => ({
 
 test.skip(({ isMobile }) => !isMobile, "Exercises the signed-in phone dock and touch gestures.");
 
-test("Companion follows page ledges but stays fixed on the dock and opens all five actions", async ({ page }) => {
+test("Companion follows page ledges but stays fixed on the dock and opens all four actions", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 390, height: 700 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -52,6 +52,21 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fi
   expect(await x()).toBeCloseTo(initialX, 0);
   expect(await feet()).toBeCloseTo(initialY, 0);
   await expect(character).toHaveAttribute("data-pose", "stand");
+  // Simulate a dynamic mobile browser toolbar moving the dock before JS
+  // receives another animation frame. The character must move in that frame.
+  await expect(stage).toHaveAttribute("data-native-anchor", "");
+  const dockShift = await dock.evaluate(node => {
+    const token = document.querySelector(".gg-companion-token");
+    const prior = node.style.bottom;
+    const before = node.getBoundingClientRect().top;
+    node.style.bottom = "72px";
+    const next = node.getBoundingClientRect().top;
+    const result = { movement: next - before, gap: token.getBoundingClientRect().bottom - next };
+    node.style.bottom = prior;
+    return result;
+  });
+  expect(Math.abs(dockShift.movement)).toBeGreaterThan(30);
+  expect(Math.abs(dockShift.gap)).toBeLessThan(2);
   await panel.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await move(panel);
@@ -59,7 +74,29 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fi
   await expect.poll(async () => Math.abs(await feet() - (await panel.boundingBox()).y)).toBeLessThan(2);
   const panelBefore = (await panel.boundingBox()).y;
   const feetBefore = await feet();
-  await page.evaluate(() => scrollBy(0, 120));
+  // The browser's compositor must keep the sprite attached without the
+  // Companion animation loop updating coordinates, even on a busy frame.
+  const immediate = await panel.evaluate(async node => {
+    const actor = document.querySelector(".gg-companion-token");
+    const stage = actor.parentElement;
+    const prior = stage.style.getPropertyValue("--companion-y");
+    const before = node.getBoundingClientRect().top;
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+    try {
+      scrollBy(0, 120);
+      await new Promise(resolve => setTimeout(resolve, 160));
+      const after = node.getBoundingClientRect().top;
+      return { movement: after - before, gap: actor.getBoundingClientRect().bottom - after,
+        prior, current: stage.style.getPropertyValue("--companion-y") };
+    } finally {
+      window.requestAnimationFrame = raf;
+      window.dispatchEvent(new Event("resize"));
+    }
+  });
+  expect(Math.abs(immediate.movement)).toBeGreaterThan(20);
+  expect(immediate.current).toBe(immediate.prior);
+  expect(Math.abs(immediate.gap)).toBeLessThan(2);
   await expect.poll(async () => Math.abs((await panel.boundingBox()).y - panelBefore)).toBeGreaterThan(20);
   await expect.poll(async () => Math.abs((await feet() - feetBefore) - ((await panel.boundingBox()).y - panelBefore))).toBeLessThan(2);
   await page.evaluate(() => scrollBy(0, 700));
@@ -78,25 +115,26 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fi
   try {
     await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
     await expect(character).toHaveAttribute("aria-expanded", "true");
-    await expect(stage.locator(".gg-companion-touch-menu [data-companion-action]")).toHaveCount(5);
-    for (const action of ["games", "world", "player", "emote", "celebration"]) {
+    await expect(stage.locator(".gg-companion-touch-menu [data-companion-action]")).toHaveCount(4);
+    for (const action of ["games", "world", "emote", "celebration"]) {
       await expect(stage.locator(".gg-companion-touch-menu [data-companion-action=" + action + "]")).toHaveCount(1);
     }
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(character).toHaveAttribute("aria-expanded", "false");
     await expect(character).toHaveAttribute("data-pose", "stand");
-    // A second hold chooses Player, not a drag or a navigation tap.
+    // A second hold chooses the pending Games action quietly, not a drag or navigation tap.
     await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
     await expect(character).toHaveAttribute("aria-expanded", "true");
-    const icon = await stage.locator('.gg-companion-touch-menu [data-companion-action="player"] circle').boundingBox();
+    const icon = await stage.locator('.gg-companion-touch-menu [data-companion-action="games"] circle').boundingBox();
     await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{
       x: Math.round(icon.x + icon.width / 2), y: Math.round(icon.y + icon.height / 2),
     }] });
-    await expect(stage).toHaveAttribute("data-menu-direction", "player");
+    await expect(stage).toHaveAttribute("data-menu-direction", "games");
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(page.getByLabel("Character", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Save companion" })).toBeVisible();
-    await page.getByLabel("Back", { exact: true }).click();
+    await expect(character).toHaveAttribute("aria-expanded", "false");
+    await expect(stage.locator(".gg-companion-touch-menu")).toHaveCount(0);
+    await expect(stage.locator(".gg-companion-speech")).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "Games" })).toHaveCount(0);
     await expect(tile).toHaveAttribute("aria-current", "page");
     await expect(character).toBeVisible();
     // Real touch fling in the no-preference mode; observe a transient edge

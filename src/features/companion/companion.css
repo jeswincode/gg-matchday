@@ -219,7 +219,6 @@
 }
 .gg-companion-stage[data-menu-direction="games"] .gg-companion-touch-menu [data-companion-action="games"],
 .gg-companion-stage[data-menu-direction="world"] .gg-companion-touch-menu [data-companion-action="world"],
-.gg-companion-stage[data-menu-direction="player"] .gg-companion-touch-menu [data-companion-action="player"],
 .gg-companion-stage[data-menu-direction="emote"] .gg-companion-touch-menu [data-companion-action="emote"],
 .gg-companion-stage[data-menu-direction="celebration"] .gg-companion-touch-menu [data-companion-action="celebration"] {
   color: var(--signature-accent);
@@ -231,7 +230,6 @@
 .gg-companion-touch-caption text { fill: var(--signature-ink); font: 600 10px "Ballers Body", sans-serif; }
 .gg-companion-stage[data-menu-direction="games"] [data-companion-label="games"],
 .gg-companion-stage[data-menu-direction="world"] [data-companion-label="world"],
-.gg-companion-stage[data-menu-direction="player"] [data-companion-label="player"],
 .gg-companion-stage[data-menu-direction="emote"] [data-companion-label="emote"],
 .gg-companion-stage[data-menu-direction="celebration"] [data-companion-label="celebration"] { display: block; }
 
@@ -363,4 +361,44 @@
 .gg-companion-speech[data-below]::after {
   top: 0;
   transform: translate(-50%, -5px) rotate(225deg);
+}
+
+/* Use the same browser-managed reference as the dock and document ledges.
+   Numeric positions remain available to the physics engine and older browsers. */
+.gg-companion-stage[data-dock-anchor] .gg-companion-token {
+  top: calc(100% - var(--companion-anchor-bottom) + var(--companion-y) - var(--companion-anchor-top));
+}
+.gg-companion-stage[data-dock-anchor] .gg-companion-ball {
+  top: calc(100% - var(--companion-anchor-bottom) + var(--ball-y) - var(--companion-anchor-top));
+}
+.gg-companion-stage[data-dock-anchor] .gg-companion-sparks {
+  top: calc(100% - var(--companion-anchor-bottom) + var(--spark-y) - var(--companion-anchor-top));
+}
+.gg-companion-stage[data-dock-anchor] .gg-companion-speech {
+  top: calc(100% - var(--companion-anchor-bottom) + var(--speech-top) - var(--companion-anchor-top));
+}
+@supports (position-anchor: --gg-companion-support) and (top: anchor(top, 0px)) {
+  [data-companion-native-support] { anchor-name: --gg-companion-support; }
+  .gg-companion-stage[data-native-anchor] :is(.gg-companion-token, .gg-companion-ball, .gg-companion-sparks, .gg-companion-speech) {
+    position: fixed;
+    position-anchor: --gg-companion-support;
+    top: calc(anchor(top, var(--companion-anchor-top)) + var(--anchored-y) - var(--companion-anchor-top));
+    left: calc(anchor(left, var(--companion-anchor-left)) + var(--anchored-x) - var(--companion-anchor-left));
+  }
+  .gg-companion-stage[data-native-anchor] .gg-companion-token {
+    --anchored-x: var(--companion-x);
+    --anchored-y: var(--companion-y);
+  }
+  .gg-companion-stage[data-native-anchor] .gg-companion-ball {
+    --anchored-x: var(--ball-x);
+    --anchored-y: var(--ball-y);
+  }
+  .gg-companion-stage[data-native-anchor] .gg-companion-sparks {
+    --anchored-x: var(--spark-x);
+    --anchored-y: var(--spark-y);
+  }
+  .gg-companion-stage[data-native-anchor] .gg-companion-speech {
+    --anchored-x: var(--speech-left);
+    --anchored-y: var(--speech-top);
+  }
 }

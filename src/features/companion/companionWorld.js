@@ -115,7 +115,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       (dockTop == null || tab.bottom <= dockTop)) : [];
   const peekTabs = [...contentTabs, ...tabs.filter(tab => tab.top >= viewport.top + bodyHeight * .65)];
   const pitch = currentPane.querySelector("[data-companion-pitch]");
-  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, perch, vertical, blocked,
+  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, fixedDock: fixedDock ? dock : null, perch, vertical, blocked,
     pitch: pitch?.closest(unavailableSelector) ? null : pitch, playTop, playBottom };
 }
 
