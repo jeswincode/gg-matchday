@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { test, mock } from "node:test";
+import mongoose from "mongoose";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+import * as release from "../shared/wrappedRelease.js";
+
+test("real Wrapped API authorizes scoped members, finalizes honours once at release and keeps workspaces separate", { timeout: 120_000 }, async t => {
+  process.env.NODE_ENV = "test";
+  process.env.V42_COMMUNITIES = "true";
+  process.env.E2E_TEST_AUTH_SECRET = "local-wrapped-test-only";
+  let instant = release.WRAPPED_RELEASE_AT - 1;
+  // Override the release clock inside this isolated test process only. No
+  // query/header/production configuration can change the server's release.
+  mock.module("../shared/wrappedRelease.js", {
+    namedExports: { ...release, wrappedReleaseStatus: () => release.wrappedReleaseStatus(instant) },
+  });
+  const mongo = await MongoMemoryReplSet.create({ binary: { version: "8.2.6" }, replSet: { count: 1 } });
+  let server;
+  const { connectClubsDatabase, disconnectClubsDatabase } = await import("../server/config/clubsDatabase.js");
+  t.after(async () => {
+    if (server?.listening) {
+      server.closeAllConnections();
+      server.close();
+      await once(server, "close");
+    }
+    await Promise.allSettled([mongoose.disconnect(), disconnectClubsDatabase()]);
+    await mongo.stop();
+  });
+  await mongoose.connect(mongo.getUri("wrapped-core-test"));
+  process.env.CLUBS_MONGODB_URI = mongo.getUri("wrapped-clubs-test");
+  await connectClubsDatabase();
+  const { prepareCommunityPlatform, communityStore } = await import("../server/services/communityPlatform.js");
+  const { default: app } = await import("../server/app.js");
+  const { default: Player } = await import("../server/models/Player.js");
+  const { default: Match } = await import("../server/models/Match.js");
+  const { default: Award } = await import("../server/models/Award.js");
+  const { default: ClubMatch } = await import("../server/models/clubs/ClubMatch.js");
+  const { inWorkspace } = await import("../server/config/workspaceModels.js");
+  const { communityPlayerId } = await import("../server/services/workspaceRecords.js");
+  const { defaultBrand } = await import("../packages/branding/identity.ts");
+  await prepareCommunityPlatform();
+  await Promise.all([Player.init(), Match.init(), Award.init(), ClubMatch.init()]);
+  const platform = communityStore();
+  const alphaAccount = await platform.account("e2e-test:viewer:unlinked", { username: "wrapalpha", displayName: "Alpha Player" });
+  const betaAccount = await platform.account("e2e-test:editor:unlinked", { username: "wrapbeta", displayName: "Beta Player" });
+  const alpha = await platform.createCommunity(alphaAccount, defaultBrand("Alpha Ground"), "wrappeda");
+  const beta = await platform.createCommunity(betaAccount, defaultBrand("Beta Ground"), "wrappedb");
+  server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const origin = "http://127.0.0.1:" + server.address().port + "/api";
+  const get = async (path, role = null) => {
+    const response = await fetch(origin + path, {
+      headers: role ? { "X-E2E-Test-Token": process.env.E2E_TEST_AUTH_SECRET, "X-E2E-Test-Role": role } : {},
+    });
+    return { status: response.status, cache: response.headers.get("Cache-Control"), data: await response.json() };
+  };
+  const path = workspace => "/workspaces/" + workspace.id + "/wrapped";
+  assert.equal((await get("/wrapped")).status, 401);
+  assert.equal((await get("/wrapped", "viewer")).status, 403);
+  assert.equal((await get(path(alpha), "editor")).status, 404);
+  const preAlpha = await get(path(alpha) + "?now=9999999999999&year=2027&playerId=wrong", "viewer");
+  const preBeta = await get(path(beta), "editor");
+  for (const pre of [preAlpha, preBeta]) {
+    assert.equal(pre.status, 200);
+    assert.equal(pre.cache, "private, no-store");
+    assert.deepEqual(pre.data, release.wrappedReleaseStatus(instant));
+  }
+  const alphaPlayerId = communityPlayerId(alpha.playerId);
+  const betaPlayerId = communityPlayerId(beta.playerId);
+  const rootPlayer = await Player.create({ name: "Founding Player" });
+  const rootOpponent = await Player.create({ name: "Founding Opponent" });
+
+  const seedMatch = (a, b, date, classification) => ({
+    name: classification ? "Wrapped recognition fixture" : "Clubs",
+    date, teamA: { label: "A", score: 99 }, teamB: { label: "B", score: 99 },
+    participants: [
+      { player: a, team: "A", rating: 9, defensivePerformance: 8 },
+      { player: b, team: "B", rating: 6, defensivePerformance: 6, ownGoals: 1 },
+    ],
+    events: [{ player: a, type: "goal" }],
+    ...(classification ? { classification } : {}),
+  });
+  await Match.create(seedMatch(rootPlayer._id, rootOpponent._id, new Date("2026-01-02T12:00:00Z"),
+    { clubMatch: false, clasico: false }));
+  await inWorkspace(alpha.id, async () => {
+    const teammate = await Player.create({ name: "Alpha Opponent" });
+    const dates = Array.from({ length: 5 }, (_, index) => new Date(Date.UTC(2026, 5, index + 1, 12)));
+    for (const date of dates) {
+      await Match.create(seedMatch(alphaPlayerId, teammate._id, date, { clubMatch: true, clasico: true }));
+    }
+    const oldClubMatch = await Match.create(seedMatch(alphaPlayerId, teammate._id, new Date("2026-11-02T12:00:00Z")));
+    await ClubMatch.create({
+      clubAId: new mongoose.Types.ObjectId(), clubBId: new mongoose.Types.ObjectId(),
+      scheduledAt: oldClubMatch.date, source: "unbooked", status: "completed", mainMatchId: oldClubMatch._id,
+    });
+    // January 1 IST belongs to 2027 and must never leak into the 2026 recap.
+    await Match.create(seedMatch(alphaPlayerId, teammate._id, new Date(release.WRAPPED_RELEASE_AT),
+      { clubMatch: false, clasico: false }));
+    assert.equal(await Award.countDocuments(), 0);
+  });
+  await inWorkspace(beta.id, async () => {
+    const opponent = await Player.create({ name: "Beta Opponent" });
+    await Match.create(seedMatch(betaPlayerId, opponent._id, new Date("2026-08-01T12:00:00Z"),
+      { clubMatch: false, clasico: false }));
+    assert.equal(await Award.countDocuments(), 0);
+  });
+  assert.equal((await get(path(alpha), "viewer")).data.revealed, false);
+  await inWorkspace(alpha.id, async () => assert.equal(await Award.countDocuments(), 0));
+
+  instant = release.WRAPPED_RELEASE_AT;
+  const [one, two] = await Promise.all([get(path(alpha), "viewer"), get(path(alpha), "viewer")]);
+  for (const result of [one, two]) {
+    assert.equal(result.status, 200);
+    assert.equal(result.cache, "private, no-store");
+    assert.equal(result.data.revealed, true);
+    assert.equal(result.data.community.matches, 6);
+    assert.equal(result.data.community.goals, 12);
+    assert.equal(result.data.community.clubMatches, 6);
+    assert.equal(result.data.community.clasicoMatches, 5);
+    assert.equal(result.data.community.dualMatches, 5);
+    assert.equal(result.data.personal.name, "Alpha Player");
+    assert.equal(result.data.personal.matches, 6);
+    assert.ok(result.data.community.awards.length > 0);
+    assert.ok(result.data.slides.length <= 20);
+  }
+  await inWorkspace(alpha.id, async () => {
+    const count = await Award.countDocuments({ year: 2026, month: null });
+    assert.equal(count, one.data.community.awards.length);
+    assert.equal(await Award.countDocuments({ year: 2027 }), 0);
+  });
+  const other = await get(path(beta), "editor");
+  assert.equal(other.status, 200);
+  assert.equal(other.data.community.matches, 1);
+  assert.equal(other.data.personal.name, "Beta Player");
+  assert.deepEqual(other.data.community.awards, []);
+  assert.doesNotMatch(JSON.stringify(other.data), /Alpha Player/);
+  assert.equal((await get(path(alpha), "editor")).status, 404);
+  const founding = await get("/wrapped", "admin");
+  assert.equal(founding.status, 200);
+  assert.equal(founding.data.community.matches, 1);
+  assert.equal(founding.data.personal, null);
+  assert.doesNotMatch(JSON.stringify(founding.data), /Alpha Player|Beta Player/);
+  assert.equal(await Award.countDocuments({ year: 2026 }), 0);
+});

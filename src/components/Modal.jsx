@@ -72,7 +72,12 @@ export default function Modal({
       if (dialog.querySelector("dialog[open]")) return;
       if (event.key === "Escape") closeFromKeyboard();
       if (event.key !== "Tab" || !dialog) return;
-      const controls = [...dialog.querySelectorAll(tabbable)].filter(node => node.offsetParent !== null);
+      const controls = [...dialog.querySelectorAll(tabbable)].filter(node => node.offsetParent !== null ||
+        // You's real Companion can be viewport-fixed via a native scroll
+        // anchor. Keep it in this dialog's keyboard cycle without admitting
+        // hidden/offscreen actors or altering other dialogs.
+        (dialog.classList.contains("bl-mobile-you--profile") && node.matches(".gg-companion-token, .gg-companion-actions button") &&
+          node.getClientRects().length && !node.closest("[inert], [hidden]") && getComputedStyle(node).visibility === "visible"));
       const first = controls[0];
       const last = controls.at(-1);
       if (event.shiftKey && document.activeElement === first) {

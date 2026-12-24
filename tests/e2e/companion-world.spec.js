@@ -471,6 +471,7 @@ test("desktop Companion volleys back onto the dock and does skills after inactiv
   await expect(companion).toHaveAttribute("data-skill", "volley");
   await expect(companion).toHaveAttribute("data-saw-rail-slide", "true");
   await expect(page.locator(".gg-companion-ball")).toBeVisible();
+  await expect(page.locator(".gg-companion-ball image")).toHaveAttribute("href", "/ballers-all-stars/ball-carbon-fibre-small.webp");
   await expect(companion).toHaveAttribute("data-pose", "stand");
   await expect.poll(async () => (await companion.boundingBox()).x).toBeGreaterThan(dock.x);
   const recovered = await companion.boundingBox();
@@ -604,6 +605,8 @@ test("Clubs Admin has a peek instead of a header perch, and Emote plays a footba
   await openActions(companion, info.project.name, "emote");
   await expect(companion).toHaveAttribute("data-skill", /^(ball-juggle|rainbow|stepovers)$/);
   await expect(page.locator(".gg-companion-ball")).toBeVisible();
+  await expect(page.locator(".gg-companion-ball image")).toHaveAttribute("href", "/ballers-all-stars/ball-carbon-fibre-small.webp");
+  await expect(page.locator(".gg-companion-ball image")).toHaveCSS("filter", "brightness(1.18) saturate(1.14)");
   await expect(page.locator(".gg-companion-speech")).toBeHidden();
 });
 

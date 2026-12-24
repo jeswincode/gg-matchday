@@ -1,0 +1,183 @@
+.bl-wrapped-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: block;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  isolation: isolate;
+  color: #f4f0f8;
+  font: 600 .9rem/1.4 "Ballers Body", system-ui, sans-serif;
+}
+.bl-wrapped-overlay[data-phase="intro"] { background: transparent; touch-action: none; }
+.bl-wrapped-overlay[data-phase="story"] { background: #1c122b; }
+.bl-wrapped-intro-canvas, .bl-wrapped-story, .bl-wrapped-globe-stage, .bl-wrapped-globe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bl-wrapped-intro-canvas, .bl-wrapped-globe { display: block; pointer-events: none; }
+.bl-wrapped-dialog-head {
+  position: absolute;
+  z-index: 4;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 2px 5px 2px 12px;
+  border: 1px solid #6f5a8c;
+  border-radius: 14px;
+  background: rgba(15,11,23,.94);
+  box-shadow: 0 4px 14px rgb(6 3 12 / .20);
+}
+.bl-wrapped-dialog-head > strong {
+  flex: 1;
+  font: 800 clamp(.93rem, 4.4vw, 1.16rem)/1 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  letter-spacing: .015em;
+  color: #f8f4ff;
+}
+.bl-wrapped-overlay button {
+  min-height: 44px;
+  border: 1px solid #6f5a8c;
+  border-radius: 11px;
+  color: #f7f2ff;
+  background: #21172e;
+  font: 700 .85rem/1.15 "Ballers Body", system-ui, sans-serif;
+  padding: 8px 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.bl-wrapped-overlay button:focus-visible { outline: 2px solid #e3c9ff; outline-offset: 2px; }
+.bl-wrapped-overlay button:active { background: #3c2855; }
+.bl-wrapped-overlay button:disabled { opacity: .45; cursor: default; }
+.bl-wrapped-overlay :is(.bl-wrapped-close,.bl-wrapped-icon-control) {
+  display: grid; place-items: center; flex: none; width: 44px; padding: 0;
+}
+.bl-wrapped-dialog-head .bl-wrapped-skip { background: transparent; border: 0; font-size: .78rem; padding-inline: 5px; }
+.bl-wrapped-story { overflow: hidden; }
+.bl-wrapped-globe-stage {
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  background: radial-gradient(circle at 50% 46%, #f1edf6 0 20%, #9b4bd0 50%, #32194f 100%);
+}
+.bl-wrapped-story[data-exploring] .bl-wrapped-globe-stage { touch-action: none; cursor: grab; }
+.bl-wrapped-globe-stage[data-dragging] { cursor: grabbing; }
+.bl-wrapped-arrival-ball {
+  position: absolute;
+  z-index: 1;
+  width: max(264vw, 136dvh);
+  height: max(264vw, 136dvh);
+  max-width: none;
+  object-fit: contain;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: bl-wrapped-impact-arrive 360ms ease-out forwards;
+}
+@keyframes bl-wrapped-impact-arrive { from { opacity: 1; scale: 1.02; } to { opacity: 0; scale: 1; visibility: hidden; } }
+.bl-wrapped-slide {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(69%, 390px);
+  max-height: calc(100% - 225px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+  color: #221439;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+  margin: 0;
+  padding: 8px 9px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, rgba(245,241,248,.89), rgba(245,241,248,.52) 55%, transparent 78%);
+  text-shadow: 0 0 2px rgba(255,255,255,.43);
+  animation: bl-wrapped-copy-appear 420ms ease-out;
+  transition: opacity 120ms ease;
+}
+.bl-wrapped-globe-stage[data-dragging] .bl-wrapped-slide { opacity: .12; }
+@keyframes bl-wrapped-copy-appear { 0%, 30% { opacity: 0; transform: translateY(5px); } 100% { opacity: 1; transform: none; } }
+.bl-wrapped-slide p { margin: 0; }
+.bl-wrapped-slide .bl-wrapped-eyebrow {
+  color: #592d90;
+  font: 800 clamp(.68rem, 3vw, .83rem)/1.2 "Ballers Body", system-ui, sans-serif;
+  letter-spacing: .045em;
+}
+.bl-wrapped-value {
+  display: block;
+  margin-block: 9px;
+  color: #20122d;
+  font: 800 clamp(2.75rem, 13vw, 5rem)/.97 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+.bl-wrapped-value[data-long-value] { font-size: clamp(1.85rem, 8.5vw, 2.9rem); line-height: 1.06; }
+.bl-wrapped-slide h2 {
+  margin: 0 0 9px;
+  color: #5f2c96;
+  font: 800 clamp(1.15rem, 5.3vw, 1.75rem)/1.1 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+}
+.bl-wrapped-slide .bl-wrapped-detail { color: #392d43; font: 650 clamp(.76rem, 3.45vw, .96rem)/1.3 "Ballers Body", system-ui, sans-serif; }
+.bl-wrapped-recap-caption {
+  position: absolute;
+  z-index: 3;
+  top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+  left: 20px; right: 20px;
+  color: #f6efff;
+  text-shadow: 0 1px 4px #1e102f, 0 0 8px #1e102f;
+  text-align: center;
+  font-size: .76rem;
+  pointer-events: none;
+}
+.bl-wrapped-controls {
+  position: absolute;
+  z-index: 3;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  max-width: 390px;
+  margin-inline: auto;
+  padding: 7px 9px 5px;
+  border: 1px solid #735a91;
+  border-radius: 17px;
+  background: rgba(18,13,29,.95);
+  display: grid;
+  gap: 5px;
+}
+.bl-wrapped-controls p { margin: 0; }
+.bl-wrapped-count { color: #cda5ff; font-weight: 750; font-size: .72rem; letter-spacing: .12em; text-align: center; }
+.bl-wrapped-controls-row { display: flex; align-items: center; gap: 7px; }
+.bl-wrapped-controls-row .bl-wrapped-next {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  color: #21112d; background: #c9a0fb; border-color: #d5b5ff;
+  font: 800 1rem/1.1 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  letter-spacing: .035em;
+}
+.bl-wrapped-controls-row .bl-wrapped-next:active { background: #ddbfff; }
+.bl-wrapped-controls-row .bl-wrapped-next > svg { width: 18px; height: 18px; }
+.bl-wrapped-controls .bl-wrapped-replay {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  width: fit-content; min-height: 44px; margin-inline: auto; padding: 4px 12px;
+  border: 0; background: transparent; color: #e5d2ff; font-size: .75rem;
+}
+.bl-wrapped-replay svg { width: 14px; height: 14px; }
+.bl-wrapped-share-status { color: #f0e4ff; text-align: center; font-size: .72rem; }
+.bl-wrapped-share-status:empty { display: none; }
+@media (max-height: 560px) {
+  .bl-wrapped-value { font-size: clamp(2rem, 10vw, 3rem); }
+  .bl-wrapped-slide { max-height: calc(100% - 195px); }
+  .bl-wrapped-controls { padding-block: 3px; gap: 1px; }
+  .bl-wrapped-recap-caption { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bl-wrapped-arrival-ball { display: none; }
+  .bl-wrapped-slide { animation: none; transition: none; }
+}

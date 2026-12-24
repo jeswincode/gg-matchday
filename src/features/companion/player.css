@@ -293,3 +293,93 @@
 @media (prefers-reduced-motion: reduce) {
   [data-pitch-walk] .gg-overhead-step { animation: none; }
 }
+
+/* Wrapped's one-off slow-motion strike is performed with the existing sprite
+   layers. Keep its front-facing jersey, face, hair and kit intact; neither
+   switch to a second drawing nor scale/stretch the whole character. The
+   physical contact at 1500ms is synchronized with the ball flight. */
+.gg-footballer[data-action="wrapped-kick"] {
+  --wrapped-kick-time: 2200ms;
+}
+.gg-footballer[data-action="wrapped-kick"] .gg-player-art {
+  animation: gg-wrapped-body var(--wrapped-kick-time) ease-in-out both;
+}
+.gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="right"] .gg-player-leg--right,
+.gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="left"] .gg-player-leg--left {
+  animation: gg-wrapped-strike-leg var(--wrapped-kick-time) ease-in-out both;
+}
+.gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="right"] .gg-player-shin--right,
+.gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="left"] .gg-player-shin--left {
+  animation: gg-wrapped-strike-shin var(--wrapped-kick-time) ease-in-out both;
+}
+.gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="right"] .gg-player-leg--left,
+.gg-footballer[data-action="wrapped-kick"][data-wrapped-direction="left"] .gg-player-leg--right {
+  animation: gg-wrapped-plant var(--wrapped-kick-time) ease-in-out both;
+}
+.gg-footballer[data-action="wrapped-kick"] .gg-player-arm--left {
+  animation: gg-wrapped-arm-left var(--wrapped-kick-time) ease-in-out both;
+}
+.gg-footballer[data-action="wrapped-kick"] .gg-player-arm--right {
+  animation: gg-wrapped-arm-right var(--wrapped-kick-time) ease-in-out both;
+}
+.gg-footballer[data-action="wrapped-kick"] .gg-pixel-head {
+  animation: gg-wrapped-head var(--wrapped-kick-time) ease-in-out both;
+}
+@keyframes gg-wrapped-body {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  18% { rotate: calc(-9deg * var(--wrapped-direction)); translate: calc(-7px * var(--wrapped-direction)) 1px; }
+  37% { rotate: calc(7deg * var(--wrapped-direction)); translate: calc(-3px * var(--wrapped-direction)) -2px; }
+  55% { rotate: calc(-14deg * var(--wrapped-direction)); translate: calc(-1px * var(--wrapped-direction)) 2px; }
+  68.1818% { rotate: calc(6deg * var(--wrapped-direction)); translate: calc(2px * var(--wrapped-direction)) 0; }
+  79% { rotate: calc(16deg * var(--wrapped-direction)); translate: calc(5px * var(--wrapped-direction)) -1px; }
+  91% { rotate: calc(4deg * var(--wrapped-direction)); translate: calc(1px * var(--wrapped-direction)) 1px; }
+}
+@keyframes gg-wrapped-strike-leg {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: calc(22deg * var(--wrapped-direction)); }
+  37% { rotate: calc(-20deg * var(--wrapped-direction)); }
+  55% { rotate: calc(52deg * var(--wrapped-direction)); }
+  68.1818% { rotate: calc(-48deg * var(--wrapped-direction)); }
+  79% { rotate: calc(-78deg * var(--wrapped-direction)); }
+  91% { rotate: calc(-12deg * var(--wrapped-direction)); }
+}
+@keyframes gg-wrapped-strike-shin {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: calc(11deg * var(--wrapped-direction)); }
+  37% { rotate: calc(24deg * var(--wrapped-direction)); }
+  55% { rotate: calc(57deg * var(--wrapped-direction)); }
+  68.1818% { rotate: 0deg; }
+  79% { rotate: calc(-7deg * var(--wrapped-direction)); }
+  91% { rotate: calc(20deg * var(--wrapped-direction)); }
+}
+@keyframes gg-wrapped-plant {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: calc(-15deg * var(--wrapped-direction)); }
+  37% { rotate: calc(14deg * var(--wrapped-direction)); }
+  55%, 79% { rotate: calc(7deg * var(--wrapped-direction)); }
+  91% { rotate: calc(-5deg * var(--wrapped-direction)); }
+}
+@keyframes gg-wrapped-arm-left {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: 20deg; }
+  37% { rotate: 48deg; }
+  55% { rotate: 65deg; }
+  68.1818% { rotate: 52deg; }
+  79% { rotate: 35deg; }
+  91% { rotate: 15deg; }
+}
+@keyframes gg-wrapped-arm-right {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: -20deg; }
+  37% { rotate: -48deg; }
+  55% { rotate: -65deg; }
+  68.1818% { rotate: -45deg; }
+  79% { rotate: -35deg; }
+  91% { rotate: -15deg; }
+}
+@keyframes gg-wrapped-head {
+  0%, 100% { rotate: 0deg; }
+  18% { rotate: calc(4deg * var(--wrapped-direction)); }
+  55% { rotate: calc(7deg * var(--wrapped-direction)); }
+  68.1818%, 79% { rotate: calc(-5deg * var(--wrapped-direction)); }
+}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import useResource from "../../components/useResource";
 import MatchdayShowcase from "./MatchdayShowcase";
 import MobileWorldEntrance from "./MobileWorldEntrance";
+import MobileWrapped from "../wrapped/MobileWrapped";
 import BallersIcon from "../ballers/BallersIcon";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import { fixtureDateLabel, upcomingFixtures } from "../clubs/clubPresentation";
@@ -48,7 +49,7 @@ function HomeShortcut({ id, icon, title, onClick, description }) {
 
 export default function MobileMatchdayHome({ header, brand, theme, jump, matches, leaderboard, onPlayer, selection, onSelect, active, complete, showcaseReady, loading, error, onRetry, fixtureData, organizer,
   onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHonours, onAwards, onHome, onBallot,
-  news, worldEntrance, analytics, analyticsOpen, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
+  news, worldEntrance, analytics, analyticsOpen, wrappedScope, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
   const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
@@ -79,6 +80,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
             {!organizer && <HomeAction onClick={onFixtures}>Browse fixtures</HomeAction>}
           </>}
       </section>}
+      {wrappedScope && <MobileWrapped key={wrappedScope} active={active} scope={wrappedScope} communityName={brand.name} />}
       <section className="bl-mobile-home-shortcuts" aria-label="Matchday shortcuts">
         {fixture && <div className="bl-next-match">
           <HomeShortcut id="mobile-home-next" title="Next match" icon="calendar" description="mobile-home-next-description"

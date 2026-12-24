@@ -4,6 +4,7 @@ import CompanionPlayer from "./CompanionPlayer";
 import CompanionDesktopMenu from "./CompanionDesktopMenu.jsx";
 import CompanionTouchMenu from "./CompanionTouchMenu.jsx";
 import runCompanion from "./runCompanion";
+import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "./allStarsBall";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
@@ -83,9 +84,8 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         <CompanionPlayer look={look} />
       </button>
       <svg className="gg-companion-ball" viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true">
-        <path className="gg-ball-shell" d="M8 2h8v2h4v4h2v8h-2v4h-4v2H8v-2H4v-4H2V8h2V4h4Z" />
-        <path className="gg-ball-panels" d="M8 3h5v4h-3v3H5V7h3Zm9 5h4v7h-4v-3h-3V9h3ZM7 14h5v4h4v3H8v-3H5v-3h2Z" />
-        <path className="gg-ball-shine" d="M8 5h3v2H8Zm9 11h2v2h-2Z" />
+        <image href={ALL_STARS_BALL_SMALL} x="0" y="0" width="24" height="24"
+          preserveAspectRatio="xMidYMid meet" style={{ filter: ALL_STARS_BALL_FILTER }} />
       </svg>
       <svg className="gg-companion-sparks" viewBox="0 0 44 44" shapeRendering="crispEdges" aria-hidden="true">
         <path className="gg-spark-wave" d="M10 12h3v-3h4V7h12v2h4v3h3v8h-2v-7h-3v-2H15v2h-3v5h-2Zm3 16h3v3h4v2h10v2H19v-2h-5v-3h-1Z" />

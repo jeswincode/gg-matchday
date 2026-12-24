@@ -1,0 +1,73 @@
+@media (max-width: 767px) {
+  .bl-mobile-home .bl-wrapped-ticket {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-height: 70px;
+    margin: 8px 0 4px;
+    padding: 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--bl-signal, #c79dff) 72%, #6849ac);
+    border-radius: 17px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    text-align: left;
+    color: var(--bl-ink, #f4f2f8);
+    background: radial-gradient(ellipse at 78% 40%, rgba(160,94,247,.23), transparent 56%),
+      linear-gradient(130deg, #191323, #282036 60%, #16121f);
+    box-shadow: inset 0 1px rgba(224,197,255,.10);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bl-wrapped-ticket::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(circle, #d7b4ff 0 1px, transparent 1.5px) 78% 34% / 39px 31px,
+      radial-gradient(circle, #a26ce8 0 1px, transparent 1.5px) 32% 87% / 53px 27px;
+    opacity: .25;
+    pointer-events: none;
+  }
+  .bl-wrapped-ticket::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(110deg, transparent 32%, rgba(232,201,255,.29) 49%, transparent 61%);
+    transform: translateX(-120%);
+    pointer-events: none;
+    animation: bl-wrapped-ticket-shine 3.1s 2 ease-in-out;
+  }
+  @keyframes bl-wrapped-ticket-shine {
+    0%, 18% { transform: translateX(-120%); }
+    70%, 100% { transform: translateX(120%); }
+  }
+  .bl-wrapped-ticket-copy { flex: 1; min-width: 0; }
+  .bl-wrapped-ticket-copy strong {
+    display: block;
+    font: 800 clamp(1.16rem, 5vw, 1.42rem)/1.05 var(--bl-display, "Ballers Display"), sans-serif;
+    letter-spacing: .035em;
+    color: var(--bl-signal, #cfa6ff);
+    text-shadow: 0 0 10px rgba(198,139,255,.3);
+  }
+  .bl-wrapped-ticket-copy small {
+    display: block;
+    margin-top: 4px;
+    color: #e0d8eb;
+    font: 580 .76rem/1.2 "Ballers Body", system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  .bl-wrapped-ticket > img { width: 43px; height: 43px; object-fit: contain; flex: none; }
+  .bl-wrapped-ticket > svg { width: 16px; height: 16px; flex: none; color: var(--bl-signal, #cfa6ff); }
+  .bl-mobile-home .bl-wrapped-ticket:focus-visible { outline: 2px solid var(--bl-signal, #cfa6ff); outline-offset: 3px; }
+  .bl-mobile-home .bl-wrapped-ticket:active { transform: scale(.99); }
+  body:has(.bl-wrapped-overlay[data-phase="intro"]) .bl-wrapped-ticket {
+    opacity: 0;
+    transition: opacity 380ms ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bl-wrapped-ticket::after { animation: none; }
+    .bl-mobile-home .bl-wrapped-ticket:active { transform: none; }
+  }
+}

@@ -22,6 +22,7 @@ test("Messages preserves a draft, retries an isolated send and supports a direct
   const thread = page.locator("#bl-community-thread");
   await expect(thread).toContainText("No messages yet");
   await thread.click();
+  await expect(page.locator(".gg-companion-token")).toBeHidden();
   const draft = page.getByRole("textbox", { name: "Message", exact: true });
   await draft.fill("Fixture draft");
   await page.goBack();
@@ -93,4 +94,68 @@ test("You displays truthful unread dots and clears them after opening the corres
   await page.reload();
   await expect(chatDot).toBeVisible();
   await expect(notificationDot).toHaveCount(0);
+});
+
+test("the same Companion stays parked while mobile inbox pages own the viewport", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("gg-ballers-theme", "dark");
+    localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: false, companion: true }));
+  });
+  await page.route("**/chat", r => r.fulfill({ json: { messages: [], messagesRemaining: 3 } }));
+  await page.route("**/notifications", r => r.fulfill({ json: { unread: false, notifications: [notice] } }));
+  await page.goto(url("account"));
+  const actor = page.locator(".gg-companion-token");
+  const stage = page.locator(".gg-companion-stage");
+  await expect(actor).toBeVisible();
+  await page.evaluate(() => { window.inboxCompanion = document.querySelector(".gg-companion-token"); });
+  const sameActor = () => page.evaluate(() => window.inboxCompanion === document.querySelector(".gg-companion-token"));
+  const parked = async () => {
+    await expect(actor).toHaveCount(1);
+    await expect(actor).toBeHidden();
+    await expect(stage).toHaveAttribute("inert", "");
+    expect(await sameActor()).toBe(true);
+  };
+  const restored = async () => {
+    await expect(actor).toBeVisible();
+    await expect(stage).not.toHaveAttribute("inert", "");
+    expect(await sameActor()).toBe(true);
+  };
+
+  await page.locator("#bl-you-messages").click();
+  await expect(page.locator("#bl-community-thread")).toBeVisible();
+  await parked();
+  await page.locator("#bl-community-thread").click();
+  const draft = page.getByRole("textbox", { name: "Message", exact: true });
+  await draft.fill("Draft without a covering actor");
+  await parked();
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeEnabled();
+  expect(await send.evaluate(button => {
+    const r = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  })).toBe(true);
+  await page.goBack();
+  await parked();
+  await page.goBack();
+  await restored();
+  await page.goForward();
+  await parked();
+  await page.goForward();
+  await expect(draft).toHaveValue("Draft without a covering actor");
+  await parked();
+  await page.goBack();
+  await page.goBack();
+
+  await restored();
+  await page.locator("#bl-you-notifications").click();
+  await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await parked();
+  await page.getByRole("button", { name: /Team meeting/ }).click();
+  await expect(page.getByRole("heading", { name: "Community chat" })).toBeVisible();
+  await parked();
+  await page.goBack();
+  await parked();
+  await page.goBack();
+  await restored();
 });
