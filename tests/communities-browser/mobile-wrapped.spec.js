@@ -211,3 +211,34 @@ test("Wrapped has distinct story graphics, exact supplied record and a readable 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+
+test("server-authorized private preview is labelled, exports a provisional PNG and returns to locked state when withdrawn", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let response = { ...wrappedReleaseStatus(WRAPPED_RELEASE_AT - 60000), preview: true,
+    community: payload.community, personal: payload.personal, slides: payload.slides };
+  await page.route(route, intercepted => intercepted.fulfill({ json: response }));
+  await page.goto(home);
+  const opener = page.getByRole("button", { name: "Open Ballers Wrapped " + WRAPPED_YEAR });
+  await expect(opener).toBeVisible();
+  await expect(opener).toContainText("ADMIN PREVIEW");
+  await opener.tap();
+  const dialog = readDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".bl-wrapped-dialog-head")).toContainText("PREVIEW");
+  await page.evaluate(() => Object.defineProperty(navigator,"canShare",{configurable:true,value:()=>false}));
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Share this season card" }).tap();
+  expect((await download).suggestedFilename()).toBe("Ballers-Wrapped-2026-Preview.png");
+  response = wrappedReleaseStatus(WRAPPED_RELEASE_AT - 59000);
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toHaveCount(0);
+  await page.goForward();
+  await expect(dialog).toHaveCount(0);
+  response = payload;
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(opener).toBeVisible();
+  await expect(opener).not.toContainText("ADMIN PREVIEW");
+});

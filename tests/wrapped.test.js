@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import express from "express";
 import {
-  WRAPPED_YEAR, WRAPPED_RELEASE_AT, wrappedReleaseStatus, isWrappedRevealed, wrappedStatusDelay,
+  WRAPPED_YEAR, WRAPPED_RELEASE_AT, wrappedReleaseStatus, isWrappedPreview, isWrappedRevealed, wrappedStatusDelay,
 } from "../shared/wrappedRelease.js";
 import { buildWrappedRecap } from "../server/services/wrappedRecap.js";
 import { createWrappedRouter } from "../server/routes/wrapped.js";
@@ -38,6 +38,10 @@ test("Wrapped uses the exact server-side IST cutoff and fixed year", () => {
     revealed: false, releaseAt: cutoff, serverNow: cutoff - 1, year: 2026,
   });
   assert.equal(isWrappedRevealed(wrappedReleaseStatus(cutoff)), true);
+  assert.equal(isWrappedPreview({ ...wrappedReleaseStatus(cutoff - 1), preview: true }), true);
+  assert.equal(isWrappedRevealed({ ...wrappedReleaseStatus(cutoff - 1), preview: true }), false);
+  assert.equal(isWrappedPreview({ ...wrappedReleaseStatus(cutoff), preview: true }), false);
+  assert.equal(isWrappedPreview({ preview: true }), false);
   for (const forged of [
     null, { revealed: true }, { revealed: true, releaseAt: cutoff, serverNow: cutoff - 1, year: 2026 },
     { revealed: true, releaseAt: cutoff, serverNow: cutoff, year: 2027 },
@@ -165,6 +169,73 @@ test("HTTP route is no-store, ignores caller clock/player/season, and does not l
     const unlinked = await fetch(url, { headers: { Authorization: "Bearer isolated-unlinked" } });
     assert.equal((await unlinked.json()).personal, null);
     assert.equal(calls[1].playerId, null);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test("only the specifically verified admin can access a non-released private preview", async () => {
+  let now = cutoff - 1;
+  const calls = [];
+  const allowed = "jeswincode@gmail.com";
+  const fixtures = {
+    owner: { role: "admin", email: allowed, verified: true },
+    different: { role: "admin", email: "another-admin@example.test", verified: true },
+    unverified: { role: "admin", email: allowed, verified: false },
+    member: { role: "viewer", email: allowed, verified: true },
+    scoped: { role: "admin", email: allowed, verified: true, rootRole: "viewer" },
+    testOnly: { role: "admin", email: allowed, verified: true, testOnly: true },
+    editor: { role: "editor", email: allowed, verified: true },
+  };
+  const app = express();
+  app.use((req, _res, next) => {
+    const fixture = fixtures[req.get("Authorization")?.replace("Bearer ", "")];
+    if (fixture) {
+      req.user = { role: fixture.role, playerProfile: "alice", email: allowed };
+      req.firebaseUser = { uid: "isolated-preview", email: fixture.email, email_verified: fixture.verified, testOnly: fixture.testOnly };
+      if (fixture.rootRole) req.platformUser = { role: fixture.rootRole };
+    }
+    next();
+  });
+  app.use("/wrapped", createWrappedRouter({ now: () => now, load: async input => {
+    calls.push(input);
+    const matches = Array.from({ length: 6 }, (_, i) => match(i + 1));
+    return buildWrappedRecap({ players, matches, awards: selectAwards(players, matches, { year: 2026 }),
+      playerId: input.playerId, preview: input.preview });
+  } }));
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise(resolve => server.on("listening", resolve));
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/wrapped?preview=true&email=${allowed}&playerId=bob&year=2027`;
+    const get = async key => fetch(url, { headers: key ? { Authorization: "Bearer " + key } : {} });
+    assert.equal((await get(null)).status, 401);
+    for (const key of Object.keys(fixtures).filter(key => key !== "owner")) {
+      const denied = await get(key);
+      assert.equal(denied.status, 200);
+      assert.equal(denied.headers.get("Cache-Control"), "private, no-store");
+      assert.deepEqual(await denied.json(), wrappedReleaseStatus(now), key);
+    }
+    assert.equal(calls.length, 0);
+    const granted = await get("owner");
+    assert.equal(granted.headers.get("Cache-Control"), "private, no-store");
+    const preview = await granted.json();
+    assert.equal(isWrappedPreview(preview), true);
+    assert.equal(isWrappedRevealed(preview), false);
+    assert.equal(preview.personal.name, "Alice");
+    assert.ok(preview.community.awards.length > 0);
+    assert.ok(preview.community.awards.every(award => award.provisional === true));
+    assert.ok(preview.slides.filter(slide => slide.id.startsWith("honour-")).every(slide => slide.eyebrow === "PROVISIONAL HONOURS" && slide.detail.includes("not finalized")));
+    assert.deepEqual(calls, [{ playerId: "alice", now, preview: true }]);
+    now = cutoff;
+    for (const key of ["owner", "different"]) {
+      const live = await (await get(key)).json();
+      assert.equal(isWrappedRevealed(live), true);
+      assert.equal(live.preview, undefined);
+      assert.ok(live.community.awards.every(award => award.provisional === undefined));
+    }
+    assert.ok(calls.slice(1).every(call => call.preview === undefined));
   } finally {
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));

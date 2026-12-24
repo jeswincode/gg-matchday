@@ -32,6 +32,7 @@ test("real Wrapped API authorizes scoped members, finalizes honours once at rele
   await connectClubsDatabase();
   const { prepareCommunityPlatform, communityStore } = await import("../server/services/communityPlatform.js");
   const { default: app } = await import("../server/app.js");
+  const { loadWrappedRecap } = await import("../server/routes/wrapped.js");
   const { default: Player } = await import("../server/models/Player.js");
   const { default: Match } = await import("../server/models/Match.js");
   const { default: Award } = await import("../server/models/Award.js");
@@ -106,7 +107,13 @@ test("real Wrapped API authorizes scoped members, finalizes honours once at rele
     assert.equal(await Award.countDocuments(), 0);
   });
   assert.equal((await get(path(alpha), "viewer")).data.revealed, false);
-  await inWorkspace(alpha.id, async () => assert.equal(await Award.countDocuments(), 0));
+  await inWorkspace(alpha.id, async () => {
+    const preview = await loadWrappedRecap({ playerId: alphaPlayerId, now: instant, preview: true });
+    assert.equal(preview.community.matches, 6);
+    assert.ok(preview.community.awards.length > 0);
+    assert.ok(preview.community.awards.every(award => award.provisional === true));
+    assert.equal(await Award.countDocuments(), 0, "pre-release preview must never write any awards");
+  });
 
   instant = release.WRAPPED_RELEASE_AT;
   const [one, two] = await Promise.all([get(path(alpha), "viewer"), get(path(alpha), "viewer")]);

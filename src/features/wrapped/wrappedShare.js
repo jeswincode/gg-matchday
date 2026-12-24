@@ -21,7 +21,7 @@ function centerLines(context, value, width, y, lineHeight, limit) {
   return y;
 }
 
-export async function createWrappedShareCard({ year, communityName, playerName, slide, ballImage }) {
+export async function createWrappedShareCard({ year, communityName, playerName, slide, ballImage, preview = false }) {
   await document.fonts?.ready;
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
@@ -76,10 +76,10 @@ export async function createWrappedShareCard({ year, communityName, playerName, 
   centerLines(ctx, slide.detail, 620, y + 17, 38, Math.max(1, Math.min(4, Math.floor((1030 - y) / 38))));
   ctx.fillStyle = "#e4ccff";
   ctx.font = '700 28px "Ballers Body", system-ui, sans-serif';
-  ctx.fillText("EVERY MATCH HAS A STORY", 540, 1240);
+  ctx.fillText(preview ? "ADMIN PREVIEW · PROVISIONAL" : "EVERY MATCH HAS A STORY", 540, 1240);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Could not create a season card.");
-  return new File([blob], "Ballers-Wrapped-" + year + ".png", { type: "image/png" });
+  return new File([blob], "Ballers-Wrapped-" + year + (preview ? "-Preview" : "") + ".png", { type: "image/png" });
 }
 
 export function downloadWrappedCard(file) {

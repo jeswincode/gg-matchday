@@ -113,7 +113,7 @@ function StoryDialog({ entry, communityName, onClose, getOrigin, restoreFocus })
     aria-label={`Ballers Wrapped ${entry.data.year}`} ref={dialog}>
     <header className="bl-wrapped-dialog-head">
       <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={onClose} aria-label="Close Ballers Wrapped"><BallersIcon name="close" /></button>
-      <strong>BALLERS<span>.</span> <small>WRAPPED</small></strong>
+      <strong>BALLERS<span>.</span> <small>{entry.data.preview ? "PREVIEW" : "WRAPPED"}</small></strong>
       {phase === "intro" ? <button type="button" className="bl-wrapped-skip" onClick={completeIntro}>Skip reveal</button>
         : <div className="bl-wrapped-share-slot" ref={setShareTarget} />}
     </header>

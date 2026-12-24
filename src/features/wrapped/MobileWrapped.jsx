@@ -159,9 +159,9 @@ export default function MobileWrapped({ active, scope, communityName }) {
       disabled={!active} aria-disabled={opening || undefined} onClick={() => launch(true, true)}
       onPointerEnter={() => { if (!opening) preloadDialog().catch(() => {}); }}>
       <span className="bl-wrapped-ticket-copy">
-        <span className="bl-wrapped-ticket-kicker"><i aria-hidden="true" /> SEASON RECAP · {data.year}</span>
+        <span className="bl-wrapped-ticket-kicker"><i aria-hidden="true" /> {data.preview ? "ADMIN PREVIEW" : "SEASON RECAP"} · {data.year}</span>
         <strong>WRAPPED.</strong>
-        <small>{opening ? "Opening your season…" : message || "Happy New Year!"}</small>
+        <small>{opening ? "Opening your season…" : message || (data.preview ? "Private · provisional stats" : "Happy New Year!")}</small>
       </span>
       <span className="bl-wrapped-ticket-scene" aria-hidden="true"><i /><b /><em /></span>
       <span className="bl-wrapped-ticket-stub" aria-hidden="true"><BallersIcon name="right" /></span>

@@ -1,6 +1,7 @@
 import express from "express";
-import { WRAPPED_YEAR, wrappedReleaseStatus } from "../../shared/wrappedRelease.js";
+import { WRAPPED_RELEASE_AT, WRAPPED_YEAR, wrappedReleaseStatus } from "../../shared/wrappedRelease.js";
 import { requireAuth } from "../middleware/auth.js";
+import { isVerifiedConfiguredAdminEmail } from "../services/adminIdentityPolicy.js";
 import Player from "../models/Player.js";
 import Match from "../models/Match.js";
 import Award from "../models/Award.js";
@@ -18,6 +19,16 @@ const annualFilter = {
 const MAX_PLAYERS = 10_000;
 const MAX_MATCHES = 20_000;
 const QUERY_TIMEOUT = 8_000;
+// This one account may privately inspect the upcoming reveal. Match the
+// verified Firebase ID token (not a query, body, local storage or test email),
+// and require the current server-resolved administrator role in this scope.
+const WRAPPED_PREVIEW_EMAIL = "jeswincode@gmail.com";
+export function canPreviewWrapped(req) {
+  return req.user?.role === "admin" &&
+    (!req.platformUser || req.platformUser.role === "admin") &&
+    !req.firebaseUser?.testOnly &&
+    isVerifiedConfiguredAdminEmail(req.firebaseUser?.email, req.firebaseUser?.email_verified, WRAPPED_PREVIEW_EMAIL);
+}
 
 async function confirmedLegacyClubs(matches) {
   // Modern results carry validated immutable classification. Older rows do
@@ -63,19 +74,29 @@ async function loadAnnualAwards(players, matches, now) {
   return persisted;
 }
 
-export async function loadWrappedRecap({ playerId, now }) {
+export async function loadWrappedRecap({ playerId, now, preview = false }) {
+  // Even a future internal caller cannot enter the award writer with a
+  // pre-release timestamp. The private preview is strictly read-only.
+  if (!Number.isFinite(now) || (!preview && now < WRAPPED_RELEASE_AT)) {
+    throw new Error("Season recap has not been released.");
+  }
+  const matchFilter = dateQuery(WRAPPED_YEAR);
+  if (preview) matchFilter.date.$lte = new Date(now);
   const [players, matches] = await Promise.all([
     Player.find().select("name position preferredPositions clasicoSide").limit(MAX_PLAYERS + 1).maxTimeMS(QUERY_TIMEOUT).lean(),
-    Match.find(dateQuery(WRAPPED_YEAR)).select("name date createdAt teamA teamB participants events classification clubFixtureId votingClosed motmWinner")
+    Match.find(matchFilter).select("name date createdAt teamA teamB participants events classification clubFixtureId votingClosed motmWinner")
       .limit(MAX_MATCHES + 1).maxTimeMS(QUERY_TIMEOUT).lean(),
   ]);
   // Bound a recap read and fail explicitly; never silently truncate stats.
   if (players.length > MAX_PLAYERS || matches.length > MAX_MATCHES) throw new Error("Season exceeds recap capacity.");
   const [awards, legacy] = await Promise.all([
-    loadAnnualAwards(players, matches, now), confirmedLegacyClubs(matches),
+    // The admin preview computes eligible provisional honours in memory.
+    // It NEVER calls the finalization writer or persists an award.
+    preview ? selectAwards(players, matches, { year: WRAPPED_YEAR }) : loadAnnualAwards(players, matches, now),
+    confirmedLegacyClubs(matches),
   ]);
   return buildWrappedRecap({
-    players, matches, awards, playerId,
+    players, matches, awards, playerId, preview,
     legacyClubMatchIds: legacy.ids, clubDataComplete: legacy.complete,
   });
 }
@@ -90,10 +111,13 @@ export function createWrappedRouter({ now = () => Date.now(), load = loadWrapped
       return res.status(503).json({ message: "Community access is temporarily unavailable." });
     }
     const status = wrappedReleaseStatus(now());
-    if (!status.revealed) return res.json(status);
+    const preview = !status.revealed && canPreviewWrapped(req);
+    if (!status.revealed && !preview) return res.json(status);
     try {
-      const recap = await load({ playerId: req.user.playerProfile || null, now: status.serverNow });
-      return res.json({ ...status, ...recap });
+      const recap = await load({ playerId: req.user.playerProfile || null, now: status.serverNow, ...(preview ? { preview: true } : {}) });
+      // The public release state stays false for the preview account too.
+      // No query parameter can grant access, select a player or change time.
+      return res.json({ ...recap, ...status, ...(preview ? { preview: true } : {}) });
     } catch (error) {
       return next(error);
     }

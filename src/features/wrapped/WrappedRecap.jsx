@@ -171,7 +171,7 @@ export default function WrappedRecap({ data, communityName, reduced, replay, sha
     setShareStatus("");
     try {
       const file = await createWrappedShareCard({
-        year: data.year, communityName, slide, playerName: data.personal?.name, ballImage: textureImage.current,
+        year: data.year, communityName, slide, playerName: data.personal?.name, ballImage: textureImage.current, preview: data.preview === true,
       });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         try {
@@ -211,7 +211,7 @@ export default function WrappedRecap({ data, communityName, reduced, replay, sha
       </button>
     </div>
     <div className="bl-wrapped-recap-caption">{explore ? "Drag the ball to explore your season." :
-      index === 0 ? "Tap either side · " + communityName : index === slides.length - 1 ? "Tap right to explore the ball" : communityName + " · " + data.year}</div>
+      index === 0 ? (data.preview ? "ADMIN PREVIEW · Tap either side" : "Tap either side · " + communityName) : index === slides.length - 1 ? "Tap right to explore the ball" : data.preview ? "ADMIN PREVIEW · " + data.year : communityName + " · " + data.year}</div>
     {shareTarget && createPortal(<button type="button" className="bl-wrapped-icon-control bl-wrapped-share"
       onClick={share} disabled={sharing} aria-label="Share this season card"><BallersIcon name="download" /></button>, shareTarget)}
     <div className="bl-wrapped-controls" data-no-tab-swipe>
