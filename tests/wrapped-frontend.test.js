@@ -3,7 +3,7 @@ import test from "node:test";
 import { makeWrappedDust, wrappedDustPosition, wrappedShot, WRAPPED_DUST } from "../src/features/wrapped/wrappedAnimation.js";
 import { WRAPPED_FACES, faceRotation, rotateVector, interpolateRotation, dragRotation, nearestWrappedSlide, wovenCarbonFibre } from "../src/features/wrapped/wrappedGlobe.js";
 
-test("Wrapped dust lands on the actual five tiles and slides at floor height until fusion", () => {
+test("Wrapped dust stays a distributed cloud above the dock and converges without flattening into a line", () => {
   const origin = { left: 18, top: 300, width: 350, height: 70 };
   const tiles = Array.from({ length: 5 }, (_, index) => ({ left: 12 + index * 75, right: 80 + index * 75, top: 710 }));
   const target = { x: 280, y: 701.5, radius: 8.5 };
@@ -13,11 +13,21 @@ test("Wrapped dust lands on the actual five tiles and slides at floor height unt
   assert.ok(dust.every(p => p.x >= origin.left && p.x <= origin.left + origin.width));
   assert.equal(new Set(dust.map(p => Math.floor((p.x - origin.left) / (origin.width / 24)))).size, 24);
   assert.equal(new Set(dust.map(p => p.tile)).size, 5);
+  const spread = values => Math.max(...values) - Math.min(...values);
+  assert.ok(spread(dust.map(p => p.cloudHeight)) > 25);
+  assert.ok(spread(dust.map(p => p.arrival)) > .9);
+  const gathering = dust.map(p => wrappedDustPosition(p, WRAPPED_DUST.collectAt + 150, tiles, target));
+  assert.ok(spread(gathering.map(p => p.y)) > 25, "the dust cannot collapse into a horizontal line");
+  const early = dust.map(p => wrappedDustPosition(p, WRAPPED_DUST.collectAt + 250, tiles, target));
+  const later = dust.map(p => wrappedDustPosition(p, WRAPPED_DUST.kickAt - 150, tiles, target));
+  assert.ok(spread(later.map(p => p.x)) < spread(early.map(p => p.x)) * .2);
   for (const particle of dust) {
-    const landed = wrappedDustPosition(particle, WRAPPED_DUST.collectAt, tiles, target);
-    const sliding = wrappedDustPosition(particle, 2000, tiles, target);
+    const arrive = WRAPPED_DUST.collectAt - 350 + particle.arrival * 740;
+    const before = wrappedDustPosition(particle, arrive - .01, tiles, target);
+    const landed = wrappedDustPosition(particle, arrive, tiles, target);
     assert.ok(landed.x >= tiles[particle.tile].left && landed.x <= tiles[particle.tile].right);
-    assert.equal(landed.y, sliding.y);
+    assert.ok(landed.y < tiles[particle.tile].top && landed.y > tiles[particle.tile].top - 36);
+    assert.ok(Math.hypot(before.x - landed.x, before.y - landed.y) < .05, "arrival is continuous");
     const fused = wrappedDustPosition(particle, WRAPPED_DUST.kickAt, tiles, target);
     assert.ok(Math.hypot(fused.x - target.x, fused.y - target.y) < target.radius);
     assert.equal(fused.opacity, 0);

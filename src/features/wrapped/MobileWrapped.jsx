@@ -32,6 +32,21 @@ export default function MobileWrapped({ active, scope, communityName }) {
   const [entry, setEntry] = useState(null);
   const [opening, setOpening] = useState(false);
   const [message, setMessage] = useState("");
+  const [ticketLit, setTicketLit] = useState(false);
+  const hasData = Boolean(data);
+
+  useEffect(() => {
+    if (!active || !hasData || !opener.current) return;
+    let intersecting = false;
+    const update = () => setTicketLit(intersecting && !document.hidden);
+    const observer = new IntersectionObserver(entries => {
+      intersecting = Boolean(entries[0]?.isIntersecting);
+      update();
+    }, { threshold: .15 });
+    observer.observe(opener.current);
+    document.addEventListener("visibilitychange", update);
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", update); };
+  }, [active, hasData]);
   const getOrigin = () => opener.current?.getBoundingClientRect();
 
   useLayoutEffect(() => {
@@ -156,6 +171,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
     <img ref={ballImage} src={ALL_STARS_BALL_SMALL} alt="" hidden decoding="async" />
     <button ref={opener} type="button" className="bl-wrapped-ticket" aria-label={`Open Ballers Wrapped ${data.year}`}
       aria-haspopup="dialog" aria-expanded={Boolean(open)} aria-busy={opening || undefined}
+      data-wrap-lit={active && ticketLit && !open && !opening || undefined}
       disabled={!active} aria-disabled={opening || undefined} onClick={() => launch(true, true)}
       onPointerEnter={() => { if (!opening) preloadDialog().catch(() => {}); }}>
       <span className="bl-wrapped-ticket-copy">
@@ -166,6 +182,6 @@ export default function MobileWrapped({ active, scope, communityName }) {
       <span className="bl-wrapped-ticket-scene" aria-hidden="true"><i /><b /><em /></span>
       <span className="bl-wrapped-ticket-stub" aria-hidden="true"><BallersIcon name="right" /></span>
     </button>
-    {open && <Dialog entry={entry} communityName={communityName} onClose={close} getOrigin={getOrigin} restoreFocus={restoreFocus} />}
+    {open && <Dialog entry={entry} communityName={communityName} onClose={close} restoreFocus={restoreFocus} />}
   </>;
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
 import { WRAPPED_RELEASE_AT, WRAPPED_YEAR, wrappedReleaseStatus } from "../../shared/wrappedRelease.js";
+import { dragRotation, faceRotation, nearestWrappedSlide } from "../../src/features/wrapped/wrappedGlobe.js";
 
 test.skip(({ isMobile }) => !isMobile, "Ballers Wrapped is a signed-in mobile Home experience.");
 
@@ -25,6 +26,8 @@ const setup = async page => {
   });
 };
 const readDialog = page => page.getByRole("dialog", { name: "Ballers Wrapped " + WRAPPED_YEAR });
+const activeStory = dialog => dialog.locator(".bl-wrapped-face[data-active]");
+const activeValue = dialog => activeStory(dialog).locator(".bl-wrapped-value");
 
 test("Wrapped fails closed, then opens the server's season and supports swipe, keyboard, sharing and Back", async ({ page }) => {
   await setup(page);
@@ -62,12 +65,12 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".bl-wrapped-intro-canvas")).toHaveCount(0);
   await expect(dialog.getByRole("heading", { name: "A year under the lights" })).toBeVisible();
-  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("34");
+  await expect(activeValue(dialog)).toHaveText("34");
   await expect(dialog.locator(".bl-wrapped-segments i")).toHaveCount(payload.slides.length);
   await expect(dialog.locator(".bl-wrapped-segments i").first()).toHaveAttribute("data-current", "true");
   expect(await page.locator("#root").evaluate(node => node.inert)).toBe(true);
   await page.keyboard.press("ArrowRight");
-  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("244");
+  await expect(activeValue(dialog)).toHaveText("244");
   await expect(dialog.locator(".bl-wrapped-segments i").nth(1)).toHaveAttribute("data-current", "true");
   await expect(dialog.locator(".bl-wrapped-segments i").first()).toHaveAttribute("data-passed", "true");
   const stage = dialog.locator(".bl-wrapped-globe-stage");
@@ -76,16 +79,21 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * .25, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("7");
+  const destination = nearestWrappedSlide(dragRotation(faceRotation(1), -box.width * .48, 0, box.width), payload.slides.length, 1);
+  expect(destination).toBe(2);
+  await expect(activeValue(dialog)).toHaveText(payload.slides[destination].value);
   // The story now advances on either side of the screen, without a visible
   // Next/Previous control row. A tap left returns to the previous face.
   await page.touchscreen.tap(box.x + box.width * .2, box.y + box.height * .42);
-  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("244");
+  await expect(activeValue(dialog)).toHaveText("244");
   await page.touchscreen.tap(box.x + box.width * .8, box.y + box.height * .42);
-  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("7");
+  await expect(activeValue(dialog)).toHaveText("7");
   await page.touchscreen.tap(box.x + box.width * .8, box.y + box.height * .42);
-  await expect(dialog.getByText("Drag the ball to explore your season.")).toBeVisible();
+  await expect(activeValue(dialog)).toHaveText("34");
+  await expect(dialog.getByText(/Spin in any direction/)).toBeVisible();
   await expect(dialog.locator(".bl-wrapped-controls-row")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Replay reveal" })).toHaveCount(0);
+  await expect(dialog.locator(".bl-wrapped-floating-progress")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const close = await dialog.getByRole("button", { name: "Close Ballers Wrapped" }).boundingBox();
   const exportCard = await dialog.getByRole("button", { name: "Share this season card" }).boundingBox();
   expect(close.x).toBeLessThan(box.width / 2);
@@ -102,11 +110,15 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   expect(await page.locator("#root").evaluate(node => node.inert)).toBe(false);
   await page.goForward();
   await expect(dialog.getByRole("heading", { name: "A year under the lights" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Replay reveal" }).click();
-  await expect(dialog.locator(".bl-wrapped-intro-canvas")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Replay reveal" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
+  await opener.tap();
+  await expect(activeValue(dialog)).toHaveText("34");
+  await expect(dialog.locator(".bl-wrapped-intro-canvas")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });
 
 test("Wrapped uses the existing Pip, runs the articulated slow-motion kick, then restores the live dock", async ({ page }) => {
@@ -119,21 +131,34 @@ test("Wrapped uses the existing Pip, runs the articulated slow-motion kick, then
   const actor = page.locator(".gg-companion-token");
   await expect(actor).toBeVisible();
   await expect(opener).toBeVisible();
+  await expect(opener).toHaveAttribute("data-wrap-lit", "true");
+  await expect.poll(() => opener.evaluate(node => getComputedStyle(node, "::after").animationIterationCount)).toContain("infinite");
   // Preserve an identity marker on the real DOM element across the reveal.
   await actor.evaluate(node => { node.dataset.wrappedTestIdentity = "original"; });
   await opener.tap();
   const dialog = readDialog(page);
   const stage = page.locator(".gg-companion-stage[data-wrapped]");
   await expect(dialog.locator(".bl-wrapped-intro-canvas")).toBeVisible();
+  await expect(dialog.locator(".bl-wrapped-dialog-head")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Skip reveal" })).toHaveCSS("clip-path", "inset(50%)");
   await expect(stage).toHaveCount(1);
   await expect(stage.locator(".gg-footballer")).toHaveAttribute("data-action", "wrapped-kick", { timeout: 8_000 });
   await expect(dialog.getByRole("heading", { name: "A year under the lights" })).toBeVisible({ timeout: 12_000 });
   await expect(stage).toHaveCount(0);
   await expect(actor).toHaveCount(1);
   await expect(actor).toHaveAttribute("data-wrapped-test-identity", "original");
-  await dialog.getByRole("button", { name: "Replay reveal" }).click();
+  await expect(dialog.getByRole("button", { name: "Replay reveal" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close Ballers Wrapped" }).click();
+  await expect(dialog).toHaveCount(0);
+  await opener.tap();
   await expect(dialog.locator(".bl-wrapped-intro-canvas")).toBeVisible();
-  await dialog.getByRole("button", { name: "Skip reveal" }).click();
+  await expect(dialog.locator(".bl-wrapped-dialog-head")).toHaveCount(0);
+  const skip = dialog.getByRole("button", { name: "Skip reveal" });
+  await expect(skip).toHaveCSS("clip-path", "inset(50%)");
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveCSS("clip-path", "none");
+  await page.keyboard.press("Enter");
   await expect(dialog.getByRole("heading", { name: "A year under the lights" })).toBeVisible();
   await dialog.getByRole("button", { name: "Close Ballers Wrapped" }).click();
   await expect(dialog).toHaveCount(0);
@@ -197,7 +222,7 @@ test("Wrapped has distinct story graphics, exact supplied record and a readable 
   const kinds = ["season","goals","players","score","calendar","appearances","contributions","rating","honour","closing"];
   for (let i = 0; i < stories.length; i++) {
     if (i) await page.touchscreen.tap(bounds.x + bounds.width * .84, bounds.y + bounds.height * .43);
-    const article = dialog.locator(".bl-wrapped-editorial");
+    const article = activeStory(dialog).locator(".bl-wrapped-editorial");
     await expect(article).toHaveAttribute("data-kind", kinds[i]);
     await expect(article.locator(".bl-wrapped-value")).toHaveText(stories[i].value);
     expect(await article.evaluate(node => node.scrollHeight <= node.clientHeight + 3 && node.scrollWidth <= node.clientWidth + 2)).toBe(true);
@@ -207,7 +232,8 @@ test("Wrapped has distinct story graphics, exact supplied record and a readable 
     if (kinds[i] === "appearances") await expect(article.locator(".bl-story-record-grid b")).toHaveText(["7", "2", "3"]);
   }
   await page.touchscreen.tap(bounds.x + bounds.width * .84, bounds.y + bounds.height * .43);
-  await expect(dialog.getByText("Drag the ball to explore your season.")).toBeVisible();
+  await expect(activeValue(dialog)).toHaveText(stories[0].value);
+  await expect(dialog.getByText(/Spin in any direction/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
@@ -241,4 +267,65 @@ test("server-authorized private preview is labelled, exports a provisional PNG a
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await expect(opener).toBeVisible();
   await expect(opener).not.toContainText("ADMIN PREVIEW");
+});
+
+test("every populated hex keeps its own highlight, rotates in all directions and snaps to the nearest one", async ({ page }) => {
+  test.slow();
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const stories = Array.from({ length: 20 }, (_, index) => ({
+    id: "mapped-" + index, scope: "community", eyebrow: "PHYSICAL FACE", title: "Highlight " + index,
+    value: String(index), detail: "Fixture face " + index,
+  }));
+  await page.route(route, intercepted => intercepted.fulfill({ json: { ...payload, slides: stories } }));
+  await page.goto(home);
+  await page.getByRole("button", { name: "Open Ballers Wrapped " + WRAPPED_YEAR }).tap();
+  const dialog = readDialog(page);
+  const stage = dialog.locator(".bl-wrapped-physical-stage");
+  const faceNodes = dialog.locator(".bl-wrapped-face");
+  await expect(faceNodes).toHaveCount(20);
+  await faceNodes.evaluateAll(nodes => nodes.forEach((node, index) => { node.dataset.testIdentity = "printed-" + index; }));
+  await expect(activeValue(dialog)).toHaveText("0");
+  // Open with reduced motion, then switch to ordinary motion to observe
+  // the actual quaternion drag without spending time replaying the intro.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(stage).not.toHaveAttribute("data-rotating", "");
+  const box = await stage.boundingBox();
+  async function spin(index, dx, dy) {
+    const from = { x: box.x + box.width * .5, y: box.y + box.height * .48 };
+    const restMatrix = await faceNodes.nth(index).locator(".bl-wrapped-face-content").evaluate(node => node.style.transform);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 12 });
+    await expect(stage).toHaveAttribute("data-dragging", "true");
+    const visible = dialog.locator(".bl-wrapped-face[data-visible]");
+    expect(await visible.count()).toBeGreaterThan(1);
+    await expect(activeStory(dialog)).toHaveAttribute("data-face-index", String(index));
+    await expect(activeStory(dialog).locator(".bl-wrapped-editorial")).toHaveCSS("opacity", "1");
+    expect(await faceNodes.nth(index).locator(".bl-wrapped-face-content").evaluate(node => node.style.transform)).not.toBe(restMatrix);
+    expect(await faceNodes.evaluateAll(nodes => nodes.every((node, i) => node.dataset.testIdentity === "printed-" + i))).toBe(true);
+    const expected = nearestWrappedSlide(dragRotation(faceRotation(index), dx, dy, box.width), stories.length, index);
+    await page.mouse.up();
+    await expect(activeStory(dialog)).toHaveAttribute("data-face-index", String(expected));
+    await expect(stage).not.toHaveAttribute("data-rotating", "");
+    await expect(activeValue(dialog)).toHaveText(String(expected));
+    expect(await activeStory(dialog).locator(".bl-wrapped-face-content").evaluate(node => {
+      const matrix = new DOMMatrix(getComputedStyle(node).transform);
+      return Math.abs(matrix.a - 1) < .0001 && Math.abs(matrix.d - 1) < .0001 && Math.abs(matrix.e) < .01 && Math.abs(matrix.f) < .01;
+    })).toBe(true);
+    return expected;
+  }
+  const vertical = await spin(0, 0, -Math.round(box.width * .27));
+  expect(vertical).not.toBe(0);
+  const diagonal = await spin(vertical, -Math.round(box.width * .24), Math.round(box.width * .23));
+  expect(diagonal).not.toBe(vertical);
+  await page.touchscreen.tap(box.x + box.width * .84, box.y + box.height * .43);
+  await expect(activeValue(dialog)).toHaveText(String((diagonal + 1) % 20));
+  await expect(stage).not.toHaveAttribute("data-rotating", "");
+  await page.touchscreen.tap(box.x + box.width * .16, box.y + box.height * .43);
+  await expect(activeValue(dialog)).toHaveText(String(diagonal));
+  await expect(stage).not.toHaveAttribute("data-rotating", "");
+  expect(await faceNodes.evaluateAll(nodes => nodes.every((node, i) => node.dataset.testIdentity === "printed-" + i))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });

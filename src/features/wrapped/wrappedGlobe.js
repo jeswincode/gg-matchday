@@ -80,9 +80,13 @@ export function faceRotation(index) {
   return multiplyRotation(axisRotation([0, 0, 1], Math.atan2(top[0], top[1])), initial);
 }
 export function dragRotation(rotation, dx, dy, width) {
-  const yaw = axisRotation([0, 1, 0], dx * Math.PI / Math.max(180, width));
-  const pitch = axisRotation([1, 0, 0], dy * Math.PI / Math.max(180, width));
-  return qNorm(multiplyRotation(pitch, multiplyRotation(yaw, rotation)));
+  // A trackball increment rotates around the screen-plane axis perpendicular
+  // to the drag. Applying successive increments preserves circular motion,
+  // diagonal drags and roll instead of treating a gesture as a page swipe.
+  const travel = Math.hypot(dx, dy);
+  if (!travel) return rotation;
+  const axis = [dy / travel, dx / travel, 0];
+  return qNorm(multiplyRotation(axisRotation(axis, travel * Math.PI / Math.max(180, width)), rotation));
 }
 export function nearestWrappedSlide(rotation, count, current) {
   let index = current;
@@ -106,6 +110,39 @@ function boundary(face, rotation) {
     if ((a[2] >= 0) !== (b[2] >= 0)) visible.push(norm(mixVector(a, b, a[2] / (a[2] - b[2]))));
   }
   return visible;
+}
+
+// Tangent coordinates of each physical face, fixed in ball space. The up
+// vector points to the first hexagon corner, the same upright convention as
+// faceRotation. The perpendicular right vector is part of that same face,
+// not an independent card or viewport-oriented text overlay.
+const faceAxes = WRAPPED_FACES.map(face => {
+  const up = norm(add(face.panel[0], scale(face.normal, -dot(face.panel[0], face.normal))));
+  return { up, right: cross(up, face.normal) };
+});
+
+export function projectWrappedGlobe(viewport, rotation) {
+  const { width, height } = viewport;
+  const x = width / 2;
+  const y = height / 2;
+  const radius = Math.max(width * 1.32, height * .68);
+  const faces = WRAPPED_FACES.map((face, index) => {
+    const normal = rotateVector(rotation, face.normal);
+    // The stage canvas and the printed editorial face use exactly this
+    // projected boundary (including the clipped back limb of the sphere).
+    const points = boundary(face, rotation).map(point => [x + point[0] * radius, y - point[1] * radius]);
+    const right = rotateVector(rotation, faceAxes[index].right);
+    const up = rotateVector(rotation, faceAxes[index].up);
+    // Screen +y is downward, unlike the world-space sphere. With a face
+    // upright and front-facing this matrix is identity; on its way around
+    // the ball it rotates and foreshortens with the body's quaternion.
+    const matrix = [right[0], -right[1], -up[0], up[1], normal[0] * radius, -normal[1] * radius];
+    const visible = normal[2] > .001 && points.length >= 3 &&
+      Math.max(...points.map(point => point[0])) >= 0 && Math.min(...points.map(point => point[0])) <= width &&
+      Math.max(...points.map(point => point[1])) >= 0 && Math.min(...points.map(point => point[1])) <= height;
+    return { normal, points, matrix, visible };
+  });
+  return { x, y, radius, faces };
 }
 
 // Make a seamless two-dimensional tile from a pure material patch. A smooth
@@ -204,12 +241,10 @@ export function globeTextures(context, image, filter) {
   };
 }
 
-export function drawWrappedGlobe(ctx, viewport, rotation, textures) {
+export function drawWrappedGlobe(ctx, viewport, rotation, textures, projection = projectWrappedGlobe(viewport, rotation)) {
   const { width, height } = viewport;
   if (!(width > 0 && height > 0)) return;
-  const x = width / 2;
-  const y = height / 2;
-  const radius = Math.max(width * 1.32, height * .68);
+  const { x, y, radius, faces } = projection;
   ctx.clearRect(0, 0, width, height);
   ctx.save();
   ctx.beginPath();
@@ -228,18 +263,14 @@ export function drawWrappedGlobe(ctx, viewport, rotation, textures) {
   textures?.white?.setTransform(textureMatrix);
   ctx.fillStyle = textures?.purple || "#843cc0";
   ctx.fillRect(0, 0, width, height);
-  for (const face of WRAPPED_FACES) {
-    const points = boundary(face, rotation);
+  for (const { points, normal } of faces) {
     if (points.length < 3) continue;
     ctx.beginPath();
-    points.forEach((point, i) => {
-      const a = x + point[0] * radius;
-      const b = y - point[1] * radius;
+    points.forEach(([a, b], i) => {
       if (i === 0) ctx.moveTo(a, b);
       else ctx.lineTo(a, b);
     });
     ctx.closePath();
-    const normal = rotateVector(rotation, face.normal);
     const brightness = Math.max(.1, dot(normal, norm([-.25, .5, 1])));
     ctx.fillStyle = textures?.white || "#f0eef4";
     ctx.fill();
