@@ -8,7 +8,7 @@ import "./wrapped-dialog.css";
 
 const tabbable = "button:not(:disabled),a[href],input:not(:disabled),[tabindex='0']";
 
-function StoryDialog({ entry, communityName, onClose, getOrigin }) {
+function StoryDialog({ entry, communityName, onClose, getOrigin, restoreFocus }) {
   const dialog = useRef(null);
   const closeButton = useRef(null);
   const lease = useRef(entry.run.session);
@@ -48,7 +48,6 @@ function StoryDialog({ entry, communityName, onClose, getOrigin }) {
   useLayoutEffect(() => {
     const root = document.getElementById("root");
     const body = document.body;
-    const prior = document.activeElement;
     const previousInert = root?.inert;
     const overflow = body.style.overflow;
     const lifecycle = lifetime.current;
@@ -89,10 +88,12 @@ function StoryDialog({ entry, communityName, onClose, getOrigin }) {
         if (lifecycle.generation !== generation) return;
         lease.current?.release();
         lease.current = null;
-        if (prior?.isConnected && typeof prior.focus === "function") prior.focus({ preventScroll: true });
+        // Restore the actual ticket after inert and overflow have been
+        // removed, not whichever element had focus during async opening.
+        restoreFocus();
       });
     };
-  }, []);
+  }, [restoreFocus]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
