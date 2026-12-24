@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { API_URL, authenticatedFetch, invalidateResources } from "./api";
+import { API_URL, authenticatedFetch, invalidateResources } from "./api.js";
 
 const resources = {
   matchday: ["/matches", "/stats", "/players", "/rating-explanations", "/immersive-news"],
@@ -44,14 +44,18 @@ export function subscribeToLiveUpdates(path, topics, onProfile) {
   let retry;
   let delay = 1_000;
   let connected = false;
+  let connecting = false;
   let opened = false;
 
+  const available = () => !document.hidden && navigator.onLine !== false;
+
   function refresh() {
-    if (!document.hidden) refreshLiveTopics(topics);
+    if (available()) refreshLiveTopics(topics);
   }
 
   async function connect() {
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || connecting || !available()) return;
+    connecting = true;
     try {
       const response = await authenticatedFetch(API_URL + path, { signal: controller.signal });
       if (!response.ok || !response.body) throw new Error("Account updates unavailable.");
@@ -74,12 +78,12 @@ export function subscribeToLiveUpdates(path, topics, onProfile) {
             } else if (event === "event: data-updated" && data?.startsWith("data: ")) {
               try {
                 const changed = JSON.parse(data.slice(6));
-                if (Array.isArray(changed)) refreshLiveTopics(changed.filter(topic => topics.includes(topic)));
+                if (available() && Array.isArray(changed)) refreshLiveTopics(changed.filter(topic => topics.includes(topic)));
               } catch { /* Ignore malformed frames. */ }
             } else if (onProfile && event === "event: profile-updated" && data?.startsWith("data: ")) {
               try {
                 const { playerId } = JSON.parse(data.slice(6));
-                if (/^[a-f0-9]{24}$/i.test(String(playerId))) onProfile(String(playerId));
+                if (available() && /^[a-f0-9]{24}$/i.test(String(playerId))) onProfile(String(playerId));
               } catch { /* Ignore malformed frames. */ }
             }
           }
@@ -91,23 +95,36 @@ export function subscribeToLiveUpdates(path, topics, onProfile) {
     } catch {
       // The fallback continues using the normal authenticated endpoints.
     } finally {
+      connecting = false;
       connected = false;
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && available()) {
         retry = window.setTimeout(connect, delay);
         delay = Math.min(delay * 2, 30_000);
       }
     }
   }
 
+  function resumed() {
+    // The existing backoff timer may still be thirty seconds away after
+    // offline/hidden periods. Resume the stream immediately, but never create
+    // a second concurrent reader. Revalidate missed topics while returning.
+    window.clearTimeout(retry);
+    if (!available()) return;
+    refresh();
+    if (!connected && !connecting) void connect();
+  }
+
   void connect();
   const fallback = window.setInterval(() => { if (!connected) refresh(); }, 20_000);
-  document.addEventListener("visibilitychange", refresh);
-  window.addEventListener("online", refresh);
+  document.addEventListener("visibilitychange", resumed);
+  window.addEventListener("online", resumed);
+  window.addEventListener("offline", resumed);
   return () => {
     controller.abort();
     window.clearTimeout(retry);
     window.clearInterval(fallback);
-    document.removeEventListener("visibilitychange", refresh);
-    window.removeEventListener("online", refresh);
+    document.removeEventListener("visibilitychange", resumed);
+    window.removeEventListener("online", resumed);
+    window.removeEventListener("offline", resumed);
   };
 }

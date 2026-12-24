@@ -130,3 +130,68 @@ test("overview preserves legacy stored scores when a match only has assist event
   assert.equal(after.status, 200);
   assert.equal(after.data.goals - before.data.goals, 3);
 });
+
+test("annual season totals use the same event-derived and historical fallback scores as overview", async () => {
+  const scorer = await Player.create({ name: "Season Aggregate Scorer" });
+  const opponent = await Player.create({ name: "Season Aggregate Opponent" });
+  // Insert the legacy shape directly: Mongoose's current save hook would
+  // silently correct the old mismatched stored score before either route ran.
+  const participants = [
+    { player: scorer._id, team: "A", ownGoals: 0 },
+    { player: opponent._id, team: "B", ownGoals: 1 },
+  ];
+  const before = await get("/api/stats/overview");
+  const beforeSeasons = await get("/api/stats/seasons");
+  assert.equal(before.status, 200);
+  assert.equal(beforeSeasons.status, 200);
+  const pastGoals = year => beforeSeasons.data.seasons.find(item => item.year === year)?.goals || 0;
+  const dates = ["2023-12-31T18:29:59.999Z", "2023-12-31T18:30:00.000Z"];
+  const records = await Match.collection.insertMany([
+    { name: "Legacy stale score", date: new Date(dates[0]), teamA: { score: 0 }, teamB: { score: 0 }, participants,
+      events: [{ player: scorer._id, type: "goal" }, { player: scorer._id, type: "goal" }] },
+    { name: "Legacy assists only", date: new Date(dates[1]), teamA: { score: 4 }, teamB: { score: 1 },
+      participants: participants.map(p => ({ ...p, ownGoals: 0 })), events: [{ player: scorer._id, type: "assist" }] },
+  ]);
+  try {
+    const overview = await get("/api/stats/overview");
+    const seasons = await get("/api/stats/seasons");
+    assert.equal(overview.status, 200);
+    assert.equal(seasons.status, 200);
+    assert.equal(overview.data.goals - before.data.goals, 8);
+    assert.equal(seasons.data.seasons.find(item => item.year === 2023).goals - pastGoals(2023), 3);
+    assert.equal(seasons.data.seasons.find(item => item.year === 2024).goals - pastGoals(2024), 5);
+    // Compare the full annual sum against the normalized authoritative score.
+    assert.equal(seasons.data.seasons.reduce((sum, row) => sum + row.goals, 0), overview.data.goals);
+    const stored = await Match.collection.findOne({ _id: records.insertedIds[0] });
+    assert.equal(stored.teamA.score, 0, "read never rewrites legacy scores");
+  } finally {
+    await Match.deleteMany({ _id: { $in: Object.values(records.insertedIds) } });
+  }
+});
+
+test("provisional annual player award uses the finalized award tie-break order", async () => {
+  // Deliberately insert the alphabetical loser first; both have identical
+  // ratings, contributions, win rate, matches and clean sheets.
+  const z = await Player.create({ name: "Zulu Annual Tie", position: "CM" });
+  const a = await Player.create({ name: "Alpha Annual Tie", position: "CM" });
+  const matches = await Match.create(Array.from({ length: 5 }, (_, i) => ({
+    date: new Date(Date.UTC(2025, 5, i + 1, 12)),
+    name: "Tied annual ranking",
+    teamA: { score: 0 }, teamB: { score: 0 },
+    participants: [z, a].map((p, index) => ({
+      player: p._id, team: index ? "B" : "A", rating: 8, defensivePerformance: 8,
+    })),
+    events: [],
+  })));
+  try {
+    const seasonResponse = await get("/api/stats/seasons");
+    assert.equal(seasonResponse.status, 200);
+    const season = seasonResponse.data.seasons.find(row => row.year === 2025);
+    assert.equal(season.awards.find(row => row.type === "player").playerId, String(a._id));
+    const leaderboard = await get("/api/stats/leaderboard?year=2025");
+    assert.equal(leaderboard.status, 200);
+    assert.equal(leaderboard.data.leaderboard[0].playerId, String(a._id));
+  } finally {
+    await Match.deleteMany({ _id: { $in: matches.map(m => m._id) } });
+  }
+});

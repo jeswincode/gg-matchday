@@ -7,6 +7,7 @@ import CommunityAccess from "./CommunityAccess";
 import CommunityMembership from "./CommunityMembership";
 import PlatformEntry, { Destination } from "./EntryPanel";
 import { entryUrl, hasInvitation, invalidInvitation } from "./entryDestination";
+import { createEntryIdentityGate } from "./entrySession";
 import InviteForm from "./InviteForm";
 import MembershipRequired from "./MembershipRequired";
 import CommunitySignIn, { VerifyBallersEmail } from "./CommunitySignIn";
@@ -145,7 +146,15 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
       window.history.replaceState(window.history.state, "", url);
     }
     const active = resumed?.id || (requested === "founding" ? me.foundingCommunityId : requested);
-    setSelected(memberships.find(community => community.id === active) || null);
+    const match = memberships.find(community => community.id === active) || null;
+    setSelected(match);
+    // Membership can be revoked during an already-open session, including
+    // while its entry animation waits. Never retain an inert/blocked picker
+    // or silently drop the requested destination after the workspace closes.
+    if (active && !match) {
+      updateArrival(null);
+      setInitialId(requested || active);
+    }
   }
 
   const refresh = useCommunityAccess({ onMemberships: acceptMemberships, onStartup, onError: setError });
@@ -289,10 +298,10 @@ function CommunityHub({ logout, Matchday, account, accountKey, mobile, onReady, 
     };
     const canManage = ["admin", "owner"].includes(selected.role);
     workspace = <ActiveWorkspace brand={brand} community={selected} inert={Boolean(arrival && !roomHandoff?.ready) || undefined}>
-        <Matchday key={selected.id} onCommunities={() => select(null)} onSignOut={logout}
+        <Matchday key={selected.id + ":" + selected.role} onCommunities={() => select(null)} onSignOut={logout}
           onCommunitySettings={canManage ? () => setPanel("membership") : null}
           identity={identity} onProfileSaved={saveProfile} onWorkspaceReady={workspaceReady} />
-      {panel === "membership" && <Modal title="Community settings" onClose={() => setPanel(null)}>
+      {panel === "membership" && canManage && <Modal title="Community settings" onClose={() => setPanel(null)}>
         <CommunityAccess community={selected} />
         {!brand.founding && <PreviousSubmissions communityId={selected.id} />}
       </Modal>}
@@ -372,8 +381,14 @@ export default function CommunityPortal({ Matchday }) {
   const [readyAccount, setReadyAccount] = useState(null);
   const [badInvite, setBadInvite] = useState(() => invalidInvitation(new URL(window.location.href)));
   const [signInOpen, setSignInOpen] = useState(needsSignIn);
-  const [standalone, setStandalone] = useState(needsSignIn);
+  const [standalone, setStandalone] = useState(() => needsSignIn() && !window.history.state?.ballersEntry);
   const [session, setSession] = useState(null);
+  const [emailLinkPending, setEmailLinkPending] = useState(() => Boolean(auth && isSignInWithEmailLink(auth, window.location.href)));
+  const emailLinkPendingRef = useRef(emailLinkPending);
+  const markEmailLink = useCallback(pending => {
+    emailLinkPendingRef.current = pending;
+    setEmailLinkPending(pending);
+  }, []);
   const [verificationSentTo, setVerificationSentTo] = useState(null);
   const [sendingVerification, setSendingVerification] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -381,6 +396,42 @@ export default function CommunityPortal({ Matchday }) {
   const [shown, setShown] = useState(null);
   const openButton = useRef(null);
   const authTrigger = useRef(null);
+  const sessionGate = useRef(null);
+  if (sessionGate.current == null) sessionGate.current = createEntryIdentityGate();
+
+  const acceptSession = useCallback((value, explicit = false) => {
+    const identity = sessionGate.current.accept(value, auth.currentUser, explicit);
+    if (!identity) return;
+    invalidateResources();
+    if (identity.changed) {
+      setReadyAccount(null);
+      setStartup(null);
+      setVerificationSentTo(null);
+    }
+    setSession({ user: value });
+    if (value) {
+      // An email-link callback can arrive in a browser that already signed in
+      // as someone else. Do not silently consume it with the restored account.
+      if (!explicit && (emailLinkPendingRef.current || isSignInWithEmailLink(auth, window.location.href))) {
+        markEmailLink(true);
+        setSignInOpen(true);
+        return;
+      }
+      if (explicit) {
+        if (isSignInWithEmailLink(auth, window.location.href)) window.history.replaceState(null, "", entryUrl());
+        markEmailLink(false);
+      }
+      setError("");
+      setSignInOpen(false);
+      if (window.history.state?.entryMethod || window.history.state?.entrySteps || window.history.state?.ballersEntry) {
+        window.history.replaceState(null, "", window.location.href);
+      }
+    } else {
+      setReadyAccount(null);
+      setStartup(null);
+      setShown("landing");
+    }
+  }, [markEmailLink]);
 
   useEffect(() => {
     if (!auth || testMode) return;
@@ -391,22 +442,7 @@ export default function CommunityPortal({ Matchday }) {
       unsubscribe?.();
       unsubscribe = onIdTokenChanged(auth, value => {
         if (!active) return;
-        invalidateResources();
-        if (value && isSignInWithEmailLink(auth, window.location.href)) {
-          window.history.replaceState(null, "", entryUrl());
-        }
-        setSession({ user: value });
-        if (value) {
-          setSignInOpen(false);
-          if (window.history.state?.entrySteps || window.history.state?.ballersEntry) {
-            window.history.replaceState(null, "", window.location.href);
-          }
-        }
-        else {
-          setReadyAccount(null);
-          setStartup(null);
-          setShown("landing");
-        }
+        acceptSession(value);
       }, () => {
         if (!active) return;
         setSession(null);
@@ -426,14 +462,17 @@ export default function CommunityPortal({ Matchday }) {
       }
     });
     return () => { active = false; window.clearTimeout(retryTimer); unsubscribe?.(); };
-  }, []);
+  }, [acceptSession]);
 
   async function login() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      try { await signInWithPopup(auth, googleProvider); }
+      try {
+        const { user } = await signInWithPopup(auth, googleProvider);
+        acceptSession(user, true);
+      }
       catch (failure) {
         if (!redirectErrors.has(failure?.code)) throw failure;
         await signInWithRedirect(auth, googleProvider);
@@ -466,8 +505,9 @@ export default function CommunityPortal({ Matchday }) {
 
   const sessionReady = testMode || !auth || Boolean(session);
   const user = sessionReady ? session?.user : null;
-  const unverifiedUser = user && !user.emailVerified ? user : null;
-  const accountKey = (user?.emailVerified ? user.uid : null) || (testIdentity && !session ? "test-account" : null);
+  const resolvingEmailLink = emailLinkPending && signInOpen;
+  const unverifiedUser = !resolvingEmailLink && user && !user.emailVerified ? user : null;
+  const accountKey = resolvingEmailLink ? null : (user?.emailVerified ? user.uid : null) || (testIdentity && !session ? "test-account" : null);
   const completeVerification = useCallback(verified => {
     if (auth?.currentUser?.uid === verified.uid && verified.emailVerified) {
       setSession(current => current?.user?.uid === verified.uid ? { ...current, user: verified } : current);
@@ -513,6 +553,11 @@ export default function CommunityPortal({ Matchday }) {
 
   function handleStartup(next) {
     if (next.phase === "expired") {
+      // An account request may fail just as Firebase switches identity in
+      // another tab. Never sign out the newly selected account.
+      const current = auth?.currentUser;
+      if (!testMode && current && current.uid !== user?.uid) return;
+      sessionGate.current.expire(user?.uid);
       invalidateResources();
       setSession({ user: null });
       setReadyAccount(null);
@@ -521,6 +566,15 @@ export default function CommunityPortal({ Matchday }) {
       setStandalone(true);
       setSignInOpen(true);
       setError("Your session expired. Sign in again to continue.");
+      if (!testMode && current) {
+        // Clearing only React state leaves the cached Firebase session intact.
+        // Sign out the rejected identity and keep the sign-in controls disabled
+        // until local session cleanup settles.
+        setBusy(true);
+        void signOut(auth).catch(() => {
+          setError("Your session expired. Sign in again to continue.");
+        }).finally(() => setBusy(false));
+      }
     } else setStartup(next);
   }
 
@@ -552,12 +606,14 @@ export default function CommunityPortal({ Matchday }) {
       const open = needsSignIn();
       setBadInvite(invalidInvitation(new URL(window.location.href)));
       setSignInOpen(open);
+      if (!open) markEmailLink(false);
+      else if (auth && isSignInWithEmailLink(auth, window.location.href)) markEmailLink(true);
       setError("");
       if (!open && signInOpen) returnFocus();
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [showLanding, signInOpen]);
+  }, [showLanding, signInOpen, markEmailLink]);
 
   function closeSignIn() {
     const state = window.history.state;
@@ -568,6 +624,7 @@ export default function CommunityPortal({ Matchday }) {
     const home = new URL("/", window.location.origin);
     if (testMode) home.searchParams.set("e2eRole", "guest");
     window.history.replaceState(null, "", home);
+    markEmailLink(false);
     setSignInOpen(false);
     setError("");
     returnFocus();
@@ -606,6 +663,7 @@ export default function CommunityPortal({ Matchday }) {
     </PlatformEntry>}
     {showLanding && signInOpen && !badInvite && <CommunitySignIn busy={busy} error={error}
       standalone={standalone} clearError={() => setError("")} onGoogle={login} onClose={closeSignIn}
-      onSendingVerification={setSendingVerification} onVerificationSent={setVerificationSentTo} />}
+      onSendingVerification={setSendingVerification} onVerificationSent={setVerificationSentTo}
+      onAuthenticated={value => acceptSession(value, true)} />}
   </>;
 }

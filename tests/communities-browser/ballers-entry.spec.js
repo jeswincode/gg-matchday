@@ -433,3 +433,79 @@ test("unknown private destinations wait for explicit access requests and reveal 
   await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
   expect(workspaceReads).toBe(0);
 });
+
+test("the account mode survives a refresh and Back returns to the launcher", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(landing);
+  await enter(page).click();
+  await signIn(page).getByRole("button", { name: "Create account" }).click();
+  const create = page.getByRole("dialog", { name: "Create your account" });
+  await expect(create).toBeVisible();
+  await page.reload();
+  await expect(create).toBeVisible();
+  await expect(create.getByRole("button", { name: "Create account" })).toHaveAttribute("aria-pressed", "true");
+  await create.getByRole("button", { name: "Close sign-in" }).click();
+  await expect(enter(page)).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await expect(signIn(page)).toHaveCount(0);
+});
+
+test("removing an active community membership closes the workspace at its requested URL", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await readyProfile(page);
+  let removed = false;
+  let directories = 0;
+  await page.route("**/api/communities/directory", async route => {
+    directories++;
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: removed ? { items: [], next: null } : data });
+  });
+  const { foundingCommunityId } = await import("../../shared/foundingCommunity.js");
+  const target = "/?" + viewer + "&community=" + foundingCommunityId + "&tab=matches";
+  await page.goto(target);
+  await expect(page.locator(".bl-matchday-shell")).toBeVisible();
+  await expect.poll(() => directories).toBeGreaterThanOrEqual(1);
+  removed = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("dialog", { name: "Membership required" })).toBeVisible();
+  await expect(page.locator(".bl-matchday-shell")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("community")).toBe(foundingCommunityId);
+  await page.getByRole("button", { name: "Go to communities" }).click();
+  await expect(page.getByRole("heading", { name: "Start with your community" })).toBeVisible();
+  await expect(page.locator(".bl-matchday-shell")).toHaveCount(0);
+  await expect(page.locator(".bl-community-plate[aria-current='true']")).toHaveAccessibleName(/Create or join a community/);
+  const destination = new URL(page.url());
+  expect(destination.searchParams.has("community")).toBe(false);
+  expect(destination.searchParams.get("communities")).toBe("1");
+});
+
+test("returning to the mobile workspace rechecks organizer access without a reload", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Mobile header actions expose the permission snapshot directly.");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await readyProfile(page);
+  let role = "editor";
+  let reads = 0;
+  await page.route("**/api/auth/me", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    reads++;
+    await route.fulfill({ response, json: { user: { ...data.user, role } } });
+  });
+  const { foundingCommunityId } = await import("../../shared/foundingCommunity.js");
+  await page.goto("/?" + viewer + "&community=" + foundingCommunityId + "&tab=matches");
+  const record = page.getByRole("button", { name: "Record match", exact: true });
+  const ballot = page.getByRole("button", { name: "POTM voting", exact: true });
+  await expect(record).toBeVisible();
+  const firstRead = reads;
+  role = "viewer";
+  await page.clock.fastForward(16_000);
+  await page.evaluate(() => {
+    for (let index = 0; index < 4; index++) window.dispatchEvent(new Event("focus"));
+  });
+  await expect(record).toHaveCount(0);
+  await expect(ballot).toBeVisible();
+  expect(reads).toBe(firstRead + 1);
+  await expect(page.locator(".bl-matchday-shell")).toBeVisible();
+});

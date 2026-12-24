@@ -1,4 +1,6 @@
 const accountTimeout = "Checking your Matchday account timed out.";
+const terminalError = error => error?.retryable === false || [401, 403].includes(error?.status) ||
+  ["auth/user-token-expired", "auth/invalid-user-token", "auth/user-disabled"].includes(error?.code);
 
 export async function fetchMatchdayAccount(apiUrl, headers, signal) {
   const response = await fetch(`${apiUrl}/auth/me`, { headers, signal, cache: "no-store" });
@@ -47,6 +49,7 @@ export function createAccountSync({
   let user;
   let pending;
   let failure;
+  let checkedAt = -Infinity;
 
   function cancel() {
     const previous = pending;
@@ -54,25 +57,29 @@ export function createAccountSync({
     previous?.abort();
   }
 
-  async function run(recovery) {
+  async function run(recovery, background = false) {
     failure = undefined;
     const request = new AbortController();
     pending = request;
     const { signal } = request;
     const currentUser = user;
-    onStart();
+    onStart({ background });
 
     try {
       for (let index = 0; !signal.aborted; index++) {
         try {
           const result = await attempt(load, currentUser, signal, timeout);
-          if (!signal.aborted) onResult(result, { recovered: recovery || index > 0 });
+          if (!signal.aborted) {
+            checkedAt = Date.now();
+            onResult(result, { recovered: recovery || index > 0, background });
+          }
           return;
         } catch (error) {
           if (signal.aborted) return;
-          if (error?.retryable === false || index >= retryDelays.length) {
-            failure = error;
-            onError(error);
+          const terminal = terminalError(error);
+          if (terminal || index >= retryDelays.length) {
+            failure = { error, background };
+            onError(error, { background, terminal });
             return;
           }
           await waitForRetry(retryDelays[index], signal);
@@ -81,25 +88,35 @@ export function createAccountSync({
     } finally {
       if (pending === request) {
         pending = undefined;
-        onSettled();
+        onSettled({ background });
       }
     }
   }
 
   function sync(nextUser) {
     const uid = nextUser?.uid ?? null;
+    user = nextUser;
     if (identity === uid) return;
     identity = uid;
-    user = nextUser;
     cancel();
     failure = undefined;
+    checkedAt = -Infinity;
     onIdentity(user);
     if (user) return run(false);
   }
 
   function retry({ automatic = false } = {}) {
-    if (user && failure && !pending && (!automatic || failure.retryable !== false)) return run(true);
+    if (user && failure && !pending && (!automatic || !terminalError(failure.error))) {
+      return run(true, automatic && failure.background);
+    }
   }
 
-  return { sync, cancel, retry };
+  // A successful identity snapshot also needs an occasional authoritative
+  // permission recheck. Keep one request in flight and avoid loading the shell
+  // again for rapid focus/visibility/token events.
+  function refresh({ minimumAge = 15_000 } = {}) {
+    if (user && !failure && !pending && Date.now() - checkedAt >= minimumAge) return run(false, true);
+  }
+
+  return { sync, cancel, retry, refresh };
 }

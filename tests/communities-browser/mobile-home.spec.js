@@ -112,6 +112,16 @@ for (const width of [320, 390]) {
       }
       await expect(face).toHaveCSS("box-shadow", "none");
       await expect.poll(() => face.evaluate(node => getComputedStyle(node, "::after").content)).toBe("none");
+      // Only the stadium artwork receives perspective, not the panel, links
+      // or moving carousel. Its oversized art is clipped by the borderless face.
+      const artDepth = await face.evaluate(node => {
+        const style = getComputedStyle(node, "::before");
+        return { transform: style.transform, shadow: style.boxShadow, border: style.borderTopWidth,
+          animation: style.animationName, pointerEvents: style.pointerEvents };
+      });
+      expect(artDepth.transform).toMatch(/^matrix3d/);
+      expect(artDepth).toMatchObject({ shadow: "none", border: "0px", animation: "none", pointerEvents: "none" });
+      await expect(face).toHaveCSS("transform", "none");
       await expect(face.locator("..")).toHaveCSS("padding-inline-end", "8px");
       const header = page.locator(".bl-matchday-corners[data-night-bar]");
       await expect(header).toHaveCSS("border-bottom-width", "1px");
@@ -410,7 +420,10 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   await expect(activeMark).toHaveCount(1);
   await expect(activeMark).toHaveCSS("transition-property", "none");
   await expect(page.locator(".bl-launch")).toHaveCount(0);
-  await expect(page.locator("#mobile-home-record")).toBeVisible();
+  const recordBar = page.locator("#mobile-home-record");
+  await expect(recordBar).toBeVisible();
+  await expect.poll(() => recordBar.evaluate(node => getComputedStyle(node, "::before").animationName)).toBe("none");
+  await expect(recordBar).toHaveCSS("transform", "none");
   const tops = await page.locator(".bl-mobile-home-body").evaluate(el =>
     [".bl-showcase", ".bl-next-match", ".bl-quick-actions", "#mobile-home-record", "#journal-matchday-news"]
       .map(selector => el.querySelector(selector).getBoundingClientRect().top));
@@ -449,6 +462,8 @@ test("Home panels follow a held finger, stay in Home and distinguish today's rat
   await expect(progress).toHaveAttribute("aria-label", "Panel 1 of 5: Latest result");
   await expect(page.getByRole("button", { name: "View match", exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => recordBar.evaluate(node => getComputedStyle(node, "::before").animationName)).toBe("bl-record-light-rock");
+  await expect(recordBar).toHaveCSS("transform", "none");
   await touch("touchStart", 294);
   for (let step = 1; step <= 16; step++) await touch("touchMove", 294 - step * 14);
   await touch("touchEnd");
@@ -539,6 +554,9 @@ test("the arcade animates and keeps page swipes separate from its tap action", a
   const arcade = page.getByRole("button", { name: "Open Community World" });
   await arcade.scrollIntoViewIfNeeded();
   await expect(arcade.locator("img")).toHaveCSS("animation-name", "bl-world-console-idle");
+  await expect(arcade.locator("img")).toHaveCSS("transform", /^matrix3d/);
+  // The richer motion affects only the artwork, never the button hit target.
+  await expect(arcade).toHaveCSS("transform", "none");
   await arcade.tap();
   const preview = page.getByRole("dialog", { name: "Community World" });
   await expect(preview.locator(".bl-world-flight img")).toHaveCSS("animation-name", "bl-world-camera-flight");

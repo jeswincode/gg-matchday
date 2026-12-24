@@ -80,3 +80,55 @@ test("failed sync can be restarted once without replaying permanent errors on fo
   await Promise.all([session.retry(), session.retry()]);
   assert.deepEqual(calls, ["Rejected", "settled", ["editor", true], "settled"]);
 });
+
+test("role revalidation after focus is lightweight, throttled and coalesced", async () => {
+  const calls = [];
+  let count = 0;
+  let release;
+  const session = createAccountSync({
+    load() {
+      count++;
+      if (count === 1) return { id: "account", role: "admin" };
+      return new Promise(resolve => { release = resolve; });
+    },
+    onIdentity: user => calls.push(["identity", user.uid]),
+    onStart: info => calls.push(["start", info.background]),
+    onResult: (user, info) => calls.push(["role", user.role, info.background]),
+    onError: () => assert.fail("Unexpected result"),
+    onSettled: info => calls.push(["settled", info.background]),
+  });
+  await session.sync({ uid: "account" });
+  await session.refresh();
+  assert.equal(count, 1);
+  const refresh = session.refresh({ minimumAge: 0 });
+  await session.refresh({ minimumAge: 0 });
+  assert.equal(count, 2);
+  release({ id: "account", role: "viewer" });
+  await refresh;
+  assert.deepEqual(calls, [
+    ["identity", "account"], ["start", false], ["role", "admin", false], ["settled", false],
+    ["start", true], ["role", "viewer", true], ["settled", true],
+  ]);
+});
+
+test("a background Firebase disabled-user rejection is terminal and not retried on focus", async () => {
+  const calls = [];
+  let count = 0;
+  const session = createAccountSync({
+    load() {
+      count++;
+      if (count === 1) return { role: "editor" };
+      throw Object.assign(new Error("Account disabled"), { code: "auth/user-disabled" });
+    },
+    onIdentity: () => {},
+    onResult: user => calls.push(user.role),
+    onError: (_, info) => calls.push(info),
+    onSettled: () => {},
+  });
+  await session.sync({ uid: "account" });
+  await session.refresh({ minimumAge: 0 });
+  await session.retry({ automatic: true });
+  await session.refresh({ minimumAge: 0 });
+  assert.equal(count, 2);
+  assert.deepEqual(calls, ["editor", { background: true, terminal: true }]);
+});

@@ -1,5 +1,5 @@
 import { rollingExpiry } from "../shared/contractTerms.js";
-import test, { before, after } from "node:test";
+import test, { before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
@@ -31,6 +31,8 @@ const { default: ClubPlayerStats } = await import("../server/models/clubs/ClubPl
 const { default: PlayerReview } = await import("../server/models/clubs/PlayerReview.js");
 const { rebuildClubPlayerStats } = await import("../server/services/clubsMatchSync.js");
 const { default: Match } = await import("../server/models/Match.js");
+const { default: ClubSyncJob } = await import("../server/models/ClubSyncJob.js");
+const { enqueueClubSyncJob, retryPendingClubSyncJobs, processClubSyncJob } = await import("../server/services/clubsSync.js");
 const { default: PlayerStats } = await import("../server/models/PlayerStats.js");
 const { default: SeasonStats } = await import("../server/models/SeasonStats.js");
 const { clubDateKey, nextRenewalBoundary, CLUB_REWARDS } = await import("../server/config/clubsRules.js");
@@ -89,6 +91,40 @@ after(async () => {
   }
   await Promise.allSettled([mongoose.disconnect(), disconnectClubsDatabase()]);
   await database?.stop();
+});
+
+test("club sync enqueues preserve claimed leases and discover orphaned core intents beyond the first job", async () => {
+  await ClubSyncJob.init();
+  const [claimed, orphan] = await Match.create([{
+    name: "Claimed sync", teamA: { score: 0 }, teamB: { score: 0 }, classification: { clubMatch: false },
+    clubSyncPending: true,
+  }, {
+    name: "Orphaned core outbox", teamA: { score: 0 }, teamB: { score: 0 }, classification: { clubMatch: false },
+    clubSyncPending: true,
+  }]);
+  const ids = [claimed._id, orphan._id];
+  try {
+    const lockedUntil = new Date(Date.now() + 60_000);
+    const job = await ClubSyncJob.create({ mainMatchId: claimed._id, status: "processing", lockedUntil, attempts: 1 });
+    const retry = await enqueueClubSyncJob(claimed._id, "Retry requested");
+    assert.equal(String(retry._id), String(job._id));
+    assert.equal(retry.status, "processing");
+    assert.equal(+retry.lockedUntil, +lockedUntil);
+    assert.equal(retry.attempts, 1);
+    assert.equal(await ClubSyncJob.countDocuments({ mainMatchId: claimed._id }), 1);
+    assert.equal(await ClubSyncJob.countDocuments({ mainMatchId: orphan._id }), 0);
+
+    // The first flagged record already has an active job. With discovery
+    // limit one, the next authoritative record must still be discovered.
+    assert.deepEqual(await retryPendingClubSyncJobs({ limit: 1 }), { attempted: 1, completed: 1 });
+    assert.equal((await ClubSyncJob.findOne({ mainMatchId: orphan._id })).status, "completed");
+    assert.equal((await Match.findById(orphan._id)).clubSyncPending, undefined);
+    assert.equal((await ClubSyncJob.findById(job._id)).status, "processing");
+    assert.equal((await Match.findById(claimed._id)).clubSyncPending, true);
+  } finally {
+    await ClubSyncJob.deleteMany({ mainMatchId: { $in: ids } });
+    await Match.deleteMany({ _id: { $in: ids } });
+  }
 });
 
 test("test authentication is secret-gated and unavailable in production mode", async () => {
@@ -1395,9 +1431,30 @@ test("unbooked dual match detects both orientations, rejects stale evidence, rec
   assert.equal((await save()).status, 409);
   await ClubContract.updateOne({ playerId: ids[0] }, { startAt: new Date("2025-01-01") });
   body.detectionVersion = (await detect()).data.version;
-  const created = await save();
+  // Simulate a narrow outage immediately after the authoritative Match
+  // commits, affecting both the Clubs result and its queue in that database.
+  // A misleading 500 would invite the editor to record the match twice.
+  const attachFailure = mock.method(ClubMatch.db.models.ClubMatch, "find", () => {
+    throw new Error("isolated Club Match write path outage");
+  });
+  const queueFailure = mock.method(ClubSyncJob.db.models.ClubSyncJob, "findOneAndUpdate", () => {
+    throw new Error("isolated Club sync queue outage");
+  });
+  let created;
+  try { created = await save(); }
+  finally { attachFailure.mock.restore(); queueFailure.mock.restore(); }
   assert.equal(created.status, 201, JSON.stringify(created.data));
+  assert.equal(created.data.clubsSyncPending, true);
   const record = await Match.findById(created.data.match._id);
+  assert.equal(record.clubSyncPending, true);
+  assert.equal(await ClubSyncJob.countDocuments({ mainMatchId: record._id }), 0);
+  assert.equal(await ClubMatch.countDocuments({ mainMatchId: record._id }), 0);
+  // Once the queue recovers, retries create and settle exactly one linked
+  // fixture; the later assertions also verify POTM and correction idempotency.
+  const recovery = await enqueueClubSyncJob(record._id);
+  assert.equal((await processClubSyncJob(recovery)).completed, true);
+  assert.equal((await processClubSyncJob(recovery)).claimed, false);
+  assert.equal((await Match.findById(record._id)).clubSyncPending, undefined);
   assert.equal(record.teamA.label,"Dual 0");
   assert.equal(isClasico(record), true);
   assert.equal(record.classification.clubMatch,true);

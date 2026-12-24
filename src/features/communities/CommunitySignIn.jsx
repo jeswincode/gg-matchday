@@ -7,6 +7,7 @@ import { auth } from "../../firebase";
 import { ballersPasswordMinimum } from "./ballersPassword";
 import EntryPanel, { Destination } from "./EntryPanel";
 import { entryUrl } from "./entryDestination";
+import { nextEntryHistory, readEntryHistory } from "./entrySession";
 
 const emailStorageKey = "ballers-sign-in-email";
 const emailEnabled = import.meta.env.VITE_BALLERS_EMAIL_LINK === "true";
@@ -116,10 +117,10 @@ function GoogleMark() {
 
 const resetNotice = "If an account uses that email, check your inbox for a password reset link.";
 
-export default function CommunitySignIn({ busy, error, onGoogle, onClose, standalone, onSendingVerification, onVerificationSent, clearError }) {
+export default function CommunitySignIn({ busy, error, onGoogle, onClose, standalone, onSendingVerification, onVerificationSent, onAuthenticated, clearError }) {
   const [confirmation, setConfirmation] = useState(isBallersEmailLink);
-  const [creating, setCreating] = useState(false);
-  const [method, setMethod] = useState("providers");
+  const [creating, setCreating] = useState(() => readEntryHistory(window.history.state, emailEnabled).creating);
+  const [method, setMethod] = useState(() => readEntryHistory(window.history.state, emailEnabled).method);
   const [email, setEmail] = useState(() => confirmation ? emailFromDevice() : "");
   const [emailBusy, setEmailBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -137,7 +138,9 @@ export default function CommunitySignIn({ busy, error, onGoogle, onClose, standa
 
   useEffect(() => {
     function restore(event) {
-      setMethod(event.state?.entryMethod || "providers");
+      const restored = readEntryHistory(event.state, emailEnabled);
+      setMethod(restored.method);
+      setCreating(restored.creating);
       resetFeedback();
     }
     window.addEventListener("popstate", restore);
@@ -149,9 +152,9 @@ export default function CommunitySignIn({ busy, error, onGoogle, onClose, standa
     setNotice("");
     setEmailError("");
     clearError();
-    if (next === method) return;
-    const state = window.history.state;
-    window.history.pushState({ ...state, entryMethod: next, entrySteps: (state?.entrySteps || 0) + 1 }, "");
+    const push = next !== method;
+    const state = nextEntryHistory(window.history.state, next, create, push);
+    window.history[push ? "pushState" : "replaceState"](state, "");
     setMethod(next);
   }
 
@@ -175,9 +178,10 @@ export default function CommunitySignIn({ busy, error, onGoogle, onClose, standa
     setEmailError("");
     try {
       if (confirmation) {
-        await signInWithEmailLink(auth, address, window.location.href);
+        const { user } = await signInWithEmailLink(auth, address, window.location.href);
         storeEmail("");
         window.history.replaceState(null, "", settings.url);
+        onAuthenticated(user);
       } else if (link) {
         await sendSignInLinkToEmail(auth, address, { ...settings, handleCodeInApp: true });
         storeEmail(address);
@@ -194,12 +198,14 @@ export default function CommunitySignIn({ busy, error, onGoogle, onClose, standa
           }
           onSendingVerification(true);
           const { user } = await createUserWithEmailAndPassword(auth, address, password);
+          onAuthenticated(user);
           try {
             await sendEmailVerification(user, settings);
             onVerificationSent(user.uid);
           } catch { /* Verification offers a manual resend. */ }
         } else {
-          await signInWithEmailAndPassword(auth, address, password);
+          const { user } = await signInWithEmailAndPassword(auth, address, password);
+          onAuthenticated(user);
         }
       }
     } catch (failure) {

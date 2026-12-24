@@ -24,7 +24,7 @@ export function subscribeToProfileUpdates({ onProfile }) {
   }
 
   const refreshOnReturn = () => {
-    if (!document.hidden) {
+    if (!document.hidden && navigator.onLine !== false) {
       refreshLiveTopics(matchdayTopics);
     }
   };
@@ -40,13 +40,14 @@ export function subscribeToProfileUpdates({ onProfile }) {
       opened = true;
     });
     stream.addEventListener("data-updated", event => {
+      if (closed || document.hidden || navigator.onLine === false) return;
       try {
         const topics = JSON.parse(event.data);
         if (Array.isArray(topics)) refreshLiveTopics(topics.filter(topic => matchdayTopics.includes(topic)));
       } catch { /* Ignore malformed frames. */ }
     });
     stream.addEventListener("profile-updated", event => {
-      if (closed) return;
+      if (closed || document.hidden || navigator.onLine === false) return;
       try {
         const { playerId } = JSON.parse(event.data);
         if (/^[a-f0-9]{24}$/i.test(String(playerId))) {

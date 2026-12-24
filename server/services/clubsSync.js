@@ -45,6 +45,7 @@ export async function syncMainMatchToClubs(mainMatch) {
 
   const startedAt = Date.now();
   try {
+    if (getClubsWorkspaceConnection().readyState !== 1) throw new Error("Clubs storage unavailable.");
     const result = await syncClubStatsForMatch(mainMatch);
     if (mainMatch.classification?.clubMatch && !result.linked) throw new Error("Club classification requires review before settlement.");
     await settleLinkedClubMatches(result);
@@ -67,20 +68,50 @@ export async function syncMainMatchToClubs(mainMatch) {
 
 export async function enqueueClubSyncJob(mainMatchId, lastError = "") {
   if (!clubsIntegrationConfigured() || !mainMatchId) return null;
-  return ClubSyncJob.findOneAndUpdate(
-    { mainMatchId },
-    {
-      $set: {
-        status: "pending",
-        nextAttemptAt: new Date(),
-        lockedUntil: null,
-        lastError: String(lastError || "").slice(0, 1000),
-        completedAt: null,
+  const now = new Date();
+  try {
+    return await ClubSyncJob.findOneAndUpdate(
+      // A new vote or an admin retry may arrive during a match sync. Do not
+      // reclaim that worker's unexpired lease or run settlement concurrently.
+      { mainMatchId, $or: [{ status: { $ne: "processing" } }, { lockedUntil: { $lte: now } }] },
+      {
+        $set: {
+          status: "pending",
+          nextAttemptAt: now,
+          lockedUntil: null,
+          lastError: String(lastError || "").slice(0, 1000),
+          completedAt: null,
+        },
+        $setOnInsert: { mainMatchId, attempts: 0 },
       },
-      $setOnInsert: { mainMatchId, attempts: 0 },
-    },
-    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
-  );
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    // The unique mainMatchId index is the final arbiter when an active job
+    // excluded by the filter already exists, or two enqueues race.
+    if (error?.code !== 11000) throw error;
+    const existing = await ClubSyncJob.findOne({ mainMatchId });
+    if (!existing) throw error;
+    return existing;
+  }
+}
+
+// Call only after an authoritative Match has been committed with its durable
+// clubSyncPending / clubVotePending flag or correction intent. The job lives in
+// the separate Clubs database, which may fail immediately after that commit.
+// The worker discovers these flags when it can access Clubs again; don't tell
+// the caller that the already-recorded Match failed and invite a duplicate.
+export async function enqueueClubSyncJobForOutbox(mainMatchId, lastError = "") {
+  try {
+    if (getClubsWorkspaceConnection().readyState !== 1) return null;
+    return await enqueueClubSyncJob(mainMatchId, lastError);
+  } catch (error) {
+    console.error("Clubs queue unavailable; core sync intent retained.", {
+      mainMatchId: String(mainMatchId),
+      errorName: error?.name || "Error",
+    });
+    return null;
+  }
 }
 
 export async function completeClubSyncJob(mainMatchId, claim) {
@@ -170,12 +201,39 @@ export async function dispatchVoteSync(mainMatchId) {
 
 export async function retryPendingClubSyncJobs({ limit = 10 } = {}) {
   if (!clubsIntegrationConfigured()) return { attempted: 0, completed: 0 };
-  const now = new Date();
-  const pending = await Match.find({ $or: [{ clubVotePending: true }, { clubSyncPending: true }, { "correction.version": { $exists: true } }] }).select("_id").limit(limit).lean();
-  for (const row of pending) {
-    const job = await ClubSyncJob.findOne({ mainMatchId: row._id }).select("status").lean();
-    if (!job || job.status === "completed") await enqueueClubSyncJob(row._id);
+  // A row already queued (including long-backoff or processing jobs) must
+  // not consume the discovery budget for other committed core intents.
+  const pending = Match.find({ $or: [{ clubVotePending: true }, { clubSyncPending: true }, { "correction.version": { $exists: true } }] })
+    .select("_id").sort({ _id: 1 }).lean().cursor();
+  let discovered = 0;
+  let batch = [];
+  async function discoverBatch() {
+    const existing = await ClubSyncJob.find({ mainMatchId: { $in: batch } }).select("mainMatchId status").lean();
+    const byId = new Map(existing.map(job => [String(job.mainMatchId), job.status]));
+    for (const id of batch) {
+      const status = byId.get(String(id));
+      if (!status || status === "completed") {
+        await enqueueClubSyncJob(id);
+        if (++discovered >= limit) break;
+      }
+    }
+    batch = [];
   }
+  try {
+    for await (const row of pending) {
+      batch.push(row._id);
+      // Queue metadata is fetched in batches across the two databases.
+      if (batch.length === 100) {
+        await discoverBatch();
+        if (discovered >= limit) break;
+      }
+    }
+    if (batch.length && discovered < limit) await discoverBatch();
+  } finally {
+    await pending.close();
+  }
+  // Discovery may have enqueued jobs with a newer nextAttemptAt.
+  const now = new Date();
   const jobs = await ClubSyncJob.find({
     $or: [
       { status: "pending", nextAttemptAt: { $lte: now } },
