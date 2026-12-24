@@ -6,6 +6,7 @@ import { createCompanionSpeech } from "./companionSpeech";
 import { touchMenuAction, touchMenuLayout } from "./companionTouchLayout";
 import { pitchHeading, readPitch, walkOnPitch } from "./companionPitch";
 import { gripOffset, gripPose } from "./companionGrip";
+import { registerWrappedCompanion, WRAPPED_KICK_CONTACT, WRAPPED_KICK_DURATION } from "./wrappedCompanionBridge";
 
 function activeTab(workspace) {
   return workspace.dataset.companionView || workspace.querySelector('[data-pane="current"][data-tab]:not([hidden] *)')?.dataset.tab
@@ -63,6 +64,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     CSS.supports("position-anchor", "--gg-companion-support") &&
     CSS.supports("top", "anchor(top, 0px)");
   let nativeSupport = null;
+  let wrappedSession;
   const actor = { x: 0, y: 0, vx: 0, vy: 0, pose: "stand" };
   let world, frame, lastFrame, drag, travel, holdTimer, guideTimer, idleTimer, commentTimer, scrollSettleTimer, emote, skill, landingUntil;
   let idle = !options.legacy;
@@ -86,7 +88,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function pingIdle(delay = idleDelay) {
-    if (options.legacy || motion.matches || document.hidden) return;
+    if (wrappedSession || options.legacy || motion.matches || document.hidden) return;
     clearTimeout(idleTimer);
     idleTimer = setTimeout(startIdleSkill, delay);
   }
@@ -314,7 +316,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   let dirty = true;
 
   function schedule() {
-    if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!wrappedSession && !frame && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
   function invalidate() {
@@ -637,7 +639,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function pingCommentary(delay = 11_000) {
-    if (options.legacy || document.hidden) return;
+    if (wrappedSession || options.legacy || document.hidden) return;
     clearTimeout(commentTimer);
     commentTimer = setTimeout(commentate, delay);
   }
@@ -865,6 +867,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function draw(now) {
     frame = 0;
+    if (wrappedSession) return;
     const room = measure();
     if (tour && shutters && !squeezed) {
       endPitch(room, "shutter");
@@ -1121,7 +1124,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function pickUp(event) {
-    if (drag || !event.isPrimary || event.button !== 0) return;
+    if (wrappedSession || drag || !event.isPrimary || event.button !== 0) return;
     if (emote) {
       emote = undefined;
       delete rig.dataset.action;
@@ -1294,7 +1297,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function command(event) {
     const action = event.detail;
-    if (!action || !measure().workspace) return;
+    if (wrappedSession || !action || !measure().workspace) return;
     if (action.quiet) {
       speech.hide();
       pingIdle();
@@ -1332,7 +1335,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function menu(event) {
     event?.preventDefault();
-    if (options.legacy || token.hidden || drag) return;
+    if (wrappedSession || options.legacy || token.hidden || drag) return;
     if (event?.type === "contextmenu" &&
       (event.pointerType === "touch" || event.pointerType === "pen" || event.sourceCapabilities?.firesTouchEvents)) return;
     stopSkill();
@@ -1348,7 +1351,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function lookAt(event) {
-    if (event.timeStamp < nextGaze || token.hidden || document.hidden || motion.matches ||
+    if (wrappedSession || event.timeStamp < nextGaze || token.hidden || document.hidden || motion.matches ||
       drag || travel || emote || skill || tour || !contactPoses.has(actor.pose)) return;
     nextGaze = event.timeStamp + gazeDelay;
     setStyle(rig, "--gaze-x", Math.sign(event.clientX - actor.x) + "px");
@@ -1361,6 +1364,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function greet(event) {
+    if (wrappedSession) return;
     if (!options.legacy) {
       if (event.detail && performance.now() < ignoreTapUntil) return;
       if (token.getAttribute("aria-expanded") === "true" || drag || travel || emote ||
@@ -1393,7 +1397,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       const target = record.target;
       if (!(target instanceof Element) || stage.contains(target)) return false;
       if (record.type === "attributes") {
-        return record.attributeName === "data-pane" || record.attributeName === "data-companion-view" || record.attributeName === "aria-modal" ||
+        return (target === shell && record.attributeName === "inert") || record.attributeName === "data-pane" || record.attributeName === "data-companion-view" || record.attributeName === "aria-modal" ||
           (["hidden", "inert", "aria-hidden"].includes(record.attributeName) && tour && target.contains(tour.element)) ||
           Boolean(target.closest(tabsSelector)) || Boolean(target.matches(surfaceSelector));
       }
@@ -1415,6 +1419,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
 
   function activity(event) {
+    if (wrappedSession) return;
     if (event.key === "Escape") cancelTouchMenu();
     if (event.key === "Escape" && skill && !skill.destination) stopSkill();
     pingIdle();
@@ -1450,6 +1455,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function visibility() {
     stage.toggleAttribute("data-paused", document.hidden);
     if (document.hidden) {
+      wrappedSession?.release(false);
       cancelAnimationFrame(frame);
       frame = 0;
       lastFrame = 0;
@@ -1467,6 +1473,123 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     pingCommentary();
     invalidate();
   }
+  function prepareWrapped() {
+    if (wrappedSession || document.hidden || token.hidden || drag || shutters || motion.matches ||
+      !stage.isConnected) return null;
+    const room = measure();
+    if (!room.workspace || room.blocked || !room.fixedDock || !room.dockBounds || room.vertical) return null;
+    const docked = room.tabs.find(surface => surface.element === actor.surface);
+    const destination = docked || currentTab(room);
+    if (!destination) return null;
+
+    const previousBounds = token.getBoundingClientRect();
+    const beforeX = actor.x;
+    // No extra Companion: cancel the ordinary action and lease this same actor.
+    stopSkill();
+    stopPeekHide();
+    options.hideMenu();
+    speech.hide();
+    endPitch(room, "discard");
+    idle = false;
+    travel = emote = undefined;
+    fallingFromPitch = false;
+    landingUntil = 0;
+    clearTimeout(guideTimer);
+    clearTimeout(holdTimer);
+    clearTimeout(idleTimer);
+    clearTimeout(commentTimer);
+    clearTimeout(scrollSettleTimer);
+    clearTimeout(pitchTimer);
+    clearTimeout(finishGaze);
+    rig.style.removeProperty("--gaze-x");
+    rig.style.removeProperty("--gaze-y");
+    delete rig.dataset.action;
+    delete rig.dataset.temporaryKit;
+    delete token.dataset.travel;
+    delete token.dataset.peek;
+    delete token.dataset.grabSide;
+    delete token.dataset.platformJump;
+    delete token.dataset.pitchWalk;
+    token.removeAttribute("data-landing");
+    placeAt(destination, "stand");
+    if (docked) {
+      const inset = Math.min(radius * .36, (destination.right - destination.left) / 4);
+      actor.x = clamp(beforeX, destination.left + inset, destination.right - inset);
+    }
+    actor.vx = actor.vy = 0;
+    token.dataset.pose = "stand";
+    token.dataset.edge = "";
+    rig.dataset.facing = "front";
+    showContentClip(room, false);
+    setScrollAnchor(room, {
+      element: room.fixedDock, left: room.dockBounds.left, top: room.dockBounds.top,
+    }, true);
+    setStyle(stage, "--companion-x", actor.x.toFixed(1) + "px");
+    setStyle(stage, "--companion-y", actor.y.toFixed(1) + "px");
+    const direction = actor.x < (room.left + room.right) / 2 ? 1 : -1;
+    rig.dataset.wrappedDirection = direction === 1 ? "right" : "left";
+    setStyle(rig, "--wrapped-direction", String(direction));
+
+    // Pip may be standing on a scrolled content ledge when Wrapped is
+    // pressed. Hand him back to the actual dock using his original token.
+    const bounds = token.getBoundingClientRect();
+    const dx = previousBounds.left - bounds.left;
+    const dy = previousBounds.top - bounds.top;
+    let approach;
+    if (previousBounds.bottom > room.top && previousBounds.top < room.bottom &&
+        Math.hypot(dx, dy) > 3) {
+      approach = token.animate([
+        { transform: `translate(${dx}px, ${dy}px)` },
+        { transform: `translate(${dx * .5}px, ${dy * .5 - 18}px)`, offset: .5 },
+        { transform: "translate(0px, 0px)" },
+      ], { duration: 400, easing: "ease-in-out" });
+    }
+
+    let kicked = false;
+    const session = {
+      getGeometry() {
+        if (wrappedSession !== session || token.hidden || !token.isConnected || document.hidden) return null;
+        const rect = token.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        const x = rect.left + rect.width / 2;
+        const y = rect.bottom;
+        return { x, y, direction, contactX: x + direction * 26, contactY: y - 13,
+          tokenRect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height } };
+      },
+      kick() {
+        if (wrappedSession !== session || kicked || document.hidden || motion.matches || !token.isConnected) return null;
+        approach?.finish();
+        kicked = true;
+        rig.dataset.action = "wrapped-kick";
+        return { duration: WRAPPED_KICK_DURATION, contactAt: WRAPPED_KICK_CONTACT };
+      },
+      release(resume = true) {
+        if (wrappedSession !== session) return;
+        wrappedSession = undefined;
+        approach?.cancel();
+        stage.removeAttribute("data-wrapped");
+        if (rig.dataset.action === "wrapped-kick") delete rig.dataset.action;
+        delete rig.dataset.wrappedDirection;
+        rig.style.removeProperty("--wrapped-direction");
+        lastFrame = 0;
+        dirty = true;
+        if (resume) {
+          pingIdle();
+          pingCommentary();
+          schedule();
+        }
+      },
+    };
+    wrappedSession = session;
+    stage.setAttribute("data-wrapped", "");
+    cancelAnimationFrame(frame);
+    frame = 0;
+    lastFrame = 0;
+    return session;
+  }
+
+  const unregisterWrapped = options.mobile && !options.legacy && !inFlow
+    ? registerWrappedCompanion(prepareWrapped) : () => {};
   const resize = new ResizeObserver(invalidate);
   resize.observe(shell);
   resize.observe(options.viewport || stage);
@@ -1493,6 +1616,8 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   schedule();
 
   return () => {
+    unregisterWrapped();
+    wrappedSession?.release(false);
     cancelAnimationFrame(frame);
     clearTimeout(guideTimer);
     clearTimeout(holdTimer);
