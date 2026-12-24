@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import BallersIcon from "../ballers/BallersIcon";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import { prepareWrappedCompanion } from "../companion/wrappedCompanionBridge";
 import useWrappedRelease from "./useWrappedRelease";
 import "./mobile-wrapped.css";
@@ -24,6 +24,7 @@ function stripHistory() {
 export default function MobileWrapped({ active, scope, communityName }) {
   const data = useWrappedRelease(active, scope);
   const opener = useRef(null);
+  const ballImage = useRef(null);
   const pending = useRef(null);
   const closing = useRef(false);
   const returnAllowed = useRef(false);
@@ -74,7 +75,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
         window.history.pushState({ ...window.history.state, directory: historyKey }, "");
       }
       setDialog(() => module.default);
-      setEntry({ data, intro: animated, reduced, run: { origin, session, ballImage: opener.current?.querySelector("img") } });
+      setEntry({ data, intro: animated, reduced, run: { origin, session, ballImage: ballImage.current } });
     } catch {
       if (pending.current === request) {
         setMessage("Couldn't open Wrapped. Tap to try again.");
@@ -150,16 +151,20 @@ export default function MobileWrapped({ active, scope, communityName }) {
   const open = active && Boolean(data && entry && Dialog) && window.history.state?.directory === historyKey;
   if (!data) return null;
   return <>
+    {/* Decode the same lightweight skill ball before a reveal; no ball art on
+        the ticket itself. The intro can draw it before the large asset loads. */}
+    <img ref={ballImage} src={ALL_STARS_BALL_SMALL} alt="" hidden decoding="async" />
     <button ref={opener} type="button" className="bl-wrapped-ticket" aria-label={`Open Ballers Wrapped ${data.year}`}
       aria-haspopup="dialog" aria-expanded={Boolean(open)} aria-busy={opening || undefined}
       disabled={!active} aria-disabled={opening || undefined} onClick={() => launch(true, true)}
       onPointerEnter={() => { if (!opening) preloadDialog().catch(() => {}); }}>
       <span className="bl-wrapped-ticket-copy">
-        <strong>{data.year} WRAPPED</strong>
-        <small>{opening ? "Opening your season…" : message || "Happy New Year! · Relive your season"}</small>
+        <span className="bl-wrapped-ticket-kicker"><i aria-hidden="true" /> SEASON RECAP · {data.year}</span>
+        <strong>WRAPPED.</strong>
+        <small>{opening ? "Opening your season…" : message || "Happy New Year!"}</small>
       </span>
-      <img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} decoding="async" style={{ filter: ALL_STARS_BALL_FILTER }} />
-      <BallersIcon name="right" />
+      <span className="bl-wrapped-ticket-scene" aria-hidden="true"><i /><b /><em /></span>
+      <span className="bl-wrapped-ticket-stub" aria-hidden="true"><BallersIcon name="right" /></span>
     </button>
     {open && <Dialog entry={entry} communityName={communityName} onClose={close} getOrigin={getOrigin} restoreFocus={restoreFocus} />}
   </>;
