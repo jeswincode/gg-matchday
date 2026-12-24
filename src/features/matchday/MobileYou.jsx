@@ -11,8 +11,10 @@ import { supportsBallersPassword } from "../communities/ballersPassword";
 import BallersIcon from "../ballers/BallersIcon";
 import "./mobile-you.css";
 
-function ActionRow({ children, returnable, ...props }) {
-  return <Row className="bl-you-row" data-mobile-you-return={returnable ? "" : undefined} {...props}>{children}</Row>;
+function ActionRow({ children, returnable, detail, trailing, ...props }) {
+  return <Row className="bl-you-row" data-mobile-you-return={returnable ? "" : undefined} {...props}>
+    <span className="bl-you-row-copy">{children}{detail && <small>{detail}</small>}</span>{trailing}
+  </Row>;
 }
 
 function ToggleRow({ children, label, value, onChange }) {
@@ -108,31 +110,70 @@ function UnreadBadge({ id, label }) {
   return <span id={id} className="bl-you-unread-dot" aria-label={label} role="img" />;
 }
 
+function PassFace({ account, identity, brand, playerId, accountLoading, companion, name, initials, decoration = false, children }) {
+  const linkState = playerId ? "Linked to " + brand.name : accountLoading ? "Checking player link…"
+    : brand.founding && identity?.linkNeedsReview ? "Player link · awaiting review" : "No linked player";
+  return <div className="bl-player-pass" data-linked={playerId ? "" : undefined} data-pass-companion={companion || undefined}>
+    <div className="bl-pass-cap">
+      <b className="bl-night-wordmark">BALLERS<span>.</span></b>
+      <span className="bl-pass-label"><i className="bl-pass-mark" aria-hidden="true" /> Ballers pass</span>
+    </div>
+    <div className="bl-pass-face">
+      <div className="bl-you-identity">
+        {account?.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
+        <div className="bl-pass-identity-copy">
+          <small className="bl-pass-eyebrow">{playerId ? "Player identity" : "Ballers identity"}</small>
+          <strong>{name}</strong>
+          {identity?.profile?.username && <p className="bl-you-ballers-id" aria-label={decoration ? undefined : "Ballers ID"}>@{identity.profile.username}</p>}
+          <p className="bl-pass-link-state" data-linked={playerId ? "" : undefined}><i aria-hidden="true" />{linkState}</p>
+          {!playerId && <p className="bl-pass-community-name">{brand.name}</p>}
+        </div>
+      </div>
+      {companion && <span className="bl-pass-perch" data-companion-surface={decoration ? undefined : "you-pass"} />}
+    </div>
+    <div className="bl-pass-stub">
+      <span className="bl-pass-barcode" aria-hidden="true" />
+      <span className="bl-pass-stamp"><small>Matchday identity</small><b>{playerId ? "PLAYER PASS" : "BALLERS PASS"}</b></span>
+    </div>
+    {children}
+  </div>;
+}
+
 function YouProfile({
   passOrigin, identity, account, inboxSession, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
   onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
-  onRequestEditor, onAdmin, onSettings, message,
+  onRequestEditor, onAdmin, onSettings, message, role, companion,
 }) {
   const pass = useRef(null);
+  const animatePass = Boolean(passOrigin && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   useLayoutEffect(() => {
-    if (!passOrigin || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!animatePass) return;
     const card = pass.current;
     const target = card.getBoundingClientRect();
-    // Only the light moves. The profile link and account controls always keep their hit boxes.
     const light = card.querySelector(".bl-pass-light");
+    light.hidden = false;
+    // The flying face is non-interactive. The destination and its controls never
+    // change hit boxes or focus and can be used while the short reveal settles.
     const flight = light.animate([
-      { transform: `translate(${passOrigin.left - target.left}px, ${passOrigin.top - target.top}px) scale(${passOrigin.width / target.width}, ${passOrigin.height / target.height})`, opacity: .96 },
-      { transform: "none", opacity: .18, offset: .76 },
-      { opacity: 0 },
-    ], { duration: 320, easing: "cubic-bezier(.2,.75,.25,1)" });
+      { transform: `translate3d(${passOrigin.left - target.left}px, ${passOrigin.top - target.top}px, 0) scale(${passOrigin.width / target.width}, ${passOrigin.height / target.height})`, opacity: .96 },
+      { transform: `translate3d(0, ${Math.min(112, Math.max(28, target.height * .35))}px, 0) perspective(900px) rotateY(-16deg) rotateZ(-6deg) scale(.95)`, opacity: 1, offset: .49 },
+      { transform: "perspective(900px) rotateY(2deg) rotateZ(1deg)", opacity: 1, offset: .81 },
+      { transform: "none", opacity: 0 },
+    ], { duration: 470, easing: "cubic-bezier(.2,.72,.25,1)" });
+    // Keep the mount stable for repeat taps, but remove the duplicate visual
+    // from the rendered tree once the reveal has finished.
+    flight.finished.then(() => { light.hidden = true; }, () => {});
     return () => flight.cancel();
-  }, [passOrigin]);
+  }, [passOrigin, animatePass]);
 
   const [requesting, setRequesting] = useState(false);
   const badges = useInboxBadges(inboxSession);
   const { data, loading, error } = useResource(playerId ? "/stats/player/" + playerId : null, message.revision);
-  const name = identity?.profile?.displayName || account.displayName || "Player";
+  const name = identity?.profile?.displayName || account?.displayName || "Player";
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase() || "P";
+
+  const access = role === "admin" ? "Administrator" : role === "editor" ? "Editor" : ["viewer", "member"].includes(role) ? "Member" : null;
+  const passProps = { account, identity, brand, playerId, accountLoading, companion, name, initials };
 
   async function requestEditor() {
     if (requesting) return;
@@ -141,20 +182,16 @@ function YouProfile({
     finally { setRequesting(false); }
   }
 
-  return <div className="bl-you-content">
+  return <div className="bl-you-content bl-you-profile-content">
     <div className="bl-pass-wrap" ref={pass}>
-      {passOrigin && <div className="bl-pass-light" aria-hidden="true" />}
-      <div className="bl-player-pass" data-linked={playerId ? "" : undefined}>
-        <div className="bl-pass-cap"><b className="bl-night-wordmark">BALLERS<span>.</span></b><i className="bl-pass-mark" aria-hidden="true" /> Ballers pass</div>
-        <div className="bl-you-identity">
-          {account.photoURL ? <img src={account.photoURL} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initials}</span>}
-          <div><strong>{name}</strong>{identity?.profile?.username && <p className="bl-you-ballers-id" aria-label="Ballers ID">@{identity.profile.username}</p>}<p>{brand.name}</p></div>
-        </div>
-        <div className="bl-pass-stub" aria-hidden="true" />
+      {animatePass && <div className="bl-pass-light" aria-hidden="true">
+        <PassFace {...passProps} decoration>{playerId && <span className="bl-pass-link-preview">View my player profile <BallersIcon name="right" /></span>}</PassFace>
+      </div>}
+      <PassFace {...passProps}>
         {playerId && <ActionRow id="bl-you-player" returnable disabled={opening} onClick={onPlayer}>
           {opening ? "Opening profile…" : "View my player profile"}
         </ActionRow>}
-      </div>
+      </PassFace>
     </div>
     {!playerId && <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
       <h2 id="bl-you-link-heading">Player profile</h2>
@@ -163,29 +200,30 @@ function YouProfile({
           : <p>No player profile is linked to your account in this community.</p>}
     </section>}
     {message.error && <p role="alert">{message.error}</p>}
-    <section className="bl-you-section" aria-label="Account actions">
+    <section className="bl-you-section" aria-labelledby="bl-you-account-actions">
+      <h2 id="bl-you-account-actions">Account</h2>
       <div className="bl-you-rows">
-        {onMessages && <ActionRow icon="messages" id="bl-you-messages" onClick={onMessages} aria-label="Messages" aria-describedby={badges.chat ? "bl-you-chat-dot" : undefined}>Messages{badges.chat && <UnreadBadge id="bl-you-chat-dot" label="Unread messages" />}</ActionRow>}
-        <ActionRow icon="notifications" id="bl-you-notifications" onClick={onNotifications} aria-label="Notifications" aria-describedby={badges.notice ? "bl-you-notification-dot" : undefined}>Notifications{badges.notice && <UnreadBadge id="bl-you-notification-dot" label="Unread notifications" />}</ActionRow>
+        {onMessages && <ActionRow icon="messages" id="bl-you-messages" onClick={onMessages} aria-label="Messages" aria-describedby={badges.chat ? "bl-you-chat-dot" : undefined} trailing={badges.chat && <UnreadBadge id="bl-you-chat-dot" label="Unread messages" />}>Messages</ActionRow>}
+        <ActionRow icon="notifications" id="bl-you-notifications" onClick={onNotifications} aria-label="Notifications" aria-describedby={badges.notice ? "bl-you-notification-dot" : undefined} trailing={badges.notice && <UnreadBadge id="bl-you-notification-dot" label="Unread notifications" />}>Notifications</ActionRow>
         <ActionRow icon="settings" id="bl-you-settings" onClick={onSettings}>Settings</ActionRow>
       </div>
     </section>
-    {playerId && <PlayerSeasonSnapshot titleId="bl-you-season-title" seasons={data?.seasons} ratingName={brand.rating} loading={loading} error={error} />}
+    {playerId && <PlayerSeasonSnapshot titleId="bl-you-season-title" sectionLabel="Your football" seasons={data?.seasons} ratingName={brand.rating} loading={loading} error={error} />}
     <section className="bl-you-section" aria-labelledby="bl-you-community">
       <h2 id="bl-you-community">Community</h2>
       <div className="bl-you-rows">
-        {onCommunities && <ActionRow onClick={onCommunities}>Communities</ActionRow>}
-        {onClubs && <ActionRow onClick={onClubs}>Clubs</ActionRow>}
-        {onCalendar && <ActionRow onClick={onCalendar}>Calendar</ActionRow>}
-        {onCommunitySettings && <ActionRow onClick={onCommunitySettings}>Community settings</ActionRow>}
-        {canRequestEditor && !editorPending && <ActionRow disabled={requesting} onClick={requestEditor}>
+        {onCommunities && <ActionRow icon="players" aria-label="Communities" detail={brand.name + (access ? " · " + access : "")} onClick={onCommunities}>Communities</ActionRow>}
+        {onAdmin && <ActionRow id="bl-you-admin" icon="clubs" aria-label="Admin" detail="Verified access" onClick={onAdmin}>Admin workspace</ActionRow>}
+        {onClubs && <ActionRow icon="clubs" onClick={onClubs}>Clubs</ActionRow>}
+        {onCalendar && <ActionRow icon="calendar" onClick={onCalendar}>Calendar</ActionRow>}
+        {onCommunitySettings && <ActionRow icon="settings" onClick={onCommunitySettings}>Community settings</ActionRow>}
+        {canRequestEditor && !editorPending && <ActionRow icon="profile" disabled={requesting} onClick={requestEditor}>
           {requesting ? "Sending request…" : "Request editor access"}
         </ActionRow>}
         {editorPending && <p className="bl-you-row" role="status">Editor request pending</p>}
-        {onAdmin && <ActionRow onClick={onAdmin}>Admin</ActionRow>}
       </div>
     </section>
-    {identity && <div className="bl-you-pass"><ActionRow id="bl-you-pass" onClick={onPass}>Lifetime Pass</ActionRow></div>}
+    {identity && <div className="bl-you-pass"><ActionRow icon="recap" id="bl-you-pass" onClick={onPass}>Lifetime Pass</ActionRow></div>}
     {message.text && <p role="status">{message.text}</p>}
   </div>;
 }
@@ -193,12 +231,13 @@ function YouProfile({
 export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe, dock, header }) {
   const brand = useWorkspaceBrand();
   const inSettings = view === "settings";
-  return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className="bl-mobile-you"
+  return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className={"bl-mobile-you" + (inSettings ? "" : " bl-mobile-you--profile")}
     showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
     headerLeading={inSettings ? null : <button type="button" className="bl-close-you" aria-label="Close You" onClick={onClose}><BallersIcon name="close" /></button>}
     topBar={inSettings ? <BackBar className="bl-you-back" onBack={onBackToYou}>Back to You</BackBar> : header}>
 
     {inSettings ? <YouSettings {...settings} /> : <YouProfile {...profile} brand={brand} onSettings={onSettings} />}
     {dock}
+    {!inSettings && dockSwipe && <div className="bl-you-companion-layer" />}
   </Modal>;
 }

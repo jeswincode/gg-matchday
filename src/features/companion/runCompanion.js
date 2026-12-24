@@ -15,7 +15,8 @@ function coversContent(room, { x, y }, radius) {
   // Reuse control geometry for moving/animation frames. Scroll, resize and
   // workspace measurements replace the room and refresh these bounds.
   const controls = room.controlRects ??= [...room.workspace.querySelectorAll(
-    ".mc-header button, main :is(button, a[href], input, select, textarea, summary)"
+    room.accountPage ? "[data-night-bar] button, .bl-close-you, .bl-you-content :is(button, a[href], input, select, textarea, summary)"
+      : ".mc-header button, main :is(button, a[href], input, select, textarea, summary)"
   )].filter(control => !control.closest("[inert], [hidden], [aria-hidden=true]"))
     .map(control => control.getBoundingClientRect())
     .filter(box => box.width && box.height && box.bottom > room.top && box.top < room.bottom);
@@ -122,7 +123,9 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     // fixed-position elements can drift on Android while browser chrome moves.
     const dockHost = dock && element?.matches(".bl-phone-dock-layer") && options.host;
     if (options.host && options.origin) {
-      const container = dockHost ? element : options.origin;
+      // Free flight and content anchoring in You must live above the active
+      // modal scrim and inside the dialog focus scope, not in the hidden app.
+      const container = dockHost ? element : room.accountPage?.querySelector(".bl-you-companion-layer") || options.origin;
       if (options.host.parentElement !== container) container.append(options.host);
     }
     stage.toggleAttribute("data-dock-attached", Boolean(dockHost));
@@ -789,7 +792,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function commentate() {
     const room = measure();
-    if (!room.workspace || token.hidden || room.blocked) return;
+    if (!room.workspace || token.hidden || room.blocked || room.accountPage) return;
     if (!visibleAnchor(room)) { pingCommentary(4500); return; }
     if (drag || travel || emote || skill || tour || shutters || speech.active() || !contactPoses.has(actor.pose) ||
       document.activeElement?.matches("input, select, textarea, [contenteditable=true]") ||
@@ -887,6 +890,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     }
     if (token.hidden) {
       setScrollAnchor(room);
+      accountLayout.disconnect();
       showContentClip(room, false);
       endPitch(room, "discard");
       fallingFromPitch = false;
@@ -921,6 +925,30 @@ export default function runCompanion(stage, token, bubble, rails, options) {
       beginFall();
     } else if (changedWorkspace && !idle) {
       pingIdle();
+    }
+    if (changedWorkspace) {
+      const previousAccountPage = workspace?.matches(".bl-mobile-you--profile");
+      accountLayout.disconnect();
+      if (room.accountPage) accountLayout.observe(room.accountPage, accountLayoutOptions);
+      if ((room.accountPage || previousAccountPage) && !drag) {
+        // You opens as a full phone workspace. The one existing actor arrives
+        // on its active tab, then jumps to the reserved ticket perch without
+        // announcing an onboarding tip. Closing restores the previous dock.
+        endPitch(room, "discard");
+        stopSkill();
+        stopPeekHide();
+        speech.hide();
+        emote = travel = undefined;
+        delete rig.dataset.action;
+        delete rig.dataset.temporaryKit;
+        idle = false;
+        const dock = currentTab(room);
+        const pass = room.accountPage && room.platforms.find(surface => surface.key === "you-pass");
+        if (dock) placeAt(dock, "stand");
+        if (pass && dock) travelTo(pass, "stand");
+        else if (pass) placeAt(pass, "stand");
+        pingIdle();
+      }
     }
     workspace = room.workspace;
 
@@ -1403,6 +1431,13 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     });
     if (relevant) invalidate();
   });
+  // The active You dialog is portalled outside #root. Observe its dynamic
+  // identity/layout only for this visit, and release the old dialog on exit.
+  const accountLayout = new MutationObserver(records => {
+    if (records.some(record => !(record.target instanceof Element && stage.contains(record.target)))) invalidate();
+  });
+  const accountLayoutOptions = { subtree: true, childList: true, attributes: true,
+    attributeFilter: ["class", "hidden", "disabled", "aria-current", "data-companion-surface"] };
   layout.observe(shell, { subtree: true, childList: true, attributes: true,
     attributeFilter: ["class", "disabled", "hidden", "inert", "aria-hidden", "aria-current", "aria-modal", "data-pane", "data-open", "data-phase", "data-companion-view", "data-companion-surface", "data-companion-pitch", "data-companion-player", "data-companion-note"] });
   // Dialogs are portalled next to the root.
@@ -1505,6 +1540,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     stopPeekHide();
     clearTimeout(finishGaze);
     layout.disconnect();
+    accountLayout.disconnect();
     resize.disconnect();
     document.removeEventListener("scroll", scroll, true);
     document.removeEventListener("load", invalidate, true);

@@ -3117,6 +3117,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           dockSwipe={swipeAccount} dock={swipeAccount ? mobileDock : null}
           profile={{
             passOrigin, account: authUser, identity, inboxSession: inboxMemory, accountLoading: authLoading, opening: openingOwnProfile,
+            role: backendUser?.role, companion: Boolean(accountId && preferences.companion !== false && !preferences.pipDocked),
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
             onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
             onMessages: () => go({ ...route, panel: "messages" }, { returnable: true }),

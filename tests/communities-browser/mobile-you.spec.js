@@ -217,3 +217,69 @@ test("direct You has no tile flight, and Close You falls back to Home", async ({
   await close(you(page)).tap();
   await expect(you(page)).toHaveCount(0);
 });
+
+for (const role of ["viewer", "editor", "admin"]) {
+  test(`the ordinary Pass preserves ${role} access without premium entitlements`, async ({ page }) => {
+    await phone(page, 390, "dark");
+    await page.goto(url({ e2eRole: role }));
+    await youTab(page).click();
+    const sheet = you(page);
+    await expect(sheet.locator(".bl-pass-link-state[data-linked]")).toHaveText("Linked to GG Matchday");
+    await expect(sheet.locator(".bl-you-row-copy", { hasText: "Communities" })).toContainText(
+      role === "admin" ? "Administrator" : role === "editor" ? "Editor" : "Member");
+    await expect(sheet.getByRole("button", { name: "Admin", exact: true })).toHaveCount(role === "admin" ? 1 : 0);
+    await expect(sheet.getByRole("button", { name: "View my player profile", exact: true })).toHaveCount(1);
+    await expect(sheet.getByText(/Premium|Subscribe|Upgrade/)).toHaveCount(0);
+    await close(sheet).click();
+    await expect(sheet).toHaveCount(0);
+  });
+}
+
+test("one mobile Companion follows the You Pass or its active dock and returns to the original shell", async ({ page }) => {
+  await phone(page, 390, "dark");
+  // Keep motion reduced so the actual shared actor lands immediately; the
+  // native-anchor and same-layer geometry do not depend on animation timing.
+  await page.goto(url());
+  const token = page.locator(".gg-companion-token");
+  await expect(token).toBeVisible();
+  await page.evaluate(() => { window.youActor = document.querySelector(".gg-companion-token"); });
+  await youTab(page).click();
+  const sheet = you(page);
+  const perch = sheet.locator('[data-companion-surface="you-pass"]');
+  await expect(perch).toBeVisible();
+  await expect(sheet.locator(".bl-you-companion-layer .gg-companion-token")).toBeVisible();
+  const stage = page.locator(".gg-companion-stage");
+  await expect(token).toHaveCount(1);
+  expect(await page.evaluate(() => window.youActor === document.querySelector(".gg-companion-token"))).toBe(true);
+  const face = await token.locator(".gg-footballer").boundingBox();
+  expect(face.width).toBeGreaterThan(45);
+  expect(face.height).toBeGreaterThan(45);
+  // The fixed token is a keyboard-accessible last control in the dialog.
+  await token.focus();
+  await expect(token).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await sheet.evaluate(dialog => dialog.contains(document.activeElement))).toBe(true);
+  const passGap = async () => Math.abs((await token.boundingBox()).y + (await token.boundingBox()).height - (await perch.boundingBox()).y);
+  await expect.poll(passGap).toBeLessThan(1.2);
+  await sheet.evaluate(node => { node.scrollTop = 85; });
+  await expect.poll(() => sheet.evaluate(node => node.scrollTop)).toBeGreaterThan(20);
+  await expect.poll(passGap).toBeLessThan(1.2);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("gg:companion", { detail: { type: "move", target: "you", pose: "stand", quiet: true } })));
+  await expect(sheet.locator(".bl-phone-dock-layer .gg-companion-stage")).toHaveAttribute("data-dock-attached", "");
+  const dockGap = async () => Math.abs((await token.boundingBox()).y + (await token.boundingBox()).height -
+    (await sheet.locator(".bl-phone-dock").boundingBox()).y);
+  await expect.poll(dockGap).toBeLessThan(1.2);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect.poll(dockGap).toBeLessThan(1.2);
+  await sheet.evaluate(node => { node.scrollTop = 0; });
+  await sheet.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(settings(page)).toBeVisible();
+  await expect(token).toBeHidden();
+  await settings(page).getByRole("button", { name: "Back to You", exact: true }).click();
+  await expect(sheet.locator(".gg-companion-token")).toBeVisible();
+  await close(sheet).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".bl-matchday-shell .bl-phone-dock-layer .gg-companion-stage")).toHaveAttribute("data-dock-attached", "");
+  await expect(stage).toHaveCount(1);
+  expect(await page.evaluate(() => window.youActor === document.querySelector(".gg-companion-token"))).toBe(true);
+});
