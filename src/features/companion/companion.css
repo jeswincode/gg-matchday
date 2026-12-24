@@ -420,3 +420,9 @@
   height: var(--companion-viewport-height);
   overflow: visible;
 }
+
+/* Inbox routes own the whole viewport while the actor runner parks Pip.
+   Hide the stage immediately on route commit, even before the next frame. */
+@media (max-width: 767px) {
+  [data-companion-blocked] .gg-companion-stage { display: none; }
+}

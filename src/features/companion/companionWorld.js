@@ -51,7 +51,10 @@ export function readCompanionWorld(stage, rails, bodyHeight, origin) {
   const accountPage = !stage.hasAttribute("data-in-flow") && dialogs.length === 1 &&
     dialogs[0].matches(".bl-mobile-you--profile[data-dock-swipe]") ? dialogs[0] : null;
   const workspace = accountPage || document.querySelector(workspaceSelector);
-  const blocked = dialogs.length > 0 && !accountPage;
+  // Mobile inbox pages replace (and hide) the underlying dock/content, but
+  // keep the shared actor mounted so same-document Back restores it. The
+  // composer and notification controls must never sit under an invisible dock.
+  const blocked = !accountPage && (dialogs.length > 0 || Boolean(workspace?.hasAttribute("data-companion-blocked")));
   if (stage.hasAttribute("data-in-flow")) {
     const { left, right, top, bottom } = bounds;
     const floor = bottom - 18;

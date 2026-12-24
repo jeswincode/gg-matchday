@@ -1443,7 +1443,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   const accountLayoutOptions = { subtree: true, childList: true, attributes: true,
     attributeFilter: ["class", "hidden", "disabled", "aria-current", "data-companion-surface"] };
   layout.observe(shell, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ["class", "disabled", "hidden", "inert", "aria-hidden", "aria-current", "aria-modal", "data-pane", "data-open", "data-phase", "data-companion-view", "data-companion-surface", "data-companion-pitch", "data-companion-player", "data-companion-note"] });
+    attributeFilter: ["class", "disabled", "hidden", "inert", "aria-hidden", "aria-current", "aria-modal", "data-pane", "data-open", "data-phase", "data-companion-view", "data-companion-blocked", "data-companion-surface", "data-companion-pitch", "data-companion-player", "data-companion-note"] });
   // Dialogs are portalled next to the root.
   layout.observe(document.body, { childList: true });
   function cancelTouchMenu() {

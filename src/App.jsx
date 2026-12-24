@@ -3049,6 +3049,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   return <div className={[ballersMobile && "mc-shell", platform && "bl-matchday-shell"].filter(Boolean).join(" ") || undefined}
     data-ballers-clubs={platform && productMode === "clubs" || undefined} data-companion-world data-companion-workspace={productMode}
+    data-companion-blocked={inbox ? "" : undefined}
     data-polished-clubs={mobileClubsPage || undefined}
     data-ballers-phone-dock={showMobileDock || undefined}
     data-ballers-signed-in-dock={signedInMobileDock || undefined}
