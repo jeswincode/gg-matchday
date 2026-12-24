@@ -5,13 +5,31 @@ import "./mobile-world-gift.css";
 
 const historyKey = "home-arcade-world";
 
-function SealedGift() {
-  return <div className="bl-world-entrance bl-world-sealed" role="img"
+function SealedGift({ momentsRegion }) {
+  const parcel = useRef(null);
+  useLayoutEffect(() => {
+    const region = momentsRegion?.current;
+    if (!region) return;
+    const syncSize = () => {
+      // Match the actual ticket, not the title or the fanned-out deck.
+      const ticket = region.querySelector(".bl-moments li[data-depth='0'] button");
+      if (ticket?.offsetHeight && ticket.offsetWidth) {
+        parcel.current?.style.setProperty("--gift-ticket-height", `${ticket.offsetHeight}px`);
+        parcel.current?.style.setProperty("--gift-ticket-width", `${ticket.offsetWidth}px`);
+      } else if (!ticket) {
+        parcel.current?.style.removeProperty("--gift-ticket-height");
+        parcel.current?.style.removeProperty("--gift-ticket-width");
+      }
+    };
+    syncSize();
+    const observer = new ResizeObserver(syncSize);
+    observer.observe(region);
+    return () => observer.disconnect();
+  }, [momentsRegion]);
+  return <div ref={parcel} className="bl-world-entrance bl-world-sealed" role="img"
     aria-label="Sealed New Year gift. Opens 1 January at 12:00 AM IST.">
     <span className="bl-world-gift" aria-hidden="true">
       <span className="bl-gift-object">
-        <span className="bl-gift-top" />
-        <span className="bl-gift-side" />
         <span className="bl-gift-front" />
         <span className="bl-gift-ribbon">
           <span className="bl-gift-ribbon-tail bl-gift-ribbon-tail-left" />
@@ -29,7 +47,7 @@ function SealedGift() {
   </div>;
 }
 
-export default function MobileWorldEntrance({ active, theme }) {
+export default function MobileWorldEntrance({ active, theme, momentsRegion }) {
   const revealed = useCommunityWorldRelease(active);
   const opener = useRef(null);
   const [entry, setEntry] = useState(() => window.history.state?.directory === historyKey ? window.history.state : null);
@@ -71,7 +89,7 @@ export default function MobileWorldEntrance({ active, theme }) {
 
   // Before the boundary, no console image, dialog or interactive opener is
   // mounted, so tapping the parcel and history tricks reveal nothing.
-  if (!revealed) return <SealedGift />;
+  if (!revealed) return <SealedGift momentsRegion={momentsRegion} />;
 
   return <>
     <button ref={opener} type="button" className="bl-world-entrance" data-world-revealed

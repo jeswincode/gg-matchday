@@ -1,5 +1,5 @@
 import { HighlightRail, SectionHeader, StateCard } from "../ballers/MobileUI";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useResource from "../../components/useResource";
 import MatchdayShowcase from "./MatchdayShowcase";
 import MobileWorldEntrance from "./MobileWorldEntrance";
@@ -57,6 +57,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
   const votes = useResource(linkedPlayerId ? "/matches/pending-votes" : null, refreshKey);
   const vote = votes.data?.find(match => !savedVotes?.has(String(match._id)));
   const [statsOpened, setStatsOpened] = useState(false);
+  const momentsRegion = useRef(null);
 
 
   useEffect(() => {
@@ -103,7 +104,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
         <HomeAction onClick={onRetry}>Try again</HomeAction>
       </StateCard>}
       {organizer && <HomeRow id="mobile-home-record" title="Record a match" icon="record" onClick={onRecord} />}
-      <section className="bl-mobile-home-more" aria-labelledby="journal-matchday-news">
+      <section ref={momentsRegion} className="bl-mobile-home-more" aria-labelledby="journal-matchday-news">
         <SectionHeader id="journal-matchday-news" tabIndex={-1}>Matchday moments</SectionHeader>
         <MatchdayNews {...news} onMatch={onMatch} compact />
       </section>
@@ -115,7 +116,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
         </HomeRow>
       </div>}
 
-      {worldEntrance && <MobileWorldEntrance active={active} theme={theme} />}
+      {worldEntrance && <MobileWorldEntrance active={active} theme={theme} momentsRegion={momentsRegion} />}
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />
