@@ -2960,6 +2960,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onHonours={() => openFeature({ tab: "rankings", section: "honours" })}
           onAwards={() => openFeature({ tab: "rankings", section: "awards" })} onHome={openJournal}
           worldEntrance={ballersMobile && isSignedIn} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
+          wrappedScope={platform && accountId ? JSON.stringify([inboxCommunity, accountId, linkedPlayerId || ""]) : ""}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError, onStory: id => openHighlight("news", id),

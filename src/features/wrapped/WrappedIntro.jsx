@@ -49,6 +49,7 @@ export default function WrappedIntro({ run, onComplete }) {
     let shotStart;
     let shotOrigin;
     let lastTarget;
+    let contactFloor;
 
     const stop = () => {
       if (!alive) return;
@@ -59,19 +60,23 @@ export default function WrappedIntro({ run, onComplete }) {
     const visibility = () => { if (document.hidden) stop(); };
     document.addEventListener("visibilitychange", visibility);
 
-    image.onload = () => {
-      if (!alive) return;
+    function prepareArt(source) {
+      if (!alive || !source?.complete || !source.naturalWidth) return;
       // Prepare colour correction once; applying a filter to a viewport-sized
       // zoom every frame is both expensive and inconsistent across mobile GPUs.
       const texture = document.createElement("canvas");
-      texture.width = image.naturalWidth;
-      texture.height = image.naturalHeight;
+      texture.width = source.naturalWidth;
+      texture.height = source.naturalHeight;
       const paint = texture.getContext("2d");
       if (!paint) return;
       paint.filter = ALL_STARS_BALL_FILTER;
-      paint.drawImage(image, 0, 0);
+      paint.drawImage(source, 0, 0);
       art = texture;
-    };
+    }
+    // The ticket already loaded the same small approved asset; use it
+    // until the high-resolution texture decodes rather than inventing a ball.
+    prepareArt(run.ballImage);
+    image.onload = () => prepareArt(image);
     image.src = ALL_STARS_BALL_LARGE;
 
     function measure(now) {
@@ -106,7 +111,7 @@ export default function WrappedIntro({ run, onComplete }) {
         y: clamp(geometry?.contactY ?? dock.floor - 9, 9, viewport.height - 9),
         radius: 8.5,
       };
-      lastTarget = target;
+      if (kickStart == null) lastTarget = target;
       ctx.clearRect(0, 0, viewport.width, viewport.height);
 
       if (elapsed < WRAPPED_DUST.kickAt) {
@@ -118,20 +123,25 @@ export default function WrappedIntro({ run, onComplete }) {
         }
         ctx.globalAlpha = 1;
         const fuse = smooth((elapsed - (WRAPPED_DUST.kickAt - 380)) / 380);
-        if (fuse > 0) paintBall(ctx, art, target.x, target.y, Math.max(1.8, target.radius * fuse), (1 - fuse) * .7, fuse);
+        if (fuse > 0) {
+          if (!art) { stop(); return; }
+          paintBall(ctx, art, target.x, target.y, Math.max(1.8, target.radius * fuse), (1 - fuse) * .7, fuse);
+        }
       } else {
         if (kickStart == null) {
           kickStart = now;
+          contactFloor = dock.floor;
           // The live actor owns pose timing. Contact is an elapsed time,
           // rather than a guessed CSS frame or a replacement animation sprite.
           kickTiming = run.session?.kick() || { duration: 320, contactAt: 320 };
         }
         const contactAt = kickStart + kickTiming.contactAt;
+        const contact = { ...lastTarget, y: lastTarget.y + dock.floor - contactFloor };
         if (now < contactAt) {
-          paintBall(ctx, art, lastTarget.x, lastTarget.y, lastTarget.radius);
+          paintBall(ctx, art, contact.x, contact.y, contact.radius);
         } else {
           shotStart ??= contactAt;
-          shotOrigin ??= { ...lastTarget };
+          shotOrigin ??= contact;
           const progress = clamp((now - shotStart) / WRAPPED_DUST.flightMs);
           const shot = wrappedShot(shotOrigin, viewport, progress);
           if (progress < 1) {

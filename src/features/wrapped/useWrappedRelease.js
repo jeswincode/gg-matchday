@@ -27,7 +27,9 @@ export default function useWrappedRelease(active, scope) {
         clearTimeout(timeout);
       }
       if (!alive || controller !== request || document.hidden || !navigator.onLine) return;
-      const valid = isWrappedRevealed(result) && Array.isArray(result.slides) && result.slides.length > 0;
+      const valid = isWrappedRevealed(result) && Array.isArray(result.slides) && result.slides.length > 0 &&
+        result.slides.length <= 20 && result.slides.every(slide =>
+          ["community", "personal"].includes(slide?.scope) && ["id", "eyebrow", "title", "value", "detail"].every(key => typeof slide[key] === "string"));
       setSnapshot({ scope, data: valid ? result : null });
       if (!valid) timer = setTimeout(sync, wrappedStatusDelay(result));
     };

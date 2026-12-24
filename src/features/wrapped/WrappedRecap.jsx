@@ -162,8 +162,14 @@ export default function WrappedRecap({ data, communityName, reduced, replay }) {
         year: data.year, communityName, slide, playerName: data.personal?.name, ballImage: textureImage.current,
       });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: "Ballers Wrapped " + data.year });
-        setShareStatus("Season card shared.");
+        try {
+          await navigator.share({ files: [file], title: "Ballers Wrapped " + data.year });
+          setShareStatus("Season card shared.");
+        } catch (error) {
+          if (error?.name === "AbortError") return;
+          downloadWrappedCard(file);
+          setShareStatus("Season card downloaded.");
+        }
       } else {
         downloadWrappedCard(file);
         setShareStatus("Season card downloaded.");
@@ -183,7 +189,7 @@ export default function WrappedRecap({ data, communityName, reduced, replay }) {
       {!reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball" src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_FILTER }} />}
       <article className="bl-wrapped-slide" aria-live="polite" key={slide.id}>
         <p className="bl-wrapped-eyebrow">{slide.eyebrow}</p>
-        <strong className="bl-wrapped-value" data-long-value={String(slide.value).length > 12 || undefined}>{slide.value}</strong>
+        <strong className="bl-wrapped-value" data-long-value={String(slide.value).length > 7 || undefined}>{slide.value}</strong>
         <h2>{slide.title}</h2>
         <p className="bl-wrapped-detail">{slide.detail}</p>
       </article>

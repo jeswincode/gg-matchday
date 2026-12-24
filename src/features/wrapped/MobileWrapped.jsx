@@ -1,0 +1,131 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import BallersIcon from "../ballers/BallersIcon";
+import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
+import { prepareWrappedCompanion } from "../companion/wrappedCompanionBridge";
+import useWrappedRelease from "./useWrappedRelease";
+import "./mobile-wrapped.css";
+
+const historyKey = "home-wrapped-2026";
+let loadDialog;
+function preloadDialog() {
+  loadDialog ??= import("./WrappedDialog.jsx").catch(error => {
+    loadDialog = null;
+    throw error;
+  });
+  return loadDialog;
+}
+function stripHistory() {
+  if (window.history.state?.directory !== historyKey) return;
+  const state = { ...window.history.state };
+  delete state.directory;
+  window.history.replaceState(state, "");
+}
+
+export default function MobileWrapped({ active, scope, communityName }) {
+  const data = useWrappedRelease(active, scope);
+  const opener = useRef(null);
+  const pending = useRef(null);
+  const [Dialog, setDialog] = useState(null);
+  const [entry, setEntry] = useState(null);
+  const [opening, setOpening] = useState(false);
+  const [message, setMessage] = useState("");
+  const getOrigin = () => opener.current?.getBoundingClientRect();
+
+  async function launch(intro, pushHistory) {
+    if (!active || !data || entry || pending.current) return;
+    const request = {};
+    pending.current = request;
+    setOpening(true);
+    setMessage("");
+    try {
+      const module = await preloadDialog();
+      if (pending.current !== request) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      opener.current?.focus({ preventScroll: true });
+      const origin = getOrigin();
+      const animated = intro && !reduced && Boolean(origin);
+      // Prepare the actual dock actor before the dialog makes the app inert.
+      const session = animated ? prepareWrappedCompanion() : null;
+      if (pushHistory && window.history.state?.directory !== historyKey) {
+        window.history.pushState({ ...window.history.state, directory: historyKey }, "");
+      }
+      setDialog(() => module.default);
+      setEntry({ data, intro: animated, reduced, run: { origin, session, ballImage: opener.current?.querySelector("img") } });
+    } catch {
+      if (pending.current === request) {
+        setMessage("Couldn't open Wrapped. Tap to try again.");
+        stripHistory();
+      }
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setOpening(false);
+      }
+    }
+  }
+
+  function close() {
+    pending.current = null;
+    entry?.run.session?.release();
+    setOpening(false);
+    setEntry(null);
+    if (window.history.state?.directory === historyKey) window.history.back();
+  }
+
+  const onHistory = useEffectEvent(() => {
+    if (window.history.state?.directory === historyKey && active && data) launch(false, false);
+    else {
+      stripHistory();
+      pending.current = null;
+      entry?.run.session?.release();
+      setOpening(false);
+      setEntry(null);
+    }
+  });
+  const resetInactive = useEffectEvent(() => {
+    entry?.run.session?.release();
+    setEntry(null);
+    setOpening(false);
+  });
+  useLayoutEffect(() => {
+    if (!active || !data) {
+      // Stale/forged same-URL Forward entries cannot bypass a server gate.
+      stripHistory();
+      pending.current = null;
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) resetInactive(); });
+      return () => { cancelled = true; };
+    }
+  }, [active, data]);
+  // When authorization or the active Home scope disappears, the dialog
+  // unmounts immediately and its lease, canvas and inputs are disposed.
+  const cleanup = useEffectEvent(() => {
+    pending.current = null;
+    entry?.run.session?.release();
+    stripHistory();
+  });
+  useEffect(() => {
+    window.addEventListener("popstate", onHistory);
+    return () => {
+      window.removeEventListener("popstate", onHistory);
+      cleanup();
+    };
+  }, []);
+
+  const open = active && Boolean(data && entry && Dialog) && window.history.state?.directory === historyKey;
+  if (!data) return null;
+  return <>
+    <button ref={opener} type="button" className="bl-wrapped-ticket" aria-label={`Open Ballers Wrapped ${data.year}`}
+      aria-haspopup="dialog" aria-expanded={Boolean(open)} aria-busy={opening || undefined}
+      disabled={!active || opening} onClick={() => launch(true, true)}
+      onPointerEnter={() => { if (!opening) preloadDialog().catch(() => {}); }}>
+      <span className="bl-wrapped-ticket-copy">
+        <strong>{data.year} WRAPPED</strong>
+        <small>{opening ? "Opening your season…" : message || "Happy New Year! · Relive your season"}</small>
+      </span>
+      <img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} decoding="async" style={{ filter: ALL_STARS_BALL_FILTER }} />
+      <BallersIcon name="right" />
+    </button>
+    {open && <Dialog entry={entry} communityName={communityName} onClose={close} getOrigin={getOrigin} />}
+  </>;
+}
