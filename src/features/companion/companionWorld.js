@@ -4,15 +4,24 @@ const clippingOverflow = /^(auto|clip|hidden|scroll)$/;
 export const clubsPeekSelector = ".clubs-view-filters, .clubs-admin-mobile-bar";
 export const platformSelector = '[data-companion-surface]:not([data-companion-surface="companion-seat"])';
 
-function visibleTab(element, viewport, clips) {
-  if (element.closest(unavailableSelector) || element.checkVisibility?.({ visibilityProperty: true }) === false) return null;
+function attachedSurface(element) {
+  if (!element?.isConnected || element.closest(unavailableSelector) ||
+    element.checkVisibility?.({ visibilityProperty: true }) === false) return null;
   const rect = element.getBoundingClientRect();
+  if (rect.width < 22 || rect.height < 8) return null;
+  return { element, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+    key: element.dataset.companionSurface || element.dataset.primaryTab || element.id };
+}
+
+function visibleTab(element, viewport, clips, fixedDock = false) {
+  const rect = attachedSurface(element);
+  if (!rect) return null;
   const top = rect.top;
-  if (top < viewport.top || top > viewport.bottom - 8 || rect.height < 8) return null;
+  if (top < viewport.top || top > viewport.bottom - 8) return null;
 
   let left = Math.max(viewport.left, rect.left);
   let right = Math.min(viewport.right, rect.right);
-  for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+  for (let parent = element.parentElement; !fixedDock && parent && parent !== document.body; parent = parent.parentElement) {
     if (!clips.has(parent)) {
       const style = getComputedStyle(parent);
       const x = clippingOverflow.test(style.overflowX);
@@ -45,7 +54,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
     const perch = { ...surface, element: stage.querySelector(".gg-companion-home-perch"),
       top: top + 86, left: Math.max(left, right - 100), right: right - 12 };
     return { left, right, top, bottom, workspace, blocked, perch, tabs: [surface], surfaces: [surface],
-      platforms: [], contentTabs: [], peekTabs: [], playTop: top, playBottom: floor };
+      platforms: [], attachedPlatforms: [], contentTabs: [], peekTabs: [], playTop: top, playBottom: floor };
   }
   const leftRail = rails[0]?.getBoundingClientRect();
   const rightRail = rails[1]?.getBoundingClientRect();
@@ -70,15 +79,16 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       : "button:not(:disabled)";
   const clips = new Map();
   const dockBounds = isVerticalDock ? null : dock?.getBoundingClientRect();
-  const headerDock = Boolean(matchdayDock?.matches(".mc-nav") && getComputedStyle(matchdayDock).position !== "fixed");
+  const fixedDock = Boolean(dock && getComputedStyle(dock).position === "fixed");
+  const headerDock = Boolean(matchdayDock?.matches(".mc-nav") && !fixedDock);
   const footing = headerDock ? dockBounds.bottom + bodyHeight + 2 : dockBounds?.top ?? null;
   const tabs = dock ? [...dock.querySelectorAll(selector)]
-    .map(element => visibleTab(element, viewport, clips))
+    .map(element => visibleTab(element, viewport, clips, fixedDock))
     .filter(tab => tab && (isVerticalDock || footing >= viewport.top + bodyHeight))
     .map(tab => isVerticalDock ? tab : { ...tab, top: footing })
     .sort((a, b) => isVerticalDock ? a.top - b.top : a.left - b.left) : [];
   const vertical = isVerticalDock && tabs.length > 0;
-  const dockTop = clubs && !vertical && tabs.length ? footing : null;
+  const dockTop = !headerDock && !vertical && tabs.length ? footing : null;
   if (clubs && !tabs.length) {
     const sections = workspace.querySelector(".clubs-admin-mobile-bar button");
     const mobileTab = sections && visibleTab(sections, viewport, clips);
@@ -91,8 +101,12 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
   const header = workspace.querySelector('[data-companion-surface="companion-seat"]')?.closest(".mc-header, .account-bar");
   const playTop = Math.max(viewport.top, header?.getBoundingClientRect().bottom ?? viewport.top);
   const playBottom = Math.min(viewport.bottom, !headerDock && !vertical && footing != null && footing > playTop ? footing : viewport.bottom);
-  const platforms = [...currentPane.querySelectorAll(platformSelector)]
-    .map(element => visibleTab(element, viewport, clips))
+  const platformElements = [...currentPane.querySelectorAll(platformSelector)];
+  // Collision candidates are visible ledges. An actor already standing on a
+  // ledge stays attached to its document geometry until that element leaves the
+  // active pane; scrolling it behind the dock or viewport is not a fall.
+  const attachedPlatforms = platformElements.map(attachedSurface).filter(Boolean);
+  const platforms = platformElements.map(element => visibleTab(element, viewport, clips))
     .filter(surface => surface && surface.top >= playTop + bodyHeight && surface.top < playBottom - 8);
   const surfaces = [...platforms, ...(vertical ? [] : tabs)].sort((a, b) => a.top - b.top);
   const contentTabs = clubs ? [...workspace.querySelectorAll(".clubs-view-filters > button:not(:disabled)")]
@@ -101,7 +115,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       (dockTop == null || tab.bottom <= dockTop)) : [];
   const peekTabs = [...contentTabs, ...tabs.filter(tab => tab.top >= viewport.top + bodyHeight * .65)];
   const pitch = currentPane.querySelector("[data-companion-pitch]");
-  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, contentTabs, peekTabs, dockBounds, dockTop, perch, vertical, blocked,
+  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, perch, vertical, blocked,
     pitch: pitch?.closest(unavailableSelector) ? null : pitch, playTop, playBottom };
 }
 

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+import { COMMUNITY_WORLD_RELEASE_AT, communityWorldReleaseStatus } from "../../shared/communityWorldRelease.js";
 
 const pageUrl = "/?community=" + foundingCommunityId + "&e2ePlayerId=65a000000000000000000002";
 const id = n => n.toString(16).padStart(24, "0");
@@ -41,6 +42,12 @@ async function loadMatchday(page, { matches = [result], fixtures = [linked, next
   });
 }
 
+async function releaseWorld(page) {
+  await page.route("**/api/community-world/status", route => route.fulfill({
+    json: communityWorldReleaseStatus(COMMUNITY_WORLD_RELEASE_AT),
+  }));
+}
+
 async function phone(page, width) {
   await page.setViewportSize({ width, height: width === 320 ? 680 : 867 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -57,6 +64,7 @@ for (const width of [320, 390]) {
         localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: value === "gold", companion: true }));
       }, palette);
       await loadMatchday(page);
+      await releaseWorld(page);
       await page.goto(pageUrl + "&e2eRole=viewer");
       const title = page.getByRole("heading", { name: "Latest result" });
       await expect(title).toBeVisible();
@@ -526,6 +534,7 @@ test("the arcade animates and keeps page swipes separate from its tap action", a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await loadMatchday(page);
+  await releaseWorld(page);
   await page.goto(pageUrl + "&e2eRole=viewer");
   const arcade = page.getByRole("button", { name: "Open Community World" });
   await arcade.scrollIntoViewIfNeeded();

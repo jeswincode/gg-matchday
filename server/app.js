@@ -35,6 +35,7 @@ import communityRoutes from "./routes/communities.js";
 import ballersPresenceRoutes from "./routes/ballersPresence.js";
 import { canEnterFounding, communitiesEnabled } from "./services/communityPlatform.js";
 import { withCommunityWorkspace } from "./services/workspaceAccounts.js";
+import { communityWorldReleaseStatus } from "../shared/communityWorldRelease.js";
 
 dotenv.config();
 
@@ -70,6 +71,9 @@ app.use(express.json({limit:"64kb"}));
 app.get("/api/platform", (_req, res) => res.set("Cache-Control", "no-store").json({
   communities: communitiesEnabled(),
 }));
+// Global public release timing only; no world data or identity.
+app.get("/api/community-world/status", (_req, res) =>
+  res.set("Cache-Control", "no-store").json(communityWorldReleaseStatus()));
 app.use("/api/communities", communityRoutes);
 app.use("/api/presence", ballersPresenceRoutes);
 app.use("/api/workspaces/:workspaceId", (req, res, next) => {

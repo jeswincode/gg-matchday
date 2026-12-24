@@ -30,6 +30,13 @@
 
 :root[data-theme="golden"] .gg-companion-stage { --companion-neon: #baff69; }
 .gg-companion-stage[data-dialog-fall] { z-index: 199; }
+.gg-companion-stage[data-content-anchored]:not([data-shutters]) {
+  clip-path: inset(var(--companion-content-top, 0px) 0 var(--companion-content-bottom, 0px) 0);
+}
+.gg-companion-stage[data-content-offscreen] :is(.gg-companion-token, .gg-companion-speech,
+  .gg-companion-ball, .gg-companion-sparks, .gg-companion-touch-menu, .gg-companion-actions) {
+  visibility: hidden;
+}
 
 .gg-companion-stage[data-in-flow] {
   position: relative;
@@ -191,6 +198,7 @@
 
 .gg-companion-touch-menu {
   position: absolute;
+  overflow: visible;
   translate: -50% -50%;
   width: 144px;
   height: 144px;
@@ -211,10 +219,28 @@
 }
 .gg-companion-stage[data-menu-direction="games"] .gg-companion-touch-menu [data-companion-action="games"],
 .gg-companion-stage[data-menu-direction="world"] .gg-companion-touch-menu [data-companion-action="world"],
+.gg-companion-stage[data-menu-direction="player"] .gg-companion-touch-menu [data-companion-action="player"],
 .gg-companion-stage[data-menu-direction="emote"] .gg-companion-touch-menu [data-companion-action="emote"],
 .gg-companion-stage[data-menu-direction="celebration"] .gg-companion-touch-menu [data-companion-action="celebration"] {
   color: var(--signature-accent);
   --touch-menu-highlight: color-mix(in srgb, var(--signature-accent) 18%, var(--signature-surface));
+}
+
+.gg-companion-touch-caption { display: none; }
+.gg-companion-touch-caption rect { fill: var(--signature-surface); stroke: var(--signature-edge); }
+.gg-companion-touch-caption text { fill: var(--signature-ink); font: 600 10px "Ballers Body", sans-serif; }
+.gg-companion-stage[data-menu-direction="games"] [data-companion-label="games"],
+.gg-companion-stage[data-menu-direction="world"] [data-companion-label="world"],
+.gg-companion-stage[data-menu-direction="player"] [data-companion-label="player"],
+.gg-companion-stage[data-menu-direction="emote"] [data-companion-label="emote"],
+.gg-companion-stage[data-menu-direction="celebration"] [data-companion-label="celebration"] { display: block; }
+
+/* Keep real artwork grabbable when the surrounding transparent hit box should
+   let the controls below it receive a touch. */
+@media (max-width: 767px) {
+  .mc-shell .gg-companion-stage:not([data-content-offscreen], [data-shutters]) .gg-companion-token[data-over-content]:not([data-pitch-walk]) .gg-footballer path {
+    pointer-events: visiblePainted;
+  }
 }
 
 .gg-companion-locker {

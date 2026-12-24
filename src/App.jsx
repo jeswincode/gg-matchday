@@ -384,7 +384,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   useEffect(() => {
     document.documentElement.dataset.productMode = productMode;
-    document.title = brand.name + " · " + (ballersMobile && inboxTitles[route.panel] || (modal === "chat" ? "Messages" : modal === "account" || route.panel === "settings" ? "Account settings" : route.match ? "Match details" :
+    document.title = brand.name + " · " + (ballersMobile && inboxTitles[route.panel] || (modal === "chat" ? "Messages" : modal === "account" || modal === "companion" || route.panel === "settings" ? "Account settings" : route.match ? "Match details" :
       route.action === "compare" ? "Compare players" : ({ home: "Match centre", matches: "Matches", players: "Players", rankings: "Rankings", clubs: "Clubs" })[route.tab]));
   }, [brand.name, modal, productMode, route, ballersMobile]);
 
@@ -2826,7 +2826,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     (!mobileHome || accountId) && <CompanionWorld mobile={ballersMobile}
       enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
-      onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
+      onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture}
+      onPlayerSettings={accountId ? () => setModal("companion") : undefined} />;
   const squadChapters = polishedMobileYou ? mobileSquadSections : squadSections;
   const groupedContent = groupedRankings && !mobileRanking && !polishedVotes ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature}>
@@ -3155,10 +3156,11 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           : <p>Sign in to manage your account and linked player profile.</p>}
         <h3>Help</h3><p>Contact your club or community organizer for membership and recording access.</p>
       </Modal>}
-      {(modal === "account" || modal === "pass") && authUser && <AccountProfileSettings
+      {(modal === "account" || modal === "pass" || modal === "companion") && authUser && <AccountProfileSettings
         account={authUser} role={backendUser?.role} linked={Boolean(linkedPlayerId)} clasicoSide={clasicoSide}
-        initialSection={modal === "pass" ? "pass" : polishedMobileYou ? mobileAccountSection : "account"}
-        mobilePage={polishedMobileYou && modal === "account"}
+        initialSection={modal === "pass" ? "pass" : modal === "companion" ? "companion" : polishedMobileYou ? mobileAccountSection : "account"}
+        mobilePage={polishedMobileYou && (modal === "account" || modal === "companion")}
+        mobileCloseLabel={modal === "companion" ? "Back" : undefined}
         identity={identity} onProfileSaved={profile => {
           onProfileSaved?.(profile);
           invalidate("/players");

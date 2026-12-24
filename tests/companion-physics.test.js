@@ -4,6 +4,7 @@ import { gripReleasedCompanion, jumpDuration, projectileY, stepCompanion } from 
 import { celebrationDestination } from "../src/features/companion/companionCelebration.js";
 import { touchMenuAction, touchMenuLayout } from "../src/features/companion/companionTouchLayout.js";
 import { recoveryTab, underDockTab } from "../src/features/companion/companionSkills.js";
+import { readPitch } from "../src/features/companion/companionPitch.js";
 import { gripOffset, gripPose } from "../src/features/companion/companionGrip.js";
 
 function flying(overrides) {
@@ -119,14 +120,14 @@ test("a mobile edge returns the same throw to the play area", () => {
   assert.ok(actor.vx < 0 && actor.x < 114);
 });
 
-test("the touch menu stays anchored with all four choices reachable at either edge and near the top", () => {
+test("the touch menu stays anchored with all five choices reachable at either edge and near the top", () => {
   const viewport = { left: 0, right: 320, top: 0, bottom: 760 };
   for (const [x, y, side] of [[29, 540, "left"], [160, 540, "center"], [291, 540, "right"], [29, 38, "left"]]) {
     const layout = touchMenuLayout(x, y, viewport);
     assert.equal(layout.x, x);
     assert.equal(layout.y, y);
     assert.equal(layout.side, side);
-    assert.deepEqual(layout.options.map(option => option.action), ["games", "world", "emote", "celebration"]);
+    assert.deepEqual(layout.options.map(option => option.action), ["games", "world", "player", "emote", "celebration"]);
     assert.equal(touchMenuAction(layout, 3, 4), "");
     for (const option of layout.options) {
       assert.ok(x + option.x > 12 && x + option.x < viewport.right - 12);
@@ -136,11 +137,12 @@ test("the touch menu stays anchored with all four choices reachable at either ed
   }
 });
 
-test("mobile Clubs rebounds off the edge and lands on the dock even between tabs", () => {
+test("mobile Matchday and Clubs rebound off the edge and land on the dock even between tabs", () => {
   const dockTop = 500;
   const tabs = [{ left: 0, right: 52 }, { left: 88, right: 140 }]
     .map(bounds => ({ ...bounds, top: dockTop, element: {} }));
-  const room = { ...field, clubs: true, railMode: false, dockTop, surfaces: tabs };
+  for (const clubs of [false, true]) {
+  const room = { ...field, clubs, railMode: false, dockTop, surfaces: tabs };
   const throwAtEdge = flying({ x: 113, y: 155, vx: 1000, vy: -100 });
   stepCompanion(throwAtEdge, room, .032, 26);
   assert.equal(throwAtEdge.edge, "right-bounce");
@@ -151,6 +153,7 @@ test("mobile Clubs rebounds off the edge and lands on the dock even between tabs
   assert.equal(dropInGap.pose, "stand");
   assert.equal(dropInGap.y, dockTop);
   assert.equal(dropInGap.surface, tabs[1].element);
+  }
 });
 
 test("the jump from the avatar rises first even when the dock is far below it", () => {
@@ -171,4 +174,30 @@ test("celebrations choose different reachable distances from the same starting p
   assert.ok(first > 75 && second > first);
   assert.ok(row.some(({ left, right }) => second >= left + 13 && second <= right - 13));
   assert.ok(second < 462 - 13);
+});
+
+test("a pitch target keeps its local coordinates as the pitch scrolls out of view and back", () => {
+  let scroll = 0;
+  const card = {
+    getBoundingClientRect: () => ({ left: 132, right: 160, top: 200 - scroll, bottom: 228 - scroll }),
+    parentElement: { dataset: { companionPlayer: "p1", companionNote: "A midfield player." } },
+  };
+  const pitch = {
+    dataset: { companionPitch: "4-3-3" },
+    getBoundingClientRect: () => ({ left: 20, right: 300, top: 150 - scroll, bottom: 550 - scroll }),
+    querySelectorAll: () => [card],
+  };
+  const room = { pitch, left: 0, right: 320, playTop: 0, playBottom: 625 };
+  const before = readPitch(room);
+  assert.equal(before.players.length, 1);
+  assert.equal(before.visiblePlayers.length, 1);
+  const first = before.players[0];
+  scroll = 420;
+  const offscreen = readPitch(room);
+  assert.equal(offscreen.players.length, 1);
+  assert.equal(offscreen.visiblePlayers.length, 0);
+  assert.equal(offscreen.players[0].y - offscreen.rect.top, first.y - before.rect.top);
+  assert.equal(offscreen.players[0].y, first.y - scroll);
+  scroll = 0;
+  assert.deepEqual(readPitch(room).players, before.players);
 });

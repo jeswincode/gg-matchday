@@ -6,7 +6,7 @@ import runCompanion from "./runCompanion";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
-export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
+export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, onPlayerSettings, inFlow }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
   const token = useRef(null);
@@ -23,7 +23,11 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   function selectAction(action) {
     setMenuMode(null);
     token.current?.focus({ preventScroll: true });
-    const detail = action === "world" || action === "games" ? { type: "say", text: "Work in Progress" }
+    if (action === "player" && onPlayerSettings) {
+      onPlayerSettings();
+      return;
+    }
+    const detail = action === "world" || action === "games" || action === "player" ? { type: "say", text: action === "player" ? "Open your account to customize your player." : "Work in Progress" }
       : { type: action === "emote" ? "skill" : "emote" };
     window.dispatchEvent(new CustomEvent("gg:companion", { detail }));
   }
@@ -63,7 +67,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
       <button type="button" className="gg-companion-token" ref={token}
         aria-label={legacy ? brand.companion + " preview" : brand.companion}
         aria-expanded={legacy ? undefined : open} aria-keyshortcuts={legacy ? undefined : "Shift+F10 ArrowDown"}
-        title={legacy ? undefined : "Tap for a tip. Right-click, or hold for 0.8 seconds and drag to choose an action."} hidden>
+        title={legacy ? undefined : "Tap for a tip. Hold for 0.8 seconds and drag to choose an action, or right-click."} hidden>
         <CompanionPlayer look={look} />
       </button>
       <svg className="gg-companion-ball" viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true">
