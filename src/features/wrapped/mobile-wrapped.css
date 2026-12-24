@@ -1,73 +1,161 @@
 @media (max-width: 767px) {
   .bl-mobile-home .bl-wrapped-ticket {
+    --wrap-trophy: url("/floodlights/voxel-season-dark.webp");
+    --wrap-tint: #8c4ed6;
+    --wrap-metal: #c5a0ff;
     position: relative;
     isolation: isolate;
     width: 100%;
-    min-height: 70px;
+    min-height: 74px;
     margin: 8px 0 4px;
-    padding: 8px 12px;
-    border: 1px solid color-mix(in srgb, var(--bl-signal, #c79dff) 72%, #6849ac);
-    border-radius: 17px;
-    display: flex;
+    padding: 7px 9px 7px 14px;
+    border: 1px solid color-mix(in srgb, var(--wrap-metal) 44%, #24252b);
+    border-radius: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(72px, 33%) 29px;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     overflow: hidden;
+    color: #f8f6fa;
     text-align: left;
-    color: var(--bl-ink, #f4f2f8);
-    background: radial-gradient(ellipse at 78% 40%, rgba(160,94,247,.23), transparent 56%),
-      linear-gradient(130deg, #191323, #282036 60%, #16121f);
-    box-shadow: inset 0 1px rgba(224,197,255,.10);
+    background: radial-gradient(ellipse at 76% 0%, color-mix(in srgb, var(--wrap-tint) 27%, transparent), transparent 66%),
+      linear-gradient(153deg, #292632, #141419 57%, #101013);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .12),
+      inset 0 -4px 0 rgb(0 0 0 / .27), 0 4px 12px rgb(0 0 0 / .24);
     -webkit-tap-highlight-color: transparent;
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+  html[data-ballers-entry-theme="gold"] .bl-mobile-home .bl-wrapped-ticket {
+    --wrap-trophy: url("/floodlights/voxel-season-gold.webp");
+    --wrap-tint: #b27a2e;
+    --wrap-metal: #f1c881;
+    background: radial-gradient(ellipse at 76% 0%, #805a2948, transparent 66%), linear-gradient(153deg, #2d2920, #181712 57%, #10100d);
   }
   .bl-wrapped-ticket::before {
     content: "";
     position: absolute;
-    inset: 0;
     z-index: -1;
-    background: radial-gradient(circle, #d7b4ff 0 1px, transparent 1.5px) 78% 34% / 39px 31px,
-      radial-gradient(circle, #a26ce8 0 1px, transparent 1.5px) 32% 87% / 53px 27px;
-    opacity: .25;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / .12), transparent 61%),
+      repeating-linear-gradient(90deg, transparent 0 23px, rgb(255 255 255 / .035) 23px 24px);
+    opacity: .7;
     pointer-events: none;
   }
   .bl-wrapped-ticket::after {
     content: "";
     position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(110deg, transparent 32%, rgba(232,201,255,.29) 49%, transparent 61%);
+    inset: 1px;
+    z-index: 3;
+    border-radius: inherit;
+    background: linear-gradient(112deg, transparent 37%, rgb(255 255 255 / .20) 49%, transparent 61%);
     transform: translateX(-120%);
     pointer-events: none;
-    animation: bl-wrapped-ticket-shine 3.1s 2 ease-in-out;
+    animation: bl-wrapped-ticket-shine 4.8s 2 ease-in-out;
   }
   @keyframes bl-wrapped-ticket-shine {
     0%, 18% { transform: translateX(-120%); }
-    70%, 100% { transform: translateX(120%); }
+    65%, 100% { transform: translateX(120%); }
   }
-  .bl-wrapped-ticket-copy { flex: 1; min-width: 0; }
+  .bl-wrapped-ticket-copy { position: relative; min-width: 0; z-index: 2; }
+  .bl-wrapped-ticket-kicker {
+    display: flex; align-items: center; gap: 5px;
+    margin-bottom: 4px;
+    color: var(--wrap-metal);
+    font: 800 clamp(.51rem, 2.4vw, .66rem)/1.15 "Ballers Body", system-ui, sans-serif;
+    letter-spacing: .07em; white-space: nowrap;
+  }
+  .bl-wrapped-ticket-kicker i {
+    width: 5px; height: 5px; flex: none;
+    background: var(--wrap-metal); rotate: 45deg;
+    box-shadow: 0 0 9px var(--wrap-tint);
+  }
   .bl-wrapped-ticket-copy strong {
     display: block;
-    font: 800 clamp(1.16rem, 5vw, 1.42rem)/1.05 var(--bl-display, "Ballers Display"), sans-serif;
+    font: 800 clamp(1.7rem, 7vw, 2rem)/.93 var(--bl-display, "Ballers Display"), sans-serif;
     letter-spacing: .035em;
-    color: var(--bl-signal, #cfa6ff);
-    text-shadow: 0 0 10px rgba(198,139,255,.3);
+    color: #faf8ff;
+    text-shadow: 0 2px 0 #16131a, 0 0 16px color-mix(in srgb, var(--wrap-metal) 36%, transparent);
   }
   .bl-wrapped-ticket-copy small {
     display: block;
-    margin-top: 4px;
-    color: #e0d8eb;
-    font: 580 .76rem/1.2 "Ballers Body", system-ui, sans-serif;
+    margin-top: 5px;
+    color: #d2cdd9;
+    font: 600 .72rem/1.25 "Ballers Body", system-ui, sans-serif;
     overflow-wrap: anywhere;
   }
-  .bl-wrapped-ticket > img { width: 43px; height: 43px; object-fit: contain; flex: none; }
-  .bl-wrapped-ticket > svg { width: 16px; height: 16px; flex: none; color: var(--bl-signal, #cfa6ff); }
+  .bl-wrapped-ticket-scene {
+    position: relative;
+    align-self: stretch;
+    isolation: isolate;
+    min-height: 58px;
+    border-radius: 5px;
+    perspective: 190px;
+    transform-style: preserve-3d;
+  }
+  /* Reuse Ballers' own voxel honours artwork, inset in an embossed, inclined
+     trophy display rather than rendering or advertising the kickoff football. */
+  .bl-wrapped-ticket-scene i {
+    position: absolute;
+    inset: -5px -3px -3px 0;
+    background: var(--wrap-trophy) 50% 54% / cover no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent);
+    border-block-end: 2px solid var(--wrap-metal);
+    transform: rotateY(-11deg) rotateX(4deg) translateZ(6px);
+    filter: drop-shadow(0 5px 6px #0009);
+    animation: bl-wrapped-ticket-float 5.8s 2 ease-in-out;
+  }
+  .bl-wrapped-ticket-scene b, .bl-wrapped-ticket-scene em {
+    position: absolute; z-index: 1;
+    width: 7px; height: 7px;
+    background: linear-gradient(90deg, transparent 37%, var(--wrap-metal) 37% 63%, transparent 63%),
+      linear-gradient(0deg, transparent 37%, var(--wrap-metal) 37% 63%, transparent 63%);
+    box-shadow: 0 0 11px color-mix(in srgb, var(--wrap-metal) 66%, transparent);
+    animation: bl-wrapped-glint 3s 3 ease-in-out;
+    pointer-events: none;
+  }
+  .bl-wrapped-ticket-scene b { top: 9%; right: 7%; }
+  .bl-wrapped-ticket-scene em { bottom: 13%; left: 12%; width: 5px; height: 5px; animation-delay: .8s; }
+  @keyframes bl-wrapped-ticket-float {
+    0%,100% { transform: rotateY(-11deg) rotateX(4deg) translateZ(6px); }
+    50% { transform: rotateY(7deg) rotateX(-5deg) translateZ(12px) translateY(-1px); }
+  }
+  @keyframes bl-wrapped-glint {
+    0%,100% { opacity: .48; transform: scale(.8); }
+    50% { opacity: 1; transform: scale(1.18); }
+  }
+  .bl-wrapped-ticket-stub {
+    position: relative;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    border-inline-start: 1px dashed color-mix(in srgb, var(--wrap-metal) 55%, #24252b);
+    margin-inline-start: 1px;
+    color: var(--wrap-metal);
+  }
+  .bl-wrapped-ticket-stub::before, .bl-wrapped-ticket-stub::after {
+    position: absolute;
+    content: "";
+    width: 11px; height: 11px; border-radius: 50%;
+    left: -6px;
+    background: var(--bl-bg, #090a0c);
+    border: 1px solid color-mix(in srgb, var(--wrap-metal) 44%, #24252b);
+  }
+  .bl-wrapped-ticket-stub::before { top: -13px; }
+  .bl-wrapped-ticket-stub::after { bottom: -13px; }
+  .bl-wrapped-ticket-stub svg { width: 19px; height: 19px; }
   .bl-mobile-home .bl-wrapped-ticket:focus-visible { outline: 2px solid var(--bl-signal, #cfa6ff); outline-offset: 3px; }
-  .bl-mobile-home .bl-wrapped-ticket:active { transform: scale(.99); }
+  .bl-mobile-home .bl-wrapped-ticket:active { transform: perspective(350px) rotateX(3deg) scale(.985); border-color: var(--wrap-metal); box-shadow: inset 0 2px 4px #0006; }
   body:has(.bl-wrapped-overlay[data-phase="intro"]) .bl-wrapped-ticket {
     opacity: 0;
     transition: opacity 380ms ease-out;
   }
+  @media (max-width: 360px) {
+    .bl-mobile-home .bl-wrapped-ticket { padding-inline-start: 10px; gap: 4px; grid-template-columns: minmax(0, 1fr) minmax(66px, 30%) 25px; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .bl-wrapped-ticket::after { animation: none; }
+    .bl-wrapped-ticket::after, .bl-wrapped-ticket-scene :is(i,b,em) { animation: none; }
+    .bl-mobile-home .bl-wrapped-ticket { transition: none; }
     .bl-mobile-home .bl-wrapped-ticket:active { transform: none; }
   }
 }

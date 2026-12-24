@@ -113,7 +113,7 @@ function StoryDialog({ entry, communityName, onClose, getOrigin, restoreFocus })
     {phase === "intro" ? <WrappedIntro run={run} onComplete={completeIntro} /> :
       <WrappedRecap key={run.replay || 0} data={entry.data} communityName={communityName} reduced={reduced} replay={replay} />}
     <header className="bl-wrapped-dialog-head">
-      <strong>BALLERS WRAPPED.</strong>
+      <strong>BALLERS<span>.</span> <small>WRAPPED</small></strong>
       {phase === "intro" && <button type="button" className="bl-wrapped-skip" onClick={completeIntro}>Skip reveal</button>}
       <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={onClose} aria-label="Close Ballers Wrapped"><BallersIcon name="close" /></button>
     </header>

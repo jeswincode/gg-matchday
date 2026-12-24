@@ -159,6 +159,7 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
       x: Math.round(icon.x + icon.width / 2), y: Math.round(icon.y + icon.height / 2),
     }] });
     await expect(stage).toHaveAttribute("data-menu-direction", "games");
+    await expect(stage.locator(".gg-companion-touch-menu text, [data-companion-label]")).toHaveCount(0);
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(character).toHaveAttribute("aria-expanded", "false");
     await expect(stage.locator(".gg-companion-touch-menu")).toHaveCount(0);

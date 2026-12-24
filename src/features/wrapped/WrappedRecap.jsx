@@ -189,6 +189,7 @@ export default function WrappedRecap({ data, communityName, reduced, replay }) {
       {!reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball" src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_FILTER }} />}
       <article className="bl-wrapped-slide" aria-live="polite" key={slide.id}>
         <p className="bl-wrapped-eyebrow">{slide.eyebrow}</p>
+        <span className="bl-wrapped-stat-rule" aria-hidden="true"><i /></span>
         <strong className="bl-wrapped-value" data-long-value={String(slide.value).length > 7 || undefined}>{slide.value}</strong>
         <h2>{slide.title}</h2>
         <p className="bl-wrapped-detail">{slide.detail}</p>
@@ -196,11 +197,16 @@ export default function WrappedRecap({ data, communityName, reduced, replay }) {
     </div>
     <div className="bl-wrapped-recap-caption">{explore ? "Drag the ball to explore your season." : communityName + " · " + data.year}</div>
     <div className="bl-wrapped-controls" data-no-tab-swipe>
-      <p className="bl-wrapped-count" aria-label={"Slide " + (index + 1) + " of " + slides.length}>{number(index + 1)} / {number(slides.length)}</p>
+      <div className="bl-wrapped-progress">
+        <p className="bl-wrapped-count" aria-label={"Slide " + (index + 1) + " of " + slides.length}><b>{number(index + 1)}</b> / {number(slides.length)}</p>
+        <div className="bl-wrapped-segments" aria-hidden="true">
+          {slides.map((item, i) => <i key={item.id} data-passed={i < index || undefined} data-current={i === index || undefined} />)}
+        </div>
+      </div>
       <div className="bl-wrapped-controls-row">
         <button type="button" className="bl-wrapped-icon-control" onClick={previous} disabled={index === 0 && !explore} aria-label="Previous Wrapped slide"><BallersIcon name="left" /></button>
         <button type="button" className="bl-wrapped-next" onClick={next}>{index === slides.length - 1 && !explore ? "Explore the ball" : "Next"} <BallersIcon name="right" /></button>
-        <button type="button" className="bl-wrapped-icon-control" onClick={share} disabled={sharing} aria-label="Share this season card"><BallersIcon name="download" /></button>
+        <button type="button" className="bl-wrapped-icon-control bl-wrapped-share" onClick={share} disabled={sharing} aria-label="Share this season card"><BallersIcon name="download" /></button>
       </div>
       <button type="button" className="bl-wrapped-replay" onClick={replay}><BallersIcon name="play" /> Replay reveal</button>
       <p className="bl-wrapped-share-status" role="status">{shareStatus}</p>

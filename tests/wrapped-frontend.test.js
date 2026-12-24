@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeWrappedDust, wrappedDustPosition, wrappedShot, WRAPPED_DUST } from "../src/features/wrapped/wrappedAnimation.js";
-import { WRAPPED_FACES, faceRotation, rotateVector, interpolateRotation, dragRotation, nearestWrappedSlide } from "../src/features/wrapped/wrappedGlobe.js";
+import { WRAPPED_FACES, faceRotation, rotateVector, interpolateRotation, dragRotation, nearestWrappedSlide, wovenCarbonFibre } from "../src/features/wrapped/wrappedGlobe.js";
 
 test("Wrapped dust lands on the actual five tiles and slides at floor height until fusion", () => {
   const origin = { left: 18, top: 300, width: 350, height: 70 };
@@ -48,4 +48,21 @@ test("All-Stars globe has 20 unique hexagonal surfaces and contiguous face rotat
   const rotated = dragRotation(a, 100, 70, 390);
   assert.ok(rotated.every(Number.isFinite));
   assert.notDeepEqual(rotated, a);
+});
+
+test("Carbon twill has perpendicular alternating bundles with a four-cell repeat", () => {
+  const size = 28;
+  const neutral = new Uint8ClampedArray(size * size * 4).fill(120);
+  const weave = wovenCarbonFibre(neutral, size, 100);
+  const at = (x, y) => weave[(y * size + x) * 4];
+  // The crossing on the third cell changes the direction of the filament
+  // grooves. Their contrast is higher across a bundle than along it.
+  const spread = values => Math.max(...values) - Math.min(...values);
+  const row = (x, y) => Array.from({ length: 7 }, (_, i) => at(x + i, y));
+  const col = (x, y) => Array.from({ length: 7 }, (_, i) => at(x, y + i));
+  assert.ok(spread(col(3, 0)) > spread(row(0, 3)) * 2);
+  assert.ok(spread(row(14, 3)) > spread(col(17, 0)) * 2);
+  assert.ok(spread(Array.from(weave.filter((_, i) => i % 4 === 0))) > 40);
+  assert.ok(weave.every((value, i) => i % 4 !== 3 || value === 255));
+  assert.deepEqual(weave, wovenCarbonFibre(neutral, size, 100));
 });

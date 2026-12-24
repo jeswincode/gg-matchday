@@ -144,10 +144,39 @@ export function seamlessMaterialTile(source, size, contrast, lift) {
   return output;
 }
 
+// A 2-over/2-under carbon twill: perpendicular woven bundles, with each
+// adjacent row offset by one bundle. Use a whole number of four-bundle
+// repeats so the shallow specular filament grooves tile without a seam.
+// The approved asset provides the colour; macro shading and seams belong
+// to the projected globe rather than the tiny repeated material.
+export function wovenCarbonFibre(source, size, strength) {
+  const out = new Uint8ClampedArray(source.length);
+  const bundle = size / 4;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const row = Math.floor(y / bundle);
+    const col = Math.floor(x / bundle);
+    const horizontal = (row + col) % 4 < 2;
+    const across = ((horizontal ? y : x) % bundle + .5) / bundle;
+    const along = ((horizontal ? x : y) % bundle + .5) / bundle;
+    const arc = Math.pow(Math.sin(across * Math.PI), .66);
+    // Two adjacent crossings form a single uninterrupted fibre bundle.
+    const crossing = ((row + col) % 4) % 2;
+    const ends = Math.sin((crossing + along) * Math.PI / 2);
+    const filament = Math.cos(across * Math.PI * 8) * .055;
+    const highlight = (horizontal ? .025 : -.045) + .60 * arc + .075 * ends + filament - .43;
+    const index = (y * size + x) * 4;
+    for (let c = 0; c < 3; c++) {
+      out[index + c] = source[index + c] + highlight * strength * (c === 2 ? 1.1 : 1);
+    }
+    out[index + 3] = 255;
+  }
+  return out;
+}
+
 export function globeTextures(context, image, filter) {
   if (!image || !image.complete || !image.naturalWidth) return null;
-  const size = 24;
-  function material(x, y, span, contrast, lift, adjustment) {
+  const size = 28;
+  function material(x, y, span, contrast, lift, adjustment, weaveStrength) {
     const sample = document.createElement("canvas");
     sample.width = sample.height = size * 2;
     const sampleContext = sample.getContext("2d", { willReadFrequently: true });
@@ -161,7 +190,7 @@ export function globeTextures(context, image, filter) {
     tile.width = tile.height = size;
     const tileContext = tile.getContext("2d");
     if (!tileContext) return null;
-    const texture = seamlessMaterialTile(pixels, size, contrast, lift);
+    const texture = wovenCarbonFibre(seamlessMaterialTile(pixels, size, contrast, lift), size, weaveStrength);
     tileContext.putImageData(new ImageData(texture, size, size), 0, 0);
     return context.createPattern(tile, "repeat");
   }
@@ -170,8 +199,8 @@ export function globeTextures(context, image, filter) {
   // neighbouring panel or sphere edge. Use the same brighter violet filter
   // and preserve subtle white weave without clipping white highlights.
   return {
-    purple: material(.46, .45, .12, .55, [8, 5, 13], filter),
-    white: material(.54, .21, .10, .65, [17, 17, 19], "none"),
+    purple: material(.46, .45, .12, .12, [-29, -13, -23], filter, 103),
+    white: material(.54, .21, .10, .12, [13, 13, 16], "none", 13),
   };
 }
 
@@ -187,7 +216,17 @@ export function drawWrappedGlobe(ctx, viewport, rotation, textures) {
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.clip();
 
-  ctx.fillStyle = textures?.purple || "#9842dc";
+  // Move the fine twill with the ball during a drag or face rotation, not
+  // like a stationary screen overlay. A bounded offset avoids loss of
+  // fidelity at the pole where the projected texture basis gets narrow.
+  const materialAxis = rotateVector(rotation, [1, 0, 0]);
+  const materialOrigin = rotateVector(rotation, [0, 0, 1]);
+  const textureMatrix = new DOMMatrix()
+    .translate(x + materialOrigin[0] * 24, y - materialOrigin[1] * 24)
+    .rotate(Math.atan2(-materialAxis[1], materialAxis[0]) * 180 / Math.PI);
+  textures?.purple?.setTransform(textureMatrix);
+  textures?.white?.setTransform(textureMatrix);
+  ctx.fillStyle = textures?.purple || "#843cc0";
   ctx.fillRect(0, 0, width, height);
   for (const face of WRAPPED_FACES) {
     const points = boundary(face, rotation);
@@ -204,18 +243,29 @@ export function drawWrappedGlobe(ctx, viewport, rotation, textures) {
     const brightness = Math.max(.1, dot(normal, norm([-.25, .5, 1])));
     ctx.fillStyle = textures?.white || "#f0eef4";
     ctx.fill();
-    ctx.fillStyle = "rgba(21,11,34," + (1 - brightness) * .28 + ")";
+    // Raised, pearl-white panels receive individually oriented highlights.
+    // The double seam gives the purple star points a tangible molded edge.
+    const light = ctx.createLinearGradient(x - radius * .34, y - radius * .52,
+      x + radius * .24, y + radius * .58);
+    light.addColorStop(0, "rgba(255,255,255,.17)");
+    light.addColorStop(.59, "rgba(255,255,255,0)");
+    light.addColorStop(1, "rgba(27,14,46," + (.10 + (1 - brightness) * .24) + ")");
+    ctx.fillStyle = light;
     ctx.fill();
-    ctx.strokeStyle = "#512482";
-    ctx.lineWidth = Math.max(1.2, width * .004);
+    ctx.strokeStyle = "rgba(24,10,39,.72)";
+    ctx.lineWidth = Math.max(2.4, width * .007);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(237,212,255,.60)";
+    ctx.lineWidth = Math.max(.7, width * .0022);
     ctx.stroke();
   }
 
-  const sheen = ctx.createRadialGradient(x - radius * .26, y - radius * .37, radius * .04, x, y, radius);
-  sheen.addColorStop(0, "rgba(254,230,255,.22)");
-  sheen.addColorStop(.52, "rgba(255,255,255,0)");
-  sheen.addColorStop(.84, "rgba(16,4,39,.12)");
-  sheen.addColorStop(1, "rgba(9,2,21,.55)");
+  const sheen = ctx.createRadialGradient(x - radius * .20, y - radius * .35, radius * .035, x, y, radius);
+  sheen.addColorStop(0, "rgba(254,234,255,.27)");
+  sheen.addColorStop(.31, "rgba(254,234,255,.09)");
+  sheen.addColorStop(.53, "rgba(255,255,255,0)");
+  sheen.addColorStop(.80, "rgba(21,6,42,.23)");
+  sheen.addColorStop(1, "rgba(9,2,21,.62)");
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();

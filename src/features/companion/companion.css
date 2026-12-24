@@ -224,14 +224,6 @@
   --touch-menu-highlight: color-mix(in srgb, var(--signature-accent) 18%, var(--signature-surface));
 }
 
-.gg-companion-touch-caption { display: none; }
-.gg-companion-touch-caption rect { fill: var(--signature-surface); stroke: var(--signature-edge); }
-.gg-companion-touch-caption text { fill: var(--signature-ink); font: 600 10px "Ballers Body", sans-serif; }
-.gg-companion-stage[data-menu-direction="games"] [data-companion-label="games"],
-.gg-companion-stage[data-menu-direction="world"] [data-companion-label="world"],
-.gg-companion-stage[data-menu-direction="emote"] [data-companion-label="emote"],
-.gg-companion-stage[data-menu-direction="celebration"] [data-companion-label="celebration"] { display: block; }
-
 /* Keep real artwork grabbable when the surrounding transparent hit box should
    let the controls below it receive a touch. */
 @media (max-width: 767px) {

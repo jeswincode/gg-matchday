@@ -49,6 +49,11 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   response = payload;
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await expect(opener).toBeVisible();
+  // The compact foil ticket is a voxel honours display, not the kickoff
+  // football. The latter stays decoded separately for the real intro.
+  await expect(opener.locator("img")).toHaveCount(0);
+  await expect(opener.locator(".bl-wrapped-ticket-scene")).toBeVisible();
+  await expect(opener.locator(".bl-wrapped-ticket-scene i")).toHaveCSS("animation-name", "none");
   const field = page.locator(".bl-mobile-home-field");
   const shortcuts = page.getByRole("region", { name: "Matchday shortcuts" });
   if (await field.isVisible()) expect((await opener.boundingBox()).y).toBeGreaterThanOrEqual((await field.boundingBox()).y + (await field.boundingBox()).height - 1);
@@ -58,9 +63,13 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   await expect(dialog.locator(".bl-wrapped-intro-canvas")).toHaveCount(0);
   await expect(dialog.getByRole("heading", { name: "A year under the lights" })).toBeVisible();
   await expect(dialog.locator(".bl-wrapped-value")).toHaveText("34");
+  await expect(dialog.locator(".bl-wrapped-segments i")).toHaveCount(payload.slides.length);
+  await expect(dialog.locator(".bl-wrapped-segments i").first()).toHaveAttribute("data-current", "true");
   expect(await page.locator("#root").evaluate(node => node.inert)).toBe(true);
   await page.keyboard.press("ArrowRight");
   await expect(dialog.locator(".bl-wrapped-value")).toHaveText("244");
+  await expect(dialog.locator(".bl-wrapped-segments i").nth(1)).toHaveAttribute("data-current", "true");
+  await expect(dialog.locator(".bl-wrapped-segments i").first()).toHaveAttribute("data-passed", "true");
   const stage = dialog.locator(".bl-wrapped-globe-stage");
   const box = await stage.boundingBox();
   await page.mouse.move(box.x + box.width * .73, box.y + box.height / 2);
