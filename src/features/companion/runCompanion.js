@@ -1349,7 +1349,19 @@ export default function runCompanion(stage, token, bubble, rails, options) {
 
   function command(event) {
     const action = event.detail;
-    if (wrappedSession || !action || !measure().workspace) return;
+    if (wrappedSession || !action) return;
+    if (action.type === "pass-reveal") {
+      if (!options.mobile || options.legacy || drag || token.hidden) return;
+      dirty = true;
+      const room = measure();
+      if (!room.accountPage || room.blocked) return;
+      const pass = room.platforms.find(surface => surface.key === "you-pass");
+      if (!pass) return;
+      endPitch(room, "discard"); stopSkill(); stopPeekHide(); speech.hide();
+      emote = undefined; idle = false;
+      travelTo(pass, "stand"); pingIdle(); pingCommentary(11_000); return;
+    }
+    if (!measure().workspace) return;
     if (action.quiet) {
       speech.hide();
       pingIdle();

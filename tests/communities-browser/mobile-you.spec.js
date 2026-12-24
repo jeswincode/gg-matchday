@@ -346,3 +346,49 @@ test("Pip walks across the same dock into and out of You without teleporting", a
   await expect.poll(gap).toBeLessThan(2);
   expect(await page.evaluate(() => window.youWalkingActor === document.querySelector(".gg-companion-token"))).toBe(true);
 });
+
+for (const [width, palette, reduced] of [[320, "gold", true], [390, "dark", false], [430, "gold", false]]) {
+  test(`tap-to-expand Ballers Pass at ${width}px in ${palette}`, async ({ page }) => {
+    await phone(page, width, palette);
+    await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
+    await page.goto(url({ e2eRole: "viewer" }));
+    const pip = page.locator(".gg-companion-token");
+    await expect(pip).toBeVisible();
+    await pip.evaluate(node => { node.dataset.tapPassIdentity = "same"; });
+    await youTab(page).tap();
+    const sheet = you(page);
+    const opener = sheet.getByRole("button", { name: "Open Ballers Pass", exact: true });
+    await opener.tap();
+    const reveal = page.getByRole("dialog", { name: "Ballers Pass", exact: true });
+    await expect(reveal).toBeVisible();
+    await expect(reveal.getByRole("heading", { name: "Your Matchday identity" })).toBeVisible();
+    await expect(reveal.locator(".bl-pass-link-state")).toHaveText("Linked to GG Matchday");
+    await expect(reveal.getByRole("button", { name: "Close Ballers Pass" })).toBeFocused();
+    const bounds = await reveal.locator(".bl-pass-preview-card").boundingBox();
+    expect(bounds.x).toBeGreaterThan(-1);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+    const perch = reveal.locator('[data-companion-surface="you-pass"]');
+    await expect.poll(async () => {
+      const a = await pip.boundingBox(); const b = await perch.boundingBox();
+      return a && b ? Math.abs(a.y + a.height - b.y) : Infinity;
+    }, { timeout: 8000 }).toBeLessThan(3);
+    await expect(pip).toHaveAttribute("data-tap-pass-identity", "same");
+    await page.keyboard.press("Escape");
+    await expect(reveal).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await opener.tap();
+    await expect(reveal).toBeVisible();
+    await page.goBack();
+    await expect(reveal).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await opener.tap();
+    await expect(reveal).toBeVisible();
+    await reveal.getByRole("button", { name: "My player profile", exact: true }).tap();
+    await expect(page).toHaveURL(new RegExp("player=" + playerId));
+    await expect(reveal).toHaveCount(0);
+    await page.getByRole("button", { name: "← Back to You", exact: true }).click();
+    await expect(sheet).toBeVisible();
+    await expect(reveal).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "View my player profile", exact: true })).toBeVisible();
+  });
+}
