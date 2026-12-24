@@ -211,7 +211,10 @@ test("a player profile, another tab and a dialog end a pitch tour with a fall", 
 async function openActions(character, project, gesture) {
   if (project === "chromium-mobile") {
     await keepTouchTargetClear(character);
-    const stage = character.locator("..");
+    // Keep a stable DOM locator: choosing Player opens a modal and masks the
+    // underlying Companion from the accessibility tree while it stays mounted.
+    const stage = character.page().locator(".gg-companion-stage").filter({ has: character.page().locator(".gg-companion-token") });
+    const token = stage.locator(".gg-companion-token");
     const menu = stage.locator(".gg-companion-touch-menu");
     const point = await character.boundingBox();
     const client = await character.page().context().newCDPSession(character.page());
@@ -235,7 +238,7 @@ async function openActions(character, project, gesture) {
         await expect(stage).toHaveAttribute("data-menu-direction", gesture);
       }
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(character).toHaveAttribute("aria-expanded", "false");
+      await expect(token).toHaveAttribute("aria-expanded", "false");
       await expect(menu).toHaveCount(0);
       await expect(stage.locator(".gg-companion-confirmation")).toHaveCount(0);
       return side;
