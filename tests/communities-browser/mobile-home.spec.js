@@ -98,7 +98,13 @@ for (const width of [320, 390]) {
       await expect(resultLabel.locator("svg")).toHaveCount(0);
       const face = field.locator(".bl-showcase-panel:not([inert]) .bl-showcase-face");
       expect((await face.boundingBox()).height).toBeCloseTo(Math.max(216, Math.min(250, width * .58 - 20)), 0);
-      await expect.poll(() => face.evaluate(node => getComputedStyle(node, "::after").borderTopWidth)).toBe("0px");
+      // Neither the panel itself nor a decorative overlay may draw an edge.
+      for (const edge of ["top", "right", "bottom", "left"]) {
+        await expect(face).toHaveCSS(`border-${edge}-width`, "0px");
+      }
+      await expect(face).toHaveCSS("box-shadow", "none");
+      await expect.poll(() => face.evaluate(node => getComputedStyle(node, "::after").content)).toBe("none");
+      await expect(face.locator("..")).toHaveCSS("padding-inline-end", "8px");
       const header = page.locator(".bl-matchday-corners[data-night-bar]");
       await expect(header).toHaveCSS("border-bottom-width", "1px");
       await expect(header).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
