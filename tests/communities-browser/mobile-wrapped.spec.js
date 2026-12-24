@@ -77,8 +77,19 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   await page.mouse.move(box.x + box.width * .25, box.y + box.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(dialog.locator(".bl-wrapped-value")).toHaveText("7");
-  await dialog.getByRole("button", { name: "Explore the ball" }).click();
+  // The story now advances on either side of the screen, without a visible
+  // Next/Previous control row. A tap left returns to the previous face.
+  await page.touchscreen.tap(box.x + box.width * .2, box.y + box.height * .42);
+  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("244");
+  await page.touchscreen.tap(box.x + box.width * .8, box.y + box.height * .42);
+  await expect(dialog.locator(".bl-wrapped-value")).toHaveText("7");
+  await page.touchscreen.tap(box.x + box.width * .8, box.y + box.height * .42);
   await expect(dialog.getByText("Drag the ball to explore your season.")).toBeVisible();
+  await expect(dialog.locator(".bl-wrapped-controls-row")).toHaveCount(0);
+  const close = await dialog.getByRole("button", { name: "Close Ballers Wrapped" }).boundingBox();
+  const exportCard = await dialog.getByRole("button", { name: "Share this season card" }).boundingBox();
+  expect(close.x).toBeLessThan(box.width / 2);
+  expect(exportCard.x).toBeGreaterThan(box.width / 2);
   await page.evaluate(() => {
     // Test the isolated explicit download route, not an OS share sheet.
     Object.defineProperty(navigator, "canShare", { configurable: true, value: () => false });
@@ -149,4 +160,85 @@ test("Unavailable or unauthenticated Wrapped never exposes a cached season or pe
   await expect(page.getByRole("heading", { name: "Your football. On the record." })).toBeVisible();
   await expect(readDialog(page)).toHaveCount(0);
   expect(requests).toBe(before);
+});
+
+test("Wrapped has distinct story graphics, exact supplied record and a readable compact Gold view", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    localStorage.setItem("gg-ballers-theme", "gold");
+    localStorage.setItem("gg-appearance", JSON.stringify({ mode: "dark", gold: true, companion: true }));
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const card = (id, scope, eyebrow, title, value, detail) => ({ id, scope, eyebrow, title, value, detail });
+  const stories = [
+    payload.slides[0],
+    payload.slides[1],
+    card("players", "community", "THE SEASON IN NUMBERS", "The players", "16", "16 players appeared on the pitch."),
+    card("highest-scoring", "community", "MATCHDAY MOMENTS", "Highest-scoring match", "13–8", "Team A vs Team B · 21 Oct"),
+    card("busiest-month", "community", "MATCHDAY MOMENTS", "Busiest month", "November", "11 matches recorded."),
+    card("your-season", "personal", "YOUR SEASON", "Your appearances", "12", "Fixture player · 7 wins"),
+    card("your-contributions", "personal", "YOUR SEASON", "Your goals & assists", "7 + 4", "7 goals and 4 assists."),
+    card("your-rating", "personal", "YOUR SEASON", "Your GG Rating", "7.21", "Your final season GG Rating."),
+    card("honour-clasico", "community", "SEASON HONOURS", "El Clásico Player of the Season", "Fixture Player With A Long Name", "9.3"),
+    card("closing", "community", "BALLERS · 2026", "See you on the pitch", "2027", "A new season begins."),
+  ];
+  await page.route(route, intercepted => intercepted.fulfill({ json: {
+    ...payload,
+    community: { ...payload.community, highestScoringMatch: { teamA: "Team A", teamB: "Team B", scoreA: 13, scoreB: 8 },
+      busiestMonth: { month: 11, matches: 11, name: "November" } },
+    personal: { ...payload.personal, matches: 12, wins: 7, draws: 2, losses: 3, assists: 4 },
+    slides: stories,
+  } }));
+  await page.goto(home);
+  await page.getByRole("button", { name: "Open Ballers Wrapped " + WRAPPED_YEAR }).tap();
+  const dialog = readDialog(page);
+  const stage = dialog.locator(".bl-wrapped-globe-stage");
+  const bounds = await stage.boundingBox();
+  const kinds = ["season","goals","players","score","calendar","appearances","contributions","rating","honour","closing"];
+  for (let i = 0; i < stories.length; i++) {
+    if (i) await page.touchscreen.tap(bounds.x + bounds.width * .84, bounds.y + bounds.height * .43);
+    const article = dialog.locator(".bl-wrapped-editorial");
+    await expect(article).toHaveAttribute("data-kind", kinds[i]);
+    await expect(article.locator(".bl-wrapped-value")).toHaveText(stories[i].value);
+    expect(await article.evaluate(node => node.scrollHeight <= node.clientHeight + 3 && node.scrollWidth <= node.clientWidth + 2)).toBe(true);
+    if (kinds[i] === "players") await expect(article.locator(".bl-story-crowd i")).toHaveCount(16);
+    if (kinds[i] === "score") await expect(article.getByText("21 TOTAL GOALS")).toBeVisible();
+    if (kinds[i] === "calendar") await expect(article.locator(".bl-story-months [data-picked]")).toHaveText("NOV");
+    if (kinds[i] === "appearances") await expect(article.locator(".bl-story-record-grid b")).toHaveText(["7", "2", "3"]);
+  }
+  await page.touchscreen.tap(bounds.x + bounds.width * .84, bounds.y + bounds.height * .43);
+  await expect(dialog.getByText("Drag the ball to explore your season.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+
+test("server-authorized private preview is labelled, exports a provisional PNG and returns to locked state when withdrawn", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let response = { ...wrappedReleaseStatus(WRAPPED_RELEASE_AT - 60000), preview: true,
+    community: payload.community, personal: payload.personal, slides: payload.slides };
+  await page.route(route, intercepted => intercepted.fulfill({ json: response }));
+  await page.goto(home);
+  const opener = page.getByRole("button", { name: "Open Ballers Wrapped " + WRAPPED_YEAR });
+  await expect(opener).toBeVisible();
+  await expect(opener).toContainText("ADMIN PREVIEW");
+  await opener.tap();
+  const dialog = readDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".bl-wrapped-dialog-head")).toContainText("PREVIEW");
+  await page.evaluate(() => Object.defineProperty(navigator,"canShare",{configurable:true,value:()=>false}));
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Share this season card" }).tap();
+  expect((await download).suggestedFilename()).toBe("Ballers-Wrapped-2026-Preview.png");
+  response = wrappedReleaseStatus(WRAPPED_RELEASE_AT - 59000);
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toHaveCount(0);
+  await page.goForward();
+  await expect(dialog).toHaveCount(0);
+  response = payload;
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(opener).toBeVisible();
+  await expect(opener).not.toContainText("ADMIN PREVIEW");
 });

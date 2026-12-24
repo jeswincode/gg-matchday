@@ -30,9 +30,18 @@ test("Wrapped leases the original phone Companion without losing dock geometry o
   expect(Math.abs(geometry.y - (await dock.boundingBox()).y)).toBeLessThan(3);
   await expect(stage).toHaveAttribute("data-wrapped", "");
   const kick = await page.evaluate(() => window.wrappedTestSession.kick());
-  expect(kick).toEqual({ duration: 2200, contactAt: 1500 });
+  expect(kick).toEqual({ duration: 2000, contactAt: 1200 });
   await expect(companion.locator(".gg-footballer")).toHaveAttribute("data-action", "wrapped-kick");
   await expect(companion.locator(".gg-footballer")).toHaveAttribute("data-kit", kit);
+  // The strike articulates the existing body, kicking/planting legs, shins,
+  // arms and head, not a lone leg or a replacement character.
+  const poses = await companion.locator(".gg-footballer").evaluate(rig => rig.getAnimations({ subtree: true })
+    .filter(animation => animation.animationName?.startsWith("gg-wrapped-"))
+    .map(animation => ({ name: animation.animationName, duration: animation.effect.getTiming().duration })));
+  expect(poses.map(pose => pose.name)).toEqual(expect.arrayContaining([
+    "gg-wrapped-body", "gg-wrapped-strike-leg", "gg-wrapped-strike-shin", "gg-wrapped-plant", "gg-wrapped-arm-left", "gg-wrapped-arm-right", "gg-wrapped-head",
+  ]));
+  expect(poses.every(pose => pose.duration === kick.duration)).toBe(true);
   await page.evaluate(() => {
     document.getElementById("root").inert = true;
     window.wrappedTestSession.release();
@@ -51,5 +60,8 @@ test("Wrapped leases the original phone Companion without losing dock geometry o
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("gg:companion", {
     detail: { type: "skill", quiet: true },
   })));
-  await expect(page.locator(".gg-companion-ball")).toBeVisible();
+  const visibleSkillBall = page.locator(".gg-companion-stage[data-ball] .gg-companion-ball");
+  await expect(visibleSkillBall).toBeVisible();
+  const skillBall = await visibleSkillBall.evaluate(node => ({ width: getComputedStyle(node).width, href: node.querySelector("image").getAttribute("href") }));
+  expect(skillBall).toEqual({ width: "17px", href: "/ballers-all-stars/ball-carbon-fibre-small.webp" });
 });

@@ -19,6 +19,14 @@ export function isWrappedRevealed(status) {
     status.serverNow >= WRAPPED_RELEASE_AT;
 }
 
+// Private previews arrive only in an authenticated, no-store server
+// response. A public `revealed` flag is never forged to bypass the cutoff.
+export function isWrappedPreview(status) {
+  return status?.preview === true && status.revealed === false && status.year === WRAPPED_YEAR &&
+    status.releaseAt === WRAPPED_RELEASE_AT && Number.isFinite(status.serverNow) &&
+    status.serverNow < WRAPPED_RELEASE_AT;
+}
+
 export function wrappedStatusDelay(status) {
   if (status?.releaseAt !== WRAPPED_RELEASE_AT || status.year !== WRAPPED_YEAR ||
       !Number.isFinite(status.serverNow)) return 60_000;

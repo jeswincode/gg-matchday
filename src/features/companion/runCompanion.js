@@ -1625,7 +1625,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
           `.gg-player-shin--${direction === 1 ? "right" : "left"} .gg-pixel-front[fill="var(--player-boot)"]`,
         )?.getBoundingClientRect();
         if (boot?.width && boot.height) {
-          return { x: (direction === 1 ? boot.right : boot.left) + direction * 6 - (box.left + box.width / 2),
+          return { x: (direction === 1 ? boot.right : boot.left) + direction * 7 - (box.left + box.width / 2),
             y: clamp((boot.top + boot.bottom) / 2 - box.bottom, -23, -8) };
         }
         return fallback;

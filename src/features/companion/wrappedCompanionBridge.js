@@ -3,8 +3,8 @@
 // controller cannot remove a newer controller (React StrictMode safe).
 let owner;
 
-export const WRAPPED_KICK_DURATION = 2200;
-export const WRAPPED_KICK_CONTACT = 1500;
+export const WRAPPED_KICK_DURATION = 2000;
+export const WRAPPED_KICK_CONTACT = 1200;
 
 export function registerWrappedCompanion(prepare) {
   const controller = { prepare };

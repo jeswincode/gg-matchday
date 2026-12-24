@@ -8,7 +8,10 @@ test("Wrapped dust lands on the actual five tiles and slides at floor height unt
   const tiles = Array.from({ length: 5 }, (_, index) => ({ left: 12 + index * 75, right: 80 + index * 75, top: 710 }));
   const target = { x: 280, y: 701.5, radius: 8.5 };
   const dust = makeWrappedDust(origin);
-  assert.equal(dust.length, 220);
+  assert.ok(dust.length >= 1500);
+  assert.ok(dust.length <= 2100);
+  assert.ok(dust.every(p => p.x >= origin.left && p.x <= origin.left + origin.width));
+  assert.equal(new Set(dust.map(p => Math.floor((p.x - origin.left) / (origin.width / 24)))).size, 24);
   assert.equal(new Set(dust.map(p => p.tile)).size, 5);
   for (const particle of dust) {
     const landed = wrappedDustPosition(particle, WRAPPED_DUST.collectAt, tiles, target);
@@ -27,6 +30,8 @@ test("Wrapped ball retains its native contact radius and accelerates into the le
   assert.deepEqual([shot(0).x, shot(0).y, shot(0).radius], [start.x, start.y, start.radius]);
   assert.ok(shot(.4).radius > shot(.2).radius);
   assert.ok(shot(.99).radius - shot(.9).radius > shot(.3).radius - shot(.2).radius);
+  assert.ok(shot(.5).radius >= start.radius * 3);
+  assert.ok(shot(.8).radius >= start.radius * 12);
   assert.equal(shot(1).x, viewport.width / 2);
   assert.equal(shot(1).y, viewport.height / 2);
   assert.ok(shot(1).radius >= Math.max(viewport.width, viewport.height / 2));

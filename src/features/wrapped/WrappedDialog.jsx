@@ -16,6 +16,7 @@ function StoryDialog({ entry, communityName, onClose, getOrigin, restoreFocus })
   const [run, setRun] = useState(entry.run);
   const [phase, setPhase] = useState(entry.intro ? "intro" : "story");
   const [reduced, setReduced] = useState(entry.reduced);
+  const [shareTarget, setShareTarget] = useState(null);
 
   function completeIntro() {
     lease.current?.release();
@@ -110,13 +111,14 @@ function StoryDialog({ entry, communityName, onClose, getOrigin, restoreFocus })
 
   return <section className="bl-wrapped-overlay" data-phase={phase} data-no-tab-swipe role="dialog" aria-modal="true"
     aria-label={`Ballers Wrapped ${entry.data.year}`} ref={dialog}>
-    {phase === "intro" ? <WrappedIntro run={run} onComplete={completeIntro} /> :
-      <WrappedRecap key={run.replay || 0} data={entry.data} communityName={communityName} reduced={reduced} replay={replay} />}
     <header className="bl-wrapped-dialog-head">
-      <strong>BALLERS<span>.</span> <small>WRAPPED</small></strong>
-      {phase === "intro" && <button type="button" className="bl-wrapped-skip" onClick={completeIntro}>Skip reveal</button>}
       <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={onClose} aria-label="Close Ballers Wrapped"><BallersIcon name="close" /></button>
+      <strong>BALLERS<span>.</span> <small>{entry.data.preview ? "PREVIEW" : "WRAPPED"}</small></strong>
+      {phase === "intro" ? <button type="button" className="bl-wrapped-skip" onClick={completeIntro}>Skip reveal</button>
+        : <div className="bl-wrapped-share-slot" ref={setShareTarget} />}
     </header>
+    {phase === "intro" ? <WrappedIntro run={run} onComplete={completeIntro} /> :
+      <WrappedRecap key={run.replay || 0} data={entry.data} communityName={communityName} reduced={reduced} replay={replay} shareTarget={shareTarget} />}
   </section>;
 }
 

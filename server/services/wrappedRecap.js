@@ -62,7 +62,7 @@ function lead(row, metric) {
 }
 
 export function buildWrappedRecap({
-  players, matches, awards = [], playerId = null, legacyClubMatchIds = [], clubDataComplete = true,
+  players, matches, awards = [], playerId = null, legacyClubMatchIds = [], clubDataComplete = true, preview = false,
 }) {
   // The source is already workspace-scoped, and the calendar filter is
   // repeated here so purely computed recaps cannot accidentally include Jan 1.
@@ -98,6 +98,8 @@ export function buildWrappedRecap({
   const highestScoringMatch = bestBy(summaries, match => match.scoreA + match.scoreB);
   const biggestWin = bestBy(summaries.filter(match => match.scoreA !== match.scoreB),
     match => Math.abs(match.scoreA - match.scoreB));
+  // The ordinary caller supplies only persisted awards; the authorized
+  // preview supplies in-memory selections and must mark every honour.
   const finalizedAwards = recognizedAwards(awards);
   const rated = [...stats].filter(row => row.ggRating !== null).sort(sortOverall)[0];
   const eligible = stats.filter(row => row.eligible);
@@ -119,7 +121,7 @@ export function buildWrappedRecap({
       goals: lead(topScorer, "goals"),
       assists: lead(topAssister, "assists"),
     },
-    awards: finalizedAwards,
+    awards: finalizedAwards.map(award => preview ? { ...award, provisional: true } : award),
   };
 
   const self = playerId == null ? null : stats.find(row => row.playerId === String(playerId));
@@ -145,7 +147,7 @@ export function buildWrappedRecap({
         winsTogether: partner.winsTogether, winRate: rounded(100 * partner.winRate),
       } : null,
       potm: period.filter(match => match.votingClosed && id(match.motmWinner) === self.playerId).length,
-      awards: finalizedAwards.filter(award => award.playerId === self.playerId),
+      awards: finalizedAwards.filter(award => award.playerId === self.playerId).map(award => preview ? { ...award, provisional: true } : award),
     };
   }
 
@@ -182,7 +184,7 @@ export function buildWrappedRecap({
       own("your-contributions", "YOUR SEASON", "Your goals & assists", `${personal.goals} + ${personal.assists}`,
         `${plural(personal.goals, "goal")} and ${plural(personal.assists, "assist")}.`);
       if (personal.ggRating !== null) own("your-rating", "YOUR SEASON", "Your GG Rating",
-        personal.ggRating, "Your final season GG Rating.");
+        personal.ggRating, preview ? "Your season GG Rating so far." : "Your final season GG Rating.");
       else if (personal.averageRating !== null) own("your-rating", "YOUR SEASON", "Your average match rating",
         personal.averageRating, "Season GG Rating eligibility was not met.");
       if (personal.bestMatch) own("your-best", "YOUR SEASON", "Your highest-rated match",
@@ -195,9 +197,9 @@ export function buildWrappedRecap({
   // the number of recap panels within the globe's twenty hexagonal faces.
   for (const award of finalizedAwards) {
     const scope = personal && award.playerId === personal.playerId ? "personal" : "community";
-    add(`honour-${award.type}`, scope, scope === "personal" ? "YOUR HONOURS" : "SEASON HONOURS",
-      award.title, award.playerName, awardValue(award));
+    add(`honour-${award.type}`, scope, preview ? "PROVISIONAL HONOURS" : scope === "personal" ? "YOUR HONOURS" : "SEASON HONOURS",
+      award.title, award.playerName, preview ? awardValue(award) + " · not finalized" : awardValue(award));
   }
-  comm("closing", "BALLERS · 2026", "See you on the pitch", "2027", "A new season begins.");
+  comm("closing", "BALLERS · 2026", "See you on the pitch", "2027", preview ? "The new season begins January 1." : "A new season begins.");
   return { community, personal, slides };
 }

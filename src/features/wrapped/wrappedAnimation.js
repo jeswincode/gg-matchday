@@ -2,19 +2,20 @@ export const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, va
 export const lerp = (start, end, progress) => start + (end - start) * progress;
 export const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
 
-export const WRAPPED_DUST = Object.freeze({ fallAt: 420, collectAt: 1750, kickAt: 2700, flightMs: 760, impactMs: 150 });
+export const WRAPPED_DUST = Object.freeze({ shatterAt: 80, fallAt: 460, collectAt: 1850, kickAt: 3050, flightMs: 1100, impactMs: 240 });
+export const WRAPPED_SKILL_BALL_RADIUS = 8.5; // companion.css skill football: 17px diameter
 
 // A forward-moving ball's screen radius increases with inverse depth. At
 // contact the real-sized ball barely moves in screen space; the final
 // approach, rather than an arbitrary scale jump, delivers the fast shot.
 export function wrappedShot(start, viewport, progress) {
   const t = clamp(progress);
-  const depthProgress = .82 * t + .18 * t * t;
+  const depthProgress = 1 - (1 - t) ** 2;
   const radius = start.radius / (1 - (1 - start.radius / Math.max(viewport.width * 1.38, viewport.height * .72)) * depthProgress);
-  const travel = depthProgress ** .61;
+  const travel = smooth(t * 1.12);
   return {
     x: lerp(start.x, viewport.width / 2, travel),
-    y: lerp(start.y, viewport.height / 2, travel),
+    y: lerp(start.y, viewport.height / 2, travel) - Math.sin(Math.PI * t) * viewport.height * .035,
     radius,
     angle: -Math.PI * 3.3 * depthProgress,
   };
@@ -37,45 +38,61 @@ function seededRandom() {
     return value / 0x100000000;
   };
 }
-export function makeWrappedDust(origin, count = 220) {
+export function makeWrappedDust(origin, count = Math.round(clamp(origin.width * origin.height / 15, 1040, 2100)), gold = false) {
   const random = seededRandom();
-  return Array.from({ length: count }, (_, index) => ({
-    x: origin.left + random() * origin.width,
-    y: origin.top + random() * origin.height,
-    tile: index % 5,
-    floorX: random(),
-    delay: random() * 240,
-    drift: (random() - .5) * 24,
-    size: .55 + random() * 1.1,
-    phase: random() * 2 * Math.PI,
-    color: index % 9 === 0 ? "#f6e8ff" : index % 3 === 0 ? "#bd83ff" : "#a16bff",
-  }));
+  // Stratify across the entire card, rather than sparse random confetti.
+  // Slightly larger luminous chips fracture into fine dust while falling.
+  const columns = Math.ceil(Math.sqrt(count * origin.width / Math.max(origin.height, 1)));
+  const rows = Math.ceil(count / columns);
+  const palette = gold ? ["#fff5ce", "#e9bc73", "#c5f86a", "#8d6338"] : ["#f7edff", "#d5aeff", "#9f66ed", "#69469f"];
+  return Array.from({ length: count }, (_, index) => {
+    const col = index % columns, row = Math.floor(index / columns);
+    const x = (col + random()) / columns;
+    const y = (row + random()) / rows;
+    return {
+      x: origin.left + x * origin.width,
+      y: origin.top + y * origin.height,
+      tile: index % 5,
+      floorX: random(),
+      delay: x * 250 + random() * 130,
+      drift: (random() - .5) * 60,
+      burstX: (x - .5) * 38 + (random() - .5) * 34,
+      burstY: -7 - random() * 23,
+      size: 1.05 + random() * 1.05,
+      chip: 2.1 + random() * 2.4,
+      phase: random() * 2 * Math.PI,
+      color: palette[index % 13 === 0 ? 0 : index % 5 === 0 ? 1 : index % 3 === 0 ? 3 : 2],
+    };
+  });
 }
 
 export function wrappedDustPosition(particle, time, tiles, target) {
   const tile = tiles[particle.tile % tiles.length];
   const floorX = lerp(tile.left + 2, tile.right - 2, particle.floorX);
   const floorY = tile.top - particle.size / 2;
-  if (time < WRAPPED_DUST.fallAt + particle.delay) {
-    const factor = clamp(time / (WRAPPED_DUST.fallAt + particle.delay));
-    return { x: particle.x + Math.cos(particle.phase) * factor * 7, y: particle.y - factor * 5, opacity: smooth(factor), size: particle.size };
+  const start = WRAPPED_DUST.shatterAt + particle.delay;
+  const burstEnd = WRAPPED_DUST.fallAt + particle.delay;
+  if (time < burstEnd) {
+    const factor = smooth((time - start) / (burstEnd - start));
+    return { x: particle.x + particle.burstX * factor, y: particle.y + particle.burstY * factor,
+      opacity: smooth((time - start) / 85), size: lerp(particle.chip, particle.size, factor) };
   }
   if (time < WRAPPED_DUST.collectAt) {
-    const fall = clamp((time - WRAPPED_DUST.fallAt - particle.delay) / (WRAPPED_DUST.collectAt - WRAPPED_DUST.fallAt - particle.delay));
+    const fall = clamp((time - burstEnd) / (WRAPPED_DUST.collectAt - burstEnd));
     return {
-      x: lerp(particle.x, floorX, smooth(fall)) + Math.sin(fall * Math.PI) * particle.drift,
-      y: lerp(particle.y, floorY, fall ** 1.65),
-      opacity: .9, size: particle.size,
+      x: lerp(particle.x + particle.burstX, floorX, smooth(fall)) + Math.sin(fall * Math.PI) * particle.drift,
+      y: lerp(particle.y + particle.burstY, floorY, fall ** 1.6),
+      opacity: .96, size: particle.size,
     };
   }
   const collect = clamp((time - WRAPPED_DUST.collectAt) / (WRAPPED_DUST.kickAt - WRAPPED_DUST.collectAt));
-  // Dust slides along the dock. Only at the point of fusion does it lift
-  // around the tiny football's circumference; no particle bounce/random orbit.
-  const fuse = smooth((collect - .75) / .25);
+  // Dust drags along the tops of the five tiles. Nothing bounces or levitates
+  // away from them until it reaches the actual boot-sized ball at fusion.
+  const fuse = smooth((collect - .70) / .30);
   return {
     x: lerp(lerp(floorX, target.x, smooth(collect)), target.x + Math.cos(particle.phase) * target.radius * .75, fuse),
     y: lerp(floorY, target.y + Math.sin(particle.phase) * target.radius * .75, fuse),
-    opacity: .92 * (1 - smooth((collect - .72) / .28)),
+    opacity: .96 * (1 - smooth((collect - .76) / .24)),
     size: particle.size,
   };
 }
