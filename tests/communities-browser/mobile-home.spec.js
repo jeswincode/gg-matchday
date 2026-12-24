@@ -333,7 +333,6 @@ test("the floating Companion opens the Club fixture and voting through their exi
   const stage = page.locator(".gg-companion-stage:not([data-in-flow])");
   const companion = stage.getByRole("button", { name: "GG Companion" });
   await expect(companion).toBeVisible();
-  await expect(stage).toHaveCSS("position", "fixed");
   await expect(companion).toBeInViewport();
   const dock = page.getByRole("navigation", { name: "Ballers mobile navigation" });
   await expect.poll(async () => {
@@ -341,6 +340,8 @@ test("the floating Companion opens the Club fixture and voting through their exi
     const tabs = await dock.boundingBox();
     return Math.abs(actor.y + actor.height - tabs.y);
   }).toBeLessThan(3);
+  await expect(page.locator(".bl-phone-dock-layer")).toHaveCSS("position", "fixed");
+  await expect(stage).toHaveAttribute("data-dock-attached", "");
   const homeVote = page.getByRole("button", { name: /Vote for POTM/ });
   await expect(homeVote).toBeVisible();
   await homeVote.tap();

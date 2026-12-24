@@ -17,7 +17,7 @@ function visibleTab(element, viewport, clips, fixedDock = false) {
   const rect = attachedSurface(element);
   if (!rect) return null;
   const top = rect.top;
-  if (top < viewport.top || top > viewport.bottom - 8) return null;
+  if (!fixedDock && (top < viewport.top || top > viewport.bottom - 8)) return null;
 
   let left = Math.max(viewport.left, rect.left);
   let right = Math.min(viewport.right, rect.right);
@@ -37,14 +37,14 @@ function visibleTab(element, viewport, clips, fixedDock = false) {
     }
   }
   return right - left >= 22 ? {
-    element, left, right, top, bottom: Math.min(rect.bottom, viewport.bottom - 8),
+    element, left, right, top, bottom: fixedDock ? rect.bottom : Math.min(rect.bottom, viewport.bottom - 8),
     key: element.dataset.companionSurface || element.dataset.primaryTab || element.id,
   } : null;
 }
 
 // Read only the perch and the visible destination controls in the active workspace.
-export function readCompanionWorld(stage, rails, bodyHeight) {
-  const bounds = stage.getBoundingClientRect();
+export function readCompanionWorld(stage, rails, bodyHeight, origin) {
+  const bounds = (origin || stage).getBoundingClientRect();
   const workspace = document.querySelector(workspaceSelector);
   const blocked = Boolean(document.querySelector('[aria-modal="true"]'));
   if (stage.hasAttribute("data-in-flow")) {
@@ -79,7 +79,8 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       : "button:not(:disabled)";
   const clips = new Map();
   const dockBounds = isVerticalDock ? null : dock?.getBoundingClientRect();
-  const fixedDock = Boolean(dock && getComputedStyle(dock).position === "fixed");
+  const dockLayer = dock?.closest(".bl-phone-dock-layer") || dock;
+  const fixedDock = Boolean(dockLayer && getComputedStyle(dockLayer).position === "fixed");
   const headerDock = Boolean(matchdayDock?.matches(".mc-nav") && !fixedDock);
   const footing = headerDock ? dockBounds.bottom + bodyHeight + 2 : dockBounds?.top ?? null;
   const tabs = dock ? [...dock.querySelectorAll(selector)]
@@ -115,7 +116,7 @@ export function readCompanionWorld(stage, rails, bodyHeight) {
       (dockTop == null || tab.bottom <= dockTop)) : [];
   const peekTabs = [...contentTabs, ...tabs.filter(tab => tab.top >= viewport.top + bodyHeight * .65)];
   const pitch = currentPane.querySelector("[data-companion-pitch]");
-  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, fixedDock: fixedDock ? dock : null, perch, vertical, blocked,
+  return { ...viewport, workspace, clubs, tabs, surfaces, platforms, attachedPlatforms, contentTabs, peekTabs, dockBounds, dockTop, fixedDock: fixedDock ? dockLayer : null, perch, vertical, blocked,
     pitch: pitch?.closest(unavailableSelector) ? null : pitch, playTop, playBottom };
 }
 

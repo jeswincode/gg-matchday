@@ -17,9 +17,11 @@
     background: currentColor;
     mask: url("/floodlights/pass-mark.svg") center / contain no-repeat;
   }
-  html[data-ballers] .bl-phone-dock[data-signed-in] {
+  html[data-ballers] .bl-phone-dock-layer[data-signed-in] {
     inset: auto max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     max-width: 350px;
+  }
+  html[data-ballers] .bl-phone-dock[data-signed-in] {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: clamp(4px, 1.4vw, 7px);
     padding: 0;
@@ -28,7 +30,7 @@
     box-shadow: none;
     pointer-events: none;
   }
-  html[data-ballers] .bl-phone-dock[data-signed-in] button {
+  html[data-ballers] .bl-phone-dock[data-signed-in] > button {
     min-height: 52px;
     padding: 5px 0;
     border: 0;
@@ -42,18 +44,18 @@
     pointer-events: auto;
   }
   .bl-phone-dock[data-signed-in] .bl-pass-mark { height: 19px; width: 24px; }
-  html[data-ballers] .bl-phone-dock[data-signed-in] button[aria-current] {
+  html[data-ballers] .bl-phone-dock[data-signed-in] > button[aria-current] {
     color: var(--bl-signal);
     background: color-mix(in srgb, var(--bl-signal) 12%, var(--bl-panel));
     font-weight: 800;
   }
-  .bl-phone-dock[data-signed-in] [aria-current] svg { stroke-width: 2.5; }
-  html[data-ballers] .bl-phone-dock[data-signed-in] button:active { color: var(--bl-ink); }
+  .bl-phone-dock[data-signed-in] > [aria-current] svg { stroke-width: 2.5; }
+  html[data-ballers] .bl-phone-dock[data-signed-in] > button:active { color: var(--bl-ink); }
   @media (prefers-reduced-motion: no-preference) {
-    .bl-phone-dock[data-signed-in] button { transition: scale 130ms ease-out; }
-    .bl-phone-dock[data-signed-in] button:active { scale: .93; transition: none; }
-    .bl-phone-dock[data-signed-in] [aria-current] :is(svg, .bl-pass-mark) { scale: 1.1; }
-    .bl-phone-dock[data-signed-in] :is(svg, .bl-pass-mark) { transition: scale 145ms ease-out; }
+    .bl-phone-dock[data-signed-in] > button { transition: scale 130ms ease-out; }
+    .bl-phone-dock[data-signed-in] > button:active { scale: .93; transition: none; }
+    .bl-phone-dock[data-signed-in] > [aria-current] :is(svg, .bl-pass-mark) { scale: 1.1; }
+    .bl-phone-dock[data-signed-in] > button :is(svg, .bl-pass-mark) { transition: scale 145ms ease-out; }
   }
   html[data-ballers] .bl-mobile-segments > button[aria-pressed=true] {
     box-shadow: inset 0 -3px var(--bl-signal);
@@ -624,7 +626,7 @@
     overflow: hidden;
   }
   html[data-ballers] [data-ballers-signed-in-dock]:has(.admin-sidebar--open, .clubs-admin-rail[data-open="true"])
-    :is([data-night-bar], .bl-phone-dock) {
+    :is([data-night-bar], .bl-phone-dock-layer) {
     visibility: hidden;
   }
   html[data-ballers] .bl-matchday-shell :is(.admin-sidebar:not(.admin-sidebar--open), .clubs-admin-rail[data-open="false"]) {

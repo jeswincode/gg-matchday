@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import CompanionPlayer from "./CompanionPlayer";
 import CompanionDesktopMenu from "./CompanionDesktopMenu.jsx";
 import CompanionTouchMenu from "./CompanionTouchMenu.jsx";
@@ -9,6 +10,14 @@ import { useCompanionGuide } from "./useCompanionGuide";
 export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
+  const origin = useRef(null);
+  const viewport = useRef(null);
+  const [host] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "gg-companion-host";
+    return element;
+  });
+  const sharedDock = mobile && !inFlow;
   const token = useRef(null);
   const bubble = useRef(null);
   const menu = useRef(null);
@@ -30,15 +39,21 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   }
   const selectFromGesture = useEffectEvent(selectAction);
 
+  useLayoutEffect(() => {
+    if (!sharedDock) return;
+    origin.current.append(host);
+    return () => host.remove();
+  }, [sharedDock, host]);
+
   useEffect(() => {
     return runCompanion(stage.current, token.current, bubble.current,
       document.querySelectorAll(".gg-companion-rail"), {
-        legacy, mobile, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
+        legacy, mobile, host: sharedDock ? host : null, origin: sharedDock ? origin.current : null, viewport: sharedDock ? viewport.current : null, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
         showMenu: setMenuMode,
         hideMenu: () => setMenuMode(null),
         selectMenu: selectFromGesture,
       });
-  }, [legacy, mobile]);
+  }, [legacy, mobile, sharedDock, host]);
 
   useEffect(() => {
     if (!desktopMenu) return;
@@ -57,7 +72,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
     };
   }, [desktopMenu, menuMode]);
 
-  return (
+  const content = (
     <div className="gg-companion-stage" data-legacy={legacy || undefined} data-in-flow={inFlow || undefined}
       ref={stage} data-no-tab-swipe>
       {inFlow && <span className="gg-companion-home-perch" aria-hidden="true" />}
@@ -82,4 +97,8 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         : <CompanionTouchMenu layout={menuMode} />)}
     </div>
   );
+  return sharedDock ? <>
+    <div className="gg-companion-host" ref={origin}><div className="gg-companion-origin" ref={viewport} /></div>
+    {createPortal(content, host)}
+  </> : content;
 }

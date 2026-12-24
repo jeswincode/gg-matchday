@@ -11,7 +11,7 @@
   html[data-ballers-motion="push"]::view-transition-new(root) { animation-name: bl-page-in; }
   html[data-ballers-motion="back"]::view-transition-old(root) { z-index: 1; animation-name: bl-page-out; }
   html[data-ballers-motion="back"]::view-transition-new(root) { animation-name: bl-page-restore; }
-  html[data-ballers-motion] .bl-phone-dock[data-signed-in] { view-transition-name: ballers-dock; }
+  html[data-ballers-motion] .bl-phone-dock-layer[data-signed-in] { view-transition-name: ballers-dock; }
   html[data-ballers-motion]::view-transition-group(ballers-dock) { z-index: 2; }
   html[data-ballers-motion]::view-transition-old(ballers-dock) { animation: none; opacity: 0; }
   html[data-ballers-motion]::view-transition-new(ballers-dock) { animation: none; }

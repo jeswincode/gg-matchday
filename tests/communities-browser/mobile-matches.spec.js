@@ -287,12 +287,17 @@ test("the same mobile dock stays fixed across navigation and yields focus to she
   const navigation = dock(page);
   await expect(navigation).toBeVisible();
   const fixedDock = await navigation.elementHandle();
+  const layer = navigation.locator("..");
+  await expect(layer).toHaveClass(/bl-phone-dock-layer/);
+  const fixedLayer = await layer.elementHandle();
   const initial = await navigation.boundingBox();
   for (const tab of ["Matches", "Rankings", "Clubs", "Home"]) {
     const button = navigation.getByRole("button", { name: tab, exact: true });
     await button.click();
     await expect(button).toHaveAttribute("aria-current", "page");
-    await expect(navigation).toHaveCSS("position", "fixed");
+    // The navigation and Companion now share the persistent fixed parent.
+    await expect(layer).toHaveCSS("position", "fixed");
+    expect(await layer.evaluate((node, first) => node === first, fixedLayer)).toBe(true);
     expect(await navigation.evaluate((nav, first) => nav === first, fixedDock)).toBe(true);
     expect(await navigation.boundingBox()).toEqual(initial);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

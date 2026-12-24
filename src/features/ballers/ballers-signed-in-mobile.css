@@ -330,7 +330,7 @@
   .bl-night-wordmark { font: 800 1.25rem/1 var(--bl-display); letter-spacing: -.04em; }
   .bl-night-wordmark span { color: var(--bl-signal); }
 
-  [data-ballers-signed-in-dock]:has(:is(input:not([type=checkbox], [type=radio]), textarea):focus) .bl-phone-dock {
+  [data-ballers-signed-in-dock]:has(:is(input:not([type=checkbox], [type=radio]), textarea):focus) .bl-phone-dock-layer {
     display: none;
   }
 

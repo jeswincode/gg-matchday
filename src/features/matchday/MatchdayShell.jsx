@@ -25,7 +25,7 @@ const dockTabs = mobileDestinations.map(([tab]) => tab);
 export function BallersMobileDock({ active, navigate, onAccount, swipe, signedIn }) {
   const openTab = tab => tab === "you" ? onAccount() : navigate(tab);
   useDockSwipe(swipe, dockTabs, active, openTab);
-  return <nav className="bl-phone-dock" aria-label="Ballers mobile navigation" data-companion-surface="matchday-dock"
+  return <div className="bl-phone-dock-layer" data-signed-in={signedIn || undefined}><nav className="bl-phone-dock" aria-label="Ballers mobile navigation" data-companion-surface="matchday-dock"
     data-signed-in={signedIn || undefined} data-no-tab-swipe>
     {mobileDestinations.map(([tab, label, icon]) => <button key={tab} type="button" data-primary-tab={tab}
       aria-current={active === tab ? "page" : undefined}
@@ -35,7 +35,7 @@ export function BallersMobileDock({ active, navigate, onAccount, swipe, signedIn
       {tab === "you" && signedIn ? <i className="bl-pass-mark" aria-hidden="true" /> : <BallersIcon name={icon} />}
       <span>{label}</span>
     </button>)}
-  </nav>;
+  </nav></div>;
 }
 
 export function AppearanceSettings({ preferences, change, mobile }) {
