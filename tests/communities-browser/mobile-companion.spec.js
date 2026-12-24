@@ -54,8 +54,12 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
   await expect(character).toHaveAttribute("data-pose", "stand");
   // Simulate a dynamic mobile browser toolbar moving the dock before JS
   // receives another animation frame. The character must move in that frame.
-  await expect(stage).toHaveAttribute("data-native-anchor", "");
-  const dockShift = await dock.evaluate(node => {
+  await expect(stage).toHaveAttribute("data-dock-attached", "");
+  // Real shared compositor ancestry, not a separately fixed CSS follower.
+  const dockLayer = page.locator(".bl-phone-dock-layer");
+  await expect(dockLayer.locator(".gg-companion-stage")).toHaveCount(1);
+  expect(await stage.evaluate(node => getComputedStyle(node).position)).toBe("absolute");
+  const dockShift = await dockLayer.evaluate(node => {
     const token = document.querySelector(".gg-companion-token");
     const prior = node.style.bottom;
     const before = node.getBoundingClientRect().top;
@@ -67,10 +71,35 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
   });
   expect(Math.abs(dockShift.movement)).toBeGreaterThan(30);
   expect(Math.abs(dockShift.gap)).toBeLessThan(2);
+  // Simulate browser toolbar showing/hiding while scroll is compositor-led.
+  // No JS animation frame may update either the actor or its anchor offsets.
+  await page.evaluate(() => {
+    window.__companionTestRaf = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+  });
+  try {
+    for (const height of [640, 700, 760, 700]) {
+      await page.setViewportSize({ width: 390, height });
+      await page.evaluate(() => scrollBy(0, 80));
+      await expect.poll(async () => {
+        const sprite = await character.boundingBox();
+        const nav = await dock.boundingBox();
+        return Math.abs(sprite.y + sprite.height - nav.y);
+      }).toBeLessThan(2);
+      expect(await feet()).toBeCloseTo(initialY, 0);
+    }
+  } finally {
+    await page.evaluate(() => {
+      window.requestAnimationFrame = window.__companionTestRaf;
+      delete window.__companionTestRaf;
+      window.dispatchEvent(new Event("resize"));
+    });
+  }
   await panel.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await move(panel);
   await expect(stage).toHaveAttribute("data-content-anchored", "");
+  await expect(dockLayer.locator(".gg-companion-stage")).toHaveCount(0);
   await expect.poll(async () => Math.abs(await feet() - (await panel.boundingBox()).y)).toBeLessThan(2);
   const panelBefore = (await panel.boundingBox()).y;
   const feetBefore = await feet();

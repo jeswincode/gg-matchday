@@ -365,16 +365,16 @@
 
 /* Use the same browser-managed reference as the dock and document ledges.
    Numeric positions remain available to the physics engine and older browsers. */
-.gg-companion-stage[data-dock-anchor] .gg-companion-token {
+.gg-companion-stage[data-dock-anchor]:not([data-dock-attached]) .gg-companion-token {
   top: calc(100% - var(--companion-anchor-bottom) + var(--companion-y) - var(--companion-anchor-top));
 }
-.gg-companion-stage[data-dock-anchor] .gg-companion-ball {
+.gg-companion-stage[data-dock-anchor]:not([data-dock-attached]) .gg-companion-ball {
   top: calc(100% - var(--companion-anchor-bottom) + var(--ball-y) - var(--companion-anchor-top));
 }
-.gg-companion-stage[data-dock-anchor] .gg-companion-sparks {
+.gg-companion-stage[data-dock-anchor]:not([data-dock-attached]) .gg-companion-sparks {
   top: calc(100% - var(--companion-anchor-bottom) + var(--spark-y) - var(--companion-anchor-top));
 }
-.gg-companion-stage[data-dock-anchor] .gg-companion-speech {
+.gg-companion-stage[data-dock-anchor]:not([data-dock-attached]) .gg-companion-speech {
   top: calc(100% - var(--companion-anchor-bottom) + var(--speech-top) - var(--companion-anchor-top));
 }
 @supports (position-anchor: --gg-companion-support) and (top: anchor(top, 0px)) {
@@ -401,4 +401,23 @@
     --anchored-x: var(--speech-left);
     --anchored-y: var(--speech-top);
   }
+}
+
+/* A stationary phone Companion is a real child of the fixed navigation.
+   Its viewport-sized local canvas starts at the measured offset from the
+   nav's top-left corner. No independent fixed layer can drift on toolbar scroll. */
+.gg-companion-origin {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.gg-companion-host { display: contents; }
+.gg-companion-stage[data-dock-attached] {
+  position: absolute;
+  inset: auto;
+  left: calc(-1 * var(--companion-anchor-left));
+  top: calc(-1 * var(--companion-anchor-top));
+  width: var(--companion-viewport-width);
+  height: var(--companion-viewport-height);
+  overflow: visible;
 }

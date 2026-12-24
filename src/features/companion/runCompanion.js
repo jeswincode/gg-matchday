@@ -118,7 +118,15 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   function setScrollAnchor(room, support = null, dock = false) {
     if (!options.mobile || inFlow) return;
     const element = support?.element ?? null;
-    const useNative = nativeAnchors && Boolean(element);
+    // Dock and actor must share the exact same compositor layer. Separate
+    // fixed-position elements can drift on Android while browser chrome moves.
+    const dockHost = dock && element?.matches(".bl-phone-dock-layer") && options.host;
+    if (options.host && options.origin) {
+      const container = dockHost ? element : options.origin;
+      if (options.host.parentElement !== container) container.append(options.host);
+    }
+    stage.toggleAttribute("data-dock-attached", Boolean(dockHost));
+    const useNative = nativeAnchors && !dockHost && Boolean(element);
     const next = useNative ? element : null;
     if (nativeSupport !== next) {
       nativeSupport?.removeAttribute("data-companion-native-support");
@@ -130,7 +138,11 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     if (support) {
       setStyle(stage, "--companion-anchor-left", support.left + "px");
       setStyle(stage, "--companion-anchor-top", support.top + "px");
-      if (dock) setStyle(stage, "--companion-anchor-bottom", (room.bottom - support.top) + "px");
+      if (dock) {
+        setStyle(stage, "--companion-anchor-bottom", (room.bottom - support.top) + "px");
+        setStyle(stage, "--companion-viewport-width", (room.right - room.left) + "px");
+        setStyle(stage, "--companion-viewport-height", (room.bottom - room.top) + "px");
+      }
     }
   }
 
@@ -314,7 +326,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     if (dirty) {
       const previous = world;
       const previousTop = previous?.top;
-      world = readCompanionWorld(stage, rails, radius * 2);
+      world = readCompanionWorld(stage, rails, radius * 2, options.viewport);
       const shift = element => {
         // Use each support's actual measured geometry, never a global scroll
         // delta. A fixed dock has no document-scroll motion; it can still move
@@ -1064,8 +1076,11 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     const dockWalking = travel?.mode === "walk" && room.tabs.some(surface => surface.element === travel.source) &&
       room.tabs.some(surface => surface.element === travel.element);
     const dockCelebration = emote?.start && room.tabs.some(surface => surface.element === emote.origin);
-    const dockSupport = !drag?.moved && !shutters && !room.vertical && room.fixedDock && room.dockBounds &&
-      (onDock || dockWalking || dockCelebration);
+    // Keep the portal in place for the entire pointer capture. Dragged actors
+    // still use viewport coordinates, and leave the dock layer after release.
+    const dockDrag = drag && stage.hasAttribute("data-dock-attached");
+    const dockSupport = !shutters && !room.vertical && room.fixedDock && room.dockBounds &&
+      (dockDrag || (!drag?.moved && (onDock || dockWalking || dockCelebration)));
     const contentSupport = !drag?.moved && !shutters && !travel && contentAnchored &&
       attachedPlatform(room, actor.surface);
     if (dockSupport) setScrollAnchor(room, {
@@ -1454,7 +1469,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   }
   const resize = new ResizeObserver(invalidate);
   resize.observe(shell);
-  resize.observe(stage);
+  resize.observe(options.viewport || stage);
   document.addEventListener("scroll", scroll, { capture: true, passive: true });
   document.addEventListener("load", invalidate, true);
   document.addEventListener("transitionend", repositionPitch);
