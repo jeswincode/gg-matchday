@@ -1,0 +1,82 @@
+/* All 20 hexagons and their printed highlights turn together. The clip
+   polygon is the same projected spherical outline drawn by the canvas. */
+.bl-wrapped-globe-stage.bl-wrapped-physical-stage { touch-action:none; cursor:grab; }
+.bl-wrapped-physical-stage[data-dragging] { cursor:grabbing; }
+.bl-wrapped-faces,.bl-wrapped-face,.bl-wrapped-face-content {
+  position:absolute;
+  inset:0;
+  width:100%;height:100%;
+  pointer-events:none;
+}
+.bl-wrapped-faces { z-index:2; overflow:hidden; }
+.bl-wrapped-face { overflow:hidden; visibility:hidden; }
+.bl-wrapped-face[data-visible] { visibility:visible; }
+.bl-wrapped-face-content { transform-origin:50% 50%; }
+.bl-wrapped-physical-stage .bl-wrapped-arrival-ball { z-index:3; }
+/* The label is a persistent face material, not a separately animating
+   overlay. Text and card geometry never fade or jump to center mid-turn. */
+.bl-wrapped-physical-stage .bl-wrapped-face .bl-wrapped-slide,
+.bl-wrapped-physical-stage[data-dragging] .bl-wrapped-face .bl-wrapped-slide {
+  pointer-events:none;
+  touch-action:none;
+  opacity:1;
+  animation:none;
+  transition:none;
+}
+.bl-wrapped-physical-stage .bl-wrapped-face :is(.bl-wrapped-eyebrow,.bl-wrapped-value,h2,.bl-story-hero,.bl-wrapped-detail) {
+  animation:none;
+}
+.bl-wrapped-physical-stage .bl-wrapped-face:not([data-active]) *,
+.bl-wrapped-physical-stage[data-rotating] .bl-wrapped-face *,
+.bl-wrapped-physical-stage .bl-wrapped-face:not([data-active]) *::after,
+.bl-wrapped-physical-stage[data-rotating] .bl-wrapped-face *::after { animation:none !important; transition:none !important; }
+.bl-wrapped-physical-stage .bl-wrapped-face-content .bl-wrapped-editorial {
+  overflow:hidden;
+  /* The entire natural print is fitted to the canonical face by a layout
+     observer. Its height is not cropped and it never becomes a scroll area. */
+  max-height:none;
+  transform-origin:50% 50%;
+  touch-action:none;
+}
+@media(prefers-reduced-motion:reduce) { .bl-wrapped-physical-stage .bl-wrapped-face * { animation:none !important; } }
+
+/* Only a floating story line: no bottom sheet and no replay affordance.
+   Dark neutral tracks contrast with the pearl panels and the violet twill. */
+.bl-wrapped-controls.bl-wrapped-floating-progress {
+  background:none;
+  border:0;
+  box-shadow:none;
+  border-radius:0;
+  padding:0 8px 5px;
+  gap:0;
+  bottom:max(10px,env(safe-area-inset-bottom));
+}
+.bl-wrapped-floating-progress .bl-wrapped-segments {
+  height:4px;
+  gap:3px;
+}
+.bl-wrapped-floating-progress .bl-wrapped-segments i {
+  background:rgba(22,13,32,.53);
+  box-shadow:0 1px 1px #fff5;
+}
+.bl-wrapped-floating-progress .bl-wrapped-segments i[data-passed] {
+  background:color-mix(in srgb,var(--wrap-accent) 65%,#382b47);
+}
+.bl-wrapped-floating-progress .bl-wrapped-segments i[data-current] {
+  background:var(--wrap-accent);
+  box-shadow:0 0 0 1px #361e4d88,0 0 6px var(--wrap-accent);
+}
+.bl-wrapped-floating-progress .bl-wrapped-share-status:not(:empty) {
+  position:absolute;
+  bottom:18px;
+  left:50%;
+  translate:-50% 0;
+  width:max-content;
+  max-width:calc(100% - 20px);
+  padding:6px 11px;
+  border-radius:7px;
+  background:#17111de8;
+  color:var(--wrap-ink);
+  font-size:.72rem;
+  overflow-wrap:anywhere;
+}

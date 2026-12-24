@@ -54,6 +54,9 @@ export function makeWrappedDust(origin, count = Math.round(clamp(origin.width * 
       y: origin.top + y * origin.height,
       tile: index % 5,
       floorX: random(),
+      cloudHeight: 3 + random() * 31,
+      arrival: random(),
+      gatherRadius: Math.sqrt(random()),
       delay: x * 250 + random() * 130,
       drift: (random() - .5) * 60,
       burstX: (x - .5) * 38 + (random() - .5) * 34,
@@ -69,7 +72,11 @@ export function makeWrappedDust(origin, count = Math.round(clamp(origin.width * 
 export function wrappedDustPosition(particle, time, tiles, target) {
   const tile = tiles[particle.tile % tiles.length];
   const floorX = lerp(tile.left + 2, tile.right - 2, particle.floorX);
-  const floorY = tile.top - particle.size / 2;
+  // A shallow volumetric dust cloud above the dock, never a single row
+  // of pixels. Stagger arrivals so early particles have already started
+  // converging while later ones are still gently descending.
+  const floorY = tile.top - particle.size / 2 - particle.cloudHeight;
+  const arrive = WRAPPED_DUST.collectAt - 350 + particle.arrival * 740;
   const start = WRAPPED_DUST.shatterAt + particle.delay;
   const burstEnd = WRAPPED_DUST.fallAt + particle.delay;
   if (time < burstEnd) {
@@ -77,22 +84,26 @@ export function wrappedDustPosition(particle, time, tiles, target) {
     return { x: particle.x + particle.burstX * factor, y: particle.y + particle.burstY * factor,
       opacity: smooth((time - start) / 85), size: lerp(particle.chip, particle.size, factor) };
   }
-  if (time < WRAPPED_DUST.collectAt) {
-    const fall = clamp((time - burstEnd) / (WRAPPED_DUST.collectAt - burstEnd));
+  if (time < arrive) {
+    const fall = clamp((time - burstEnd) / (arrive - burstEnd));
     return {
       x: lerp(particle.x + particle.burstX, floorX, smooth(fall)) + Math.sin(fall * Math.PI) * particle.drift,
       y: lerp(particle.y + particle.burstY, floorY, fall ** 1.6),
       opacity: .96, size: particle.size,
     };
   }
-  const collect = clamp((time - WRAPPED_DUST.collectAt) / (WRAPPED_DUST.kickAt - WRAPPED_DUST.collectAt));
-  // Dust drags along the tops of the five tiles. Nothing bounces or levitates
-  // away from them until it reaches the actual boot-sized ball at fusion.
-  const fuse = smooth((collect - .70) / .30);
+  const collect = clamp((time - arrive) / (WRAPPED_DUST.kickAt - arrive));
+  // The strands sweep towards Pip at their own speed/height and contract
+  // into a three-dimensional-looking cluster around the native football.
+  // No common floor y, no bounce and no flattened moving line.
+  const glide = smooth(collect);
+  const fuse = smooth((collect - .30) / .70);
+  const swirl = particle.phase + Math.PI * .75 * fuse;
+  const radius = target.radius * particle.gatherRadius * (.75 + .5 * (1 - fuse));
   return {
-    x: lerp(lerp(floorX, target.x, smooth(collect)), target.x + Math.cos(particle.phase) * target.radius * .75, fuse),
-    y: lerp(floorY, target.y + Math.sin(particle.phase) * target.radius * .75, fuse),
-    opacity: .96 * (1 - smooth((collect - .76) / .24)),
-    size: particle.size,
+    x: lerp(lerp(floorX, target.x, glide), target.x + Math.cos(swirl) * radius, fuse),
+    y: lerp(floorY, target.y + Math.sin(swirl) * radius, glide) - Math.sin(Math.PI * collect) * particle.cloudHeight * .12,
+    opacity: .96 * (1 - smooth((collect - .78) / .22)),
+    size: lerp(particle.size, particle.size * .68, fuse),
   };
 }

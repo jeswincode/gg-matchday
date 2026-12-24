@@ -36,11 +36,14 @@
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: linear-gradient(110deg, transparent 38%, rgb(255 255 255 / .12), transparent 61%),
+    background: radial-gradient(ellipse at 70% 44%, color-mix(in srgb, var(--wrap-tint) 28%, transparent), transparent 70%),
+      linear-gradient(110deg, transparent 38%, rgb(255 255 255 / .12), transparent 61%),
       repeating-linear-gradient(90deg, transparent 0 23px, rgb(255 255 255 / .035) 23px 24px);
     opacity: .7;
     pointer-events: none;
   }
+  .bl-wrapped-ticket::before { animation: bl-wrapped-ticket-glow 4.6s infinite ease-in-out paused; }
+  @keyframes bl-wrapped-ticket-glow { 0%,100% {opacity:.42;} 50% {opacity:1;} }
   .bl-wrapped-ticket::after {
     content: "";
     position: absolute;
@@ -50,7 +53,7 @@
     background: linear-gradient(112deg, transparent 37%, rgb(255 255 255 / .20) 49%, transparent 61%);
     transform: translateX(-120%);
     pointer-events: none;
-    animation: bl-wrapped-ticket-shine 4.8s 2 ease-in-out;
+    animation: bl-wrapped-ticket-shine 5.8s infinite ease-in-out paused;
   }
   @keyframes bl-wrapped-ticket-shine {
     0%, 18% { transform: translateX(-120%); }
@@ -103,7 +106,7 @@
     border-block-end: 2px solid var(--wrap-metal);
     transform: rotateY(-11deg) rotateX(4deg) translateZ(6px);
     filter: drop-shadow(0 5px 6px #0009);
-    animation: bl-wrapped-ticket-float 5.8s 2 ease-in-out;
+    animation: bl-wrapped-ticket-float 5.8s infinite ease-in-out paused;
   }
   .bl-wrapped-ticket-scene b, .bl-wrapped-ticket-scene em {
     position: absolute; z-index: 1;
@@ -111,7 +114,7 @@
     background: linear-gradient(90deg, transparent 37%, var(--wrap-metal) 37% 63%, transparent 63%),
       linear-gradient(0deg, transparent 37%, var(--wrap-metal) 37% 63%, transparent 63%);
     box-shadow: 0 0 11px color-mix(in srgb, var(--wrap-metal) 66%, transparent);
-    animation: bl-wrapped-glint 3s 3 ease-in-out;
+    animation: bl-wrapped-glint 3.2s infinite ease-in-out paused;
     pointer-events: none;
   }
   .bl-wrapped-ticket-scene b { top: 9%; right: 7%; }
@@ -143,7 +146,15 @@
   }
   .bl-wrapped-ticket-stub::before { top: -13px; }
   .bl-wrapped-ticket-stub::after { bottom: -13px; }
-  .bl-wrapped-ticket-stub svg { width: 19px; height: 19px; }
+  .bl-wrapped-ticket-stub svg { width: 19px; height: 19px; animation: bl-wrapped-ticket-arrow 3.4s infinite ease-in-out paused; }
+  @keyframes bl-wrapped-ticket-arrow { 0%,75%,100% {translate:0 0;opacity:.8;} 85% {translate:3px 0;opacity:1;} }
+  .bl-wrapped-ticket[data-wrap-lit="true"]::before, .bl-wrapped-ticket[data-wrap-lit="true"]::after,
+  .bl-wrapped-ticket[data-wrap-lit="true"] .bl-wrapped-ticket-scene :is(i,b,em),
+  .bl-wrapped-ticket[data-wrap-lit="true"] .bl-wrapped-ticket-stub svg { animation-play-state:running; }
+  /* The reveal has no extra visible navigation overlay. A keyboard or
+     assistive technology user can still skip instead of waiting. */
+  .bl-wrapped-intro-access { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); border:0; white-space:nowrap; }
+  .bl-wrapped-intro-access:focus-visible { clip-path:none; width:auto; height:auto; padding:9px 12px; z-index:4; right:12px; top:max(12px, env(safe-area-inset-top)); background:var(--wrap-panel); color:var(--wrap-ink); border:1px solid var(--wrap-edge); }
   .bl-mobile-home .bl-wrapped-ticket:focus-visible { outline: 2px solid var(--bl-signal, #cfa6ff); outline-offset: 3px; }
   .bl-mobile-home .bl-wrapped-ticket:active { transform: perspective(350px) rotateX(3deg) scale(.985); border-color: var(--wrap-metal); box-shadow: inset 0 2px 4px #0006; }
   body:has(.bl-wrapped-overlay[data-phase="intro"]) .bl-wrapped-ticket {
@@ -161,7 +172,7 @@
     .bl-mobile-home .bl-wrapped-ticket { padding-inline-start: 10px; gap: 4px; grid-template-columns: minmax(0, 1fr) minmax(66px, 30%) 25px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .bl-wrapped-ticket::after, .bl-wrapped-ticket-scene :is(i,b,em) { animation: none; }
+    .bl-wrapped-ticket::before, .bl-wrapped-ticket::after, .bl-wrapped-ticket-scene :is(i,b,em), .bl-wrapped-ticket-stub svg { animation: none; }
     .bl-mobile-home .bl-wrapped-ticket { transition: none; }
     .bl-mobile-home .bl-wrapped-ticket:active { transform: none; }
   }
