@@ -81,7 +81,8 @@
     border-radius: 0;
     min-height: clamp(216px, calc(58vw - 20px), 250px);
     background: var(--bl-surface);
-    box-shadow: inset 1px 0 var(--bl-edge), inset -1px 0 var(--bl-edge), inset 0 -1px var(--bl-edge);
+    border: 0;
+    box-shadow: none;
     display: grid;
     grid-template-rows: auto 1fr;
     gap: 6px;
@@ -481,17 +482,6 @@
 
 
 @media (max-width: 767px) {
-  .bl-mobile-home .bl-showcase-face::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    border: 1px solid var(--bl-edge);
-    border-top: 0;
-    box-shadow: inset 2px 0 2px rgb(255 255 255 / .025),
-      inset -2px -5px 5px rgb(0 0 0 / .26);
-  }
   .bl-mobile-home #mobile-home-record {
     position: relative;
     isolation: isolate;
