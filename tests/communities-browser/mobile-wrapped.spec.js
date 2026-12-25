@@ -760,6 +760,15 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await page.keyboard.press("ArrowRight");await page.keyboard.press("ArrowRight");
   await expect(cinema.getByRole("heading",{name:"Days on the pitch"})).toBeVisible();
   await expect(cinema.locator(".ss-comparison")).toContainText("6 out of 6");
+  const thriller=recap.editorial.chapters.findIndex(c=>c.id==="thrillers");
+  expect(recap.editorial.model.matchSets.highest.some(m=>recap.editorial.model.matchSets.peak.some(p=>p.id===m.id))).toBe(true);
+  await cinema.locator(".bl-cinema-chapters button").nth(thriller).tap();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"Most goals in one match"})).toBeVisible();
+  const reel=cinema.locator(".ss-reel");
+  await expect(reel.locator(".ss-film")).toHaveCount(6);
+  await expect(reel).not.toContainText("shown in an earlier matchday reel");
+  expect(await reel.evaluate(el=>el.getBoundingClientRect().right-Math.max(...[...el.querySelectorAll(".ss-film>b")].map(row=>row.getBoundingClientRect().right)))).toBeGreaterThanOrEqual(11);
   const streak=recap.editorial.chapters.findIndex(c=>c.id==="streaks");
   await cinema.locator(".bl-cinema-chapters button").nth(streak).tap();
   const winBeat=recap.editorial.chapters[streak].beats.findIndex(b=>b.editorial?.key==="winning-streak"&&b.editorial.phase==="answer");
@@ -770,6 +779,7 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await expect(cinema.locator(".ss-comparison")).toContainText("0 out of 6");
   await expect(cinema.locator(".bl-inline-evidence-toggle")).toHaveCount(0);
   await expect(cinema.locator(".ss-rank-list")).toBeVisible();
+  expect(await cinema.locator(".ss-rank-list").evaluate(el=>el.getBoundingClientRect().right-Math.max(...[...el.querySelectorAll("div>strong")].map(row=>row.getBoundingClientRect().right)))).toBeGreaterThanOrEqual(11);
   const old=recap.chapters.find(c=>c.id==="honours").beats;
   const hc=recap.editorial.chapters.findIndex(c=>c.id==="honours");
   await cinema.locator(".bl-cinema-chapters button").nth(hc).tap();
