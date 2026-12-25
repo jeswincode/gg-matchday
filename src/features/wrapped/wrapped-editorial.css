@@ -59,7 +59,10 @@
 .bl-wrapped-cinematic[data-editorial] .ss-awards-wall button {min-width:0}
 .bl-wrapped-cinematic[data-editorial] .ss-rank-list {max-height:140px;overscroll-behavior:contain;touch-action:pan-y}
 .bl-wrapped-cinematic[data-editorial] .ss-reel {max-height:238px;overscroll-behavior:contain;touch-action:pan-y}
-.bl-wrapped-cinematic[data-editorial] .ss-reel-note {text-align:left}
+/* Overlay scrollbars on Android do not consume layout width. Reserve an
+   explicit inset so the thumb never paints over a score or rank value. */
+.bl-wrapped-cinematic[data-editorial] .ss-rank-list,
+.bl-wrapped-cinematic[data-editorial] .ss-reel {box-sizing:border-box;padding-inline-end:12px;scrollbar-gutter:stable;overflow-x:hidden}
 .bl-wrapped-cinematic[data-editorial] .ss-comparison{max-width:100%;text-wrap:balance}
 .bl-wrapped-cinematic[data-editorial] .ss-you-tag{color:var(--cine-player)}
 .bl-wrapped-cinematic[data-editorial] .ss-comparison>strong{color:var(--cine-player);text-shadow:0 0 12px color-mix(in srgb,var(--cine-player) 65%,transparent)}
