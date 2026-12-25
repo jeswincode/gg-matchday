@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import BallersIcon from "../ballers/BallersIcon";
 import WrappedIntro from "./WrappedIntro";
 import WrappedRecap from "./WrappedRecap";
+import WrappedKeepsake from "./WrappedKeepsake";
+import WrappedCinematic from "./WrappedCinematic";
+import { isCinematicWrapped } from "./wrappedCinematicData";
 import "./wrapped-dialog.css";
 
 const tabbable = "button:not(:disabled),a[href],input:not(:disabled),[tabindex='0']";
@@ -13,13 +16,47 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
   const lease = useRef(entry.run.session);
   const lifetime = useRef({ generation: 0 });
   const run = entry.run;
-  const [phase, setPhase] = useState(entry.intro ? "intro" : "story");
+  const cinematic = isCinematicWrapped(entry.data);
+  const [phase, setPhase] = useState(entry.intro ? "intro" : cinematic ? "opening" : "story");
+  const [chapterIndex, setChapterIndex] = useState(0);
+  const [keepsakeFace, setKeepsakeFace] = useState(19);
+  const [replay, setReplay] = useState(false);
+  const [replayBeat, setReplayBeat] = useState(0);
+  const [openingReplay, setOpeningReplay] = useState(false);
+  const [arriveAtKeepsake, setArriveAtKeepsake] = useState(false);
   const [reduced, setReduced] = useState(entry.reduced);
 
   function completeIntro() {
     lease.current?.release();
     lease.current = null;
-    setPhase("story");
+    setPhase(cinematic ? "opening" : "story");
+  }
+
+  function finishOpening() {
+    if (openingReplay) { setOpeningReplay(false);setArriveAtKeepsake(true);setPhase("keepsake"); }
+    else { setReplay(false);setChapterIndex(0);setPhase("story"); }
+  }
+  function finishStory() {
+    setReplay(false);setKeepsakeFace(19);setArriveAtKeepsake(true);setPhase("keepsake");
+  }
+  function nextChapter() {
+    if (replay) { returnToKeepsake();return; }
+    if (chapterIndex >= entry.data.chapters.length - 1) { finishStory();return; }
+    setChapterIndex(index => index + 1);
+  }
+  function previousChapter() {
+    if (replay) { returnToKeepsake();return; }
+    if (chapterIndex === 0) { setOpeningReplay(false);setPhase("opening");return; }
+    setChapterIndex(index => index - 1);
+  }
+  function returnToKeepsake() {
+    setReplay(false);setOpeningReplay(false);setArriveAtKeepsake(true);setPhase("keepsake");
+  }
+  function openHighlight(face) {
+    setKeepsakeFace(face.faceIndex);setArriveAtKeepsake(false);
+    if (face.chapterId === "opening") { setOpeningReplay(true);setPhase("opening");return; }
+    const index = entry.data.chapters.findIndex(chapter => chapter.id === face.chapterId);
+    if (index >= 0) { setChapterIndex(index);setReplayBeat(face.beatIndex ?? 0);setReplay(true);setPhase("story"); }
   }
 
   const dismiss = useEffectEvent(onClose);
@@ -89,14 +126,20 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
 
   return <section className="bl-wrapped-overlay" data-phase={phase} data-no-tab-swipe role="dialog" aria-modal="true"
     aria-label={`Ballers Wrapped ${entry.data.year}`} ref={dialog} tabIndex={-1}>
-    {phase === "story" && <header className="bl-wrapped-dialog-head">
+    {phase !== "intro" && <header className="bl-wrapped-dialog-head">
       <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={onClose} aria-label="Close Ballers Wrapped"><BallersIcon name="close" /></button>
       <strong>BALLERS<span>.</span> <small>{entry.data.preview ? "PREVIEW" : "WRAPPED"}</small></strong>
     </header>}
     {phase === "intro" ? <>
       <button type="button" className="bl-wrapped-intro-access" onClick={completeIntro}>Skip reveal</button>
       <WrappedIntro run={run} onComplete={completeIntro} />
-    </> : <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} />}
+    </> : !cinematic ? <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} /> :
+      phase === "opening" ? <WrappedKeepsake key="opening" faces={entry.data.keepsake} mode="opening" initialFace={0} reduced={reduced}
+        communityName={communityName} preview={entry.data.preview} openingReplay={openingReplay} onContinue={finishOpening} /> :
+      phase === "keepsake" ? <WrappedKeepsake key="keepsake" faces={entry.data.keepsake} initialFace={keepsakeFace} reduced={reduced}
+        communityName={communityName} preview={entry.data.preview} arrival={arriveAtKeepsake} onSelected={setKeepsakeFace} onOpen={openHighlight} /> :
+      <WrappedCinematic chapters={entry.data.chapters} index={chapterIndex} onNext={nextChapter} onPrevious={previousChapter}
+        reduced={reduced} preview={entry.data.preview} communityName={communityName} replay={replay} startBeat={replay ? replayBeat : 0} onReturn={returnToKeepsake} />}
   </section>;
 }
 

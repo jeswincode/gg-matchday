@@ -5,6 +5,7 @@ import {
   sortGoldenBoot, sortPlaymaker,
 } from "./statistics.js";
 import { effectiveMatchRating } from "./ratings/index.js";
+import { buildWrappedCinematic } from "./wrappedCinematic.js";
 
 export const ANNUAL_AWARD_LABELS = {
   player: "Player of the Year",
@@ -126,6 +127,7 @@ export function buildWrappedRecap({
 
   const self = playerId == null ? null : stats.find(row => row.playerId === String(playerId));
   let personal = null;
+  let partner = null;
   if (self) {
     const performances = period.flatMap((match, index) => {
       const participant = (match.participants || []).find(part => id(part.player) === self.playerId);
@@ -135,7 +137,7 @@ export function buildWrappedRecap({
       return [{ ...summaries[index], rating: rounded(rating) }];
     });
     const bestMatch = bestBy(performances, match => match.rating);
-    const partner = self.matches ? findBestTeammate(players, period, self.playerId) : null;
+    partner = self.matches ? findBestTeammate(players, period, self.playerId) : null;
     personal = {
       playerId: self.playerId, name: self.name, matches: self.matches,
       wins: self.wins, draws: self.draws, losses: self.losses, goals: self.goals,
@@ -201,5 +203,6 @@ export function buildWrappedRecap({
       award.title, award.playerName, preview ? awardValue(award) + " · not finalized" : awardValue(award));
   }
   comm("closing", "BALLERS · 2026", "See you on the pitch", "2027", preview ? "The new season begins January 1." : "A new season begins.");
-  return { community, personal, slides };
+  const cinematic = buildWrappedCinematic({ players, period, summaries, self, personal, partner, community, monthCounts, preview });
+  return { community, personal, slides, ...cinematic };
 }

@@ -1,0 +1,493 @@
+/* Direction A: a moving, full-screen football editorial. Every beat is a
+   designed reveal in the existing Ballers visual language, not a HUD. The
+   original globe is a separate interactive keepsake. */
+.bl-wrapped-cinematic {
+  --cine-ink: #faf6ff;
+  --cine-muted: #cfc4db;
+  --cine-purple: #c8a0fc;
+  --cine-mint: #a6efd7;
+  --cine-gold: #ffdfa0;
+  --cine-accent: var(--cine-purple);
+  --cine-colour: #7643aa;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(10px, 2dvh, 20px);
+  padding: calc(max(10px, env(safe-area-inset-top)) + 58px) max(20px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  isolation: isolate;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: #0b0910;
+  color: var(--cine-ink);
+  font-family: "Ballers Body", system-ui, sans-serif;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+.bl-wrapped-cinematic[data-cinema-tone="mint"] { --cine-accent: var(--cine-mint); --cine-colour: #277e68; }
+.bl-wrapped-cinematic[data-cinema-tone="gold"] { --cine-accent: var(--cine-gold); --cine-colour: #9d7438; }
+html[data-ballers-entry-theme="gold"] .bl-wrapped-cinematic {
+  --cine-purple: #e6c17f;
+  --cine-gold: #ffe5aa;
+  --cine-mint: #d4f68a;
+}
+.bl-cinema-background, .bl-cinema-background > :is(.bl-cinema-art,.bl-cinema-halo,.bl-cinema-vignette,.bl-cinema-pixels) {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bl-cinema-background { z-index: -1; background: #0c0911; isolation: isolate; }
+.bl-cinema-art {
+  --art: url("/floodlights/voxel-floodlit-pitch-dark.webp");
+  background: linear-gradient(180deg, #080610ae 0%, #100b1b66 43%, #08060f9c 72%, #08060ff2 100%), var(--art) center 44% / cover no-repeat;
+  opacity: .58;
+  transform-origin: 50% 58%;
+  animation: bl-cinema-art-drift 19s ease-in-out infinite alternate;
+}
+.bl-cinema-background[data-scene="ribbon"] .bl-cinema-art { --art: url("/floodlights/voxel-touchline-dark.webp"); }
+.bl-cinema-background[data-scene="tunnel"] .bl-cinema-art { --art: url("/floodlights/voxel-tunnel-dark.webp"); }
+.bl-cinema-background[data-scene="season"] .bl-cinema-art { --art: url("/floodlights/voxel-season-dark.webp"); }
+.bl-cinema-background[data-scene="duo"] .bl-cinema-art { --art: url("/floodlights/voxel-clubhouse-dark.webp"); }
+html[data-ballers-entry-theme="gold"] .bl-cinema-art { --art: url("/floodlights/voxel-floodlit-pitch-gold.webp"); }
+html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="ribbon"] .bl-cinema-art { --art: url("/floodlights/voxel-touchline-gold.webp"); }
+html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="tunnel"] .bl-cinema-art { --art: url("/floodlights/voxel-tunnel-gold.webp"); }
+html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="season"] .bl-cinema-art { --art: url("/floodlights/voxel-season-gold.webp"); }
+html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .bl-cinema-art { --art: url("/floodlights/voxel-clubhouse-gold.webp"); }
+.bl-cinema-halo {
+  background: radial-gradient(ellipse at 52% 30%, color-mix(in srgb, var(--cine-colour) 36%, transparent), transparent 66%);
+  animation: bl-cinema-halo-drift 12s ease-in-out infinite alternate;
+  transform-origin: 50% 50%;
+}
+.bl-cinema-vignette {
+  background: linear-gradient(180deg, #0b0810c7, transparent 25%, transparent 70%, #08060ae8);
+  box-shadow: inset 0 0 12vmin 4vmin #0a071080;
+}
+.bl-cinema-grid, .bl-cinema-ribbons {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: .20;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--cine-accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.bl-cinema-grid-horizon { animation: bl-cinema-horizon 4.8s linear infinite; }
+.bl-cinema-ribbons { stroke-width: 33; opacity: .095; }
+.bl-cinema-ribbons > g { animation: bl-cinema-ribbon 13s ease-in-out infinite alternate; transform-origin: center; }
+.bl-cinema-ribbons path + path { stroke-width: 13; }
+.bl-cinema-orbits {
+  position: absolute;
+  left: 50%;
+  top: 49%;
+  width: min(104vw, 70dvh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transform: rotate(-24deg);
+  opacity: .16;
+}
+.bl-cinema-orbits i {
+  position: absolute;
+  inset: 5%;
+  border: 1px solid var(--cine-accent);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: bl-cinema-orbit 25s linear infinite;
+}
+.bl-cinema-orbits i:nth-child(2) { inset: 14%; animation-duration: 19s; animation-direction: reverse; }
+.bl-cinema-orbits i:nth-child(3) { inset: 23%; animation-duration: 29s; }
+.bl-cinema-orbits i:nth-child(4) { inset: -5%; animation-duration: 32s; animation-direction: reverse; opacity: .65; }
+.bl-cinema-pixels i {
+  position: absolute;
+  left: var(--px);
+  top: var(--py);
+  width: var(--ps);
+  height: var(--ps);
+  background: var(--cine-accent);
+  opacity: 0;
+  animation: bl-cinema-pixel 9s var(--pd) linear infinite;
+}
+.bl-cinema-top, .bl-cinema-bottom {
+  width: min(100%, 580px);
+  margin-inline: auto;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.bl-cinema-top p, .bl-cinema-bottom p, .bl-cinema-beat p { margin: 0; }
+.bl-cinema-kicker {
+  color: var(--cine-muted);
+  font-size: clamp(.62rem, 2.6vw, .78rem);
+  font-weight: 750;
+  letter-spacing: .075em;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+.bl-cinema-chapters {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  height: 4px;
+}
+.bl-cinema-chapters span {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  border-radius: 3px;
+  background: #d3bed52e;
+  overflow: hidden;
+}
+.bl-cinema-chapters span[data-state="past"] { background: var(--cine-accent); }
+.bl-cinema-chapters span[data-state="current"] {
+  background: color-mix(in srgb, var(--cine-accent) 46%, transparent);
+}
+.bl-cinema-chapters span[data-state="current"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--cine-accent);
+  filter: drop-shadow(0 0 4px var(--cine-accent));
+  transform: scaleX(.48);
+  transform-origin: left;
+  animation: bl-cinema-segment 1.9s ease-in-out infinite alternate;
+}
+.bl-cinema-chapter-title {
+  color: #e3d8ed;
+  font-size: clamp(.65rem, 2.5vw, .82rem);
+  letter-spacing: .045em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.bl-cinema-chapter-title span { color: var(--cine-accent); padding-inline: .25em; }
+.bl-cinema-viewport {
+  width: min(100%, 580px);
+  margin-inline: auto;
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-color: #c2a0df66 transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 8px 2px 13px;
+  container-type: inline-size;
+}
+.bl-cinema-reveal {
+  width: 100%;
+  min-height: 100%;
+  display: grid;
+  align-content: safe center;
+  justify-items: stretch;
+}
+.bl-cinema-beat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2.6dvh, 24px);
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  padding-block: clamp(8px, 1.8dvh, 24px);
+  animation: bl-cinema-enter 520ms cubic-bezier(.18,.73,.23,1) both;
+}
+.bl-cinema-eyebrow {
+  color: var(--cine-accent);
+  font-size: clamp(.68rem, 3.2cqw, .96rem);
+  font-weight: 800;
+  letter-spacing: .085em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  animation: bl-cinema-eyebrow 440ms ease-out both;
+}
+.bl-cinema-headline {
+  color: var(--cine-ink);
+  font: 800 clamp(2rem, 11.5cqw, 4.7rem)/.99 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  letter-spacing: -.015em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  width: 100%;
+  margin: 0;
+  text-shadow: 0 1px 16px #09050f72;
+}
+.bl-cinema-headline[data-long] { font-size: clamp(1.8rem, 9.2cqw, 3.6rem); }
+.bl-cinema-beat[data-style="tease"] .bl-cinema-headline {
+  font-size: clamp(2.8rem, 16cqw, 6.8rem);
+  line-height: 1.04;
+}
+.bl-cinema-beat[data-style="tease"] .bl-cinema-headline[data-long] { font-size: clamp(2.4rem, 12.5cqw, 5.3rem); }
+.bl-cinema-beat[data-style="tease"] .bl-cinema-headline::first-line { color: var(--cine-accent); }
+.bl-cinema-beat[data-value] .bl-cinema-headline,
+.bl-cinema-beat[data-items] .bl-cinema-headline {
+  font-size: clamp(1.7rem, 8.3cqw, 3.2rem);
+  letter-spacing: .012em;
+}
+.bl-cinema-value {
+  color: var(--cine-accent);
+  font: 800 clamp(4rem, 24.5cqw, 10.5rem)/.88 "Ballers Display", var(--bl-display, sans-serif), sans-serif;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  filter: drop-shadow(0 6px 20px color-mix(in srgb, var(--cine-colour) 28%, transparent));
+  animation: bl-cinema-value 710ms cubic-bezier(.2,.85,.25,1) 80ms both;
+}
+.bl-cinema-value[data-size="wide"] { font-size: clamp(3.7rem, 19cqw, 7.5rem); letter-spacing: -.015em; }
+.bl-cinema-value[data-size="name"] { font-size: clamp(3.2rem, 17.5cqw, 7.5rem); letter-spacing: -.025em; line-height: .95; }
+.bl-cinema-value[data-size="medium"] { font-size: clamp(2.7rem, 13.9cqw, 5.9rem); letter-spacing: -.015em; line-height: .99; }
+.bl-cinema-value[data-size="long"] { font-size: clamp(2.2rem, 10cqw, 4.2rem); letter-spacing: 0; line-height: 1; }
+.bl-cinema-beat[data-items] .bl-cinema-value[data-size="number"] { font-size: clamp(3.4rem, 17.8cqw, 7rem); }
+.bl-cinema-detail {
+  color: var(--cine-muted);
+  font-size: clamp(.92rem, 3.7cqw, 1.23rem);
+  font-weight: 550;
+  line-height: 1.55;
+  max-width: min(100%, 38ch);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  animation: bl-cinema-detail 480ms ease-out 180ms both;
+}
+.bl-cinema-items {
+  display: grid;
+  gap: clamp(8px, 1.6dvh, 14px);
+  width: 100%;
+  min-width: 0;
+}
+.bl-cinema-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 15px;
+  row-gap: 2px;
+  border-bottom: 1px solid #ece5f129;
+  padding: 0 0 6px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  animation: bl-cinema-item 470ms ease-out calc(140ms + min(var(--item-index), 8) * 65ms) both;
+}
+.bl-cinema-item strong {
+  color: var(--cine-accent);
+  font: 800 clamp(1.4rem, 7cqw, 2.6rem)/1 "Ballers Display", var(--bl-display,sans-serif), sans-serif;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.bl-cinema-item-label { font-size: clamp(.78rem, 3.6cqw, 1.05rem); font-weight: 700; }
+.bl-cinema-item-detail { color: var(--cine-muted); grid-column: 1 / -1; font-size: clamp(.73rem, 3.1cqw, .92rem); }
+.bl-cinema-items:not([data-many])[data-style="duo"],
+.bl-cinema-items:not([data-many])[data-style="months"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+.bl-cinema-items:not([data-many]) :is(.bl-cinema-item) { min-width: 0; }
+.bl-cinema-items:not([data-many]):is([data-style="duo"], [data-style="months"]) .bl-cinema-item {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  justify-content: center; gap: 6px; min-width: 0; border-bottom: 0;
+}
+.bl-cinema-items:not([data-many]):is([data-style="duo"], [data-style="months"]) .bl-cinema-item strong {
+  font-size: clamp(1.8rem, 10cqw, 3.5rem);
+}
+.bl-cinema-items[data-many] .bl-cinema-item { row-gap: 1px; padding-bottom: 4px; }
+.bl-cinema-items[data-many] .bl-cinema-item strong { font-size: clamp(1.2rem, 5.7cqw, 2.1rem); }
+.bl-cinema-balls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-block: -3px;
+}
+.bl-cinema-balls img {
+  display: block;
+  width: clamp(24px, 11cqw, 58px);
+  aspect-ratio: 1;
+  animation: bl-cinema-mark 570ms cubic-bezier(.13,.68,.24,1.15) calc(100ms + var(--item-index) * 100ms) both;
+}
+.bl-cinema-beat[data-style="identity"] {
+  position: relative;
+  isolation: isolate;
+  gap: clamp(12px, 2dvh, 19px);
+  margin-block: 20px;
+  padding: 70px 18px 30px;
+  border: 1px solid color-mix(in srgb, var(--cine-gold) 85%, transparent);
+  border-radius: 22px;
+  width: min(100%, 470px);
+  margin-inline: auto;
+  box-shadow: 0 12px 50px #0b071ba3, 0 0 40px color-mix(in srgb, var(--cine-colour) 24%,transparent);
+  background: #100d19ed;
+  overflow: hidden;
+  animation: bl-cinema-foil-enter 800ms cubic-bezier(.18,.71,.22,1) both;
+}
+.bl-cinema-identity-frame {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 16px;
+  color: #16101b;
+  background: linear-gradient(115deg, #d9ad5f, #ffe7ab 53%, #eed08b);
+  font: 800 1.2rem/1 "Ballers Display", var(--bl-display,sans-serif), sans-serif;
+  pointer-events: none;
+}
+.bl-cinema-identity-frame > span:last-of-type { font: 800 .72rem/1 "Ballers Body",system-ui,sans-serif; }
+.bl-cinema-identity-frame > span:first-of-type span { color: #8b591b; }
+.bl-cinema-identity-frame i {
+  position: absolute;
+  width: 70%;
+  height: 660px;
+  left: 15%;
+  top: -80px;
+  background: linear-gradient(98deg, transparent 22%, #f5e4ff1c 50%, transparent 78%);
+  rotate: 20deg;
+  animation: bl-cinema-shine 6s ease-in-out infinite;
+  pointer-events: none;
+}
+.bl-cinema-beat[data-style="identity"] .bl-cinema-value {
+  font-size: clamp(2.9rem, 15cqw, 5.4rem);
+  line-height: .98;
+  color: var(--cine-purple);
+}
+.bl-cinema-beat[data-style="identity"] .bl-cinema-headline { color: var(--cine-gold); font-size: clamp(1.5rem, 7cqw, 2.6rem); }
+.bl-cinema-bottom { gap: 5px; }
+.bl-cinema-beat-track { display: flex; justify-content: center; gap: 5px; }
+.bl-cinema-beat-track span { width: 10px; height: 3px; border-radius: 3px; background: #ded4e542; }
+.bl-cinema-beat-track span[data-state="current"] { width: 22px; background: var(--cine-accent); }
+.bl-cinema-beat-track span[data-state="past"] { background: var(--cine-accent); }
+.bl-cinema-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.bl-wrapped-overlay .bl-cinema-controls button, .bl-wrapped-cinematic .bl-cinema-controls button {
+  min-height: 44px;
+  padding: 6px 5px;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: none;
+  background: none;
+  color: var(--cine-accent);
+  font: 700 clamp(.77rem, 3vw, .95rem)/1.3 "Ballers Body",system-ui,sans-serif;
+  text-align: center;
+}
+.bl-wrapped-overlay .bl-cinema-controls button:first-child { color: var(--cine-muted); }
+.bl-wrapped-overlay .bl-cinema-controls button:active { background: #c4a3f024; }
+.bl-wrapped-overlay .bl-cinema-controls button:disabled { opacity: .25; }
+.bl-wrapped-overlay .bl-cinema-controls .bl-cinema-back-ball {
+  font-weight: 800;
+  color: var(--cine-ink);
+  border: 1px solid #d8cef045;
+  padding-inline: 10px;
+}
+.bl-cinema-hint {
+  color: var(--cine-muted);
+  font-size: clamp(.53rem, 2.1vw, .68rem);
+  letter-spacing: .09em;
+  line-height: 1.5;
+  text-wrap: balance;
+  text-transform: uppercase;
+}
+@keyframes bl-cinema-art-drift { from { transform: scale(1.04) translate3d(-1%,1%,0); } to { transform: scale(1.14) translate3d(1%,-1%,0); } }
+@keyframes bl-cinema-halo-drift { from { transform: scale(.92) translate3d(-5%,0,0); opacity: .74; } to { transform: scale(1.22) translate3d(5%,4%,0); opacity: 1; } }
+@keyframes bl-cinema-horizon { from { transform: translateY(-14px); opacity: 1; } to { transform: translateY(24px); opacity: .5; } }
+@keyframes bl-cinema-ribbon { from { transform: translate3d(-9%,4%,0) rotate(-4deg); } to { transform: translate3d(9%,-3%,0) rotate(5deg); } }
+@keyframes bl-cinema-orbit { to { transform: rotate(360deg); } }
+@keyframes bl-cinema-pixel { 0% { opacity: 0; transform: translateY(28px); } 25%,70% { opacity: .45; } 100% { opacity: 0; transform: translateY(-45px); } }
+@keyframes bl-cinema-segment { to { transform: scaleX(.93); } }
+@keyframes bl-cinema-enter { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes bl-cinema-eyebrow { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes bl-cinema-value { 0% { opacity: .1; transform: scale(.9) translateY(12px); } 62% { opacity: 1; transform: scale(1.018); } 100% { transform: none; opacity: 1; } }
+@keyframes bl-cinema-detail { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes bl-cinema-item { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes bl-cinema-mark { from { opacity: 0; transform: translateY(26px) scale(.35) rotate(-60deg); } to { opacity: 1; transform: none; } }
+@keyframes bl-cinema-foil-enter { from { opacity: 0; transform: translateY(35px) rotate(-3.8deg) scale(.91); } to { opacity: 1; transform: rotate(-1.2deg); } }
+@keyframes bl-cinema-shine { 0%,100% { transform: translateX(-130%); } 47%,55% { transform: translateX(130%); } }
+@media (max-width: 360px), (max-height: 650px) {
+  .bl-wrapped-cinematic { gap: 6px; padding-inline: 14px; }
+  .bl-cinema-top { gap: 5px; }
+  .bl-cinema-beat { gap: 10px; padding-block: 8px; }
+  .bl-cinema-headline { font-size: clamp(1.9rem, 10.4cqw, 4rem); }
+  .bl-cinema-value[data-size="number"] { font-size: clamp(3.3rem, 21cqw, 7rem); }
+  .bl-cinema-beat[data-items] .bl-cinema-value[data-size="number"] { font-size: clamp(2.9rem, 15cqw, 6rem); }
+  .bl-cinema-beat[data-style="tease"] .bl-cinema-headline { font-size: clamp(2.45rem, 14cqw, 5rem); }
+  .bl-cinema-beat[data-style="identity"] { padding: 62px 12px 20px; margin-block: 4px; }
+  .bl-cinema-detail { font-size: .93rem; line-height: 1.4; }
+  .bl-cinema-hint { display: none; }
+}
+@media (min-width: 800px) and (min-height: 700px) {
+  .bl-wrapped-cinematic { padding-top: max(84px, calc(env(safe-area-inset-top) + 72px)); }
+  .bl-cinema-art { background-size: auto, cover; }
+  .bl-cinema-value { max-width: 100%; }
+}
+.bl-wrapped-cinematic[data-reduced] *, .bl-wrapped-cinematic[data-reduced] *::before, .bl-wrapped-cinematic[data-reduced] *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .bl-wrapped-cinematic *, .bl-wrapped-cinematic *::before, .bl-wrapped-cinematic *::after { animation: none !important; transition: none !important; }
+}
+
+/* One floating instruction is the only visible normal-story control.
+   Previous stays a real 44px control, revealed by keyboard focus. */
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-controls { justify-content: center; position: relative; }
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-previous {
+  position: absolute; inset-inline-start: 0; opacity: 0;
+}
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-previous:focus-visible { opacity: 1; background: #15101de0; }
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-next {
+  font-size: clamp(.78rem, 3.25vw, .95rem);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.bl-cinema-token-grid { display: grid; grid-template-columns: repeat(12, 1fr); width: min(100%, 400px); gap: 4px; padding-inline: 5px; }
+.bl-cinema-token-grid i { display: block; height: clamp(12px, 5cqw, 24px); border-radius: 4px; background: var(--cine-accent); opacity: .87; animation: bl-cinema-mark 480ms ease-out calc(min(var(--item-index), 32) * 23ms) both; }
+.bl-cinema-beat[data-style="identity"] .bl-cinema-headline {
+  color: var(--cine-purple);
+  font-size: clamp(2.5rem, 13cqw, 5.25rem);
+  letter-spacing: -.015em;
+  line-height: 1;
+}
+.bl-cinema-beat[data-style="identity"] .bl-cinema-value { color: var(--cine-gold); font-size: clamp(1.8rem, 7cqw, 2.8rem); }
+
+.bl-cinema-value[data-size="score"] { font-size: clamp(4.2rem, 24cqw, 9rem); letter-spacing: -.015em; }
+.bl-cinema-beat[data-items] .bl-cinema-value[data-size="score"] { font-size: clamp(3.5rem, 20cqw, 7.2rem); }
+.bl-cinema-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.bl-cinema-items[data-style="identity"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bl-cinema-items[data-style="identity"] .bl-cinema-item { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; border: 0; }
+.bl-cinema-items[data-style="identity"] .bl-cinema-item strong { color: var(--cine-gold); font-size: clamp(1.35rem, 6cqw, 2.2rem); }
+.bl-cinema-jerseys { width: min(80%, 330px); display: flex; align-items: center; justify-content: space-between; position: relative; gap: 22px; }
+.bl-cinema-jerseys svg { width: 38%; fill: #7c44adbd; stroke: #d9baff; stroke-width: 2; filter: drop-shadow(0 6px 15px #08050fa0); animation: bl-cinema-jersey-in 570ms cubic-bezier(.17,.75,.22,1) both; }
+.bl-cinema-jerseys svg:nth-child(2) { fill: #257b69af; stroke: #b6fbe5; animation-delay: 130ms; }
+.bl-cinema-jerseys text { fill: #fffaff; stroke: none; font: 800 52px "Ballers Display", sans-serif; }
+.bl-cinema-jerseys .bl-cinema-jersey-seams { stroke: #eee5ff8a; stroke-width: 1; fill: none; }
+.bl-cinema-jerseys i { position: absolute; left: 42%; right: 42%; top: 50%; border-top: 2px solid var(--cine-mint); transform: scaleX(0); animation: bl-cinema-link 520ms 260ms ease-out forwards; }
+.bl-cinema-months { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); justify-content: center; gap: 7px; width: min(100%, 500px); }
+.bl-cinema-months:has(.bl-cinema-month:nth-child(1):last-child) { grid-template-columns: minmax(0, 75px); }
+.bl-cinema-months:has(.bl-cinema-month:nth-child(2):last-child) { grid-template-columns: repeat(2,minmax(0,75px)); }
+.bl-cinema-months:has(.bl-cinema-month:nth-child(3):last-child) { grid-template-columns: repeat(3,minmax(0,75px)); }
+.bl-cinema-months:has(.bl-cinema-month:nth-child(4):last-child) { grid-template-columns: repeat(4,minmax(0,75px)); }
+.bl-cinema-months:has(.bl-cinema-month:nth-child(5):last-child) { grid-template-columns: repeat(5,minmax(0,75px)); }
+.bl-cinema-month { display: flex; align-items: center; gap: 5px; flex-direction: column; min-width: 0; }
+.bl-cinema-month > strong { color: var(--cine-accent); font: 800 clamp(1.15rem,5cqw,1.7rem)/1 "Ballers Display",sans-serif; }
+.bl-cinema-month > span { color: var(--cine-muted); font: 700 clamp(.58rem,2.5cqw,.78rem)/1.2 "Ballers Body",sans-serif; }
+.bl-cinema-month-well { display: flex; align-items: end; width: min(100%,35px); height: clamp(35px,9dvh,80px); border-radius: 4px; background: #b39ac71a; overflow: hidden; }
+.bl-cinema-month-well i { width: 100%; height: var(--month-height); border-radius: 4px 4px 0 0; background: linear-gradient(0deg, var(--cine-colour), var(--cine-accent)); transform-origin: bottom; animation: bl-cinema-month-rise 680ms ease-out calc(100ms + var(--item-index) * 55ms) both; }
+@keyframes bl-cinema-jersey-in { from { opacity: 0; transform: translateY(12px) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes bl-cinema-link { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes bl-cinema-month-rise { from { transform: scaleY(.05); opacity: .3; } to { transform: scaleY(1); opacity: 1; } }
+.bl-wrapped-cinematic[data-reduced] .bl-cinema-jerseys i { transform: scaleX(1); }
+@media (prefers-reduced-motion:reduce) { .bl-cinema-jerseys i { transform: scaleX(1); } }
+
+.bl-cinema-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}

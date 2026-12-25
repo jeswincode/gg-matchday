@@ -137,7 +137,9 @@ export default function MobileWrapped({ active, scope, communityName }) {
     setOpening(false);
   });
   useLayoutEffect(() => {
-    if (!active || !data) {
+    if (!active || !data || (entry?.data.preview && data.revealed && !data.preview)) {
+      // Close a provisional admin story at the release boundary; the next
+      // open must use the authoritative final recap, not the old snapshot.
       // Stale/forged same-URL Forward entries cannot bypass a server gate.
       stripHistory();
       pending.current = null;
@@ -146,7 +148,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
       queueMicrotask(() => { if (!cancelled) resetInactive(); });
       return () => { cancelled = true; };
     }
-  }, [active, data]);
+  }, [active, data, entry?.data.preview]);
   // When authorization or the active Home scope disappears, the dialog
   // unmounts immediately and its lease, canvas and inputs are disposed.
   const cleanup = useEffectEvent(() => {
@@ -163,7 +165,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
     };
   }, []);
 
-  const open = active && Boolean(data && entry && Dialog) && window.history.state?.directory === historyKey;
+  const open = active && Boolean(data && entry && Dialog) && !(entry?.data.preview && data?.revealed && !data?.preview) && window.history.state?.directory === historyKey;
   if (!data) return null;
   return <>
     {/* Decode the same lightweight skill ball before a reveal; no ball art on

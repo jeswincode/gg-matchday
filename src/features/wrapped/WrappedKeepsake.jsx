@@ -1,0 +1,266 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import BallersIcon from "../ballers/BallersIcon";
+import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
+import { clamp, smooth } from "./wrappedAnimation";
+import { dragRotation, drawWrappedGlobe, faceRotation, globeTextures, interpolateRotation, nearestWrappedFace, projectWrappedGlobe, wrappedFaceAtPoint } from "./wrappedGlobe";
+import "./wrapped-physical-globe.css";
+import "./wrapped-keepsake.css";
+
+const fullSize = ({ width, height }) => Math.max(width * 1.32, height * .68);
+const overviewSize = ({ width, height }) => Math.min(width * .46, height * .30);
+const dimensions = (size, zoom) => ({
+  radius: overviewSize(size) + (fullSize(size) - overviewSize(size)) * zoom,
+  x: size.width / 2,
+  y: size.height * (.48 + zoom * .02),
+});
+
+// Each white hexagon always owns the same print. Both the artwork and the
+// labels are projected using the same world-space quaternion and camera.
+function FacePrint({ face, communityName, opening }) {
+  return <article className="bl-keepsake-print" data-opening={opening || undefined}
+    data-long-value={face.value.length > 10 || undefined}>
+    <p className="bl-keepsake-eyebrow">{opening ? "A SEASON TO REMEMBER" : face.eyebrow}</p>
+    <h2>{face.value}</h2>
+    <p className="bl-keepsake-print-title">{opening ? "OUR SEASON" : face.title}</p>
+    {opening && <p className="bl-keepsake-edition">{communityName} · 2026</p>}
+    <p className="bl-keepsake-detail">{face.detail}</p>
+  </article>;
+}
+
+export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summary", reduced, communityName, preview,
+  onOpen, onContinue, onSelected, openingReplay = false, arrival = false }) {
+  const opening = mode === "opening";
+  const [index, setIndex] = useState(initialFace);
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const canvas = useRef(null);
+  const stage = useRef(null);
+  const labels = useRef([]);
+  const rotation = useRef(faceRotation(initialFace));
+  const zoom = useRef(opening || arrival ? 1 : 0);
+  const animation = useRef(null);
+  const gesture = useRef(null);
+  const textures = useRef(null);
+  const size = useRef({ width: 0, height: 0 });
+  const projection = useRef(null);
+  const indices = faces.map(face => face.faceIndex);
+  const selected = faces.find(face => face.faceIndex === index) || faces[0];
+  const busyRef = useRef(false);
+  const alive = useRef(true);
+
+  function redraw() {
+    const ctx = canvas.current?.getContext("2d");
+    const viewport = size.current;
+    if (!ctx || !viewport.width || !viewport.height) return;
+    const view = dimensions(viewport, zoom.current);
+    const projected = projectWrappedGlobe(viewport, rotation.current, view);
+    projection.current = projected;
+    drawWrappedGlobe(ctx, viewport, rotation.current, textures.current, projected);
+    stage.current?.style.setProperty("--print-size", Math.max(52, view.radius * .58) + "px");
+    for (const face of faces) {
+      const node = labels.current[face.faceIndex];
+      if (!node) continue;
+      const p = projected.faces[face.faceIndex];
+      node.toggleAttribute("data-visible", p.visible);
+      if (!p.visible) continue;
+      node.style.clipPath = "polygon(" + p.points.map(([x,y]) => x.toFixed(2)+"px "+y.toFixed(2)+"px").join(",") + ")";
+      // Canvas centre can move; the projection's translation is relative
+      // to that centre, while the DOM starts at the stage centre.
+      const m = p.matrix.slice();
+      m[4] += projected.x - viewport.width / 2;
+      m[5] += projected.y - viewport.height / 2;
+      node.firstElementChild.style.transform = "matrix(" + m.map(value => value.toFixed(5)).join(",") + ")";
+    }
+  }
+  const drawLatest = useEffectEvent(redraw);
+
+  function setBusyState(value) { busyRef.current = value; setBusy(value); }
+  function animateTo(face, nextZoom, duration, complete) {
+    cancelAnimationFrame(animation.current);
+    const start = rotation.current, destination = faceRotation(face);
+    const startZoom = zoom.current;
+    if (reduced || duration === 0) {
+      rotation.current = destination; zoom.current = nextZoom; redraw();
+      stage.current?.removeAttribute("data-rotating"); complete?.(); return;
+    }
+    stage.current?.setAttribute("data-rotating", "");
+    let from;
+    function frame(now) {
+      if (!alive.current) return;
+      from ??= now;
+      const progress = clamp((now - from) / duration);
+      const t = smooth(progress);
+      rotation.current = interpolateRotation(start, destination, t);
+      zoom.current = startZoom + (nextZoom - startZoom) * t;
+      redraw();
+      if (progress < 1) animation.current = requestAnimationFrame(frame);
+      else {
+        animation.current = null;
+        stage.current?.removeAttribute("data-rotating");
+        complete?.();
+      }
+    }
+    animation.current = requestAnimationFrame(frame);
+  }
+
+  function choose(face) { setIndex(face); onSelected?.(face); }
+  function select(face) {
+    if (busyRef.current) return;
+    choose(face); animateTo(face, 0, 470);
+  }
+  function enter(face) {
+    if (busyRef.current || opening) return;
+    const target = faces.find(item => item.faceIndex === face);
+    if (!target) return;
+    setBusyState(true);
+    choose(face);
+    animateTo(face, 1, 600, () => onOpen(target));
+  }
+  function continueOpening() {
+    if (busyRef.current) return;
+    setBusyState(true);
+    if (openingReplay) { onContinue(); return; }
+    // A short physical push forward through the 2026 edition mark into
+    // the first animated chapter, not another swipeable slide.
+    animateTo(0, 2.5, 560, onContinue);
+  }
+
+  const arrive = useEffectEvent(() => {
+    if (opening) return;
+    if (arrival) {
+      setBusyState(true);
+      animateTo(index, 0, 950, () => setBusyState(false));
+    }
+  });
+  const openAfterHold = useEffectEvent(continueOpening);
+  useLayoutEffect(() => {
+    alive.current = true;
+    const node = canvas.current;
+    const context = node.getContext("2d");
+    if (!context) return undefined;
+    function resize() {
+      const { width,height } = node.getBoundingClientRect();
+      if (!width || !height) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.current = { width,height };
+      node.width = Math.round(width*dpr); node.height = Math.round(height*dpr);
+      context.setTransform(dpr,0,0,dpr,0,0);
+      drawLatest();
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(node);
+    const image = new Image();
+    image.onload = () => {
+      if (!alive.current) return;
+      textures.current = globeTextures(context,image,ALL_STARS_BALL_FILTER);
+      drawLatest();
+    };
+    image.src = ALL_STARS_BALL_LARGE;
+    resize();
+    arrive();
+    return () => { alive.current=false; image.onload=null; observer.disconnect(); cancelAnimationFrame(animation.current); };
+  }, []);
+  useEffect(() => {
+    if (!opening || openingReplay) return undefined;
+    let remaining = 1800;
+    let started = performance.now();
+    let timer;
+    const schedule = () => { started = performance.now(); timer = setTimeout(openAfterHold, Math.max(0,remaining)); };
+    function visibility() {
+      clearTimeout(timer);
+      if (document.hidden) remaining -= performance.now()-started;
+      else schedule();
+    }
+    if (!document.hidden) schedule();
+    document.addEventListener("visibilitychange",visibility);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange",visibility); };
+  }, [opening,openingReplay]);
+
+  function move(step) {
+    const active = indices.indexOf(index);
+    select(indices[(active + step + indices.length) % indices.length]);
+  }
+  const keys = useEffectEvent(event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || (event.target?.closest("button") && ["Enter"," "].includes(event.key))) return;
+    if (opening && (event.key === "Enter" || event.key === "ArrowRight" || event.key === " ")) {
+      event.preventDefault(); continueOpening(); return;
+    }
+    if (!opening && ["ArrowRight","ArrowLeft","ArrowUp","ArrowDown","Enter"," "].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === "Enter" || event.key === " ") enter(index);
+      else move(["ArrowRight","ArrowDown"].includes(event.key) ? 1 : -1);
+    }
+  });
+  useEffect(() => { document.addEventListener("keydown",keys); return () => document.removeEventListener("keydown",keys); }, []);
+
+  function onHold(event) {
+    if (busyRef.current || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+    if (!opening) cancelAnimationFrame(animation.current);
+    gesture.current = { id:event.pointerId, x:event.clientX, y:event.clientY, lastX:event.clientX,lastY:event.clientY,
+      orientation:rotation.current, moved:false };
+  }
+  function onDrag(event) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId || opening || busyRef.current) return;
+    if (!start.moved) {
+      if (Math.hypot(event.clientX-start.x,event.clientY-start.y) < 8) return;
+      start.moved=true; event.currentTarget.setPointerCapture(event.pointerId); setDragging(true);
+      stage.current?.setAttribute("data-rotating","");
+    }
+    start.orientation=dragRotation(start.orientation,event.clientX-start.lastX,event.clientY-start.lastY,size.current.width);
+    start.lastX=event.clientX;start.lastY=event.clientY;
+    if (!reduced) { rotation.current=start.orientation; redraw(); }
+  }
+  function release(event,cancelled=false) {
+    const start=gesture.current;
+    if (!start || start.id!==event.pointerId) return;
+    gesture.current=null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setDragging(false);
+    if (cancelled) { if (!opening) select(index); return; }
+    if (!start.moved) {
+      if (Math.hypot(event.clientX-start.x,event.clientY-start.y)>=8) { if (!opening) select(index); return; }
+      if (opening) { continueOpening(); return; }
+      const bounds=event.currentTarget.getBoundingClientRect();
+      const hit=projection.current && wrappedFaceAtPoint(projection.current,event.clientX-bounds.left,event.clientY-bounds.top,indices);
+      if (hit != null) enter(hit);
+      else select(index);
+      return;
+    }
+    const final=dragRotation(start.orientation,event.clientX-start.lastX,event.clientY-start.lastY,size.current.width);
+    if (!reduced) { rotation.current=final;redraw(); }
+    select(nearestWrappedFace(final,indices,index));
+  }
+
+  return <div className="bl-wrapped-keepsake" data-mode={mode} data-busy={busy||undefined} data-opening-replay={openingReplay||undefined}>
+    <div className="bl-keepsake-stage bl-wrapped-physical-stage" ref={stage} data-dragging={dragging||undefined}
+      tabIndex={0} aria-label={opening ? "2026 season keepsake opening" : "Rotate the physical Wrapped football, then open a highlight"}
+      onPointerDown={onHold} onPointerMove={onDrag} onPointerUp={release}
+      onPointerCancel={event=>release(event,true)} onLostPointerCapture={event=>release(event,true)}>
+      <canvas className="bl-keepsake-canvas" ref={canvas} aria-hidden="true"/>
+      {opening && !openingReplay && !reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball"
+        src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{filter:ALL_STARS_BALL_FILTER}}/>}
+      <div className="bl-wrapped-faces">
+        {faces.map(face=><div className="bl-wrapped-face bl-keepsake-face" key={face.faceIndex}
+          ref={node=>{labels.current[face.faceIndex]=node;}}
+          data-face-index={face.faceIndex} data-active={index===face.faceIndex||undefined}
+          aria-hidden={index!==face.faceIndex||undefined}>
+          <div className="bl-wrapped-face-content"><FacePrint face={face} communityName={communityName} opening={face.faceIndex===0}/></div>
+        </div>)}
+      </div>
+    </div>
+    {!opening && <div className="bl-keepsake-heading"><p>{preview ? "ADMIN PREVIEW" : communityName}</p><h2>Your season keepsake</h2>
+      <span>Spin in any direction</span></div>}
+    {opening ? <button type="button" className="bl-keepsake-opening-action" disabled={busy} onClick={continueOpening}>
+      {openingReplay ? "Back to keepsake" : "Continue"}</button> :
+      <div className="bl-keepsake-footer">
+        <p aria-live="polite">{selected.title} · {selected.value}</p>
+        <span>Tap a highlight to relive it</span>
+        <div className="bl-keepsake-controls" aria-label="Keepsake controls">
+          <button type="button" aria-label="Previous keepsake highlight" disabled={busy} onClick={()=>move(-1)}><BallersIcon name="left"/></button>
+          <button type="button" aria-label={"Open "+selected.title} disabled={busy} onClick={()=>enter(index)}>Open highlight</button>
+          <button type="button" aria-label="Next keepsake highlight" disabled={busy} onClick={()=>move(1)}><BallersIcon name="right"/></button>
+        </div>
+      </div>}
+  </div>;
+}
