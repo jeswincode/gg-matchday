@@ -293,7 +293,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
     data-complete={complete ? "true" : "false"} data-paused={paused || undefined} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
     ref={stage} onPointerDown={onHold} onPointerUp={onRelease} onPointerCancel={() => { press.current = null; }}>
     <Background kind={sceneKind(chapter)} />
-    {preview && <p className="bl-cinema-kicker bl-cinema-preview">Admin preview · Provisional</p>}
+    {preview && <p className="bl-cinema-kicker bl-cinema-preview">ADMIN PREVIEW · Provisional</p>}
     <div className="bl-cinema-viewport">
       <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live="polite" aria-atomic="true">
         <Beat beat={beat} chapter={chapter} reduced={reduced} />
