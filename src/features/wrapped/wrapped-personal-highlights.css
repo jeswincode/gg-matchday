@@ -1,0 +1,167 @@
+/* Matchday ticket, scoreboard numerals and compact ranking rows derived
+   from Ballers' existing mobile language. Community accent stays the
+   current scene colour; the smaller personal accent has a distinct role. */
+.bl-wrapped-cinematic {
+  --cine-player: #a6efd7;
+  --cine-player-dark: #27473f;
+  --cine-ticket: #19171f;
+  --cine-ticket-edge: #685779;
+}
+html[data-ballers-entry-theme="gold"] .bl-wrapped-cinematic {
+  --cine-player: #d4f68a;
+  --cine-player-dark: #39482a;
+  --cine-ticket: #201c16;
+  --cine-ticket-edge: #766342;
+}
+.bl-cinema-personal {
+  width: min(100%, 440px);
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) 25px;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(115deg,color-mix(in srgb,var(--cine-player-dark) 38%,var(--cine-ticket)),var(--cine-ticket) 60%);
+  border: 1px solid color-mix(in srgb,var(--cine-player) 33%,var(--cine-ticket-edge));
+  border-radius: 13px;
+  padding: 10px 10px 10px 12px;
+  box-shadow: inset 0 1px #f2e8ff16,0 8px 24px #05030c50;
+  overflow: hidden;
+  animation: bl-personal-stamp 680ms cubic-bezier(.19,.76,.26,1) 410ms both;
+}
+.bl-cinema-personal::before {
+  content:""; position:absolute; inset:0 auto 0 0; width:3px; background:var(--cine-player);
+  box-shadow:0 0 13px var(--cine-player);
+}
+.bl-cinema-personal::after {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(113deg,transparent 15%,#fff1 49%,transparent 72%);
+  transform:translateX(-110%); animation:bl-personal-glint 950ms ease-out 550ms both;
+}
+.bl-cinema-personal-badge {
+  display:grid; justify-items:center; align-content:center; gap:2px;
+  width:44px; height:48px; color:var(--cine-player);
+  border:1px solid color-mix(in srgb,var(--cine-player) 25%,var(--cine-ticket));
+  background:#0c101650; border-radius:9px;
+  font:800 .60rem/1 "Ballers Body",sans-serif; letter-spacing:.08em;
+}
+.bl-cinema-personal-badge svg { width:19px; height:19px; }
+.bl-cinema-personal-data { display:grid; gap:4px; min-width:0; }
+.bl-cinema-personal-data > span {
+  font:800 clamp(.58rem,2.7cqw,.78rem)/1.25 "Ballers Body",sans-serif; letter-spacing:.08em; color:var(--cine-player);
+  overflow-wrap:anywhere;
+}
+.bl-cinema-personal-data > strong {
+  font:800 clamp(1.75rem,9cqw,2.65rem)/1 "Ballers Display",sans-serif; color:#f8f9f7;
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.bl-cinema-personal-data > small { font:600 clamp(.65rem,2.9cqw,.82rem)/1.3 "Ballers Body",sans-serif; color:var(--cine-muted); overflow-wrap:anywhere; }
+.bl-cinema-personal-ticket {
+  border-left:1px dashed #b8adcc55; align-self:stretch; display:grid; align-content:center; justify-content:center; gap:3px;
+}
+.bl-cinema-personal-ticket i { width:10px; height:2px; background:var(--cine-player); opacity:.35; }
+.bl-cinema-personal-ticket i:nth-child(2n) { width:7px; }
+.bl-cinema-personal-ticket i:nth-child(3) { opacity:.85; }
+@keyframes bl-personal-stamp { from { opacity:0; transform:translateY(15px) scale(.97); } to { opacity:1; transform:none; } }
+@keyframes bl-personal-glint { to { transform:translateX(110%); } }
+.bl-cinema-beat[data-personal] { gap:clamp(9px,1.7dvh,17px); }
+.bl-cinema-beat[data-personal] .bl-cinema-headline { font-size:clamp(1.8rem,9.7cqw,3.8rem); }
+.bl-cinema-beat[data-personal] .bl-cinema-detail { font-size:clamp(.76rem,3.6cqw,1rem); }
+.bl-cinema-beat[data-personal] .bl-cinema-honour-trophy { width:clamp(95px,35cqw,180px); }
+.bl-cinema-beat[data-personal] .bl-cinema-value[data-size="number"] { font-size:clamp(3rem,20cqw,7rem); }
+.bl-cinema-beat[data-personal] .bl-cinema-value[data-size="name"] { font-size:clamp(2.15rem,11.5cqw,4.1rem); }
+.bl-cinema-beat[data-personal] .bl-cinema-value[data-size="score"] { font-size:clamp(3.1rem,19cqw,6.8rem); }
+
+/* Paired month columns share a zero baseline and a single scale. */
+.bl-cinema-paired { width:min(100%,500px); display:grid; gap:12px; }
+.bl-cinema-paired-legend { display:flex; justify-content:center; gap:18px; font:700 .71rem/1.2 "Ballers Body",sans-serif; color:var(--cine-muted); }
+.bl-cinema-paired-legend span { display:flex; gap:5px; align-items:center; }
+.bl-cinema-paired-legend i { width:9px; height:9px; background:var(--cine-accent); border-radius:2px; }
+.bl-cinema-paired-legend span+span i { background:var(--cine-player); }
+.bl-cinema-paired-chart { display:grid; grid-template-columns:repeat(var(--month-columns),minmax(0,1fr)); gap:12px 8px; }
+.bl-cinema-paired-month { min-width:0; display:grid; justify-items:center; gap:7px; }
+.bl-cinema-paired-month > span { font:700 clamp(.58rem,2.6cqw,.76rem)/1.1 "Ballers Body",sans-serif; color:var(--cine-muted); }
+.bl-cinema-pair-bars {
+  display:flex; align-items:end; gap:3px; width:min(100%,85px); height:clamp(90px,18dvh,155px); padding:20px 2px 0;
+  border-bottom:1px solid #b5a4cc60; background:repeating-linear-gradient(to top,transparent 0 calc(25% - 1px),#b6a8d116 calc(25% - 1px) 25%);
+}
+.bl-cinema-pair-track { flex:1; min-width:0; height:100%; display:flex; align-items:end; justify-content:center; }
+.bl-cinema-pair-fill { position:relative; height:var(--bar-height); width:100%; border-radius:4px 4px 0 0;
+  background:linear-gradient(0deg,var(--cine-colour),var(--cine-accent)); transform-origin:bottom; box-shadow:inset 0 1px #fff5;
+  animation:bl-personal-bar 780ms cubic-bezier(.18,.8,.27,1) var(--bar-delay) both; }
+.bl-cinema-pair-track[data-mine] .bl-cinema-pair-fill { background:linear-gradient(0deg,var(--cine-player-dark),var(--cine-player)); }
+.bl-cinema-pair-fill strong { position:absolute; bottom:calc(100% + 3px); left:50%; translate:-50% 0;
+  color:var(--cine-accent); font:800 clamp(.93rem,4.5cqw,1.4rem)/1 "Ballers Display",sans-serif; white-space:nowrap; }
+.bl-cinema-pair-track[data-mine] strong { color:var(--cine-player); }
+.bl-cinema-paired[data-many] .bl-cinema-pair-bars { height:clamp(58px,11dvh,95px); }
+.bl-cinema-paired[data-many] .bl-cinema-pair-fill strong { font-size:clamp(.78rem,3.5cqw,1.1rem); }
+@keyframes bl-personal-bar { from{ transform:scaleY(.03); opacity:.12; } to{ transform:scaleY(1); opacity:1; } }
+
+/* One evidence screen per chapter, no auto-pagination or clipped rows. */
+.bl-wrapped-cinematic[data-evidence] .bl-cinema-reveal { align-content:start; }
+.bl-wrapped-cinematic[data-evidence] .bl-cinema-viewport { padding-block:3px 15px; scrollbar-color:var(--cine-accent) #19171f; }
+.bl-cinema-viewport:focus-visible { outline:2px solid var(--cine-accent); outline-offset:-2px; border-radius:8px; }
+.bl-cinema-list-beat { text-align:left; align-items:stretch; gap:12px; padding-top:2px; }
+.bl-cinema-list-beat .bl-cinema-headline { font-size:clamp(2rem,10.1cqw,3.8rem); text-align:left; max-width:100%; }
+.bl-cinema-list-beat .bl-cinema-eyebrow { text-align:left; }
+.bl-cinema-list-beat .bl-cinema-personal { width:100%; }
+.bl-cinema-evidence { display:grid; gap:12px; width:100%; }
+.bl-cinema-evidence-hint,.bl-cinema-evidence-footer {
+  display:flex; align-items:center; justify-content:center; gap:6px; color:var(--cine-muted); font:650 .66rem/1.4 "Ballers Body",sans-serif; text-align:center;
+}
+.bl-cinema-evidence-hint svg { width:15px; height:15px; color:var(--cine-accent); }
+.bl-cinema-evidence-hint i,.bl-cinema-evidence-footer i { width:3px; height:3px; border-radius:50%; background:var(--cine-accent); flex:none; }
+.bl-cinema-evidence-jumps { display:flex; flex-wrap:wrap; gap:5px; }
+.bl-wrapped-overlay .bl-cinema-evidence-jumps button { padding:7px 9px; min-height:34px; border:1px solid #aa91c04d;
+  border-radius:8px; background:var(--cine-ticket); color:var(--cine-accent); font:700 .68rem/1.2 "Ballers Body",sans-serif; }
+.bl-wrapped-overlay .bl-cinema-evidence-jumps button:active { background:color-mix(in srgb,var(--cine-accent) 16%,var(--cine-ticket)); }
+.bl-wrapped-overlay .bl-cinema-evidence-jumps button:focus-visible,.bl-cinema-evidence-group:focus-visible { outline:2px solid var(--cine-accent); outline-offset:2px; }
+.bl-cinema-evidence-group {
+  min-width:0; border:1px solid color-mix(in srgb,var(--cine-accent) 27%,#29252d);
+  background:linear-gradient(155deg,#211a2be8,var(--cine-ticket) 50%); border-radius:13px; overflow:hidden;
+  box-shadow:inset 0 1px #fff0f715,0 5px 20px #07060d40;
+}
+html[data-ballers-entry-theme="gold"] .bl-cinema-evidence-group { background:linear-gradient(155deg,#30281be8,var(--cine-ticket) 50%); }
+.bl-cinema-evidence-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px; border-bottom:1px solid #d6c5e225; background:#0b091033; }
+.bl-cinema-evidence-head h3 { font:800 1.04rem/1.15 "Ballers Display",sans-serif; color:var(--cine-accent); text-transform:uppercase; margin:0; }
+.bl-cinema-evidence-head > span { font:800 .76rem/1 "Ballers Body",sans-serif; color:var(--cine-muted); }
+.bl-cinema-evidence-rows { list-style:none; margin:0; padding:4px 8px 8px; display:grid; gap:3px; }
+.bl-cinema-evidence-row { position:relative; display:flex; align-items:center; gap:9px; padding:10px 6px; min-height:44px; border-bottom:1px solid #d8cede1a;
+  animation:bl-cinema-evidence-row 450ms ease-out calc(var(--row-index)*45ms) both; text-align:left; }
+.bl-cinema-evidence-row:last-child { border-bottom:0; }
+.bl-cinema-evidence-row[data-mine] { border:1px solid color-mix(in srgb,var(--cine-player) 42%,transparent); border-radius:8px;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--cine-player-dark) 48%,var(--cine-ticket)),var(--cine-ticket));
+  box-shadow:inset 2px 0 var(--cine-player); padding-inline:8px 6px; }
+.bl-cinema-evidence-rank { width:23px; height:25px; flex:none; display:grid; place-items:center; background:#e2d3fd13; border-radius:6px; color:var(--cine-muted); font:800 .82rem/1 "Ballers Body",sans-serif; }
+.bl-cinema-evidence-row[data-mine] .bl-cinema-evidence-rank { color:var(--cine-player); background:color-mix(in srgb,var(--cine-player) 11%,transparent); }
+.bl-cinema-evidence-name { flex:1; min-width:0; display:grid; gap:4px; }
+.bl-cinema-evidence-name > span { font:750 clamp(.71rem,3.4cqw,.96rem)/1.27 "Ballers Body",sans-serif; color:var(--cine-ink); overflow-wrap:anywhere; }
+.bl-cinema-evidence-name b { display:inline-block; margin-left:5px; color:var(--cine-player); font:800 .53rem/1 "Ballers Body",sans-serif; vertical-align:middle; }
+.bl-cinema-evidence-name small { font:550 clamp(.65rem,2.9cqw,.81rem)/1.3 "Ballers Body",sans-serif; color:var(--cine-muted); overflow-wrap:anywhere; }
+.bl-cinema-evidence-row > strong { max-width:42%; text-align:right; font:800 clamp(1.18rem,6cqw,1.7rem)/1.05 "Ballers Display",sans-serif; color:var(--cine-accent); overflow-wrap:anywhere; }
+.bl-cinema-evidence-row[data-mine] > strong { color:var(--cine-player); }
+@keyframes bl-cinema-evidence-row { from{opacity:.18;transform:translateX(-7px);} to{opacity:1;transform:none;} }
+@media(max-height:650px) {
+  .bl-cinema-beat[data-personal] { gap:9px; }
+  .bl-cinema-beat[data-personal] .bl-cinema-honour-trophy { width:clamp(80px,28cqw,110px); }
+  .bl-cinema-personal { padding-block:8px; }
+  .bl-cinema-pair-bars { height:clamp(65px,14dvh,100px); }
+}
+@media(max-width:350px) {
+  .bl-cinema-personal { grid-template-columns:36px minmax(0,1fr) 18px; gap:8px; padding-inline:9px; }
+  .bl-cinema-personal-badge { width:36px; height:39px; }
+  .bl-cinema-paired-chart { gap:9px 4px; }
+  .bl-cinema-pair-bars { gap:2px; padding-inline:0; }
+  .bl-cinema-pair-fill strong { font-size:.85rem; }
+  .bl-cinema-evidence-rows { padding-inline:5px; }
+}
+.bl-wrapped-cinematic[data-reduced] :is(.bl-cinema-personal,.bl-cinema-pair-fill,.bl-cinema-evidence-row),
+.bl-wrapped-cinematic[data-reduced] .bl-cinema-personal::after { animation:none!important; }
+@media(prefers-reduced-motion:reduce) {
+  .bl-wrapped-cinematic :is(.bl-cinema-personal,.bl-cinema-pair-fill,.bl-cinema-evidence-row),
+  .bl-wrapped-cinematic .bl-cinema-personal::after { animation:none!important; }
+}
+html[data-ballers-entry-theme="gold"] .bl-wrapped-cinematic[data-cinema-tone="purple"] { --cine-colour:#755225; }
+html[data-ballers-entry-theme="gold"] .bl-wrapped-cinematic[data-cinema-tone="mint"] { --cine-colour:#4b6d26; }
+.bl-cinema-pair-track[data-mine] { flex:.76; }

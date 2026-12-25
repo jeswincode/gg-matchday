@@ -1,6 +1,7 @@
 import { SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
 import { WRAPPED_YEAR } from "../../shared/wrappedRelease.js";
 import { id, isClasico } from "./statistics.js";
+import { personalizeWrappedHighlights } from "./wrappedPersonalHighlights.js";
 import { effectiveMatchRating } from "./ratings/index.js";
 
 const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: SEASON_TIME_ZONE });
@@ -309,7 +310,7 @@ function awardQuestion(award) {
 }
 
 export function buildWrappedCinematic({
-  players, period, summaries, self, personal, partner, community, monthCounts, preview,
+  players, period, summaries, self, personal, partner, community, monthCounts, preview, legacyClubMatchIds = [],
 }) {
   const facts = period.map((match, index) => matchFacts(match, summaries[index]));
   const draws = summaries.filter(s => s.scoreA === s.scoreB).length;
@@ -329,6 +330,8 @@ export function buildWrappedCinematic({
   const shutoutWins = summaries.filter(s => winner(s) && Math.min(s.scoreA, s.scoreB) === 0).length;
   const hatTricks = hatTrickEvidence(players, facts);
   const streaks = streakEvidence(players, facts);
+  const winningRuns = new Map(players.map(p => [id(p), maxRunOfWins(facts, id(p))]));
+  const longestWinning = Math.max(0, ...[...winningRuns.values()].map(r => r.count));
   const longest = Math.max(0, ...[...streaks.values()].map(s => s.maximum));
   const scoringLeaders = longest ? [...streaks.values()].filter(s => s.maximum === longest).sort(nameOrder).map(s => ({
     playerId: s.playerId, name: s.name, appearances: s.maximum, from: s.from, to: s.to,
@@ -350,7 +353,7 @@ export function buildWrappedCinematic({
     const fiveContributionMatches = ownFacts.filter(f => (f.goals.get(self.playerId) || 0) + (f.assists.get(self.playerId) || 0) >= 5).length;
     Object.assign(personal, {
       creditedGoals: evidencedGoals, communityGoalShare: creditedGoals ? rounded(100 * evidencedGoals / creditedGoals) : null,
-      peakContributionDay: peakDay, fiveContributionMatches, winningRun: maxRunOfWins(facts, self.playerId),
+      peakContributionDay: peakDay, fiveContributionMatches, winningRun: winningRuns.get(self.playerId),
       goalContributions: personal.goals + personal.assists, scoringAppearances: ownFacts.filter(f => f.goals.get(self.playerId) > 0).length,
       threeGoalMatches: ownFacts.filter(f => f.goals.get(self.playerId) >= 3).length,
       longestScoringStreak: streaks.get(self.playerId)?.maximum || 0,
@@ -390,7 +393,7 @@ export function buildWrappedCinematic({
       ...(matchdays.count > 1 ? [headline("Days on the pitch", matchdays.count, `${community.matches} matches across distinct local matchdays.`, "mint")] : []),
       headline("The players who made it", community.players, "Distinct participants on the pitch."),
       headline("Goals on the record", community.goals, goalBreakdown),
-      headline("Chances created", recordedAssists, "Recorded assists across the community.", "mint"),
+      headline("Assists on the record", recordedAssists, "Recorded assists across the community.", "mint"),
       headline("Draws on the record", draws,
         draws === 0 ? "Not a single draw. Every match had a winner." : `${plural(community.decidedMatches, "match", "matches")} had a winner.`),
     ];
@@ -399,7 +402,7 @@ export function buildWrappedCinematic({
       [
         { title: "Goals on the record", value: community.goals, detail: goalBreakdown, targetHeadline: "Goals on the record", priority: 1 },
         { title: "The players", value: community.players, detail: "Distinct season participants.", targetHeadline: "The players who made it", priority: 6 },
-        { title: "Recorded assists", value: recordedAssists, detail: "Across all matches.", targetHeadline: "Chances created", priority: 9 },
+        { title: "Recorded assists", value: recordedAssists, detail: "Across all matches.", targetHeadline: "Assists on the record", priority: 9 },
       ]);
   }
 
@@ -471,7 +474,7 @@ export function buildWrappedCinematic({
 
   // A single goal is ordinary, not a streak highlight. Hat-trick
   // performances count player/match pairs, never distinct matches.
-  if (longest >= 2 || hatTricks.count > 0) {
+  if (longest >= 2 || hatTricks.count > 0 || longestWinning >= 2) {
     const leaderItems = scoringLeaders.slice(0, maxExamples).map(s => item(s.name, s.appearances,
       dates.format(new Date(s.from)) + " – " + dates.format(new Date(s.to)) + (s.active ? " · still active" : "")));
     const scoringBeats = [];
@@ -481,6 +484,7 @@ export function buildWrappedCinematic({
         `${plural(scoringLeaders.length, "player")} scored in ${plural(longest, "appearance")} in a row.`,
         leaderItems.slice(0, listLimit)),
       ...(leaderItems.length > listLimit ? listBeats(leaderItems, "SCORING RUNS", "The scoring streak leaders") : []));
+    if (longestWinning >= 2) scoringBeats.push(beat("stat", "mint", "WINNING RUNS", "Longest winning streak", longestWinning, "Consecutive wins in individual appearances."));
     if (hatTricks.count > 0) {
       const runners = hatTricks.leaders.slice(0, listLimit);
       scoringBeats.push(
@@ -491,7 +495,7 @@ export function buildWrappedCinematic({
     }
     add(chapter("streaks", "community", "Kept finding the net", "tokens", scoringBeats), longest >= 2
       ? { title: "Scoring streak", value: longest, detail: "Consecutive scoring appearances." }
-      : { title: "3+ goal performances", value: hatTricks.count, detail: "Player appearances with at least three goals." });
+      : hatTricks.count > 0 ? { title: "3+ goal performances", value: hatTricks.count, detail: "Player appearances with at least three goals." } : { title: "Winning streak", value: longestWinning, detail: "Consecutive winning appearances." });
   }
 
   if (personal && self && personal.matches > 0) {
@@ -672,6 +676,7 @@ export function buildWrappedCinematic({
   // 0 and 19 are opposite physical panels in the globe. Give every
   // populated chapter one primary panel before using remaining capacity
   // for distinct actual stats, without duplicating arbitrary fillers.
+  personalizeWrappedHighlights({ chapters, panels, secondary, players, period, facts, streaks, personal, community, preview, legacyClubMatchIds, winningRuns });
   const available = Math.max(0, 18 - panels.length);
   const extras = secondary.sort((a, b) => a.priority - b.priority).slice(0, available).map(x => x.panel);
   const ordered = panels.flatMap(panel => [panel, ...extras.filter(x => x.chapterId === panel.chapterId)]);

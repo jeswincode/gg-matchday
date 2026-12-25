@@ -597,3 +597,74 @@ test("honours tease categories without spoiling the winner; taps go one beat eac
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("personal contributions, paired bars, full end lists and globe replay stay usable at small widths", async ({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:320,height:700});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const rows=Array.from({length:25},(_,i)=>({label:i===12?"Fixture player with longer name":"Fixture player "+(i+1),value:String(30-i),rank:i+1,mine:i===12}));
+  const user={value:"18",label:"YOUR 3+ GOAL MATCHES",detail:"Rank 13 of 25 players"};
+  const months=cinemaChapter("months","The season had a pulse","community","months",[
+    {headline:"October",style:"months",value:"17",personal:{value:"15/17",label:"YOUR APPEARANCES"},items:[
+      {label:"SEP",detail:"September",value:"13",personal:"11"},
+      {label:"OCT",detail:"October",value:"17",personal:"15"},
+      {label:"NOV",detail:"November",value:"3",personal:"0"},
+      {label:"DEC",detail:"December",value:"1",personal:"1"},
+    ]},
+  ]);
+  const streak=cinemaChapter("streaks","Streaks","community","tokens",[
+    {headline:"The three-goal club",style:"stat",value:"30",personal:user},
+    {headline:"The streaks leaderboard",style:"list",personal:user,groups:[
+      {label:"3+ goals in a match",rows},
+      {label:"Longest winning streak",rows:[{label:"Fixture player with longer name",value:"2",rank:1,mine:true}]},
+    ]},
+  ]);
+  const story={...cinematicPayload,chapters:[months,streak,cinematicPayload.chapters.at(-1)],keepsake:[
+    cinemaFace(0,"opening","Our season","2026"),
+    cinemaFace(1,"months","Busiest month","15/17","personal"),
+    {...cinemaFace(3,"streaks","Your 3+ goal matches","18","personal"),beatIndex:1},
+    cinematicPayload.keepsake.at(-1),
+  ]};
+  await page.route(route,intercepted=>intercepted.fulfill({json:story}));
+  await page.goto(home);
+  await page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR}).tap();
+  const dialog=readDialog(page), cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema).toHaveAttribute("data-chapter-id","months");
+  await expect(cinema.locator(".bl-cinema-pair-fill")).toHaveCount(8);
+  await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("15/17");
+  await expect(cinema.getByLabel("October: 17 community matches, 15 your appearances")).toBeVisible();
+  await cinema.getByRole("button",{name:"Highlight 2: Streaks"}).tap();
+  await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("18");
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-evidence","");
+  await expect(cinema.locator(".bl-cinema-evidence-row")).toHaveCount(26);
+  await expect(cinema.locator(".bl-cinema-evidence-row[data-mine]").first()).toContainText("Fixture player with longer name");
+  const viewport=cinema.locator(".bl-cinema-viewport");
+  const box=await viewport.boundingBox();
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.wheel(0,600);
+  await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await page.waitForTimeout(3100);
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await viewport.evaluate(e=>e.scrollTop=0);
+  await cinema.getByRole("button",{name:"Longest winning streak"}).tap();
+  await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBeGreaterThan(700);
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-chapter-id","identity");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.locator(".bl-keepsake-face[data-active] h2")).toHaveText("18");
+  await page.keyboard.press("Enter");
+  await expect(cinema).toHaveAttribute("data-evidence","");
+  await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("18");
+  await expect.poll(()=>cinema.locator(".bl-cinema-viewport").evaluate(e=>e.scrollTop)).toBe(0);
+  await cinema.getByRole("button",{name:"Return to ball"}).tap();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

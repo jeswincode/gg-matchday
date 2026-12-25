@@ -203,6 +203,6 @@ export function buildWrappedRecap({
       award.title, award.playerName, preview ? awardValue(award) + " · not finalized" : awardValue(award));
   }
   comm("closing", "BALLERS · 2026", "See you on the pitch", "2027", preview ? "The new season begins January 1." : "A new season begins.");
-  const cinematic = buildWrappedCinematic({ players, period, summaries, self, personal, partner, community, monthCounts, preview });
+  const cinematic = buildWrappedCinematic({ players, period, summaries, self, personal, partner, community, monthCounts, preview, legacyClubMatchIds });
   return { community, personal, slides, ...cinematic };
 }
