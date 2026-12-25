@@ -143,28 +143,6 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .b
   background: #d3bed52e;
   overflow: hidden;
 }
-.bl-cinema-chapters span[data-state="past"] { background: var(--cine-accent); }
-.bl-cinema-chapters span[data-state="current"] {
-  background: color-mix(in srgb, var(--cine-accent) 46%, transparent);
-}
-.bl-cinema-chapters span[data-state="current"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--cine-accent);
-  filter: drop-shadow(0 0 4px var(--cine-accent));
-  transform: scaleX(.48);
-  transform-origin: left;
-  animation: bl-cinema-segment 1.9s ease-in-out infinite alternate;
-}
-.bl-cinema-chapter-title {
-  color: #e3d8ed;
-  font-size: clamp(.65rem, 2.5vw, .82rem);
-  letter-spacing: .045em;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.bl-cinema-chapter-title span { color: var(--cine-accent); padding-inline: .25em; }
 .bl-cinema-viewport {
   width: min(100%, 580px);
   margin-inline: auto;
@@ -361,10 +339,6 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .b
 }
 .bl-cinema-beat[data-style="identity"] .bl-cinema-headline { color: var(--cine-gold); font-size: clamp(1.5rem, 7cqw, 2.6rem); }
 .bl-cinema-bottom { gap: 5px; }
-.bl-cinema-beat-track { display: flex; justify-content: center; gap: 5px; }
-.bl-cinema-beat-track span { width: 10px; height: 3px; border-radius: 3px; background: #ded4e542; }
-.bl-cinema-beat-track span[data-state="current"] { width: 22px; background: var(--cine-accent); }
-.bl-cinema-beat-track span[data-state="past"] { background: var(--cine-accent); }
 .bl-cinema-controls {
   display: flex;
   align-items: center;
@@ -405,7 +379,6 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .b
 @keyframes bl-cinema-ribbon { from { transform: translate3d(-9%,4%,0) rotate(-4deg); } to { transform: translate3d(9%,-3%,0) rotate(5deg); } }
 @keyframes bl-cinema-orbit { to { transform: rotate(360deg); } }
 @keyframes bl-cinema-pixel { 0% { opacity: 0; transform: translateY(28px); } 25%,70% { opacity: .45; } 100% { opacity: 0; transform: translateY(-45px); } }
-@keyframes bl-cinema-segment { to { transform: scaleX(.93); } }
 @keyframes bl-cinema-enter { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes bl-cinema-eyebrow { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 @keyframes bl-cinema-value { 0% { opacity: .1; transform: scale(.9) translateY(12px); } 62% { opacity: 1; transform: scale(1.018); } 100% { transform: none; opacity: 1; } }
@@ -491,3 +464,68 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .b
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%); white-space: nowrap; border: 0;
 }
+
+/* The one story line lives at the bottom of the viewport; its current segment
+   traces the visible reveal beats and every segment is a real keyboard target. */
+.bl-wrapped-cinematic { grid-template-rows: minmax(0,1fr) auto; }
+.bl-cinema-preview { position:absolute; z-index:2; top:calc(max(10px,env(safe-area-inset-top)) + 52px); left:0; right:0; padding-inline:20px; margin:0; text-align:center; pointer-events:none; color:#ead9ff; text-shadow:0 1px 5px #0a0710; }
+.bl-wrapped-cinematic:has(.bl-cinema-preview) .bl-cinema-viewport { padding-top:27px; }
+.bl-cinema-chapters { height:auto; min-height:22px; gap:4px; }
+.bl-wrapped-overlay .bl-cinema-chapters button,.bl-wrapped-cinematic .bl-cinema-chapters button { display:grid; flex:1 1 0; min-width:0; height:24px; min-height:24px; align-content:center; border:0; padding:0; background:none; box-shadow:none; border-radius:4px; }
+.bl-cinema-chapters button > span { width:100%; height:4px; display:block; background:#e5dcef40; }
+.bl-cinema-chapters button[data-state="past"] > span { background:var(--cine-accent); }
+.bl-cinema-chapters button[data-state="current"] > span::after { content:""; position:absolute; inset:0; background:var(--cine-accent); transform:scaleX(var(--segment-from)); transform-origin:left; animation:bl-cinema-chapter-fill var(--segment-time) linear forwards; }
+.bl-cinema-chapters button:focus-visible { outline:2px solid var(--cine-accent); outline-offset:2px; }
+.bl-cinema-chapters button:disabled { opacity:.65; cursor:default; }
+@keyframes bl-cinema-chapter-fill { to { transform:scaleX(var(--segment-to)); } }
+.bl-wrapped-cinematic[data-reduced] .bl-cinema-chapters button[data-state="current"] > span::after { transform:scaleX(var(--segment-to)); }
+@media(prefers-reduced-motion:reduce){.bl-cinema-chapters button[data-state="current"] > span::after{transform:scaleX(var(--segment-to));}}
+
+/* Purposeful editorial motifs, animated with transforms rather than layout. */
+.bl-cinema-honour-trophy { position:relative; display:grid; place-items:center; isolation:isolate; width:clamp(114px,47cqw,228px); aspect-ratio:1; }
+.bl-cinema-honour-trophy svg { width:90%; overflow:visible; filter:drop-shadow(0 10px 25px #e2ab5152); animation:bl-medal-suspense 2.4s ease-in-out infinite alternate; }
+.bl-cinema-medal-edge { fill:#7a4b23; stroke:#ffdea0; stroke-width:1.5; }
+.bl-cinema-medal-face { fill:#231820; stroke:#cfa35f; stroke-width:2; }
+.bl-cinema-medal-icon { stroke:#ffe4ab; stroke-width:5; stroke-linejoin:round; stroke-linecap:round; fill:#c9973f5c; }
+.bl-cinema-medal-rays { z-index:-1; position:absolute; inset:-35%; border-radius:50%; background:repeating-conic-gradient(from 20deg,#d3aa5e39 0deg 3deg,transparent 7deg 21deg); mask-image:radial-gradient(circle,transparent 15%,#0009 31%,transparent 67%); animation:bl-cinema-orbit 17s linear infinite; }
+.bl-cinema-medal-sparkles { position:absolute; inset:50%; pointer-events:none; }
+.bl-cinema-medal-sparkles i { --spark-radius:clamp(58px,24cqw,112px); transform:rotate(var(--angle)) translateX(var(--spark-radius)); width:4px; height:4px; background:#ffe6ab; box-shadow:0 0 12px #ffdda5; position:absolute; opacity:.32; }
+.bl-cinema-honour-trophy:not([data-reveal]) .bl-cinema-medal-face { fill:#161019; stroke:#7c6245; }
+.bl-cinema-honour-trophy:not([data-reveal]) .bl-cinema-medal-icon { fill:#2b2230; stroke:#be9b65; opacity:.68; }
+.bl-cinema-honour-trophy[data-reveal] svg { animation:bl-medal-payoff 850ms cubic-bezier(.16,.8,.28,1.13) both; filter:drop-shadow(0 9px 32px #ffe0a766); }
+.bl-cinema-honour-trophy[data-reveal] .bl-cinema-medal-face { fill:#77501f; stroke:#ffdda3; }
+.bl-cinema-honour-trophy[data-reveal] .bl-cinema-medal-rays { animation:bl-medal-glow 1100ms ease-out both,bl-cinema-orbit 17s 1.1s linear infinite; }
+.bl-cinema-honour-trophy[data-reveal] .bl-cinema-medal-sparkles i { animation:bl-medal-spark 850ms cubic-bezier(.15,.7,.27,1) calc(var(--spark)*32ms) both; }
+.bl-cinema-beat[data-honour="winner"] .bl-cinema-value { color:#ffe4aa; animation:bl-cinema-honour-name 720ms cubic-bezier(.2,.82,.27,1) 190ms both; text-shadow:0 2px 20px #bc87554f; }
+.bl-cinema-beat[data-honour="winner"] .bl-cinema-detail { color:#fff0ce; animation-delay:400ms; }
+.bl-cinema-beat[data-honour="suspense"] .bl-cinema-headline { color:#fff1d3; max-width:16ch; }
+.bl-cinema-beat[data-honour="suspense"] .bl-cinema-detail { color:#e0caa3; }
+@keyframes bl-medal-suspense { from{transform:translateY(4px) rotate(-4deg) scale(.95);} to{transform:translateY(-5px) rotate(4deg) scale(1.01);} }
+@keyframes bl-medal-payoff { 0%{opacity:0; transform:perspective(400px) rotateY(130deg) scale(.48);} 65%{opacity:1; transform:perspective(400px) rotateY(-12deg) scale(1.07);} 100%{transform:none;} }
+@keyframes bl-medal-spark { 0%{opacity:0; transform:rotate(var(--angle)) translateX(0) scale(.4);} 55%{opacity:1;} 100%{opacity:.7; transform:rotate(var(--angle)) translateX(var(--spark-radius)) scale(1);} }
+@keyframes bl-medal-glow { from{opacity:0; transform:scale(.35);} to{opacity:1; transform:scale(1);} }
+@keyframes bl-cinema-honour-name { from{opacity:0; transform:translateY(18px) scale(.9);} to{opacity:1; transform:none;} }
+.bl-cinema-roster { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); width:min(69%,270px); gap:7px; }
+.bl-cinema-roster i { aspect-ratio:1; background:var(--cine-accent); clip-path:polygon(34% 0,66% 0,66% 26%,79% 26%,79% 39%,92% 39%,92% 70%,72% 70%,72% 100%,28% 100%,28% 70%,8% 70%,8% 39%,21% 39%,21% 26%,34% 26%); animation:bl-cinema-mark 420ms ease-out calc(var(--item-index)*37ms) both; }
+.bl-cinema-pitch-motif { width:min(56%,210px); fill:none; stroke:var(--cine-accent); stroke-width:1.5; opacity:.95; }
+.bl-cinema-pitch-motif g { opacity:.42; }
+.bl-cinema-pitch-trail { stroke-dasharray:160; stroke-dashoffset:0; stroke-linecap:round; animation:bl-cinema-trail 800ms 120ms ease-out both; }
+.bl-cinema-pitch-point { fill:var(--cine-accent); animation:bl-cinema-mark 400ms 700ms both; transform-origin:151px 39px; }
+@keyframes bl-cinema-trail { from{stroke-dashoffset:160;} to{stroke-dashoffset:0;} }
+.bl-cinema-ball-orbit { display:grid; place-items:center; position:relative; width:clamp(62px,22cqw,115px); aspect-ratio:1; }
+.bl-cinema-ball-orbit i { position:absolute; inset:3%; border:1px solid var(--cine-accent); border-color:transparent var(--cine-accent) var(--cine-accent) transparent; border-radius:50%; animation:bl-cinema-orbit 4s linear infinite; }
+.bl-cinema-ball-orbit i:nth-child(2) { inset:-10%; animation-direction:reverse; animation-duration:6s; opacity:.45; }
+.bl-cinema-ball-orbit img { width:66%; filter:drop-shadow(0 0 16px var(--cine-accent)); animation:bl-cinema-mark 580ms ease-out both; }
+.bl-cinema-score-motif { position:relative; width:min(52%,210px); display:grid; place-items:center; }
+.bl-cinema-score-motif svg { width:100%; fill:none; stroke:var(--cine-accent); stroke-width:1.5; opacity:.51; }
+.bl-cinema-score-motif img { position:absolute; width:20%; bottom:18%; left:65%; animation:bl-cinema-shot 780ms cubic-bezier(.1,.75,.2,1) both; }
+@keyframes bl-cinema-shot { from{opacity:0; transform:translate(-110%,95%) scale(1.9) rotate(-100deg);} to{opacity:1; transform:none;} }
+.bl-cinema-beat[data-scope="personal"] .bl-cinema-eyebrow { color:var(--cine-mint); }
+.bl-cinema-beat[data-scope="personal"] .bl-cinema-value { text-shadow:0 0 30px color-mix(in srgb,var(--cine-accent) 20%,transparent); }
+@media(max-height:650px){.bl-cinema-honour-trophy{width:clamp(94px,35cqw,152px);}.bl-cinema-ball-orbit{width:clamp(50px,16cqw,78px);}}
+/* Only the highlight line is visible for the normal story; the stage itself
+   is the tap target. Keep Previous / Next perceivable when tab-focused. */
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-controls { position:absolute; bottom:calc(max(10px,env(safe-area-inset-bottom)) + 30px); left:max(18px,env(safe-area-inset-left)); right:max(18px,env(safe-area-inset-right)); height:44px; justify-content:space-between; pointer-events:none; }
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-controls :is(.bl-cinema-previous,.bl-cinema-next) { position:static; opacity:0; pointer-events:none; }
+.bl-wrapped-cinematic:not([data-replay]) .bl-cinema-controls :is(.bl-cinema-previous,.bl-cinema-next):focus-visible { opacity:1; outline:2px solid var(--cine-accent); background:#15101de0; pointer-events:auto; }
+.bl-wrapped-cinematic[data-paused] *, .bl-wrapped-cinematic[data-paused] *::after, .bl-wrapped-cinematic[data-paused] *::before { animation-play-state:paused !important; }

@@ -81,3 +81,21 @@
 .bl-wrapped-keepsake[data-mode="opening"]:not([data-opening-replay]) .bl-keepsake-opening-action:not(:focus-visible) {
   clip-path:inset(50%);width:1px;height:1px;min-height:0;padding:0;margin:-1px;overflow:hidden;white-space:nowrap;pointer-events:none;
 }
+
+/* In close-up the ball itself is the viewport. Keep the overview caption
+   out of the printed panels and let one finger rotate across the surface. */
+.bl-keepsake-zoom-hint { display:none !important; }
+.bl-wrapped-keepsake[data-surface] .bl-keepsake-heading { opacity:0; }
+.bl-wrapped-keepsake[data-surface] .bl-keepsake-footer p,
+.bl-wrapped-keepsake[data-surface] .bl-keepsake-footer > span:not(.bl-keepsake-zoom-hint) { display:none; }
+.bl-wrapped-keepsake[data-surface] .bl-keepsake-zoom-hint {
+  display:inline-block !important;
+  color:#fff;
+  font-size:.7rem;
+  font-weight:700;
+  background:#100b1cce;
+  border-radius:16px;
+  padding:5px 11px;
+  text-shadow:none;
+}
+.bl-wrapped-keepsake[data-mode="summary"][data-surface] .bl-keepsake-face .bl-keepsake-detail { display:block; }
