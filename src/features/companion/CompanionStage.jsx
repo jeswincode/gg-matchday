@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CompanionPlayer from "./CompanionPlayer";
+import CompanionGame from "../companion-game/CompanionGame";
+import { captureGameEntry } from "../companion-game/arenaTransition";
 import CompanionDesktopMenu from "./CompanionDesktopMenu.jsx";
 import CompanionTouchMenu from "./CompanionTouchMenu.jsx";
 import runCompanion from "./runCompanion";
@@ -23,6 +25,8 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   const bubble = useRef(null);
   const menu = useRef(null);
   const [menuMode, setMenuMode] = useState(null);
+  const [gameEntry, setGameEntry] = useState(null);
+  const gameActive = gameEntry !== null;
   const open = menuMode !== null;
   const desktopMenu = menuMode?.type === "desktop";
   const currentAccount = useEffectEvent(() => account);
@@ -33,8 +37,12 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   function selectAction(action) {
     setMenuMode(null);
     token.current?.focus({ preventScroll: true });
-    // Pending features dismiss the menu quietly; skills and celebrations
-    // remain available without a speech bubble announcing the selection.
+    // Keep the existing hold/drag menu and its gesture controller intact.
+    // Games leases only this signed-in mobile Companion and the real dock.
+    if (action === "games" && mobile && !legacy && account && !gameActive) {
+      const entry = captureGameEntry(token.current);
+      if (entry) setGameEntry(entry);
+    }
     const detail = { type: action === "emote" ? "skill" : action === "celebration" ? "emote" : "dismiss", quiet: true };
     window.dispatchEvent(new CustomEvent("gg:companion", { detail }));
   }
@@ -47,6 +55,9 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   }, [sharedDock, host]);
 
   useEffect(() => {
+    // Release the ordinary controller (including the Wrapped lease) while
+    // the same account/appearance is in the arcade. Restore on exit.
+    if (gameActive) return;
     return runCompanion(stage.current, token.current, bubble.current,
       document.querySelectorAll(".gg-companion-rail"), {
         legacy, mobile, host: sharedDock ? host : null, origin: sharedDock ? origin.current : null, viewport: sharedDock ? viewport.current : null, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
@@ -54,7 +65,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         hideMenu: () => setMenuMode(null),
         selectMenu: selectFromGesture,
       });
-  }, [legacy, mobile, sharedDock, host]);
+  }, [legacy, mobile, sharedDock, host, gameActive]);
 
   useEffect(() => {
     if (!desktopMenu) return;
@@ -75,7 +86,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
 
   const content = (
     <div className="gg-companion-stage" data-legacy={legacy || undefined} data-in-flow={inFlow || undefined}
-      ref={stage} data-no-tab-swipe>
+      ref={stage} data-no-tab-swipe style={gameActive ? { visibility: "hidden" } : undefined}>
       {inFlow && <span className="gg-companion-home-perch" aria-hidden="true" />}
       <button type="button" className="gg-companion-token" ref={token}
         aria-label={legacy ? brand.companion + " preview" : brand.companion}
@@ -97,8 +108,10 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         : <CompanionTouchMenu layout={menuMode} />)}
     </div>
   );
+  const game = gameEntry && <CompanionGame entry={gameEntry} look={look} onClose={() => setGameEntry(null)} />;
   return sharedDock ? <>
     <div className="gg-companion-host" ref={origin}><div className="gg-companion-origin" ref={viewport} /></div>
     {createPortal(content, host)}
-  </> : content;
+    {game}
+  </> : <>{content}{game}</>;
 }

@@ -7,7 +7,7 @@ import { AccessError, CommunityStore, foundingCommunityId } from "../packages/da
 import { defaultBrand } from "../packages/branding/identity.ts";
 import { inWorkspace, readyWorkspace, workspaceCollection } from "../server/config/workspaceModels.js";
 import ChatMessage from "../server/models/ChatMessage.js";
-import { pruneExpiredChat, purgeWorkspaceCollections } from "../server/services/communityRetention.js";
+import { pruneExpiredChat, pruneExpiredGameRuns, purgeWorkspaceCollections } from "../server/services/communityRetention.js";
 
 const day = 24 * 60 * 60 * 1000;
 const scopedTables = ["memberships", "communityPlayers", "joinRequests", "invitations", "settings",
@@ -149,4 +149,19 @@ test("MongoDB physically removes expired chat documents in founding and communit
     assert.equal(ChatMessage.collection.name, workspaceCollection(id, "chatmessages"));
     await check();
   });
+});
+
+test("expired arcade sessions are swept while reusable high-score records stay intact", async () => {
+  const db = mongoose.connection.getClient().db("games_retention_test");
+  const workspace = "c".repeat(64);
+  const now = new Date();
+  await db.collection("platform_registry_workspaceActivity").insertOne({ _id: workspace });
+  for (const name of ["game_run_sessions", workspaceCollection(workspace, "game_run_sessions")]) {
+    await db.collection(name).insertMany([{ expiresAt: new Date(now - 1) }, { expiresAt: new Date(+now + 60_000) }]);
+  }
+  await db.collection("game_high_scores").insertOne({ userId: "player", gameId: "inferno-keep-up", score: 1200 });
+  assert.equal(await pruneExpiredGameRuns(db, now), 2);
+  assert.equal(await db.collection("game_run_sessions").countDocuments(), 1);
+  assert.equal(await db.collection(workspaceCollection(workspace, "game_run_sessions")).countDocuments(), 1);
+  assert.equal(await db.collection("game_high_scores").countDocuments(), 1);
 });

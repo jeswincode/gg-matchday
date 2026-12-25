@@ -186,7 +186,8 @@ export async function api(path, { method = 'GET', body, signal, publicRead = fal
       });
     }
     if (normalizedMethod !== 'GET' && path !== "/matches/detect" && !(/^\/matches\/[^/]+\/correction$/.test(path) && !body?.confirm)) {
-      invalidate(path);
+      if (path.startsWith("/companion-game/")) invalidateResources(["/companion-game/leaderboard"]);
+      else invalidate(path);
     }
     return data ?? {};
   };
