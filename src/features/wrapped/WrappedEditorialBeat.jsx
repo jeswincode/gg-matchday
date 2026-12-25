@@ -32,15 +32,14 @@ function Ranking({rows,label}) {
   if(!rows?.length)return null;
   return <><span className="ss-rank-list-label">{label} · {rows.length}</span><div className="ss-rank-list" tabIndex={0} aria-label={label}>{rows.map((r,i)=><div key={i} data-mine={r.mine||undefined}><b>{String(r.rank).padStart(2,"0")}</b><span>{r.label||r.name}{r.mine?" · YOU":""}</span><strong>{r.value??r.n}</strong></div>)}</div></>;
 }
-function MatchReel({list,exclude=[],linked,replay}) {
-  const removed=new Set(replay?[]:exclude);
-  const shown=list.filter(r=>!removed.has(r.id));
+function MatchReel({list,linked}) {
+  // Every distinct highlight must show its complete qualifying evidence.
+  // A match can legitimately belong to more than one record.
   return <div className="ss-reel" tabIndex={0} aria-label="Matchday reel">
-    {shown.map((r,i)=><div key={r.id} className="ss-film" data-mine={r.played||undefined} style={{"--n":Math.min(i,8)}}><div><span>{r.date} · {r.name}</span><small>{r.teamA} · {r.teamB}</small></div><b>{r.a}–{r.b}</b>{linked&&<strong>{r.result?r.result+" · "+r.goals+"G · "+r.assists+"A":"Did not play"}</strong>}</div>)}
-    {shown.length<list.length&&<p className="ss-reel-note">{plural(list.length-shown.length,"match","matches")} {list.length-shown.length===1?"was":"were"} shown in an earlier matchday reel. Reopen this highlight on the ball for the full list.</p>}
+    {list.map((r,i)=><div key={r.id} className="ss-film" data-mine={r.played||undefined} style={{"--n":Math.min(i,8)}}><div><span>{r.date} · {r.name}</span><small>{r.teamA} · {r.teamB}</small></div><b>{r.a}–{r.b}</b>{linked&&<strong>{r.result?r.result+" · "+r.goals+"G · "+r.assists+"A":"Did not play"}</strong>}</div>)}
   </div>;
 }
-function MatchScene({type,model,c,linked,beat,bigProps,replay}) {
+function MatchScene({type,model,c,linked,beat,bigProps}) {
   const sets=model.matchSets, list=sets[type]||[], me=list.filter(r=>r.played);
   const a=me.reduce((n,r)=>n+r.assists,0),g=me.reduce((n,r)=>n+r.goals,0);
   const maxTotal=list.reduce((n,r)=>Math.max(n,r.a+r.b),0);
@@ -48,10 +47,9 @@ function MatchScene({type,model,c,linked,beat,bigProps,replay}) {
   const peak=type==="peak",th=type==="highest",big=type==="biggest";
   const value=peak?c.matchdays.peak.goals:th||big?distinctScores.length===1?distinctScores[0]:th?maxTotal:Math.abs(list[0]?.a-list[0]?.b):list.length;
   const label=peak?"goals on "+c.matchdays.peak.date+" · "+plural(list.length,"match","matches"):th?plural(list.length,"highest-scoring match","highest-scoring matches")+(distinctScores.length>1?" · "+maxTotal+" goals each":""):big?plural(list.length,"biggest-margin win")+(list.every(r=>Math.min(r.a,r.b)===0)?" · all shutouts":distinctScores.length>1?" · goal margin":""):type==="tight"?"additional one-goal matches":"additional shutout wins";
-  const exclude=type==="highest"?sets.peak.map(r=>r.id):type==="biggest"?[...sets.peak,...sets.highest].map(r=>r.id):type==="tight"||type==="shutouts"?[...sets.peak,...sets.highest,...sets.biggest,...(type==="shutouts"?sets.tight:[])].map(r=>r.id):[];
   return <div className="ss-match-scene"><Head kicker={peak?"THE BIG MATCHDAYS":th?"MATCHDAY THRILLERS":big?"THE MOST DECISIVE SCORELINE":"MATCHDAY RECORDS"}>{beat.headline}</Head><Big {...bigProps} label={label}>{value}</Big>
     {linked&&<div className="ss-match-personal"><b>{outOf(me.length,list.length)}</b><span>games you played · {plural(g,"goal")} · {plural(a,"assist")}</span></div>}
-    <div className="ss-match-detail"><Rule/><div className="ss-match-label">THE MATCHDAY REEL</div><MatchReel list={list} exclude={exclude} linked={linked} replay={replay}/></div>
+    <div className="ss-match-detail"><Rule/><div className="ss-match-label">THE MATCHDAY REEL</div><MatchReel list={list} linked={linked}/></div>
   </div>;
 }
 const questionMeta={
@@ -141,7 +139,7 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
         <p className="ss-legend"><i/> Community {linked&&<><i/> You</>}</p><Compare show={linked&&!!month.personal} value={month.personal?.value.replace("/"," out of ")} label={month.personal?.label.toLowerCase()}/></>;break;
     }
     case "matchday":case "thriller":case "margin":case "tight":case "shutouts":
-      body=<MatchScene type={key==="matchday"?"peak":key==="thriller"?"highest":key==="margin"?"biggest":key} c={c} model={model} linked={linked} replay={replay} beat={beat} bigProps={bigProps}/>;break;
+      body=<MatchScene type={key==="matchday"?"peak":key==="thriller"?"highest":key==="margin"?"biggest":key} c={c} model={model} linked={linked} beat={beat} bigProps={bigProps}/>;break;
     case "rare":
       body=<><Head kicker="THE FIVE-GOAL FEAT">{beat.headline}</Head><div className="ss-5balls">{Array.from({length:5},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div>{big(c.cleanSweeps.count,"five-goal solo sweeps")}<div className="ss-name-row">{c.cleanSweeps.players.map(row=><div key={row.playerId}><strong>{row.name}</strong><b>{row.count}×</b></div>)}</div><Compare show={linked&&!!model.clean?.personal} value={model.clean?.personal?.value} label="your five-goal sweeps"/><Ranking rows={model.clean?.groups?.[0]?.rows} label="Full clean sweep ranking"/></>;break;
     case "hat":
