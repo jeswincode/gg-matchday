@@ -20,19 +20,23 @@ export async function purgeWorkspaceCollections(core, clubs, id) {
   invalidateWorkspaceRecords(id);
 }
 
-export async function pruneExpiredChat(db, now = new Date()) {
+async function pruneExpiredScopedRecords(db, collection, now) {
   const expired = { expiresAt: { $type: "date", $lte: now } };
   const remove = async name => (await db.collection(name).deleteMany(expired)).deletedCount;
-  let removed = await remove("chatmessages");
-  // Opening a workspace records its activity before any chat can be written.
+  let removed = await remove(collection);
   const active = db.collection("platform_registry_workspaceActivity").find({}, { projection: { _id: 1 } });
   for await (const { _id } of active) {
     if (typeof _id === "string" && /^[a-f0-9]{64}$/.test(_id) && _id !== foundingCommunityId) {
-      removed += await remove(workspaceCollection(_id, "chatmessages"));
+      removed += await remove(workspaceCollection(_id, collection));
     }
   }
   return removed;
 }
+
+export const pruneExpiredChat = (db, now = new Date()) => pruneExpiredScopedRecords(db, "chatmessages", now);
+// TTL normally removes the sessions automatically. Keep the same scoped
+// fallback as chat for deployments where automatic index creation is disabled.
+export const pruneExpiredGameRuns = (db, now = new Date()) => pruneExpiredScopedRecords(db, "game_run_sessions", now);
 
 export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
   const clubs = getClubsConnection();
@@ -48,6 +52,12 @@ export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
         console.error("Chat retention sweep failed.", {
           errorName: error?.name || "Error", code: error?.code, codeName: error?.codeName,
         });
+      }
+      try {
+        const removed = await pruneExpiredGameRuns(mongoose.connection.db);
+        if (removed) console.log("Expired game verification sessions removed.", { removed });
+      } catch (error) {
+        console.error("Game session retention sweep failed.", { errorName: error?.name || "Error" });
       }
       if (!communitiesEnabled() || clubs.readyState !== 1) return;
       const removed = await communityStore().sweepSoloCommunities(

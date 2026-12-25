@@ -151,7 +151,10 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(character).toHaveAttribute("aria-expanded", "false");
     await expect(character).toHaveAttribute("data-pose", "stand");
-    // A second hold chooses the pending Games action quietly, not a drag or navigation tap.
+    // A second hold chooses Games through the original radial gesture.
+    const beforeTiles = await dock.locator(":scope > button").evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height };
+    }));
     await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [finger] });
     await expect(character).toHaveAttribute("aria-expanded", "true");
     const icon = await stage.locator('.gg-companion-touch-menu [data-companion-action="games"] circle').boundingBox();
@@ -164,7 +167,25 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
     await expect(character).toHaveAttribute("aria-expanded", "false");
     await expect(stage.locator(".gg-companion-touch-menu")).toHaveCount(0);
     await expect(stage.locator(".gg-companion-speech")).toBeHidden();
-    await expect(page.getByRole("dialog", { name: "Games" })).toHaveCount(0);
+    const arena = page.getByRole("dialog", { name: "Inferno Keep-Up" });
+    await expect(arena).toBeVisible();
+    await expect(arena.getByRole("button", { name: "TAP TO START" })).toBeVisible();
+    await expect(arena.locator(".gg-inferno-tile")).toHaveCount(5);
+    const inGame = await arena.locator(".gg-inferno-tile").evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height };
+    }));
+    for (const [i, tile] of inGame.entries()) {
+      expect(tile.width).toBeCloseTo(beforeTiles[i].width, 0);
+      expect(tile.height).toBeCloseTo(beforeTiles[i].height, 0);
+      expect(tile.y).toBeLessThan(beforeTiles[i].y - 10);
+    }
+    await expect(arena.locator(".gg-inferno-timer")).toHaveText("00:00");
+    await arena.getByRole("button", { name: "TAP TO START" }).tap();
+    await expect(arena).toHaveAttribute("data-phase", "playing");
+    await arena.getByRole("button", { name: "Pause Inferno Keep-Up" }).tap();
+    await expect(arena).toHaveAttribute("data-phase", "paused");
+    await arena.getByRole("button", { name: "RETURN TO BALLERS" }).tap();
+    await expect(arena).toHaveCount(0);
     await expect(tile).toHaveAttribute("aria-current", "page");
     await expect(character).toBeVisible();
     // Real touch fling in the no-preference mode; observe a transient edge
