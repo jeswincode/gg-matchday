@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { preparedGame, WORLD_WIDTH, FLOOR, KICK_Y, InputTape, replayInferno,
   STEP, MAX_TICKS, INFERNO_VERSION, formatGameTime, difficulty } from "../shared/companionGame.js";
-import { saveGameHighScore } from "../server/services/gameScores.js";
+import { saveGameHighScore, isPracticeGameAccount } from "../server/services/gameScores.js";
 import GameHighScore from "../server/models/GameHighScore.js";
 import { TapControl } from "../src/features/companion-game/tapControl.js";
 import { rankedSeed, INFERNO_GAME_ID, publicGameName, rankRows, validateRun } from "../server/services/companionCompetition.js";
@@ -172,7 +172,10 @@ test("reusable games collection has one user/game record and atomic monotonic re
     if (!scores.has(key) && !options?.upsert) throw new Error("unexpected missing row");
     scores.set(key, Math.max(scores.get(key) ?? 0, update.$max.score));
   } };
-  const put = (userId, gameId, score) => saveGameHighScore({ userId, gameId, score }, model);
+  const users = { findById(userId) { return { select() { return { async lean() {
+    return userId === "admin" ? { email: " JESWINCODE@GMAIL.COM " } : { email: userId + "@test.invalid", role: "admin" };
+  } }; } }; } };
+  const put = (userId, gameId, score) => saveGameHighScore({ userId, gameId, score }, model, users);
   await put("user-a", "inferno-keep-up", 100);
   await put("user-a", "inferno-keep-up", 80);
   await put("user-a", "inferno-keep-up", 100);
@@ -182,5 +185,10 @@ test("reusable games collection has one user/game record and atomic monotonic re
   await put("user-a", "future-game", 50);
   await put("user-b", "inferno-keep-up", 75);
   assert.equal(scores.size, 3);
+  assert.equal(await put("admin", "inferno-keep-up", 999999), false);
+  assert.equal(await put("admin", "future-game", 999999), false);
+  assert.equal(scores.size, 3, "the shared writer cannot save admin scores for any game");
+  assert.equal(isPracticeGameAccount({ email: " JESWINCODE@GMAIL.COM " }), true);
+  assert.equal(isPracticeGameAccount({ email: "other-owner@test.invalid", role: "admin" }), false);
   await assert.rejects(put("user-a", "inferno-keep-up", -1));
 });

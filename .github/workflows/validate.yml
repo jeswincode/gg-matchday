@@ -160,6 +160,12 @@ jobs:
         run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.shard }} --workers=1
         env:
           CI: true
+      - name: Verify the Companion arcade practice and ranked flows
+        if: matrix.project == 'chromium-mobile' && matrix.shard == '4/4'
+        timeout-minutes: 5
+        run: npm run test:inferno-ui -- --workers=1
+        env:
+          CI: true
 
   community-e2e:
     runs-on: ubuntu-latest

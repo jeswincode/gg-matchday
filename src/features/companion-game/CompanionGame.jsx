@@ -9,7 +9,7 @@ import { TapControl } from "./tapControl";
 import "./companion-game.css";
 
 const entryDuration = 1330;
-const baseView = { phase: "entering", ticks: 0, hearts: 3, notice: null, practice: false, board: null, saving: false, error: "" };
+const baseView = { phase: "entering", ticks: 0, hearts: 3, notice: null, practice: false, accountPractice: false, board: null, saving: false, error: "" };
 
 function packedTape(tape) {
   const bytes = tape.packed();
@@ -41,7 +41,7 @@ function GameResults({ view, command }) {
         {board.entries.map((entry, i) => <div className="gg-inferno-score-row" role="row" data-current={entry.isYou || undefined} key={i}>
           <span role="cell">{String(entry.rank).padStart(2, "0")}</span><span role="cell" title={entry.name}>{entry.name}</span>
           <span role="cell">{formatGameTime(entry.ticks, true)}</span></div>)}
-      </div> : !view.saving && <p className="gg-inferno-muted">{view.practice ? "Play a ranked run to join the community standings." : "No scores to display yet."}</p>}
+      </div> : !view.saving && <p className="gg-inferno-muted">{view.practice && !view.accountPractice ? "Play a ranked run to join the community standings." : "No scores to display yet."}</p>}
       {view.error && <p role="alert" className="gg-inferno-error">{view.error}</p>}
       {view.error && !view.practice && <button type="button" className="gg-inferno-action" onClick={() => command("retry-save")}>RETRY SCORE</button>}
       <button type="button" className="gg-inferno-action" disabled={view.saving} onClick={() => command("restart")}>PLAY AGAIN ›</button>
@@ -89,10 +89,10 @@ export default function CompanionGame({ entry, look, onClose }) {
       const liveTicks = game?.ticks ?? ticks;
       const visibleNotice = notice && performance.now() < lastNoticeUntil ? notice : null;
       const key = [phase, Math.floor(liveTicks / 120), game?.hearts ?? 3, visibleNotice?.text, saving,
-        error, board, practice].join("|");
+        error, board, practice, session?.practice].join("|");
       if (!force && key === lastHud) return;
       lastHud = key;
-      setView({ phase, ticks: liveTicks, hearts: game?.hearts ?? 3, practice, board, saving,
+      setView({ phase, ticks: liveTicks, hearts: game?.hearts ?? 3, practice, accountPractice: session?.practice === true, board, saving,
         error, notice: visibleNotice });
     }
 
@@ -169,7 +169,7 @@ export default function CompanionGame({ entry, look, onClose }) {
       session = data;
       practice = isPractice;
       game = new InfernoGame(data.seed);
-      tape = new InputTape();
+      tape = isPractice ? null : new InputTape();
       ticks = 0; board = null; error = ""; saving = false; failedStart = false;
       notice = null; finishing = false; lastSubmit = null;
       effects.reset(); control.cancel(); keyboardDirection = 0; accum = 0;
@@ -182,9 +182,9 @@ export default function CompanionGame({ entry, look, onClose }) {
       try {
         const data = await api("/companion-game/start", { method: "POST", body: {}, signal });
         if (closed || phase === "exit") return;
-        if (data.version !== INFERNO_VERSION || !Number.isInteger(data.seed)) throw new Error("Game version has changed. Reload Ballers.");
+        if (data.version !== INFERNO_VERSION || !Number.isInteger(data.seed) || (!data.practice && !data.runId)) throw new Error("Game version has changed. Reload Ballers.");
         pending = data;
-        if (phase !== "entering") activate(pending, false);
+        if (phase !== "entering") activate(pending, pending.practice === true);
       } catch (failure) {
         if (closed || failure.name === "AbortError" || phase === "exit") return;
         failedStart = true;
@@ -220,9 +220,10 @@ export default function CompanionGame({ entry, look, onClose }) {
       if (!practice) lastSubmit = { runId: session.runId, ticks, tape: packedTape(tape) };
       publish(true);
       if (lastSubmit) void saveRun();
+      else if (session?.practice) void readBoard();
     }
     async function readBoard() {
-      if (practice || phase !== "over" || saving || lastSubmit) return;
+      if ((practice && !session?.practice) || phase !== "over" || saving || lastSubmit) return;
       const request = ++boardRequest;
       try {
         const data = await api("/companion-game/leaderboard", { cache: "no-store", signal });
@@ -266,7 +267,7 @@ export default function CompanionGame({ entry, look, onClose }) {
         if (wallProgress > .62) root.dataset.floor = "true";
         displayActor(wallProgress * wallProgress * (3 - 2 * wallProgress));
         if (wallProgress >= 1) {
-          if (pending) activate(pending, false);
+          if (pending) activate(pending, pending.practice === true);
           else { phase = failedStart ? "start-error" : "connecting"; publish(true); }
           root.style.setProperty("--inferno-blur", "0px");
         }
@@ -285,7 +286,7 @@ export default function CompanionGame({ entry, look, onClose }) {
             }
           } else {
             const direction = keyboardDirection || control.input(game.time);
-            tape.push(direction); game.step(direction);
+            tape?.push(direction); game.step(direction);
             if (game.over) { effectsFor(game.drain()); finish(); break; }
           }
           effectsFor(game.drain());

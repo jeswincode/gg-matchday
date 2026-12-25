@@ -108,3 +108,39 @@ test("gold theme and unavailable ranked connection fall back to explicit unranke
   expect(finished).toBe(0);
   await client.detach();
 });
+
+
+test("platform admin automatically plays unranked, sees community standings, and retries without saving", async ({ page }) => {
+  let starts = 0, finishes = 0;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/start")) {
+      starts++;
+      return route.fulfill({ json: { practice: true, seed: 20261225, version: INFERNO_VERSION } });
+    }
+    if (path.endsWith("/finish")) finishes++;
+    if (path.endsWith("/leaderboard")) return route.fulfill({ json: { entries: [
+      { rank: 1, name: "Community Player", ticks: 5000, isYou: false },
+    ], ownBest: 0, ownRank: null } });
+    return route.fulfill({ json: [] });
+  });
+  const { arena, client } = await openGame(page, { width: 390, height: 844 });
+  await expect(arena.getByText("Practice run · no ranked score")).toBeVisible();
+  await arena.getByRole("button", { name: "TAP TO START" }).tap();
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 10, y: 570 }] });
+  await expect(arena).toHaveAttribute("data-phase", "over", { timeout: 70_000 });
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(arena.getByText("Practice run · not ranked")).toBeVisible();
+  await expect(arena.getByText("Community Player", { exact: true })).toBeVisible();
+  await expect(arena.getByText("Play a ranked run to join the community standings.")).toHaveCount(0);
+  await arena.getByRole("button", { name: "PLAY AGAIN" }).tap();
+  await expect(arena.getByText("Practice run · no ranked score")).toBeVisible();
+  expect(starts).toBe(2);
+  expect(finishes).toBe(0);
+  await arena.getByRole("button", { name: "TAP TO START" }).tap();
+  await arena.getByRole("button", { name: "Pause Inferno Keep-Up" }).tap();
+  await arena.getByRole("button", { name: "RETURN TO BALLERS" }).tap();
+  await expect(arena).toHaveCount(0);
+  await client.detach();
+});

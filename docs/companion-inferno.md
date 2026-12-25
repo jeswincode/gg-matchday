@@ -55,6 +55,13 @@ game rules, while suppressing decorative vibration and elaborate animations.
   replay verification and idempotency; TTL expires sessions after 45 minutes.
   The input tape is never saved. All ranked runs in a community use the same
   rules-version seed for all-time competitive fairness.
+- The configured platform admin is always in practice mode. The start API
+  issues no ranked ID or verification session, finish rejects any score
+  submission, and the shared score writer checks the authoritative account
+  email for all future games. Leaderboards exclude any legacy admin score
+  before ranking and limiting results; the admin's next game access removes
+  their old game records in that workspace without affecting other players.
+  Community managers who are not the platform admin can still compete.
 - If a ranked start is unavailable, the game explicitly offers unranked practice.
   Failed score submissions can be retried without restarting the run.
 - Deterministic validation prevents forged/incomplete score submissions;
