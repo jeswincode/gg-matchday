@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import BallersIcon from "../ballers/BallersIcon";
 import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import "./wrapped-cinematic.css";
+import WrappedEditorialBeat from "./WrappedEditorialBeat";
 import { PersonalHighlight, PairedMonths, EvidenceGroups } from "./WrappedPersonalHighlights";
 
 // Each highlight is a short editorial scene, not a separate card for every
@@ -21,6 +22,7 @@ function sceneKind(chapter) {
 }
 
 function beatDuration(beat) {
+  if (beat.editorial) return beat.editorial.holdMs;
   const length = [beat.eyebrow, beat.headline, beat.detail, beat.value, beat.personal?.label, beat.personal?.value, beat.personal?.detail]
     .reduce((total, text) => total + String(text || "").split(/\s+/).filter(Boolean).length, 0);
   const itemWords = (beat.items || []).reduce((total, item) =>
@@ -274,7 +276,8 @@ function QuestionMotif({ chapter, beat }) {
     <i/><i/>{icon ? <BallersIcon name={icon}/> : <img src={ALL_STARS_BALL_SMALL} alt="" style={{filter:ALL_STARS_BALL_FILTER}}/>}
   </div>;
 }
-function Beat({ beat, chapter, reduced }) {
+function Beat({ beat, chapter, reduced, story, replay, communityName, preview }) {
+  if (beat.editorial && story) return <WrappedEditorialBeat beat={beat} story={story} reduced={reduced} replay={replay} communityName={communityName} HonourTrophy={HonourTrophy} NumberReveal={NumberReveal} preview={preview}/>;
   const style = beat.style || "stat";
   if (beat.groups?.length && !beat.inline) return <div className="bl-cinema-beat bl-cinema-list-beat" data-scope={chapter.scope}>
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
@@ -308,7 +311,7 @@ function Beat({ beat, chapter, reduced }) {
 
 // A chapter owns its own timeline, keyed by chapter ID from the controlled
 // parent. Time spent in another tab does not silently consume story beats.
-function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd }) {
+function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd, story, communityName }) {
   const count = chapters.length;
   const beats = chapter.beats?.length ? chapter.beats : [{ headline: chapter.title, style: "tease" }];
   const [beatIndex, setBeatIndex] = useState(() => startAtEnd ? beats.length - 1 : Math.max(0, Math.min(beats.length - 1, Number.isInteger(startBeat) ? startBeat : 0)));
@@ -316,7 +319,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   const [restart, setRestart] = useState(0);
   const [paused, setPaused] = useState(() => document.hidden);
   const beat = beats[beatIndex] || beats.at(-1);
-  const evidence = Boolean(beat.groups?.length);
+  const evidence = Boolean(beat.groups?.length || beat.editorial?.interactive);
   const atLastBeat = beatIndex === beats.length - 1;
   const complete = finished || (evidence && atLastBeat);
   const stage = useRef(null);
@@ -359,6 +362,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   }, [beatIndex, beats.length, beat, finished, restart, evidence]);
 
   const advance = () => {
+    if (replay && beat.editorial?.phase === "answer") { onReturn?.(); return; }
     if (!atLastBeat) { setBeatIndex(n => n + 1); setFinished(false); return; }
     if (replay) onReturn?.();
     else onNext?.();
@@ -394,13 +398,13 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   const current = beatIndex + 1;
   return <section className="bl-wrapped-cinematic" data-cinema-tone={tone} data-reduced={reduced || undefined}
     data-chapter-id={chapter.id} data-chapter-index={index} data-beat-index={beatIndex}
-    data-evidence={evidence || undefined} data-complete={complete ? "true" : "false"} data-paused={paused || undefined} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
+    data-editorial={Boolean(beat.editorial&&story)||undefined} data-evidence={evidence || undefined} data-complete={complete ? "true" : "false"} data-paused={paused || undefined} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
     ref={stage} onPointerDown={onHold} onPointerUp={onRelease} onPointerCancel={() => { press.current = null; }}>
-    <Background kind={sceneKind(chapter)} />
+    <Background kind={beat.editorial?.kind || sceneKind(chapter)} />
     {preview && <p className="bl-cinema-kicker bl-cinema-preview">ADMIN PREVIEW · Provisional</p>}
     <div className="bl-cinema-viewport" ref={viewport} tabIndex={evidence ? 0 : undefined} aria-label={evidence ? "Scrollable highlight details" : undefined}>
       <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live={evidence ? "off" : "polite"} aria-atomic={!evidence}>
-        <Beat beat={beat} chapter={chapter} reduced={reduced} />
+        <Beat beat={beat} chapter={chapter} reduced={reduced} story={story} replay={replay} communityName={communityName} preview={preview} />
       </div>
     </div>
     <div className="bl-cinema-bottom">
@@ -425,9 +429,9 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   </section>;
 }
 
-export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false }) {
+export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false, story, communityName }) {
   const chapter = chapters?.[index];
   if (!chapter) return null;
   return <Timeline key={`${chapter.id}-${index}-${startBeat}-${startAtEnd}`} chapter={chapter} index={index} chapters={chapters} onNext={onNext} onPrevious={onPrevious} onSelectChapter={onSelectChapter}
-    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} />;
+    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} story={story} communityName={communityName} />;
 }

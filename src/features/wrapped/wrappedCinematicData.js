@@ -44,3 +44,33 @@ export function isCinematicWrapped(data) {
   return faceSet.has(0) && keepsake.some(face => face.faceIndex === 19 && face.chapterId === chapters.at(-1).id) &&
     [...ids].every(id => keepsake.some(face => face.chapterId === id));
 }
+
+const editorialKeys=new Set(["attendance","days","impact","rhythm","matchday","thriller","margin","tight","shutouts","rare","hat","scoring-streak","winning-streak","results","performance","potm","opponent","duo","rivalry","board","identity"]);
+const editorialKinds=new Set(["pitch","ribbon","tunnel","duo","season"]);
+const validNumber=n=>Number.isFinite(n)&&n>=0;
+const validRecordRow=r=>str(r?.name)&&validNumber(r.n)&&Number.isInteger(r.rank)&&r.rank>0&&typeof r.mine==="boolean";
+const validMatchRow=r=>str(r?.id)&&str(r.date)&&str(r.name)&&str(r.teamA)&&str(r.teamB)&&validNumber(r.a)&&validNumber(r.b)&&typeof r.played==="boolean"&&[null,"W","L","D"].includes(r.result)&&validNumber(r.goals)&&validNumber(r.assists);
+export function isEditorialWrapped(data) {
+  if(!data?.editorial||!data.community||!isCinematicWrapped(data.editorial))return false;
+  const {model,chapters}=data.editorial;
+  if(!model||!model.rankings||!model.matchSets||!model.podiums||!model.rivalry||!Array.isArray(model.ownResults)||!model.ownResults.every(validMatchRow)||!Array.isArray(model.opponents))return false;
+  for(const key of ["matches","wins","goals","assists","perfect","cleanSheets","potm"])if(!Array.isArray(model.rankings[key])||!model.rankings[key].every(validRecordRow))return false;
+  for(const key of ["peak","highest","biggest","tight","shutouts"])if(!Array.isArray(model.matchSets[key])||!model.matchSets[key].every(validMatchRow))return false;
+  if(!validNumber(model.ownDays)||!validNumber(model.rivalry.clasico)||!validNumber(model.rivalry.club)||!Array.isArray(model.highRatingHolders)||!model.highRatingHolders.every(str))return false;
+  for(const row of model.opponents)if(!str(row.name)||!["n","w","l","d"].every(k=>validNumber(row[k])))return false;
+  for(const p of Object.values(model.podiums))if(!Array.isArray(p?.rows)||p.rows.length>4||p.rows.some(row=>!str(row.name)||!validNumber(row.value)||!Number.isInteger(row.rank)||row.rank<1||typeof row.mine!=="boolean"))return false;
+  for(const chapter of chapters)for(const beat of chapter.beats)if(beat.editorial) {
+    const e=beat.editorial;
+    if(!editorialKeys.has(e.key)||!["question","answer"].includes(e.phase)||!editorialKinds.has(e.kind)||!validNumber(e.holdMs)||e.holdMs<2000||e.holdMs>12000||!optionalBoolean(e.interactive))return false;
+    if(e.key==="rhythm"&&!Array.isArray(model.month?.items))return false;
+    if(e.key==="hat"&&!model.hat?.groups?.[0]?.rows?.length)return false;
+    if(e.key==="scoring-streak"&&!model.scoring?.groups?.[0]?.rows?.length)return false;
+    if(e.key==="winning-streak"&&!model.winning?.groups?.[0]?.rows?.length)return false;
+    if(e.key==="opponent"&&!model.opponents.length)return false;
+    if(e.key==="duo"&&!data.personal?.bestTeammate)return false;
+    if(e.key==="potm"&&!model.rankings.potm.length)return false;
+    if(e.key==="performance"&&(!validNumber(model.highRating)||model.highRating>10))return false;
+    if(e.key==="board"&&(!Array.isArray(data.community.awards)||!data.community.awards.length))return false;
+  }else if(chapter.id!=="honours"||beat.style==="list")return false;
+  return true;
+}
