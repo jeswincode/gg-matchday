@@ -71,6 +71,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
   let idle = !options.legacy;
   let tab, ignoreTapUntil = 0;
   let workspace, lastRoom, shutters, squeezed, peek;
+  let resumeDock = options.resumeDock;
   let peekTimer, lastPeek;
   let alternatePeek = false;
   let lastSkill, lastSkillWall;
@@ -917,9 +918,20 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     const previousAccountPage = workspace?.matches(".bl-mobile-you--profile");
     const accountHandoff = changedWorkspace && (room.accountPage || previousAccountPage) && !drag;
     if (!actor.x) {
-      actor.x = room.right - 48;
-      actor.y = world.bottom - radius * 2.5;
-      if (room.clubs && !options.legacy) {
+      const returnedTile = resumeDock && room.fixedDock && room.tabs.find(surface => surface.key === resumeDock.key);
+      if (returnedTile) {
+        placeAt(returnedTile, "stand");
+        const inset = Math.min(radius * .36, (returnedTile.right - returnedTile.left) / 4);
+        actor.x = clamp(returnedTile.left + (returnedTile.right - returnedTile.left) * resumeDock.fraction,
+          returnedTile.left + inset, returnedTile.right - inset);
+        idle = false;
+        pingIdle();
+      } else {
+        actor.x = room.right - 48;
+        actor.y = world.bottom - radius * 2.5;
+      }
+      resumeDock = null;
+      if (!returnedTile && room.clubs && !options.legacy) {
         idle = false;
         showPeek(room);
         pingIdle();

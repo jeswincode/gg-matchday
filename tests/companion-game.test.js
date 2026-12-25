@@ -4,6 +4,7 @@ import { preparedGame, WORLD_WIDTH, FLOOR, KICK_Y, InputTape, replayInferno,
   STEP, MAX_TICKS, INFERNO_VERSION, formatGameTime, difficulty } from "../shared/companionGame.js";
 import { saveGameHighScore, isPracticeGameAccount } from "../server/services/gameScores.js";
 import GameHighScore from "../server/models/GameHighScore.js";
+import { dockContact, transformDockPoint } from "../src/features/companion-game/arenaTransition.js";
 import { TapControl } from "../src/features/companion-game/tapControl.js";
 import { rankedSeed, INFERNO_GAME_ID, publicGameName, rankRows, validateRun } from "../server/services/companionCompetition.js";
 
@@ -191,4 +192,23 @@ test("reusable games collection has one user/game record and atomic monotonic re
   assert.equal(isPracticeGameAccount({ email: " JESWINCODE@GMAIL.COM " }), true);
   assert.equal(isPracticeGameAccount({ email: "other-owner@test.invalid", role: "admin" }), false);
   await assert.rejects(put("user-a", "inferno-keep-up", -1));
+});
+
+
+test("dock anchoring follows a tile's translated and rotated top edge without changing tile size", () => {
+  const tiles = [ { x: 10, y: 700, width: 64, height: 52 },
+    { x: 80, y: 700, width: 64, height: 52 } ];
+  const contact = dockContact(tiles, 110);
+  assert.equal(contact.index, 1);
+  assert.equal(contact.fraction, 30 / 64);
+  assert.deepEqual(transformDockPoint(tiles[1], contact.fraction), { x: 110, y: 700 });
+  assert.deepEqual(transformDockPoint(tiles[1], contact.fraction, { a: 1, b: 0, c: 0, d: 1, e: -2, f: -30 }),
+    { x: 108, y: 670 });
+  const theta = Math.PI / 180;
+  const tilt = transformDockPoint(tiles[1], contact.fraction,
+    { a: Math.cos(theta), b: Math.sin(theta), c: -Math.sin(theta), d: Math.cos(theta), e: 2, f: -8 });
+  assert.ok(Math.abs(tilt.x - 112.454) < .01);
+  assert.ok(Math.abs(tilt.y - 691.969) < .01);
+  assert.equal(dockContact(tiles, 78).index, 1);
+  assert.equal(dockContact(tiles, 78).fraction, 10 / 64);
 });

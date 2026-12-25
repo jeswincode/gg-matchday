@@ -8,7 +8,12 @@ Companion actions, Wrapped, match ratings and Clubs untouched.
 - Select **Games** from the existing signed-in mobile Companion radial menu.
 - The five real navigation rectangles are measured and cloned without scaling;
   they vibrate, lift slightly, and become the segmented arena floor while the
-  approved neon graffiti wall is assembled behind them. The previous view
+  approved neon graffiti wall is assembled behind them. The Companion's
+  boots follow the transformed top edge of the exact starting tile until it
+  settles, then he runs along the raised floor to midfield for kickoff.
+  Exit reattaches the original Companion to the tile under his feet.
+  Touch selection, browser callouts and dragging are suppressed only inside
+  the arena; score lists still scroll normally. The previous view
   blurs out. Only the arena is interactive until exit.
 - The original appearance (kit, skin, character) is rendered using the existing
   SVG Companion, with side-facing running and physical-contact volley actions.

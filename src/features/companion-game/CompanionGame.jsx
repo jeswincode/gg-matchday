@@ -2,13 +2,18 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CompanionPlayer from "../companion/CompanionPlayer";
 import { api } from "../../lib/api";
-import { InfernoGame, InputTape, INFERNO_VERSION, WORLD_WIDTH, WORLD_HEIGHT, FLOOR, STEP, formatGameTime } from "../../../shared/companionGame.js";
-import { arenaGeometry, installDockTiles, animateDock, isGoldArena, createWall } from "./arenaTransition";
+import { InfernoGame, InputTape, INFERNO_VERSION, WORLD_WIDTH, WORLD_HEIGHT, STEP, formatGameTime } from "../../../shared/companionGame.js";
+import { arenaGeometry, installDockTiles, animateDock, isGoldArena, createWall, dockContact, dockPoint, DOCK_LIFT_DURATION } from "./arenaTransition";
 import { createArenaEffects, bonusLabels } from "./arenaEffects";
 import { TapControl } from "./tapControl";
 import "./companion-game.css";
 
-const entryDuration = 1330;
+const wallDuration = 1330;
+const entryDuration = 1750;
+const exitWalkDuration = 210;
+const clamp01 = value => Math.max(0, Math.min(1, value));
+const ease = q => q * q * (3 - 2 * q);
+const mix = (a, b, q) => a + (b - a) * q;
 const baseView = { phase: "entering", ticks: 0, hearts: 3, notice: null, practice: false, accountPractice: false, board: null, saving: false, error: "" };
 
 function packedTape(tape) {
@@ -81,6 +86,8 @@ export default function CompanionGame({ entry, look, onClose }) {
     let frame = 0, lastFrame = 0, accum = 0, openedAt = performance.now(), exitAt = 0, lastWall = -1, lastWallReady = false, lastHud = "";
     let poseKey = 0, lastPose = "", lastNoticeUntil = 0, lastBoardPoll = performance.now();
     let boardRequest = 0, lastSubmit = null;
+    let previousPlayerX = WORLD_WIDTH / 2, lastFeetX = geom.left + geom.width / 2;
+    let exitContact = null, exitFromX = 0, exitDockStarted = false, liftSettled = false;
     let keyboardDirection = 0; const savedFocus = document.activeElement;
     const escController = new AbortController();
     const { signal } = escController;
@@ -117,31 +124,68 @@ export default function CompanionGame({ entry, look, onClose }) {
       effectsDirty = true;
       wall.size(root.clientWidth, root.clientHeight);
       lastWall = -1; lastWallReady = false;
-      if (!initial && phase !== "entering" && phase !== "exit") {
+      if (!initial && phase !== "exit" && (phase !== "entering" || liftSettled)) {
         for (const tile of arenaEntry.tiles) tile.clone.style.transform = `translateY(${-geom.lift}px)`;
       }
       if (!initial && phase === "playing" && Math.abs(old.width - geom.width) > 30) pause();
     }
 
-    function displayActor(progress = 1) {
+    function displayActor(now = performance.now()) {
       const current = game?.player;
-      const width = Math.max(56, Math.min(75, geom.width * .19));
+      const gameWidth = Math.max(56, Math.min(75, geom.width * .19));
+      const originalWidth = arenaEntry.actor?.width ?? gameWidth;
+      const midpoint = geom.left + geom.width / 2;
+      const speed = Math.abs(current?.v || 0) * geom.width / WORLD_WIDTH;
+      const renderX = phase === "playing" && current
+        ? mix(previousPlayerX, current.x, clamp01(accum / STEP)) : current?.x ?? WORLD_WIDTH / 2;
+      let x = geom.left + renderX * geom.width / WORLD_WIDTH;
+      // The artwork's boots end at y=60 of its 64-unit viewport. Pin the
+      // actual boot baseline to the tile top rather than the transparent SVG edge.
+      let y = geom.floor, width = gameWidth;
+      let facing = current?.dir < 0 ? "left" : "right";
+      let action = game?.kickFx > 0 ? "volley" : undefined;
+      let stride = Math.max(240, Math.min(540, 80_000 / Math.max(speed, 1)));
+      if (phase === "entering") {
+        const elapsed = now - openedAt;
+        const anchor = dockPoint(arenaEntry, arenaEntry.contact);
+        const approach = reduced ? 1 : ease(clamp01(elapsed / 360));
+        // If opened from a content ledge, land on the nearest tile first.
+        // A docked Companion stays on that exact tile for its entire lift.
+        const from = arenaEntry.actor;
+        const walk = reduced ? 1 : ease(clamp01((elapsed - DOCK_LIFT_DURATION) / (entryDuration - DOCK_LIFT_DURATION)));
+        const feetX = from && !from.docked ? mix(from.x, anchor.x, approach) : anchor.x;
+        const feetY = from && !from.docked ? mix(from.y, anchor.y, approach) : anchor.y;
+        x = mix(feetX, midpoint, walk); y = mix(feetY, geom.floor, walk);
+        width = mix(originalWidth, gameWidth, walk);
+        facing = midpoint < anchor.x ? "left" : "right";
+        action = walk > 0 && walk < 1 && Math.abs(midpoint - anchor.x) > 4 ? "run" : undefined;
+        stride = 340;
+      } else if (phase === "exit" && exitContact) {
+        const anchor = dockPoint(arenaEntry, exitContact);
+        const q = reduced ? 1 : ease(clamp01((now - exitAt) / exitWalkDuration));
+        x = mix(exitFromX, anchor.x, q); y = anchor.y;
+        width = mix(gameWidth, originalWidth, q);
+        facing = anchor.x < exitFromX ? "left" : "right";
+        action = q < 1 && Math.abs(exitFromX - anchor.x) > 4 ? "walk" : undefined;
+        stride = 400;
+      } else if (phase === "playing" && current) {
+        const near = game.balls.some(b => b.vy > 0 && b.y > WORLD_HEIGHT - 78 && Math.abs(b.x - current.x) < 35);
+        if (!action) {
+          if (speed > 14) {
+            facing = current.v < 0 ? "left" : "right";
+            action = speed > 115 ? "run" : "walk";
+          } else if (near) action = "plant";
+        }
+      } else if (phase !== "intro") action = undefined;
+      lastFeetX = x;
       const height = width * 64 / 54;
-      const targetX = geom.left + (current?.x ?? WORLD_WIDTH / 2) * geom.width / WORLD_WIDTH;
-      const targetY = geom.top + FLOOR * geom.height / WORLD_HEIGHT;
-      const from = arenaEntry.actor ?? { x: targetX, y: targetY + geom.lift };
-      const q = Math.max(0, Math.min(1, progress));
-      const x = from.x + (targetX - from.x) * q, y = from.y + (targetY - from.y) * q;
       const actor = actorRef.current;
       const styles = { width: width + "px", height: height + "px",
-        transform: `translate3d(${x - width / 2}px,${y - height}px,0)`,
+        transform: `translate3d(${x - width / 2}px,${y - height * 60 / 64}px,0)`,
         visibility: phase === "over" || phase === "start-error" ? "hidden" : "visible",
-        opacity: game?.invincible > 0 && Math.floor(game.invincible * 10) % 2 === 0 ? "0.55" : "1" };
+        opacity: game?.invincible > 0 && phase === "playing" && Math.floor(game.invincible * 10) % 2 === 0 ? "0.55" : "1" };
       for (const [property, value] of Object.entries(styles)) if (actor.style[property] !== value) actor.style[property] = value;
-      const facing = current?.dir < 0 ? "left" : "right";
-      const near = game?.balls.some(b => b.vy > 0 && b.y > WORLD_HEIGHT - 78 && Math.abs(b.x - current.x) < 35);
-      const action = game?.kickFx > 0 ? "volley" : near && phase === "playing" ? "plant" :
-        Math.abs(current?.v || 0) > 18 && phase === "playing" ? "run" : undefined;
+      actor.style.setProperty("--inferno-stride", Math.round(stride / 15) * 15 + "ms");
       const key = facing + ":" + action + ":" + poseKey;
       if (key !== lastPose) { lastPose = key; setPose({ facing, action, key: poseKey }); }
     }
@@ -169,6 +213,7 @@ export default function CompanionGame({ entry, look, onClose }) {
       session = data;
       practice = isPractice;
       game = new InfernoGame(data.seed);
+      previousPlayerX = game.player.x;
       tape = isPractice ? null : new InputTape();
       ticks = 0; board = null; error = ""; saving = false; failedStart = false;
       notice = null; finishing = false; lastSubmit = null;
@@ -232,6 +277,8 @@ export default function CompanionGame({ entry, look, onClose }) {
     }
     function startPlay() {
       if (phase !== "tutorial" && phase !== "paused") return;
+      document.getSelection()?.removeAllRanges();
+      previousPlayerX = game.player.x;
       phase = "playing"; lastFrame = 0; accum = 0; control.cancel(); keyboardDirection = 0;
       publish(true);
     }
@@ -241,8 +288,10 @@ export default function CompanionGame({ entry, look, onClose }) {
     }
     function exit() {
       if (phase === "exit") return;
-      phase = "exit"; exitAt = performance.now(); control.cancel();
-      root.dataset.floor = "false"; animateDock(arenaEntry, geom, false, reduced); publish(true);
+      exitFromX = lastFeetX;
+      exitContact = dockContact(arenaEntry.tiles, exitFromX);
+      exitDockStarted = false;
+      phase = "exit"; exitAt = performance.now(); control.cancel(); publish(true);
     }
 
     controlRef.current = (action) => {
@@ -258,23 +307,36 @@ export default function CompanionGame({ entry, look, onClose }) {
       if (closed) return;
       const elapsed = lastFrame ? Math.min(.10, Math.max(0, (now - lastFrame) / 1000)) : 0;
       lastFrame = now;
-      let wallProgress = phase === "entering" ? Math.min(1, (now - openedAt) / (reduced ? 1 : entryDuration)) :
-        phase === "exit" ? Math.max(0, 1 - (now - exitAt) / (reduced ? 1 : 720)) : 1;
+      const closingTime = reduced ? 0 : exitWalkDuration;
+      if (phase === "exit" && !exitDockStarted && now - exitAt >= closingTime) {
+        exitDockStarted = true;
+        root.dataset.floor = "false";
+        animateDock(arenaEntry, geom, false, reduced);
+      }
+      let wallProgress = phase === "entering" ? clamp01((now - openedAt) / (reduced ? 1 : wallDuration)) :
+        phase === "exit" ? clamp01(1 - (now - exitAt - closingTime) / (reduced ? 1 : 760)) : 1;
       const wallReady = wall.ready();
       if (wallProgress !== lastWall || wallReady !== lastWallReady) { wall.draw(wallProgress); lastWall = wallProgress; lastWallReady = wallReady; }
       if (phase === "entering") {
+        if (!liftSettled && (reduced || now - openedAt >= DOCK_LIFT_DURATION)) {
+          liftSettled = true;
+          for (const tile of arenaEntry.tiles) {
+            tile.clone.getAnimations().forEach(animation => animation.cancel());
+            tile.clone.style.transform = `translateY(${-geom.lift}px)`;
+          }
+        }
         root.style.setProperty("--inferno-blur", (Math.round(wallProgress * 15)) + "px");
         if (wallProgress > .62) root.dataset.floor = "true";
-        displayActor(wallProgress * wallProgress * (3 - 2 * wallProgress));
-        if (wallProgress >= 1) {
+        displayActor(now);
+        if (now - openedAt >= (reduced ? 1 : entryDuration)) {
           if (pending) activate(pending, pending.practice === true);
           else { phase = failedStart ? "start-error" : "connecting"; publish(true); }
           root.style.setProperty("--inferno-blur", "0px");
         }
       } else if (phase === "exit") {
         root.style.setProperty("--inferno-blur", (Math.round(wallProgress * 15)) + "px");
-        displayActor(wallProgress);
-        if (wallProgress <= 0) { closeGame(); return; }
+        displayActor(now);
+        if (wallProgress <= 0) { closeGame(exitContact); return; }
       } else if (game && (phase === "intro" || phase === "playing")) {
         accum += elapsed;
         // Only live fixed steps count. A slow frame or suspended app cannot
@@ -286,16 +348,17 @@ export default function CompanionGame({ entry, look, onClose }) {
             }
           } else {
             const direction = keyboardDirection || control.input(game.time);
+            previousPlayerX = game.player.x;
             tape?.push(direction); game.step(direction);
             if (game.over) { effectsFor(game.drain()); finish(); break; }
           }
           effectsFor(game.drain());
           accum -= STEP;
         }
-        displayActor();
+        displayActor(now);
       } else {
         accum = 0;
-        displayActor();
+        displayActor(now);
       }
       const advancing = phase === "playing" || phase === "intro";
       if (advancing || effectsDirty || phase !== lastEffectPhase) {
@@ -314,8 +377,16 @@ export default function CompanionGame({ entry, look, onClose }) {
     function pointerDown(event) {
       if (phase === "tutorial" && !event.target.closest("button")) { startPlay(); return; }
       if (phase !== "playing" || event.target.closest("button") || event.button !== 0 || !event.isPrimary) return;
-      event.preventDefault(); root.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+      document.getSelection()?.removeAllRanges();
+      root.setPointerCapture?.(event.pointerId);
       control.press(event.clientX, root.clientWidth, game.time, event.pointerId);
+    }
+    // Mobile browsers can still initiate selection/callouts on a held touch
+    // even under a portal. Cancel only arcade gestures; results remain scrollable.
+    const suppressSelection = event => event.preventDefault();
+    function suppressPlayTouch(event) {
+      if (phase === "playing" && !event.target.closest("button")) event.preventDefault();
     }
     function pointerMove(event) { if (phase === "playing") control.move(event.clientX, root.clientWidth, event.pointerId); }
     function pointerUp(event) {
@@ -343,7 +414,10 @@ export default function CompanionGame({ entry, look, onClose }) {
     root.dataset.floor = "false";
     animateDock(arenaEntry, geom, true, reduced);
     root.focus({ preventScroll: true });
-    root.addEventListener("pointerdown", pointerDown);
+    document.getSelection()?.removeAllRanges();
+    root.addEventListener("pointerdown", pointerDown, { passive: false });
+    for (const kind of ["contextmenu", "selectstart", "dragstart"]) root.addEventListener(kind, suppressSelection, true);
+    for (const kind of ["touchstart", "touchmove"]) root.addEventListener(kind, suppressPlayTouch, { passive: false });
     root.addEventListener("pointermove", pointerMove);
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) root.addEventListener(event, pointerUp);
     window.addEventListener("keydown", keyDown); window.addEventListener("keyup", keyUp);
@@ -361,6 +435,8 @@ export default function CompanionGame({ entry, look, onClose }) {
       if (app) app.inert = previousInert;
       document.body.style.overflow = oldOverflow;
       root.removeEventListener("pointerdown", pointerDown);
+      for (const kind of ["contextmenu", "selectstart", "dragstart"]) root.removeEventListener(kind, suppressSelection, true);
+      for (const kind of ["touchstart", "touchmove"]) root.removeEventListener(kind, suppressPlayTouch);
       root.removeEventListener("pointermove", pointerMove);
       for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) root.removeEventListener(event, pointerUp);
       window.removeEventListener("keydown", keyDown); window.removeEventListener("keyup", keyUp);
