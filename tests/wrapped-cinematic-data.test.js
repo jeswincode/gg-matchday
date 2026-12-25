@@ -50,3 +50,13 @@ test("actual projected face hit-testing supports any visible printed panel and r
   const n=projection.faces[neighbor].normal;
   assert.equal(wrappedFaceAtPoint(projection,v.x+n[0]*v.radius,v.y-n[1]*v.radius,[19,neighbor]),neighbor);
 });
+
+test("validates optional personalized displays and complete evidence groups without truncating rows", () => {
+  const rows=Array.from({length:40},(_,i)=>({label:"Player "+i,value:String(i),rank:i+1,mine:i===12}));
+  const b={style:"list",headline:"Full list",personal:{label:"Your results",value:"12"},groups:[{label:"Ranking",rows}]};
+  const update=beat=>({...data,chapters:[{...chapters[0],beats:[beat]},chapters[1]]});
+  assert.ok(isCinematicWrapped(update(b)));
+  assert.equal(isCinematicWrapped(update({...b,personal:{label:"Own",value:2}})),false);
+  assert.equal(isCinematicWrapped(update({...b,groups:[{label:"Ranking",rows:[{label:"Wrong",value:"2",rank:0}]}]})),false);
+  assert.equal(isCinematicWrapped(update({...b,groups:[{label:"Ranking",rows:[{label:"Wrong",value:"2",mine:"yes"}]}]})),false);
+});

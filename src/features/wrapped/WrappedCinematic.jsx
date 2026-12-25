@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import "./wrapped-cinematic.css";
+import { PersonalHighlight, PairedMonths, EvidenceGroups } from "./WrappedPersonalHighlights";
 
 // Each highlight is a short editorial scene, not a separate card for every
 // metric. The data determines its beats; the presentation never guesses a
@@ -19,7 +20,7 @@ function sceneKind(chapter) {
 }
 
 function beatDuration(beat) {
-  const length = [beat.eyebrow, beat.headline, beat.detail, beat.value]
+  const length = [beat.eyebrow, beat.headline, beat.detail, beat.value, beat.personal?.label, beat.personal?.value, beat.personal?.detail]
     .reduce((total, text) => total + String(text || "").split(/\s+/).filter(Boolean).length, 0);
   const itemWords = (beat.items || []).reduce((total, item) =>
     total + [item.label, item.detail, item.value].reduce((sum, text) => sum + String(text || "").split(/\s+/).filter(Boolean).length, 0), 0);
@@ -99,6 +100,7 @@ function Value({ value, reduced, className = "" }) {
 
 function Items({ items, reduced, style }) {
   if (!items?.length) return null;
+  if (style === "months" && items.every(item => /^\d+$/.test(item.value) && /^\d+$/.test(item.personal))) return <PairedMonths items={items} NumberReveal={NumberReveal} reduced={reduced}/>;
   if (style === "months" && items.every(item => /^\d+$/.test(item.value))) {
     const max = Math.max(1, ...items.map(item => Number(item.value)));
     return <div className="bl-cinema-months">{items.map((item, i) =>
@@ -188,10 +190,16 @@ function SceneMotif({ beat, chapter }) {
 
 function Beat({ beat, chapter, reduced }) {
   const style = beat.style || "stat";
+  if (beat.groups?.length) return <div className="bl-cinema-beat bl-cinema-list-beat" data-scope={chapter.scope}>
+    {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
+    <h2 className="bl-cinema-headline">{beat.headline || chapter.title}</h2>
+    <PersonalHighlight personal={beat.personal} NumberReveal={NumberReveal} reduced={reduced}/>
+    <EvidenceGroups groups={beat.groups} reduced={reduced}/>
+  </div>;
   const hasValue = beat.value !== undefined && beat.value !== null && beat.value !== "";
   const honour = chapter.id === "honours" && style !== "list";
   const showHeadline = beat.headline && String(beat.headline).trim().toLowerCase() !== String(beat.value ?? "").trim().toLowerCase();
-  return <div className="bl-cinema-beat" data-style={style} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined}>
+  return <div className="bl-cinema-beat" data-style={style} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined} data-personal={Boolean(beat.personal) || undefined}>
     {style === "identity" && <div className="bl-cinema-identity-frame" aria-hidden="true"><span>BALLERS<span>.</span></span><span>2027 / PASS</span><i /></div>}
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
     {showHeadline && <h2 className="bl-cinema-headline" data-long={String(beat.headline).length > 37 || undefined}>{beat.headline}</h2>}
@@ -202,6 +210,7 @@ function Beat({ beat, chapter, reduced }) {
     <Value value={beat.value} reduced={reduced} />
     <Items items={beat.items} style={style} reduced={reduced} />
     {beat.detail && <p className="bl-cinema-detail">{beat.detail}</p>}
+    <PersonalHighlight personal={beat.personal} NumberReveal={NumberReveal} reduced={reduced}/>
   </div>;
 }
 
@@ -215,9 +224,12 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   const [restart, setRestart] = useState(0);
   const [paused, setPaused] = useState(() => document.hidden);
   const beat = beats[beatIndex] || beats.at(-1);
-  const complete = finished;
+  const evidence = Boolean(beat.groups?.length);
   const atLastBeat = beatIndex === beats.length - 1;
+  const complete = finished || (evidence && atLastBeat);
   const stage = useRef(null);
+  const viewport = useRef(null);
+  useLayoutEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [chapter.id, beatIndex, restart]);
   const press = useRef(null);
   const tone = tones.has(beat.tone) ? beat.tone : "purple";
 
@@ -228,7 +240,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   }, []);
 
   useEffect(() => {
-    if (finished) return;
+    if (finished || evidence) return;
     let remaining = beatDuration(beat);
     let since = 0;
     let timer;
@@ -252,7 +264,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
     run();
     document.addEventListener("visibilitychange", visibility);
     return () => { stop(); document.removeEventListener("visibilitychange", visibility); };
-  }, [beatIndex, beats.length, beat, finished, restart]);
+  }, [beatIndex, beats.length, beat, finished, restart, evidence]);
 
   const advance = () => {
     if (!atLastBeat) { setBeatIndex(n => n + 1); setFinished(false); return; }
@@ -276,12 +288,12 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
 
   const onHold = event => {
     if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
-    press.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: viewport.current?.scrollTop || 0 };
   };
   const onRelease = event => {
     const start = press.current;
     press.current = null;
-    if (!start || event.pointerId !== start.id || Math.hypot(start.x - event.clientX, start.y - event.clientY) > 12) return;
+    if (!start || event.pointerId !== start.id || Math.abs((viewport.current?.scrollTop || 0) - start.scroll) > 4 || Math.hypot(start.x - event.clientX, start.y - event.clientY) > 12) return;
     const rect = stage.current.getBoundingClientRect();
     if (event.clientX < rect.left + rect.width / 2) previous();
     else advance();
@@ -290,12 +302,12 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   const current = beatIndex + 1;
   return <section className="bl-wrapped-cinematic" data-cinema-tone={tone} data-reduced={reduced || undefined}
     data-chapter-id={chapter.id} data-chapter-index={index} data-beat-index={beatIndex}
-    data-complete={complete ? "true" : "false"} data-paused={paused || undefined} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
+    data-evidence={evidence || undefined} data-complete={complete ? "true" : "false"} data-paused={paused || undefined} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
     ref={stage} onPointerDown={onHold} onPointerUp={onRelease} onPointerCancel={() => { press.current = null; }}>
     <Background kind={sceneKind(chapter)} />
     {preview && <p className="bl-cinema-kicker bl-cinema-preview">ADMIN PREVIEW · Provisional</p>}
-    <div className="bl-cinema-viewport">
-      <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live="polite" aria-atomic="true">
+    <div className="bl-cinema-viewport" ref={viewport} tabIndex={evidence ? 0 : undefined} aria-label={evidence ? "Scrollable highlight details" : undefined}>
+      <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live={evidence ? "off" : "polite"} aria-atomic={!evidence}>
         <Beat beat={beat} chapter={chapter} reduced={reduced} />
       </div>
     </div>
