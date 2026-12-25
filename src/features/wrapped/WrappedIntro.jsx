@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
-import { clamp, makeWrappedDust, smooth, wrappedDockGeometry, wrappedDustPosition, wrappedShot, WRAPPED_DUST, WRAPPED_SKILL_BALL_RADIUS } from "./wrappedAnimation";
+import { clamp, makeWrappedDust, smooth, wrappedDockGeometry, wrappedDustPosition, wrappedShot, WRAPPED_DUST, groundedWrappedBall } from "./wrappedAnimation";
 
 function paintBall(ctx, art, x, y, radius, angle = 0, opacity = 1) {
   ctx.save();
@@ -110,11 +110,7 @@ export default function WrappedIntro({ run, onComplete }) {
       if (!measure(now)) { stop(); return; }
       timeZero ??= now;
       const elapsed = now - timeZero;
-      const target = {
-        x: clamp(geometry?.contactX ?? dock.x, 10, viewport.width - 10),
-        y: clamp(geometry?.contactY ?? dock.floor - 9, 9, viewport.height - 9),
-        radius: WRAPPED_SKILL_BALL_RADIUS,
-      };
+      const target = groundedWrappedBall(geometry, dock, viewport);
       if (kickStart == null) lastTarget = target;
       ctx.clearRect(0, 0, viewport.width, viewport.height);
 
@@ -169,13 +165,13 @@ export default function WrappedIntro({ run, onComplete }) {
       } else {
         if (kickStart == null) {
           kickStart = now;
-          contactFloor = dock.floor;
+          contactFloor = target.floor;
           // The live actor owns pose timing. Contact is an elapsed time,
           // rather than a guessed CSS frame or a replacement animation sprite.
           kickTiming = run.session?.kick() || { duration: 320, contactAt: 320 };
         }
         const contactAt = kickStart + kickTiming.contactAt;
-        const contact = { ...lastTarget, y: lastTarget.y + dock.floor - contactFloor };
+        const contact = { ...lastTarget, y: lastTarget.y + target.floor - contactFloor };
         if (now < contactAt) {
           paintBall(ctx, art, contact.x, contact.y, contact.radius);
         } else {

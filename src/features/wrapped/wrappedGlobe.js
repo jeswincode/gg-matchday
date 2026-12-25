@@ -74,9 +74,10 @@ export function interpolateRotation(a, b, amount) {
   return qNorm(add(scale(a, Math.sin((1 - amount) * theta)), scale(target, Math.sin(amount * theta))));
 }
 export function faceRotation(index) {
-  const face = WRAPPED_FACES[index % WRAPPED_FACES.length];
+  const faceIndex = index % WRAPPED_FACES.length;
+  const face = WRAPPED_FACES[faceIndex];
   const initial = pointRotation(face.normal, [0, 0, 1]);
-  const top = rotateVector(initial, face.panel[0]);
+  const top = rotateVector(initial, faceAxes[faceIndex].up);
   return multiplyRotation(axisRotation([0, 0, 1], Math.atan2(top[0], top[1])), initial);
 }
 export function dragRotation(rotation, dx, dy, width) {
@@ -112,12 +113,14 @@ function boundary(face, rotation) {
   return visible;
 }
 
-// Tangent coordinates of each physical face, fixed in ball space. The up
-// vector points to the first hexagon corner, the same upright convention as
-// faceRotation. The perpendicular right vector is part of that same face,
-// not an independent card or viewport-oriented text overlay.
+// Choose one star centre as geographic north. No hexagon centre is at a
+// pole, so every label has a well-defined meridian. Project that same
+// north direction onto each face's tangent plane, exactly like labels
+// printed on a globe. The axes stay fixed in ball space while dragging;
+// settling aligns the selected face and its own geographic up to the camera.
+export const WRAPPED_NORTH = Object.freeze(norm([0, -1, PHI]));
 const faceAxes = WRAPPED_FACES.map(face => {
-  const up = norm(add(face.panel[0], scale(face.normal, -dot(face.panel[0], face.normal))));
+  const up = norm(add(WRAPPED_NORTH, scale(face.normal, -dot(WRAPPED_NORTH, face.normal))));
   return { up, right: cross(up, face.normal) };
 });
 

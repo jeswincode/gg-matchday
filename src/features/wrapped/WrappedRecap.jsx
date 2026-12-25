@@ -1,32 +1,26 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import BallersIcon from "../ballers/BallersIcon";
 import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
 import { clamp, smooth } from "./wrappedAnimation";
 import { dragRotation, drawWrappedGlobe, faceRotation, globeTextures, interpolateRotation, nearestWrappedSlide, projectWrappedGlobe } from "./wrappedGlobe";
-import { createWrappedShareCard, downloadWrappedCard } from "./wrappedShare";
 import WrappedStorySlide from "./WrappedStorySlide";
 import "./wrapped-physical-globe.css";
 
 const number = value => String(value).padStart(2, "0");
 
-export default function WrappedRecap({ data, communityName, reduced, shareTarget }) {
+export default function WrappedRecap({ data, communityName, reduced }) {
   const slides = data.slides;
   const [index, setIndex] = useState(0);
   const [visited, setVisited] = useState(() => new Set([0]));
   const [dragging, setDragging] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [shareStatus, setShareStatus] = useState("");
   const canvas = useRef(null);
   const stage = useRef(null);
   const faceNodes = useRef([]);
   const rotation = useRef(faceRotation(0));
   const animation = useRef(null);
   const gesture = useRef(null);
-  const textureImage = useRef(null);
   const textures = useRef(null);
   const viewport = useRef({ width: 0, height: 0 });
-  const slide = slides[index];
 
   function redraw() {
     const node = canvas.current;
@@ -115,7 +109,6 @@ export default function WrappedRecap({ data, communityName, reduced, shareTarget
       drawLatest();
     }
     const image = new Image();
-    textureImage.current = image;
     image.onload = () => {
       if (!alive) return;
       textures.current = globeTextures(context, image, ALL_STARS_BALL_FILTER);
@@ -145,7 +138,6 @@ export default function WrappedRecap({ data, communityName, reduced, shareTarget
     else {
       setIndex(target);
       setVisited(previous => new Set([...previous, target]));
-      setShareStatus("");
     }
   };
   const animateSlide = useEffectEvent(settle);
@@ -229,40 +221,6 @@ export default function WrappedRecap({ data, communityName, reduced, shareTarget
     focusSlide(nearestWrappedSlide(finalOrientation, slides.length, index));
   }
 
-  async function share() {
-    if (sharing) return;
-    setSharing(true);
-    setShareStatus("");
-    try {
-      const file = await createWrappedShareCard({
-        year: data.year, communityName, slide, playerName: data.personal?.name, ballImage: textureImage.current, preview: data.preview === true,
-      });
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: "Ballers Wrapped " + data.year });
-          setShareStatus("Season card shared.");
-        } catch (error) {
-          if (error?.name === "AbortError") return;
-          downloadWrappedCard(file);
-          setShareStatus("Season card downloaded.");
-        }
-      } else {
-        downloadWrappedCard(file);
-        setShareStatus("Season card downloaded.");
-      }
-    } catch (error) {
-      if (error?.name !== "AbortError") setShareStatus("Couldn't prepare your season card. Try again.");
-    } finally {
-      setSharing(false);
-    }
-  }
-
-  useEffect(() => {
-    if (!shareStatus) return undefined;
-    const timer = setTimeout(() => setShareStatus(""), 4500);
-    return () => clearTimeout(timer);
-  }, [shareStatus]);
-
   return <div className="bl-wrapped-story">
     <div ref={stage} className="bl-wrapped-globe-stage bl-wrapped-physical-stage" data-dragging={dragging || undefined}
       onPointerDown={onHold} onPointerMove={onDrag} onPointerUp={releaseGesture}
@@ -289,8 +247,6 @@ export default function WrappedRecap({ data, communityName, reduced, shareTarget
     <div className="bl-wrapped-recap-caption">
       {data.preview ? "ADMIN PREVIEW · " : communityName + " · "}Spin in any direction
     </div>
-    {shareTarget && createPortal(<button type="button" className="bl-wrapped-icon-control bl-wrapped-share"
-      onClick={share} disabled={sharing} aria-label="Share this season card"><BallersIcon name="download" /></button>, shareTarget)}
     <div className="bl-wrapped-controls bl-wrapped-floating-progress" data-no-tab-swipe>
       <div className="bl-wrapped-progress">
         <p className="bl-wrapped-count" aria-live="polite" aria-label={"Slide " + (index + 1) + " of " + slides.length}><b>{number(index + 1)}</b> / {number(slides.length)}</p>
@@ -298,7 +254,6 @@ export default function WrappedRecap({ data, communityName, reduced, shareTarget
           {slides.map((item, i) => <i key={item.id} data-passed={visited.has(i) && i !== index || undefined} data-current={i === index || undefined} />)}
         </div>
       </div>
-      <p className="bl-wrapped-share-status" role="status">{shareStatus}</p>
     </div>
   </div>;
 }

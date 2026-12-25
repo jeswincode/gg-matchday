@@ -41,10 +41,9 @@ html[data-ballers-entry-theme="gold"] .bl-wrapped-overlay {
   gap: 8px;
   min-height: 54px;
   padding: 3px 5px 3px 12px;
-  border: 1px solid var(--wrap-edge);
-  border-radius: 14px;
-  background: linear-gradient(150deg,#242329,var(--wrap-panel) 70%);
-  box-shadow: 0 6px 20px #0b07165c, inset 0 1px 0 #fff1;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 .bl-wrapped-dialog-head > strong {
   display: flex;
@@ -171,9 +170,9 @@ html[data-ballers-entry-theme="gold"] .bl-wrapped-overlay {
   max-width: calc(100% - 32px);
   width: max-content;
   padding: 6px 11px;
-  border: 1px solid #9376ae70;
-  border-radius: 7px;
-  background: #17111dca;
+  border: 0;
+  background: none;
+  text-shadow: 0 1px 2px #160b24, 0 0 4px #160b24, 0 0 8px #160b24aa;
   color: var(--wrap-ink);
   font-size: .68rem;
   line-height: 1.25;
@@ -244,8 +243,8 @@ html[data-ballers-entry-theme="gold"] .bl-wrapped-overlay {
   .bl-wrapped-slide { animation: none; transition: none; }
 }
 
-/* Wrapped is a story, not a row of form controls. Close lives at the left
-   and the current-card export is the sole top-right action. */
+/* The controls float over the ball itself. The empty right track keeps
+   the brand centred; export will return in a separate location later. */
 .bl-wrapped-dialog-head {
   display: grid;
   grid-template-columns: 44px minmax(0,1fr) 44px;
@@ -256,8 +255,9 @@ html[data-ballers-entry-theme="gold"] .bl-wrapped-overlay {
 .bl-wrapped-overlay[data-phase="intro"] .bl-wrapped-dialog-head { grid-template-columns: 44px minmax(0,1fr) auto; }
 .bl-wrapped-dialog-head > strong { justify-content: center; flex: none; white-space: nowrap; font-size:clamp(1rem,4.7vw,1.35rem); }
 .bl-wrapped-dialog-head > strong small { font-size:clamp(.64rem,3.1vw,.88rem); }
-.bl-wrapped-share-slot { width:44px; min-height:44px; display:grid; place-items:center; }
-.bl-wrapped-dialog-head .bl-wrapped-share { color:var(--wrap-accent); }
+.bl-wrapped-dialog-head > strong { grid-column:2; text-shadow:0 1px 2px #160b24,0 0 4px #160b24,0 0 9px #160b24aa; }
+.bl-wrapped-overlay .bl-wrapped-dialog-head .bl-wrapped-close { background:none; border:0; box-shadow:none; filter:drop-shadow(0 1px 2px #160b24) drop-shadow(0 0 3px #160b24); }
+.bl-wrapped-overlay .bl-wrapped-dialog-head .bl-wrapped-close:active { background:#180c2740; }
 .bl-wrapped-controls {
   padding:8px 10px 1px;
   gap:2px;

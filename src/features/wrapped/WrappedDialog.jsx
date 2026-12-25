@@ -15,7 +15,6 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
   const run = entry.run;
   const [phase, setPhase] = useState(entry.intro ? "intro" : "story");
   const [reduced, setReduced] = useState(entry.reduced);
-  const [shareTarget, setShareTarget] = useState(null);
 
   function completeIntro() {
     lease.current?.release();
@@ -93,12 +92,11 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
     {phase === "story" && <header className="bl-wrapped-dialog-head">
       <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={onClose} aria-label="Close Ballers Wrapped"><BallersIcon name="close" /></button>
       <strong>BALLERS<span>.</span> <small>{entry.data.preview ? "PREVIEW" : "WRAPPED"}</small></strong>
-      <div className="bl-wrapped-share-slot" ref={setShareTarget} />
     </header>}
     {phase === "intro" ? <>
       <button type="button" className="bl-wrapped-intro-access" onClick={completeIntro}>Skip reveal</button>
       <WrappedIntro run={run} onComplete={completeIntro} />
-    </> : <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} shareTarget={shareTarget} />}
+    </> : <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} />}
   </section>;
 }
 
