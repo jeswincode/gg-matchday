@@ -674,3 +674,61 @@ test("personal contributions, paired bars, full end lists and globe replay stay 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("inline record reveal keeps headline, personal stat, scroll and replay together", async ({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:320,height:700});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const rows=Array.from({length:25},(_,i)=>({label:i===14?"Fixture player with longer name":"Fixture player "+(i+1),value:String(i<2?10:Math.max(1,10-Math.floor(i/3))),rank:i<2?1:i+1,mine:i===14}));
+  const own={value:"6",label:"YOUR WINNING STREAK",detail:"Rank 15 of 25"};
+  const streak=cinemaChapter("streaks","Winning runs","community","tokens",[
+    {headline:"Who kept winning, game after game?",style:"tease",detail:"From one win to the next."},
+    {headline:"Longest winning streak",style:"stat",value:"10",tone:"mint",detail:"Wins in consecutive matches.",personal:own,inline:true,groups:[{label:"Winning streak ranking",rows}]},
+  ]);
+  const story={...cinematicPayload,chapters:[streak,cinematicPayload.chapters.at(-1)],keepsake:[
+    cinemaFace(0,"opening","Our season","2026"),
+    {...cinemaFace(3,"streaks","Your win streak","6","personal"),beatIndex:1},
+    cinematicPayload.keepsake.at(-1),
+  ]};
+  await page.route(route,intercepted=>intercepted.fulfill({json:story}));
+  await page.goto(home);
+  await page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR}).tap();
+  const dialog=readDialog(page),cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema.getByText("Who kept winning, game after game?",{exact:true})).toBeVisible();
+  await expect(cinema.locator(".bl-cinema-record-leaders")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.locator(".bl-cinema-record-leaders strong")).toHaveText("Fixture player 1 · Fixture player 2");
+  await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("6");
+  await expect(cinema.locator(".bl-inline-visual-line[data-mine] [data-active]")).toHaveCount(6);
+  const toggle=cinema.getByRole("button",{name:/Winning streak ranking/});
+  await toggle.tap();
+  await expect(cinema.locator(".bl-cinema-evidence-row")).toHaveCount(25);
+  await cinema.getByRole("button",{name:/Find your position/}).tap();
+  const list=cinema.locator(".bl-inline-evidence-scroll");
+  await expect.poll(()=>list.evaluate(e=>e.scrollTop)).toBeGreaterThan(200);
+  await expect(cinema.locator(".bl-cinema-headline")).toHaveText("Longest winning streak");
+  await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("6");
+  await page.waitForTimeout(3200);
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+  await cinema.getByRole("button",{name:/Hide details/}).tap();
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-chapter-id","identity");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.locator(".bl-keepsake-face[data-active] h2")).toHaveText("6");
+  const globe=dialog.locator(".bl-keepsake-stage");
+  await expect(dialog.locator(".bl-wrapped-keepsake")).not.toHaveAttribute("data-busy","true");
+  const box=await globe.boundingBox();
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height*.48);
+  await expect(dialog).toHaveAttribute("data-phase","story");
+  await expect(cinema.locator(".bl-cinema-headline")).toHaveText("Longest winning streak");
+  await expect(cinema.getByRole("button",{name:/Winning streak ranking/})).toHaveAttribute("aria-expanded","false");
+  await cinema.getByRole("button",{name:/Winning streak ranking/}).tap();
+  await expect.poll(()=>cinema.locator(".bl-inline-evidence-scroll").evaluate(e=>e.scrollTop)).toBe(0);
+  await cinema.getByRole("button",{name:"Return to ball"}).tap();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+});

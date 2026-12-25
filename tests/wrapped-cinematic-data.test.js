@@ -56,6 +56,10 @@ test("validates optional personalized displays and complete evidence groups with
   const b={style:"list",headline:"Full list",personal:{label:"Your results",value:"12"},groups:[{label:"Ranking",rows}]};
   const update=beat=>({...data,chapters:[{...chapters[0],beats:[beat]},chapters[1]]});
   assert.ok(isCinematicWrapped(update(b)));
+  assert.ok(isCinematicWrapped(update({...b,style:"stat",inline:true,value:"12"})));
+  assert.equal(isCinematicWrapped(update({...b,style:"stat",inline:true})),false);
+  assert.equal(isCinematicWrapped(update({...b,style:"stat",inline:true,value:"12",groups:undefined})),false);
+  assert.equal(isCinematicWrapped(update({...b,style:"stat",value:"12"})),false);
   assert.equal(isCinematicWrapped(update({...b,personal:{label:"Own",value:2}})),false);
   assert.equal(isCinematicWrapped(update({...b,groups:[{label:"Ranking",rows:[{label:"Wrong",value:"2",rank:0}]}]})),false);
   assert.equal(isCinematicWrapped(update({...b,groups:[{label:"Ranking",rows:[{label:"Wrong",value:"2",mine:"yes"}]}]})),false);

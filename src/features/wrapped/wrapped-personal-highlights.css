@@ -165,3 +165,63 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-evidence-group { background:lin
 html[data-ballers-entry-theme="gold"] .bl-wrapped-cinematic[data-cinema-tone="purple"] { --cine-colour:#755225; }
 html[data-ballers-entry-theme="gold"] .bl-wrapped-cinematic[data-cinema-tone="mint"] { --cine-colour:#4b6d26; }
 .bl-cinema-pair-track[data-mine] { flex:.76; }
+
+/* Inline highlight evidence: the existing highlight keeps its hero, personal stamp,
+   and a bounded, expandable list on the same reveal. */
+.bl-cinema-beat[data-inline] { gap:clamp(8px,1.4dvh,14px); padding-block:6px 10px; }
+.bl-cinema-beat[data-inline] .bl-cinema-headline{font-size:clamp(1.72rem,8.5cqw,3.2rem)}
+.bl-cinema-beat[data-inline] .bl-cinema-value[data-size="number"]{font-size:clamp(3.7rem,18.8cqw,6.5rem)}
+.bl-cinema-beat[data-inline] .bl-cinema-value[data-size="score"]{font-size:clamp(3.7rem,20cqw,7rem)}
+.bl-cinema-beat[data-inline] .bl-cinema-score-motif{display:none}
+.bl-cinema-beat[data-inline] .bl-cinema-ball-orbit{display:none}
+.bl-cinema-beat[data-inline] .bl-cinema-detail{font-size:clamp(.78rem,3.5cqw,1.01rem);line-height:1.35}
+.bl-inline-visual{width:min(100%,440px);display:grid;gap:8px;padding:11px 12px;background:#14101ba5;border:1px solid #c8a5ff30;border-radius:12px}
+.bl-inline-visual-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;text-align:left;color:var(--cine-accent)}
+.bl-inline-visual-line[data-mine]{color:var(--cine-player)}
+.bl-inline-visual-line>span{font:700 .72rem/1.2 "Ballers Body",sans-serif;color:inherit;grid-column:1}
+.bl-inline-visual-line>b{font:800 1.15rem/1 "Ballers Display",sans-serif;grid-column:2;grid-row:1/3}
+.bl-inline-visual-marks{display:flex;flex-wrap:wrap;gap:3px;grid-column:1}
+.bl-inline-visual-marks i{width:clamp(14px,5.4cqw,22px);height:clamp(16px,5.7cqw,24px);font:800 .65rem/1 "Ballers Body",sans-serif;display:grid;place-items:center;border:1px solid currentColor;border-radius:4px;opacity:.22;font-style:normal}
+.bl-inline-visual-marks i[data-active]{opacity:1;background:color-mix(in srgb,currentColor 18%,#15131b);animation:bl-cinema-mark 380ms ease-out calc(var(--mark)*55ms) both}
+.bl-inline-visual-marks img{width:95%;height:95%;object-fit:contain}
+.bl-inline-scoreballs{width:min(100%,340px);display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:2px auto}
+.bl-inline-scoreballs>div{display:flex;justify-content:center;gap:3px;flex-wrap:wrap}
+.bl-inline-scoreballs>div+div{border-left:1px solid #d8b7ff45;padding-left:10px}
+.bl-inline-scoreballs img{width:clamp(18px,6.8cqw,28px);aspect-ratio:1;animation:bl-cinema-mark 450ms ease-out calc(var(--mark)*70ms) both}
+.bl-inline-evidence{display:grid;gap:5px;width:min(100%,440px);min-height:0}
+.bl-wrapped-overlay .bl-inline-evidence-toggle{display:flex;gap:10px;align-items:center;text-align:left;min-height:44px;border:1px solid color-mix(in srgb,var(--cine-accent) 38%,#29252d);background:linear-gradient(145deg,#211a2ce9,var(--cine-ticket));border-radius:10px;color:var(--cine-accent);font:750 .83rem/1.25 "Ballers Body",sans-serif}
+.bl-inline-evidence-toggle span{flex:1}
+.bl-inline-evidence-toggle b{font:800 1.22rem "Ballers Display",sans-serif}
+.bl-inline-evidence-toggle i{font-size:1rem;font-style:normal}
+.bl-inline-evidence-scroll{max-height:clamp(100px,36dvh,307px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--cine-accent) transparent;border-radius:9px;touch-action:pan-y}
+.bl-inline-evidence-scroll .bl-cinema-evidence-hint,.bl-inline-evidence-scroll .bl-cinema-evidence-footer{display:none}
+.bl-cinema-beat[data-inline]:has(.bl-inline-evidence[data-open]){gap:7px}
+.bl-cinema-beat[data-inline]:has(.bl-inline-evidence[data-open]) .bl-cinema-value{font-size:clamp(3rem,15cqw,5.3rem)}
+.bl-cinema-beat[data-inline]:has(.bl-inline-evidence[data-open]) .bl-inline-visual{padding-block:7px;gap:5px}
+.bl-cinema-beat[data-inline]:has(.bl-inline-evidence[data-open]) .bl-cinema-personal{padding-block:7px}
+.bl-wrapped-cinematic[data-evidence]:has(.bl-cinema-beat[data-inline]):not(:has(.bl-inline-evidence[data-open])) .bl-cinema-reveal{align-content:safe center}
+.bl-wrapped-overlay .bl-inline-jump-you{border:0;background:transparent;color:var(--cine-player);min-height:30px;text-align:right;padding:3px 6px;font-size:.72rem;box-shadow:none}
+@media(max-height:700px){.bl-inline-evidence-scroll{max-height:clamp(90px,26dvh,200px)}}
+.bl-inline-ranking-visual{display:grid;gap:8px;width:min(100%,440px);text-align:left;background:#15121caa;border:1px solid #c8a5ff30;padding:12px;border-radius:12px;color:var(--cine-accent)}
+.bl-inline-ranking-visual>div{display:grid;grid-template-columns:minmax(68px,31%) minmax(0,1fr) 25px;align-items:center;gap:9px;font:750 .77rem "Ballers Body",sans-serif}
+.bl-inline-ranking-visual>div[data-mine]{color:var(--cine-player)}
+.bl-inline-ranking-visual>div>div{height:8px;border-radius:6px;background:#ded3f21a;overflow:hidden}
+.bl-inline-ranking-visual>div i{display:block;height:100%;background:currentColor;border-radius:6px;transform-origin:left;animation:bl-inline-grow .65s ease-out calc(var(--mark)*90ms) both}
+.bl-inline-ranking-visual b{text-align:right;font:800 1.15rem "Ballers Display",sans-serif}
+@keyframes bl-inline-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.bl-inline-ranking-visual>div>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bl-cinema-question-motif{width:clamp(95px,34cqw,175px);aspect-ratio:1;position:relative;display:grid;place-items:center;margin:6px auto 1px;color:var(--cine-accent);isolation:isolate}
+.bl-cinema-question-motif i{position:absolute;inset:5%;border:1px solid color-mix(in srgb,var(--cine-accent) 38%,transparent);border-radius:50%;animation:bl-question-pulse 2.1s ease-out infinite;z-index:-1}
+.bl-cinema-question-motif i:nth-child(2){animation-delay:.65s}
+.bl-cinema-question-motif img,.bl-cinema-question-motif svg{width:53%;height:53%;object-fit:contain;color:var(--cine-accent);filter:drop-shadow(0 0 22px color-mix(in srgb,var(--cine-accent) 55%,transparent));animation:bl-cinema-mark 650ms cubic-bezier(.17,.75,.22,1) both}
+@keyframes bl-question-pulse{0%{opacity:.85;transform:scale(.7)}100%{opacity:0;transform:scale(1.2)}}
+.bl-cinema-record-leaders{display:grid;gap:4px;text-align:center;width:100%;color:var(--cine-accent);animation:bl-cinema-detail 450ms 850ms both}
+.bl-cinema-record-leaders span{font:800 .66rem/1.2 "Ballers Body",sans-serif;letter-spacing:.09em}
+.bl-cinema-record-leaders strong{font:800 clamp(1.28rem,6.2cqw,2.2rem)/1.05 "Ballers Display",sans-serif;color:var(--cine-ink);overflow-wrap:anywhere}
+.bl-cinema-beat[data-record-reveal] .bl-cinema-value{animation-delay:650ms}
+.bl-cinema-beat[data-record-reveal] .bl-inline-visual-line[data-mine] {animation:bl-cinema-detail .45s 1s both}
+.bl-cinema-beat[data-record-reveal] .bl-cinema-personal {animation-delay:1.18s}
+.bl-cinema-beat[data-record-reveal] .bl-inline-evidence {animation:bl-cinema-detail .45s 1.3s both}
+.bl-cinema-beat[data-record-reveal] .bl-inline-visual-line>b{animation:bl-cinema-detail .4s 610ms both}
+.bl-inline-evidence-toggle:focus-visible,.bl-inline-evidence-scroll:focus-visible,.bl-inline-jump-you:focus-visible{outline:2px solid var(--cine-accent);outline-offset:2px}
+html[data-ballers-entry-theme="gold"] .bl-inline-evidence-toggle{background:linear-gradient(145deg,#30281be8,var(--cine-ticket))}
