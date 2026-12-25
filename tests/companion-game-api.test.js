@@ -41,6 +41,7 @@ test("competitive API verifies a completed run and isolates scores across real c
   const { inWorkspace } = await import("../server/config/workspaceModels.js");
   const { default: GameRunSession } = await import("../server/models/GameRunSession.js");
   const { default: GameHighScore } = await import("../server/models/GameHighScore.js");
+  const { saveGameHighScore } = await import("../server/services/gameScores.js");
   const { defaultBrand } = await import("../packages/branding/identity.ts");
   await prepareCommunityPlatform();
   const platform = communityStore();
@@ -115,4 +116,36 @@ test("competitive API verifies a completed run and isolates scores across real c
   assert.equal(retry.data.ownBest, improved.ticks, "lower score never replaces the higher record");
   const fields = await inWorkspace(alpha.id, () => GameHighScore.findOne({ score: improved.ticks }).lean());
   assert.deepEqual(Object.keys(fields).sort(), ["_id", "gameId", "score", "userId"]);
+
+  // Simulate a previously ranked account becoming the configured admin.
+  // A regular community owner still ranks; email, not community role, governs practice.
+  const editorId = await inWorkspace(alpha.id, async () =>
+    (await GameRunSession.findById(second.data.runId).lean()).userId);
+  await inWorkspace(alpha.id, async () => {
+    await GameHighScore.updateOne({ userId: editorId, gameId: issued.data.gameId }, { $set: { score: improved.ticks + 1000 } });
+    await GameHighScore.create({ userId: editorId, gameId: "future-arcade", score: 99 });
+  });
+  const previousAdminEmail = process.env.ADMIN_EMAIL;
+  t.after(() => {
+    if (previousAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = previousAdminEmail;
+  });
+  process.env.ADMIN_EMAIL = "playwright-editor-unlinked@test.invalid";
+  const filtered = await call(alpha, "leaderboard", "viewer");
+  assert.equal(filtered.data.ownRank, 1, "a legacy admin score must not affect another player's ranking");
+  assert.deepEqual(filtered.data.entries, [{ rank: 1, name: "Alpha Baller", ticks: improved.ticks, isYou: true }]);
+  assert.equal(await inWorkspace(alpha.id, () => saveGameHighScore({ userId: editorId, gameId: "future-arcade", score: 999 })), false);
+  const practice = await call(alpha, "start", "editor", {});
+  assert.equal(practice.status, 200);
+  assert.equal(practice.data.practice, true);
+  assert.equal(practice.data.seed, issued.data.seed);
+  assert.equal(practice.data.runId, undefined);
+  assert.equal(await inWorkspace(alpha.id, () => GameHighScore.countDocuments({ userId: editorId })), 0);
+  assert.equal(await inWorkspace(alpha.id, () => GameRunSession.countDocuments({ userId: editorId })), 0);
+  assert.equal((await call(alpha, "finish", "editor", { runId: second.data.runId, ...secondResult })).status, 403);
+  const adminBoard = await call(alpha, "leaderboard", "editor");
+  assert.equal(adminBoard.data.ownBest, 0);
+  assert.equal(adminBoard.data.ownRank, null);
+  assert.deepEqual(adminBoard.data.entries, [{ rank: 1, name: "Alpha Baller", ticks: improved.ticks, isYou: false }]);
+  assert.equal(await inWorkspace(alpha.id, () => GameHighScore.countDocuments()), 1, "only the ordinary player's score survives");
 });

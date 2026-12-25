@@ -26,6 +26,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   const menu = useRef(null);
   const [menuMode, setMenuMode] = useState(null);
   const [gameEntry, setGameEntry] = useState(null);
+  const gameReturnDock = useRef(null);
   const gameActive = gameEntry !== null;
   const open = menuMode !== null;
   const desktopMenu = menuMode?.type === "desktop";
@@ -58,9 +59,11 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
     // Release the ordinary controller (including the Wrapped lease) while
     // the same account/appearance is in the arcade. Restore on exit.
     if (gameActive) return;
+    const resumeDock = gameReturnDock.current;
+    gameReturnDock.current = null;
     return runCompanion(stage.current, token.current, bubble.current,
       document.querySelectorAll(".gg-companion-rail"), {
-        legacy, mobile, host: sharedDock ? host : null, origin: sharedDock ? origin.current : null, viewport: sharedDock ? viewport.current : null, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
+        legacy, mobile, resumeDock, host: sharedDock ? host : null, origin: sharedDock ? origin.current : null, viewport: sharedDock ? viewport.current : null, account: currentAccount, celebration: currentCelebration, guide: currentGuide,
         showMenu: setMenuMode,
         hideMenu: () => setMenuMode(null),
         selectMenu: selectFromGesture,
@@ -108,7 +111,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         : <CompanionTouchMenu layout={menuMode} />)}
     </div>
   );
-  const game = gameEntry && <CompanionGame entry={gameEntry} look={look} onClose={() => setGameEntry(null)} />;
+  const game = gameEntry && <CompanionGame entry={gameEntry} look={look} onClose={contact => { gameReturnDock.current = contact; setGameEntry(null); }} />;
   return sharedDock ? <>
     <div className="gg-companion-host" ref={origin}><div className="gg-companion-origin" ref={viewport} /></div>
     {createPortal(content, host)}

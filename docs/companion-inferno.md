@@ -8,7 +8,12 @@ Companion actions, Wrapped, match ratings and Clubs untouched.
 - Select **Games** from the existing signed-in mobile Companion radial menu.
 - The five real navigation rectangles are measured and cloned without scaling;
   they vibrate, lift slightly, and become the segmented arena floor while the
-  approved neon graffiti wall is assembled behind them. The previous view
+  approved neon graffiti wall is assembled behind them. The Companion's
+  boots follow the transformed top edge of the exact starting tile until it
+  settles, then he runs along the raised floor to midfield for kickoff.
+  Exit reattaches the original Companion to the tile under his feet.
+  Touch selection, browser callouts and dragging are suppressed only inside
+  the arena; score lists still scroll normally. The previous view
   blurs out. Only the arena is interactive until exit.
 - The original appearance (kit, skin, character) is rendered using the existing
   SVG Companion, with side-facing running and physical-contact volley actions.
@@ -55,6 +60,13 @@ game rules, while suppressing decorative vibration and elaborate animations.
   replay verification and idempotency; TTL expires sessions after 45 minutes.
   The input tape is never saved. All ranked runs in a community use the same
   rules-version seed for all-time competitive fairness.
+- The configured platform admin is always in practice mode. The start API
+  issues no ranked ID or verification session, finish rejects any score
+  submission, and the shared score writer checks the authoritative account
+  email for all future games. Leaderboards exclude any legacy admin score
+  before ranking and limiting results; the admin's next game access removes
+  their old game records in that workspace without affecting other players.
+  Community managers who are not the platform admin can still compete.
 - If a ranked start is unavailable, the game explicitly offers unranked practice.
   Failed score submissions can be retried without restarting the run.
 - Deterministic validation prevents forged/incomplete score submissions;

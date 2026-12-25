@@ -6,7 +6,7 @@ import GameRunSession from "../models/GameRunSession.js";
 import GameHighScore from "../models/GameHighScore.js";
 import Player from "../models/Player.js";
 import User from "../models/User.js";
-import { saveGameHighScore } from "../services/gameScores.js";
+import { saveGameHighScore, isPracticeGameAccount, practiceGameUserIds, clearPracticeGameRecords } from "../services/gameScores.js";
 import { INFERNO_VERSION } from "../../shared/companionGame.js";
 import { INFERNO_GAME_ID, rankedSeed, publicGameName, rankRows, RUN_TTL, validateRun } from "../services/companionCompetition.js";
 
@@ -17,7 +17,9 @@ const gameId = INFERNO_GAME_ID;
 
 async function leaderboard(req) {
   const userId = req.user._id;
-  const scores = await GameHighScore.find({ gameId }).sort({ score: -1, userId: 1 })
+  const practiceIds = await practiceGameUserIds();
+  const rankedFilter = { gameId, userId: { $nin: practiceIds } };
+  const scores = await GameHighScore.find(rankedFilter).sort({ score: -1, userId: 1 })
     .select("userId score").limit(boardLimit).lean();
   // Names are fetched from the existing scoped user/player records rather
   // than duplicated into score documents. Never expose identifiers or emails.
@@ -32,8 +34,9 @@ async function leaderboard(req) {
     return { userId: row.userId, ticks: row.score,
       name: publicGameName(playersById.get(String(user?.playerProfile)), user?.name) };
   });
-  const own = await GameHighScore.findOne({ gameId, userId }).select("score").lean();
-  const ownRank = own ? 1 + await GameHighScore.countDocuments({ gameId, score: { $gt: own.score } }) : null;
+  const own = isPracticeGameAccount(req.user) ? null :
+    await GameHighScore.findOne({ gameId, userId }).select("score").lean();
+  const ownRank = own ? 1 + await GameHighScore.countDocuments({ ...rankedFilter, score: { $gt: own.score } }) : null;
   return { gameId, entries: rankRows(rows, userId), ownBest: own?.score ?? 0, ownRank };
 }
 
@@ -44,10 +47,15 @@ router.get("/leaderboard", async (req, res) => {
 router.post("/start", async (req, res) => {
   const now = Date.now();
   const userId = req.user._id;
+  const seed = rankedSeed(workspaceId() || "founding");
+  if (isPracticeGameAccount(req.user)) {
+    await clearPracticeGameRecords(req.user);
+    // No ranked run ID, no verification session, no persisted score.
+    return res.json({ practice: true, gameId, seed, version: INFERNO_VERSION });
+  }
   if (await GameRunSession.countDocuments({ userId, gameId, issuedAt: { $gte: new Date(now - 60_000) } }) >= 6) {
     return res.status(429).json({ message: "Take a moment before starting another ranked run." });
   }
-  const seed = rankedSeed(workspaceId() || "founding");
   const id = randomUUID();
   await GameRunSession.create({ _id: id, userId, gameId, version: INFERNO_VERSION, seed,
     issuedAt: new Date(now), expiresAt: new Date(now + RUN_TTL) });
@@ -55,6 +63,10 @@ router.post("/start", async (req, res) => {
 });
 
 router.post("/finish", async (req, res) => {
+  if (isPracticeGameAccount(req.user)) {
+    await clearPracticeGameRecords(req.user);
+    return res.status(403).json({ message: "This account is practice-only. Scores are not saved." });
+  }
   const id = req.body?.runId;
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return res.status(400).json({ message: "Invalid run." });
   const now = Date.now();
@@ -74,7 +86,9 @@ router.post("/finish", async (req, res) => {
   if (ticks !== req.body?.ticks) return res.status(409).json({ message: "This run has already been submitted." });
   // Atomic monotonic update: equal or lower runs leave exactly the same
   // persistent document/value. A higher verified run replaces the old score.
-  await saveGameHighScore({ userId: req.user._id, gameId, score: ticks });
+  if (!await saveGameHighScore({ userId: req.user._id, gameId, score: ticks })) {
+    return res.status(403).json({ message: "This account is practice-only. Scores are not saved." });
+  }
   res.json({ ticks, ...(await leaderboard(req)) });
 });
 export default router;
