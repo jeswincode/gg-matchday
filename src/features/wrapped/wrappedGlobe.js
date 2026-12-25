@@ -101,6 +101,40 @@ export function nearestWrappedSlide(rotation, count, current) {
   return index;
 }
 
+// A keepsake can have deliberately empty faces. Use the actual physical
+// indices, not the count of available highlights (the finale lives at 19).
+export function nearestWrappedFace(rotation, indices, current) {
+  let best = -Infinity, index = current;
+  for (const candidate of indices) {
+    const facing = rotateVector(rotation, WRAPPED_FACES[candidate].normal)[2];
+    const score = facing - (candidate === current ? 0 : .00001);
+    if (score > best) { best = score; index = candidate; }
+  }
+  return index;
+}
+
+// Hit-test the actual projected hexagons. A tap on a star or blank white
+// surface does not accidentally reveal an unrelated story.
+export function wrappedFaceAtPoint(projection, x, y, indices) {
+  let hit = null, depth = -Infinity;
+  function inside(points) {
+    let contained = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const [ax, ay] = points[i], [bx, by] = points[j];
+      if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) contained = !contained;
+    }
+    return contained;
+  }
+  for (const index of indices) {
+    const face = projection.faces[index];
+    if (face?.visible && face.normal[2] > depth && inside(face.points)) {
+      hit = index;
+      depth = face.normal[2];
+    }
+  }
+  return hit;
+}
+
 function boundary(face, rotation) {
   const ring = face.panel.flatMap((point, index) => Array.from({ length: 7 }, (_, step) => rotateVector(rotation, norm(mixVector(point, face.panel[(index + 1) % face.panel.length], step / 7)))));
   const visible = [];
@@ -124,11 +158,11 @@ const faceAxes = WRAPPED_FACES.map(face => {
   return { up, right: cross(up, face.normal) };
 });
 
-export function projectWrappedGlobe(viewport, rotation) {
+export function projectWrappedGlobe(viewport, rotation, view = {}) {
   const { width, height } = viewport;
-  const x = width / 2;
-  const y = height / 2;
-  const radius = Math.max(width * 1.32, height * .68);
+  const x = view.x ?? width / 2;
+  const y = view.y ?? height / 2;
+  const radius = view.radius ?? Math.max(width * 1.32, height * .68);
   const faces = WRAPPED_FACES.map((face, index) => {
     const normal = rotateVector(rotation, face.normal);
     // The stage canvas and the printed editorial face use exactly this

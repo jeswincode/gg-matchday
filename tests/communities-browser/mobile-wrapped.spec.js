@@ -347,3 +347,146 @@ test("every populated hex keeps its own highlight, rotates in all directions and
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+const cinemaChapter = (id, title, scope, kind, beats) => ({id,title,scope,kind,beats});
+const cinemaFace = (faceIndex,chapterId,title,value,scope="community") => ({
+  faceIndex,chapterId,title,value,scope,detail:"Recorded in the fixture season.",eyebrow:"2026",
+});
+const cinematicPayload = {
+  ...payload,
+  chapters:[
+    cinemaChapter("community","Under the floodlights","community","stat",[
+      {headline:"A season under the floodlights",style:"tease"},
+      {headline:"Matches",value:"34",detail:"Every match decided.",style:"stat"},
+    ]),
+    cinemaChapter("sweeps","All five goals","community","tokens",[
+      {headline:"Imagine scoring all five",style:"tease"},
+      {headline:"Five-goal clean sweeps",value:"3",detail:"Fixture scorer · 5–2",style:"tokens"},
+    ]),
+    cinemaChapter("duo","Better together","personal","duo",[
+      {headline:"Your best teammate",value:"Fixture Duet",style:"duo"},
+      {headline:"Wins together",value:"14/16",detail:"87.5% win rate",style:"stat",tone:"mint"},
+    ]),
+    cinemaChapter("identity","The player you became","personal","identity",[
+      {headline:"Your footballer type",style:"tease"},
+      {headline:"THE GAME BREAKER",value:"2027",detail:"Fixture player · 7 goals",style:"identity"},
+    ]),
+  ],
+  keepsake:[
+    cinemaFace(0,"opening","Our season","2026"),
+    cinemaFace(1,"community","Matches","34"),
+    cinemaFace(12,"duo","Best teammate","Fixture Duet","personal"),
+    {...cinemaFace(18,"sweeps","Clean sweeps","3"),beatIndex:1},
+    cinemaFace(19,"identity","The Game Breaker","2027","personal"),
+  ],
+};
+test("cinematic Wrapped lands on 2026, plays real beat reveals, finishes at antipodal 2027 and reopens physical panels", async ({ page }) => {
+  test.slow();
+  await setup(page);
+  await page.emulateMedia({ reducedMotion:"no-preference" });
+  await page.route(route, intercepted=>intercepted.fulfill({json:cinematicPayload}));
+  await page.goto(home);
+  const opener=page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR});
+  const actor=page.locator(".gg-companion-token");
+  await expect(actor).toBeVisible();
+  await actor.evaluate(node=>{node.dataset.cinematicIdentity="original";});
+  await opener.tap();
+  const dialog=readDialog(page);
+  await expect(dialog).toHaveAttribute("data-phase","intro");
+  await expect(page.locator(".gg-companion-stage[data-wrapped] .gg-footballer"))
+    .toHaveAttribute("data-action","wrapped-kick",{timeout:9_000});
+  await expect(dialog).toHaveAttribute("data-phase","opening",{timeout:12_000});
+  await expect(dialog.locator(".bl-keepsake-face[data-active] h2")).toHaveText("2026");
+  await expect(page.locator(".gg-companion-stage[data-wrapped]")).toHaveCount(0);
+  await expect(actor).toHaveAttribute("data-cinematic-identity","original");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(dialog).toHaveAttribute("data-phase","story",{timeout:7_000});
+  const cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  await expect(cinema).toHaveAttribute("data-beat-index","0");
+  await expect(cinema).toHaveAttribute("data-beat-index","1",{timeout:8_000});
+  await expect(cinema.getByText("34",{exact:true})).toBeVisible();
+  // No auto-advance to another chapter after the payoff.
+  await expect(cinema).toHaveAttribute("data-complete","true",{timeout:8_000});
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  const stageBox=await cinema.boundingBox();
+  const tapRight=()=>page.touchscreen.tap(stageBox.x+stageBox.width*.86,stageBox.y+stageBox.height*.50);
+  await tapRight();
+  await expect(cinema).toHaveAttribute("data-chapter-id","sweeps");
+  await tapRight();
+  await expect(cinema).toHaveAttribute("data-complete","true");
+  await expect(cinema.getByText("3",{exact:true})).toBeVisible();
+  await tapRight();
+  await expect(cinema).toHaveAttribute("data-chapter-id","duo");
+  await page.keyboard.press("ArrowLeft");
+  await expect(cinema).toHaveAttribute("data-chapter-id","sweeps");
+  for (const id of ["sweeps","duo","identity"]) {
+    await expect(cinema).toHaveAttribute("data-chapter-id",id);
+    await tapRight();await expect(cinema).toHaveAttribute("data-complete","true");
+    await tapRight();
+  }
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await expect(dialog.locator(".bl-keepsake-face")).toHaveCount(5);
+  await expect(dialog.locator(".bl-keepsake-face[data-active]")).toHaveAttribute("data-face-index","19");
+  await expect(dialog.locator(".bl-keepsake-face[data-face-index='0'] h2")).toHaveText("2026");
+  await expect(dialog.locator(".bl-keepsake-face[data-face-index='19'] h2")).toHaveText("2027");
+  const globe=dialog.locator(".bl-keepsake-stage");
+  const b=await globe.boundingBox();
+  // Face 18 is directly north of the final face at this orientation.
+  // Tap its actual projected centre, not a separate slide-navigation click.
+  await page.touchscreen.tap(b.x+b.width/2,b.y+b.height*.48-b.width*.46*2/3);
+  await expect(dialog).toHaveAttribute("data-phase","story");
+  await expect(cinema).toHaveAttribute("data-chapter-id","sweeps");
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await dialog.getByRole("button",{name:"Return to ball"}).click();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await expect(dialog.locator(".bl-keepsake-face[data-active]")).toHaveAttribute("data-face-index","18");
+  // Real globe rotation: drag vertically and settle on a populated face.
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.mouse.move(b.x+b.width*.5,b.y+b.height*.48);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width*.5,b.y+b.height*.48+b.width*.29,{steps:12});
+  await expect(globe).toHaveAttribute("data-dragging","true");
+  await page.mouse.up();
+  await expect(globe).not.toHaveAttribute("data-rotating","");
+  const selected=await dialog.locator(".bl-keepsake-face[data-active]").getAttribute("data-face-index");
+  expect([0,1,12,18,19].map(String)).toContain(selected);
+  // There is no header backing or download reintroduced by the new flow.
+  await expect(dialog.locator(".bl-wrapped-dialog-head")).toHaveCSS("background-image","none");
+  await expect(dialog.getByRole("button",{name:"Share this season card"})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(await page.locator("#root").evaluate(node=>node.inert)).toBe(false);
+});
+
+test("cinematic compact Gold preview remains truthful and allows keyboard reveal and close", async ({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(()=>{
+    localStorage.setItem("gg-ballers-theme","gold");
+    localStorage.setItem("gg-appearance",JSON.stringify({mode:"dark",gold:true,companion:true}));
+  });
+  await page.emulateMedia({reducedMotion:"reduce"});
+  let response={...cinematicPayload,...wrappedReleaseStatus(WRAPPED_RELEASE_AT-60_000),preview:true};
+  await page.route(route,intercepted=>intercepted.fulfill({json:response}));
+  await page.goto(home);
+  const opener=page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR});
+  await expect(opener).toContainText("ADMIN PREVIEW");
+  await opener.tap();
+  const dialog=readDialog(page);
+  await expect(dialog).toHaveAttribute("data-phase","opening");
+  const openingStage=await dialog.locator(".bl-keepsake-stage").boundingBox();
+  await page.touchscreen.tap(openingStage.x+openingStage.width/2,openingStage.y+openingStage.height/2);
+  await expect(dialog).toHaveAttribute("data-phase","story");
+  const cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema).toContainText("ADMIN PREVIEW");
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-complete","true");
+  const viewport=await cinema.boundingBox();
+  expect(viewport.width).toBeLessThanOrEqual(320);
+  expect(await cinema.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+  response=wrappedReleaseStatus(WRAPPED_RELEASE_AT-59000);
+  await page.evaluate(()=>dispatchEvent(new Event("online")));
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toHaveCount(0);
+});

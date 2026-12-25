@@ -1,0 +1,535 @@
+import { SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
+import { WRAPPED_YEAR } from "../../shared/wrappedRelease.js";
+import { id, isClasico } from "./statistics.js";
+import { effectiveMatchRating } from "./ratings/index.js";
+
+const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: SEASON_TIME_ZONE });
+const months = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: SEASON_TIME_ZONE });
+const plural = (n, singular, multiple = singular + "s") => n + " " + (n === 1 ? singular : multiple);
+const rounded = n => Number(n.toFixed(2));
+const display = n => String(n);
+const countText = (n, total, label) => n < total ? `Showing ${n} of ${total} ${label}.` : "";
+const maxExamples = 6;
+const listLimit = 3;
+const validSide = side => side === "A" || side === "B";
+const otherSide = side => side === "A" ? "B" : "A";
+const scoreFor = (summary, side) => side === "A" ? summary.scoreA : summary.scoreB;
+const teamFor = (summary, side) => side === "A" ? summary.teamA : summary.teamB;
+const scoreline = (summary, side) => side ? `${scoreFor(summary, side)}–${scoreFor(summary, otherSide(side))}` : `${summary.scoreA}–${summary.scoreB}`;
+const detailFor = summary => `${summary.name} · ${dates.format(new Date(summary.date))}`;
+const winner = summary => summary.scoreA > summary.scoreB ? "A" : summary.scoreB > summary.scoreA ? "B" : null;
+const nameOrder = (a, b) => a.name.localeCompare(b.name) || a.playerId.localeCompare(b.playerId);
+
+const item = (label, value, detail) => ({
+  label: display(label), value: display(value), ...(detail ? { detail: display(detail) } : {}),
+});
+const beat = (style, tone, eyebrow, headline, value, detail, items) => ({
+  style, tone, ...(eyebrow ? { eyebrow } : {}), ...(headline ? { headline } : {}),
+  ...(value !== null && value !== undefined ? { value: display(value) } : {}),
+  ...(detail ? { detail } : {}), ...(items?.length ? { items } : {}),
+});
+const chapter = (id, scope, title, kind, beats) => ({ id, scope, title, kind, beats });
+
+function listBeats(items, eyebrow, headline, tone = "purple") {
+  // Even large ties are shown accurately rather than creating hundreds of
+  // stories. The full count is retained in the headline/structured evidence.
+  const visible = items.slice(0, maxExamples);
+  const pages = [];
+  for (let i = 0; i < visible.length; i += listLimit) {
+    const end = Math.min(i + listLimit, visible.length);
+    const detail = items.length > visible.length
+      ? `${i + 1}–${end} of ${items.length} recorded results · first ${visible.length} shown.`
+      : visible.length > listLimit ? `${i + 1}–${end} of ${items.length}` : "";
+    pages.push(beat("list", tone, eyebrow, headline, null, detail, visible.slice(i, end)));
+  }
+  return pages;
+}
+
+function matchItem(summary, side = winner(summary), extra = "") {
+  return item(detailFor(summary), scoreline(summary, side), [
+    side ? `${teamFor(summary, side)} vs ${teamFor(summary, otherSide(side))}` : `${summary.teamA} vs ${summary.teamB}`,
+    extra,
+  ].filter(Boolean).join(" · "));
+}
+
+function matchFacts(match, summary) {
+  const participants = new Map();
+  // A missing or invalid side cannot substantiate a rare feat. The normalized
+  // team score is still the same as the season and match result views.
+  for (const part of match.participants || []) {
+    if (part.player && validSide(part.team)) participants.set(id(part.player), part);
+  }
+  const goals = new Map(), assists = new Map();
+  let creditedGoals = 0, recordedAssists = 0;
+  for (const event of match.events || []) {
+    if (!event.player || !participants.has(id(event.player))) continue;
+    const pid = id(event.player);
+    if (event.type === "goal") {
+      goals.set(pid, (goals.get(pid) || 0) + 1);
+      creditedGoals++;
+    } else if (event.type === "assist") {
+      assists.set(pid, (assists.get(pid) || 0) + 1);
+      recordedAssists++;
+    }
+  }
+  let ownGoals = 0;
+  for (const part of participants.values()) {
+    const n = Number(part.ownGoals || 0);
+    if (Number.isFinite(n) && n > 0) ownGoals += n;
+  }
+  return { summary, participants, goals, assists, creditedGoals, recordedAssists, ownGoals, clasico: isClasico(match) };
+}
+
+function streakEvidence(players, facts) {
+  const streaks = new Map(players.map(p => [id(p), { playerId: id(p), name: p.name, current: 0, maximum: 0 }]));
+  // Consecutive *appearances*, not calendar dates or all community matches.
+  // An absence does not break the run, but any appearance without evidence
+  // of scoring does: never bridge a legacy score-only data gap.
+  for (const f of facts) {
+    for (const pid of f.participants.keys()) {
+      const row = streaks.get(pid);
+      if (!row) continue;
+      if (!(f.goals.get(pid) > 0)) { row.current = 0; continue; }
+      if (!row.current) row.currentFrom = f.summary.date;
+      row.current++;
+      if (row.current >= row.maximum) {
+        row.maximum = row.current;
+        row.from = row.currentFrom;
+        row.to = f.summary.date;
+      }
+    }
+  }
+  return streaks;
+}
+
+function sweepEvidence(players, facts) {
+  const names = new Map(players.map(p => [id(p), p.name]));
+  const byPlayer = new Map(), games = [];
+  // Count only a winning side whose complete *normalized* score is five,
+  // all of which are credited goal events of one roster participant. A
+  // legacy stored score, opponent own goal or 5 goals in a 6-goal win is
+  // not a clean sweep. On this record pattern at most one player qualifies.
+  for (const f of facts) {
+    const side = winner(f.summary);
+    if (!side || scoreFor(f.summary, side) !== 5) continue;
+    for (const [pid, n] of f.goals) {
+      if (n !== 5 || f.participants.get(pid)?.team !== side || !names.get(pid)) continue;
+      const record = {
+        ...f.summary, playerId: pid, playerName: names.get(pid),
+        winningSide: side, goals: n,
+      };
+      games.push(record);
+      if (!byPlayer.has(pid)) byPlayer.set(pid, { playerId: pid, name: names.get(pid), count: 0, matches: [] });
+      const row = byPlayer.get(pid);
+      row.count++;
+      if (row.matches.length < maxExamples) row.matches.push(record);
+    }
+  }
+  return {
+    count: games.length, playerCount: byPlayer.size,
+    players: [...byPlayer.values()].sort((a, b) => b.count - a.count || nameOrder(a, b)).slice(0, maxExamples),
+    matches: games.slice(0, maxExamples),
+  };
+}
+
+function bestPersonalMatches(facts, pid) {
+  const performances = facts.flatMap(f => {
+    const part = f.participants.get(pid);
+    const rating = effectiveMatchRating(part);
+    if (rating === null) return [];
+    return [{
+      ...f.summary, side: part.team, rating: rounded(rating), exactRating: rating,
+      goals: f.goals.get(pid) || 0, assists: f.assists.get(pid) || 0,
+    }];
+  });
+  if (!performances.length) return null;
+  // Same tie convention as the existing personal bestMatch (which rounds
+  // to the actual displayed precision), while exposing all tied matches.
+  const best = Math.max(...performances.map(p => p.rating));
+  const ties = performances.filter(p => p.rating === best);
+  const perfectCount = performances.filter(p => p.exactRating === 10).length;
+  return { rating: best, count: ties.length, perfectCount, matches: ties.slice(0, maxExamples).map(p => ({
+    matchId: p.matchId, date: p.date, name: p.name, teamA: p.teamA, teamB: p.teamB,
+    scoreA: p.scoreA, scoreB: p.scoreB, side: p.side, rating: p.rating, goals: p.goals, assists: p.assists,
+  })) };
+}
+
+function pairEvidence(facts, self, partner) {
+  const rows = facts.filter(f => {
+    const a = f.participants.get(self.playerId), b = f.participants.get(partner.playerId);
+    return a && b && a.team === b.team;
+  });
+  const own = { goals: 0, assists: 0 }, mate = { goals: 0, assists: 0 };
+  const allScoringNights = [];
+  for (const f of rows) {
+    const a = f.goals.get(self.playerId) || 0, b = f.goals.get(partner.playerId) || 0;
+    const ac = f.assists.get(self.playerId) || 0, bc = f.assists.get(partner.playerId) || 0;
+    own.goals += a; mate.goals += b;
+    own.assists += ac; mate.assists += bc;
+    const side = f.participants.get(self.playerId).team;
+    // A pair jointly supplied every credited goal in a five-or-more-goal
+    // win. Both scored, and own goals cannot be included. Assists are
+    // aggregate events only: the schema does not link assister to scorer.
+    if (winner(f.summary) === side && scoreFor(f.summary, side) >= 5 &&
+        a > 0 && b > 0 && a + b === scoreFor(f.summary, side)) {
+      allScoringNights.push({
+        ...f.summary, winningSide: side, clasico: f.clasico,
+        playerGoals: a, teammateGoals: b, playerAssists: ac, teammateAssists: bc,
+      });
+    }
+  }
+  const night = allScoringNights.sort((a, b) =>
+    (b.playerGoals + b.teammateGoals) - (a.playerGoals + a.teammateGoals) ||
+    Number(b.clasico) - Number(a.clasico) ||
+    (b.playerAssists + b.teammateAssists) - (a.playerAssists + a.teammateAssists) ||
+    a.date.localeCompare(b.date) || a.matchId.localeCompare(b.matchId))[0] || null;
+  return {
+    playerGoals: own.goals, teammateGoals: mate.goals, combinedGoals: own.goals + mate.goals,
+    playerAssists: own.assists, teammateAssists: mate.assists, combinedAssists: own.assists + mate.assists,
+    scoringNights: allScoringNights.length, night,
+  };
+}
+
+function playerArchetype(self, personal, community) {
+  const n = personal.matches;
+  if (!n) return null;
+  // A descriptive, non-competitive identity, not an award. Use per-game
+  // thresholds and require enough appearances before declaring a dominant
+  // trait. A newcomer is never called an elite specialist from one match.
+  if (n < 5) return { title: "The Rising Baller", detail: "Your first chapter on the pitch." };
+  const goals = personal.goals / n, assists = personal.assists / n;
+  const ratedDefense = self.defensiveRatedMatches >= 3 && self.defensivePerformanceAverage !== null;
+  if (goals >= 1 && assists >= .4 && goals + assists >= 1.8) return {
+    title: "The Game Breaker",
+    detail: "You changed games with goals and assists.",
+  };
+  if (goals >= 1 && goals > assists) return { title: "The Finisher", detail: "You kept finding the back of the net." };
+  if (assists >= .75 && assists >= goals) return { title: "The Playmaker", detail: "You kept creating chances." };
+  if (ratedDefense && self.defensivePerformanceAverage >= 7 &&
+      (self.defensiveCleanSheetRate >= .2 || self.defensivePerformanceAverage >= 8)) return {
+    title: "The Wall", detail: "You made the defensive work count.",
+  };
+  if (personal.potm / n >= .2 || self.winRate >= .7) return {
+    title: "The Difference Maker", detail: "Your performances made an impact.",
+  };
+  if (community.matches > 0 && n / community.matches >= .8) return {
+    title: "The Ever-Present", detail: "You kept showing up for your community.",
+  };
+  if (goals + assists >= .75) return { title: "The Spark", detail: "You kept adding to the scoreline." };
+  return { title: "The Team Player", detail: "Every appearance was part of the story." };
+}
+
+function awardMetric(award) {
+  if (award.metric === "goals") return plural(award.value, "goal");
+  if (award.metric === "assists") return plural(award.value, "assist");
+  return display(award.value);
+}
+
+export function buildWrappedCinematic({
+  players, period, summaries, self, personal, partner, community, monthCounts, preview,
+}) {
+  const facts = period.map((match, index) => matchFacts(match, summaries[index]));
+  const draws = summaries.filter(s => s.scoreA === s.scoreB).length;
+  const recordedAssists = facts.reduce((sum, f) => sum + f.recordedAssists, 0);
+  const creditedGoals = facts.reduce((sum, f) => sum + f.creditedGoals, 0);
+  const ownGoals = facts.reduce((sum, f) => sum + f.ownGoals, 0);
+  const monthsPlayed = [...monthCounts.entries()].sort((a, b) => a[0] - b[0]).map(([month, matches]) => ({
+    month, name: months.format(new Date(Date.UTC(WRAPPED_YEAR, month - 1, 15))), matches,
+  }));
+  const highestTotal = community.highestScoringMatch ? community.highestScoringMatch.scoreA + community.highestScoringMatch.scoreB : null;
+  const highest = highestTotal === null ? [] : summaries.filter(s => s.scoreA + s.scoreB === highestTotal);
+  const largestMargin = community.biggestWin ? Math.abs(community.biggestWin.scoreA - community.biggestWin.scoreB) : null;
+  const margins = largestMargin === null ? [] : summaries.filter(s => Math.abs(s.scoreA - s.scoreB) === largestMargin);
+  const cleanSweeps = sweepEvidence(players, facts);
+  const streaks = streakEvidence(players, facts);
+  const longest = Math.max(0, ...[...streaks.values()].map(s => s.maximum));
+  const scoringLeaders = longest ? [...streaks.values()].filter(s => s.maximum === longest).sort(nameOrder).map(s => ({
+    playerId: s.playerId, name: s.name, appearances: s.maximum, from: s.from, to: s.to,
+    active: s.current === s.maximum,
+  })) : [];
+  Object.assign(community, {
+    recordedAssists, creditedGoals, ownGoals, draws, decidedMatches: community.matches - draws,
+    months: monthsPlayed,
+    highestScoringMatches: { count: highest.length, goals: highestTotal, matches: highest.slice(0, maxExamples) },
+    biggestWins: { count: margins.length, margin: largestMargin, matches: margins.slice(0, maxExamples) },
+    cleanSweeps, scoringStreak: { appearances: longest, count: scoringLeaders.length, players: scoringLeaders.slice(0, maxExamples) },
+  });
+  if (personal && self) {
+    const ownFacts = facts.filter(f => f.participants.has(self.playerId));
+    const bestTied = bestPersonalMatches(facts, self.playerId);
+    Object.assign(personal, {
+      goalContributions: personal.goals + personal.assists, scoringAppearances: ownFacts.filter(f => f.goals.get(self.playerId) > 0).length,
+      threeGoalMatches: ownFacts.filter(f => f.goals.get(self.playerId) >= 3).length,
+      longestScoringStreak: streaks.get(self.playerId)?.maximum || 0,
+      bestMatches: bestTied, archetype: playerArchetype(self, personal, community),
+    });
+    if (partner && personal.bestTeammate) Object.assign(personal.bestTeammate, {
+      playerId: partner.playerId, drawsTogether: partner.drawsTogether, lossesTogether: partner.lossesTogether,
+      ...pairEvidence(facts, self, partner),
+    });
+  }
+
+  const chapters = [];
+  const panels = [];
+  const secondary = [];
+  function add(ch, highlight, extras = []) {
+    chapters.push(ch);
+    const panel = entry => ({
+      chapterId: ch.id, title: entry.title, value: display(entry.value), detail: entry.detail || "",
+      scope: ch.scope, eyebrow: entry.eyebrow || (ch.scope === "personal" ? "YOUR SEASON" : "2026 · MATCHDAY"),
+      // Reopening a specific secondary highlight starts at its own beat,
+      // not at an unrelated teaser earlier in the same chapter.
+      beatIndex: entry.targetHeadline ? Math.max(0, ch.beats.findIndex(b => b.headline === entry.targetHeadline)) : 0,
+    });
+    panels.push(panel(highlight));
+    extras.forEach(extra => secondary.push({ priority: extra.priority ?? 99, panel: panel(extra) }));
+  }
+  const K = "GG MATCHDAY · 2026", Y = "YOUR 2026";
+  const headline = (title, value, detail, tone = "purple") => beat("stat", tone, K, title, value, detail);
+  const personalStat = (title, value, detail, tone = "purple", items) => beat("stat", tone, Y, title, value, detail, items);
+
+  if (community.matches) {
+    const goalBreakdown = creditedGoals + ownGoals === community.goals && ownGoals
+      ? `${plural(creditedGoals, "credited player goal")} · ${plural(ownGoals, "own goal")}.` : "Across the season's recorded results.";
+    const extent = [
+      headline("A year under the lights", community.matches, "One season. One community."),
+      headline("The players who made it", community.players, "Distinct participants on the pitch."),
+      headline("Goals on the record", community.goals, goalBreakdown),
+      headline("Chances created", recordedAssists, "Recorded assists across the community.", "mint"),
+      headline("Draws on the record", draws,
+        draws === 0 ? "Not a single draw. Every match had a winner." : `${plural(community.decidedMatches, "match", "matches")} had a winner.`),
+    ];
+    add(chapter("community", "community", "Under the floodlights", "stat", extent),
+      { title: "Matches played", value: community.matches, detail: "On the record in 2026." },
+      [
+        { title: "Goals on the record", value: community.goals, detail: goalBreakdown, targetHeadline: "Goals on the record", priority: 1 },
+        { title: "The players", value: community.players, detail: "Distinct season participants.", targetHeadline: "The players who made it", priority: 6 },
+        { title: "Recorded assists", value: recordedAssists, detail: "Across all matches.", targetHeadline: "Chances created", priority: 9 },
+      ]);
+  }
+
+  if (monthsPlayed.length) {
+    const best = community.busiestMonth;
+    const tied = monthsPlayed.filter(m => m.matches === best.matches);
+    add(chapter("months", "community", "The season had a pulse", "months", [
+      beat("tease", "purple", K, "When did the pitch get busiest?", null, "Every match counted."),
+      beat("months", "purple", "MATCHDAY RHYTHM", tied.length === 1 ? best.name : "Busiest months", best.matches,
+        tied.length === 1 ? `${plural(best.matches, "match")} in ${best.name}.` : `${tied.map(m => m.name).join(", ")} tied at ${plural(best.matches, "match")} each.`,
+        monthsPlayed.map(m => item(m.name.slice(0, 3).toUpperCase(), m.matches, m.name))),
+    ]), { title: "Busiest month", value: tied.length === 1 ? best.name : best.matches,
+      detail: tied.length === 1 ? plural(best.matches, "match") : `${plural(tied.length, "month")} tied` });
+  }
+
+  if (highest.length || margins.length) {
+    const beats = [];
+    if (highest.length) {
+      const first = highest[0];
+      beats.push(beat("score", "purple", "MATCHDAY THRILLERS", "Most goals in one match", scoreline(first, winner(first)),
+        `${plural(highestTotal, "total goal")} · ${highest.length === 1 ? "One match reached this total." : plural(highest.length, "match", "matches") + " tied at this total."}`,
+        [matchItem(first)]));
+      if (highest.length > 1) beats.push(...listBeats(highest.map(s => matchItem(s)), "MATCHDAY THRILLERS", "Highest-scoring matches"));
+    }
+    if (margins.length) {
+      const first = margins[0];
+      beats.push(beat("score", "gold", "BIGGEST WIN", "The biggest margin", scoreline(first, winner(first)),
+        `${plural(largestMargin, "goal")} between the teams · ${plural(margins.length, "win")} at this margin.`,
+        [matchItem(first)]));
+      if (margins.length > 1) beats.push(...listBeats(margins.map(s => matchItem(s)), "BIGGEST WIN", "The biggest wins", "gold"));
+    }
+    add(chapter("thrillers", "community", "Neck and neck", "score", beats),
+      { title: "Highest-scoring match", value: highestTotal, detail: plural(highest.length, "match", "matches") + " at this total." },
+      margins.length ? [{ title: "Biggest win", value: scoreline(margins[0], winner(margins[0])), detail: plural(margins.length, "win") + " at this margin.", targetHeadline: "The biggest margin", priority: 2 }] : []);
+  }
+
+  if (cleanSweeps.count) {
+    const leaders = cleanSweeps.players;
+    const matchesForDisplay = cleanSweeps.matches.map(m => matchItem(m, m.winningSide, m.playerName + " · 5 goals"));
+    const sweepBeats = [
+      beat("tease", "purple", "THE RARE MOMENTS", "One player. Five goals.", null, "Every goal in a five-goal win."),
+      beat("tokens", "purple", "ALL FIVE", "Every goal", 5, "All five team goals by the same scorer."),
+      beat("stat", "purple", "ALL FIVE", "Clean sweeps", cleanSweeps.count,
+        `${plural(cleanSweeps.playerCount, "player")} scored all five goals in ${plural(cleanSweeps.count, "win")}.`),
+    ];
+    for (const row of leaders) {
+      sweepBeats.push(beat("stat", row.count > 1 ? "purple" : "gold", "THE CLEAN-SWEEP SCORERS", row.name, `${row.count}×`,
+        `${plural(row.count, "five-goal win")} with every team goal credited to this player.` +
+        (row.count > listLimit ? " First three matches shown." : ""),
+        row.matches.slice(0, listLimit).map(m => matchItem(m, m.winningSide, "5 goals"))));
+    }
+    if (cleanSweeps.playerCount > leaders.length) sweepBeats.push(beat("stat", "purple", "ALL FIVE", "The clean-sweep scorers", cleanSweeps.playerCount, countText(leaders.length, cleanSweeps.playerCount, "players")));
+    sweepBeats.push(...listBeats(matchesForDisplay, "ALL FIVE", "The matches"));
+    if (cleanSweeps.count > cleanSweeps.matches.length) sweepBeats.push(beat("stat", "purple", "ALL FIVE", "All five, again",
+      cleanSweeps.count, countText(cleanSweeps.matches.length, cleanSweeps.count, "clean sweeps")));
+    add(chapter("sweeps", "community", "One player. Five goals.", "tokens", sweepBeats),
+      { title: "Clean sweeps", value: cleanSweeps.count, detail: "All five winning-team goals by one player." });
+  }
+
+  // A single goal is ordinary, not a streak highlight.
+  if (longest >= 2) {
+    const leaderItems = scoringLeaders.slice(0, maxExamples).map(s => item(s.name, s.appearances,
+      dates.format(new Date(s.from)) + " – " + dates.format(new Date(s.to)) + (s.active ? " · still active" : "")));
+    add(chapter("streaks", "community", "Kept finding the net", "tokens", [
+      beat("tease", "purple", "SCORING RUNS", "Who kept scoring?", null, "Consecutive personal appearances."),
+      beat("tokens", "purple", "SCORING RUNS", "Longest scoring streak", longest,
+        `${plural(scoringLeaders.length, "player")} scored in ${plural(longest, "appearance")} in a row.`,
+        leaderItems.slice(0, listLimit)),
+      ...(leaderItems.length > listLimit ? listBeats(leaderItems, "SCORING RUNS", "The scoring streak leaders") : []),
+    ]), { title: "Scoring streak", value: longest, detail: "Consecutive scoring appearances." });
+  }
+
+  if (personal && self && personal.matches > 0) {
+    const appearancesDetail = personal.matches === community.matches
+      ? "You appeared in every recorded match." : `${personal.matches} of ${community.matches} recorded matches.`;
+    const recordItems = [item("Won", personal.wins), item("Drawn", personal.draws), item("Lost", personal.losses)];
+    const personalBeats = [
+      personalStat("You showed up", personal.matches, appearancesDetail),
+      beat("list", "mint", Y, "Your results", personal.wins, "Matches won.", recordItems),
+      personalStat("Player of the match", personal.potm, "Wins in closed POTM votes.", "gold"),
+    ];
+    if (personal.ggRating !== null) personalBeats.push(personalStat("Your GG Rating", personal.ggRating, preview ? "Your season GG Rating so far." : "Your final season GG Rating."));
+    else if (personal.averageRating !== null) personalBeats.push(personalStat("Your average match rating", personal.averageRating, "Season GG Rating eligibility was not met."));
+    if (personal.cleanSheets > 0) personalBeats.push(personalStat("Clean sheets with your team", personal.cleanSheets, "Appearances without conceding.", "mint"));
+    add(chapter("personal", "personal", "Your season on the record", "stat", personalBeats),
+      { title: "Your appearances", value: personal.matches, detail: appearancesDetail },
+      [
+        { title: "Your match wins", value: personal.wins, detail: `${personal.wins}W · ${personal.draws}D · ${personal.losses}L`, targetHeadline: "Your results", priority: 7 },
+        ...(personal.potm > 0 ? [{ title: "POTM wins", value: personal.potm, detail: "Closed POTM votes.", targetHeadline: "Player of the match", priority: 3 }] : []),
+        ...(personal.ggRating !== null ? [{ title: "Your GG Rating", value: personal.ggRating, detail: preview ? "Season rating so far." : "Final season rating.", targetHeadline: "Your GG Rating", priority: 4 }] : []),
+      ]);
+
+    const contributions = personal.goalContributions;
+    const scoringRows = [item("Goals", personal.goals), item("Assists", personal.assists)];
+    const contributionBeats = [
+      personalStat("You changed the scoreline", contributions, "Recorded goals + assists.", "purple", scoringRows),
+      personalStat("Goals scored", personal.goals, "Your goals on the record."),
+      personalStat("Assists recorded", personal.assists, "Your creative contribution.", "mint"),
+    ];
+    if (personal.scoringAppearances > 0) contributionBeats.push(beat("tokens", "purple", Y, "Scoring appearances",
+      personal.scoringAppearances, `Recorded goals in ${personal.scoringAppearances} of ${personal.matches} appearances.`));
+    if (personal.threeGoalMatches > 0) contributionBeats.push(personalStat("Three or more", personal.threeGoalMatches, "Appearances with at least three recorded goals.", "gold"));
+    if (personal.longestScoringStreak >= 2) contributionBeats.push(personalStat("Your longest scoring run", personal.longestScoringStreak, "Consecutive scoring appearances."));
+    add(chapter("contributions", "personal", "You changed the scoreline", "stat", contributionBeats),
+      { title: "Goal contributions", value: contributions, detail: `${personal.goals} goals + ${personal.assists} assists.` },
+      [
+        { title: "Your goals", value: personal.goals, detail: "Recorded goals in 2026.", targetHeadline: "Goals scored", priority: 8 },
+        { title: "Your assists", value: personal.assists, detail: "Recorded assists in 2026.", targetHeadline: "Assists recorded", priority: 10 },
+      ]);
+
+    const best = personal.bestMatches;
+    if (best) {
+      const first = best.matches[0];
+      const matchRows = best.matches.map(m => matchItem(m, m.side, `${m.goals}G · ${m.assists}A`));
+      const bestBeats = [
+        personalStat(best.perfectCount > 0 ? "The perfect ten" : "Your highest-rated match", best.perfectCount > 0 ? "10/10" : best.rating,
+          best.count > 1 ? `${plural(best.count, "appearance")} reached your highest effective rating.` : detailFor(first), "gold"),
+        ...(best.perfectCount > 1 ? [personalStat("Perfect tens", best.perfectCount, "Appearances rated exactly 10/10.", "gold")] : []),
+        ...listBeats(matchRows, "YOUR BEST RATING", best.count > 1 ? "Your highest-rated matches" : "Your standout match", "gold"),
+      ];
+      if (best.count > best.matches.length) bestBeats.push(personalStat("At your peak", best.count,
+        countText(best.matches.length, best.count, "tied matches"), "gold"));
+      add(chapter("perfect", "personal", best.perfectCount > 0 ? "The perfect ten" : "Your standout performance", "list", bestBeats),
+        { title: "Highest match rating", value: best.perfectCount > 0 ? "10/10" : best.rating,
+          detail: plural(best.count, "match", "matches") + " at your best rating." });
+    }
+
+    const duo = personal.bestTeammate;
+    if (duo) {
+      const pair = `${personal.name} + ${duo.name}`;
+      add(chapter("duo", "personal", "Better together", "duo", [
+        beat("tease", "mint", Y, "Who was your best teammate?", null, "At least three matches together."),
+        beat("duo", "mint", "YOUR BEST TEAMMATE", "Your winning combination", duo.name, pair,
+          [item("Shared appearances", duo.matchesTogether)]),
+        beat("stat", "mint", "YOUR BEST TEAMMATE", "Wins together", `${duo.winsTogether} / ${duo.matchesTogether}`,
+          `${duo.winRate}% win rate together.`,
+          [item("Won", duo.winsTogether), item("Drawn", duo.drawsTogether), item("Lost", duo.lossesTogether)]),
+        beat("stat", "purple", "YOUR BEST TEAMMATE", "Combined goals", duo.combinedGoals,
+          "Goals in the matches you played on the same team.",
+          [item(personal.name, duo.playerGoals), item(duo.name, duo.teammateGoals)]),
+        beat("stat", "mint", "YOUR BEST TEAMMATE", "Combined recorded assists", duo.combinedAssists,
+          "Recorded assists in the matches you shared.",
+          [item(personal.name, duo.playerAssists), item(duo.name, duo.teammateAssists)]),
+      ]), { title: "Best teammate", value: duo.name, detail: `${duo.winsTogether} wins in ${duo.matchesTogether} together.` },
+      [{ title: "Wins together", value: `${duo.winsTogether}/${duo.matchesTogether}`, detail: pair + ` · ${duo.winRate}%.`, targetHeadline: "Wins together", priority: 5 }]);
+
+      if (duo.night) {
+        const night = duo.night;
+        const total = night.playerGoals + night.teammateGoals;
+        add(chapter("duo-night", "personal", "A night to remember", "score", [
+          beat("score", "gold", "A NIGHT TO REMEMBER", "Together you delivered", scoreline(night, night.winningSide),
+            `${detailFor(night)} · ${teamFor(night, night.winningSide)} won.`),
+          beat("duo", "mint", "A NIGHT TO REMEMBER", "Two names. Every goal.", total,
+            "Together you scored every goal in this win.",
+            [item(personal.name, `${night.playerGoals}G · ${night.playerAssists}A`), item(duo.name, `${night.teammateGoals}G · ${night.teammateAssists}A`)]),
+        ]), { title: "A night to remember", value: scoreline(night, night.winningSide), detail: `${detailFor(night)} · ${pair}.` });
+      }
+    }
+  }
+
+  if (community.clasicoMatches > 0 || (community.clubMatches !== null && community.clubMatches > 0)) {
+    const rivalryBeats = [];
+    const extras = [];
+    if (community.clasicoMatches > 0) rivalryBeats.push(headline("El Clásico matches", community.clasicoMatches, `${plural(community.clasicoGoals, "goal")} in the rivalry.`));
+    if (community.clubMatches !== null && community.clubMatches > 0) {
+      rivalryBeats.push(headline("Club football", community.clubMatches,
+        community.dualMatches > 0 ? `${plural(community.dualMatches, "match", "matches")} also counted as El Clásico.` : "Confirmed Club matches.", "gold"));
+      if (community.clasicoMatches > 0) extras.push({ title: "Club matches", value: community.clubMatches, detail: "Confirmed Club matches.", targetHeadline: "Club football", priority: 11 });
+    }
+    if (personal && self && personal.matches > 0) {
+      const played = facts.filter(f => f.clasico && f.participants.has(self.playerId));
+      if (played.length) {
+        const g = played.reduce((n, f) => n + (f.goals.get(self.playerId) || 0), 0);
+        const a = played.reduce((n, f) => n + (f.assists.get(self.playerId) || 0), 0);
+        const wins = played.filter(f => winner(f.summary) === f.participants.get(self.playerId).team).length;
+        rivalryBeats.push(personalStat("Your El Clásico record", played.length, "Rivalry appearances.", "mint",
+          [item("Wins", wins), item("Goals", g), item("Assists", a)]));
+      }
+    }
+    add(chapter("rivalries", "community", "When rivals met", "score", rivalryBeats),
+      community.clasicoMatches > 0
+        ? { title: "El Clásico", value: community.clasicoMatches, detail: plural(community.clasicoGoals, "goal") + " in the rivalry." }
+        : { title: "Club matches", value: community.clubMatches, detail: "Confirmed Club matches." }, extras);
+  }
+
+  if (community.awards.length) {
+    const label = preview ? "PROVISIONAL HONOURS" : "SEASON HONOURS";
+    const awards = community.awards;
+    const titles = awards.map(a => item(a.title, a.playerName,
+      awardMetric(a) + (preview ? " · not finalized" : "")));
+    const honourBeats = [
+      beat("tease", "gold", label, preview ? "The season honours so far" : "The 2026 honours", null,
+        preview ? "Provisional leaders. Finalized at midnight IST." : "The season's finalized awards."),
+      ...listBeats(titles, label, preview ? "Leaders so far · not finalized" : "The honours board", "gold"),
+    ];
+    add(chapter("honours", "community", "The honours board", "list", honourBeats),
+      { title: preview ? "Provisional honours" : "Season honours", value: awards.length, detail: preview ? "Not finalized." : "Finalized season awards.", eyebrow: label });
+  }
+
+  // An empty or unlinked season is never given a fabricated player type.
+  const identity = personal?.archetype;
+  const closingTitle = identity?.title || "See you on the pitch";
+  const closingScope = identity ? "personal" : "community";
+  const closingBeat = identity
+    ? beat("identity", "purple", "YOUR 2027", identity.title, "2027",
+      `${personal.name} · ${identity.detail}`,
+      [item("Goals", personal.goals), item("Assists", personal.assists), item("POTM", personal.potm)])
+    : beat("identity", "purple", K, closingTitle, "2027",
+      community.matches ? "A new season begins." : "A new year. Your story is still to come.");
+  chapters.push(chapter("identity", closingScope, closingTitle, "identity", [closingBeat]));
+
+  // 0 and 19 are opposite physical panels in the globe. Give every
+  // populated chapter one primary panel before using remaining capacity
+  // for distinct actual stats, without duplicating arbitrary fillers.
+  const available = Math.max(0, 18 - panels.length);
+  const extras = secondary.sort((a, b) => a.priority - b.priority).slice(0, available).map(x => x.panel);
+  const ordered = panels.flatMap(panel => [panel, ...extras.filter(x => x.chapterId === panel.chapterId)]);
+  const keepsake = [{
+    faceIndex: 0, chapterId: "opening", title: "Our season", value: display(WRAPPED_YEAR),
+    detail: `${plural(community.matches, "match", "matches")} · ${plural(community.players, "player")}`,
+    scope: "community", eyebrow: "A SEASON TO REMEMBER", beatIndex: 0,
+  }, ...ordered.slice(0, 18).map((p, i) => ({ faceIndex: i + 1, ...p })), {
+    faceIndex: 19, chapterId: "identity", title: closingTitle, value: "2027",
+    detail: identity ? `${personal.name} · ${identity.detail}` : "A new season begins.",
+    scope: closingScope, eyebrow: identity ? "YOUR 2027" : "BALLERS · 2027", beatIndex: 0,
+  }];
+  return { chapters, keepsake };
+}

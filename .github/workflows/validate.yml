@@ -163,7 +163,9 @@ jobs:
 
   community-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The mobile suite is sequential and includes additional Wrapped flows.
+    # Leave room for setup and cleanup on slower hosted runners.
+    timeout-minutes: 22
     strategy:
       fail-fast: false
       matrix:
