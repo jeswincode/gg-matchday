@@ -636,7 +636,7 @@ test("personal contributions, paired bars, full end lists and globe replay stay 
   await cinema.getByRole("button",{name:"Highlight 2: Streaks"}).tap();
   await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("18");
   await page.keyboard.press("ArrowRight");
-  await expect(cinema).toHaveAttribute("data-evidence","");
+  await expect(cinema).toHaveAttribute("data-evidence","true");
   await expect(cinema.locator(".bl-cinema-evidence-row")).toHaveCount(26);
   await expect(cinema.locator(".bl-cinema-evidence-row[data-mine]").first()).toContainText("Fixture player with longer name");
   const viewport=cinema.locator(".bl-cinema-viewport");
@@ -660,7 +660,7 @@ test("personal contributions, paired bars, full end lists and globe replay stay 
   await page.keyboard.press("ArrowLeft");
   await expect(dialog.locator(".bl-keepsake-face[data-active] h2")).toHaveText("18");
   await page.keyboard.press("Enter");
-  await expect(cinema).toHaveAttribute("data-evidence","");
+  await expect(cinema).toHaveAttribute("data-evidence","true");
   await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("18");
   await expect.poll(()=>cinema.locator(".bl-cinema-viewport").evaluate(e=>e.scrollTop)).toBe(0);
   await cinema.getByRole("button",{name:"Return to ball"}).tap();
