@@ -741,7 +741,7 @@ test("editorial Wrapped preserves original titles and honours while making commu
   const {selectAwards}=await import("../../server/services/statistics.js");
   const players=[{_id:"ada",name:"Ada"},{_id:"ben",name:"Ben"},{_id:"cam",name:"Cam"},{_id:viewer,name:"Viewer"}];
   const ev=(player,type,count)=>Array.from({length:count},()=>({player,type}));
-  const matches=Array.from({length:6},(_,i)=>({_id:"editorial-"+i,name:"Football Match",date:new Date(Date.UTC(2026,8,i+1,12)),teamA:{label:"North",score:5},teamB:{label:"South",score:0},
+  const matches=Array.from({length:6},(_,i)=>({_id:"editorial-"+i,name:"Football Match",date:new Date(Date.UTC(2026,8,Math.max(1,i),12)),teamA:{label:"North",score:5},teamB:{label:"South",score:0},
     participants:[{player:"ada",team:"A",rating:10,ratingSystem:"gg-v3",defensivePerformance:7},{player:"ben",team:"A",rating:8,defensivePerformance:7},{player:"cam",team:"B",rating:7,defensivePerformance:7},{player:viewer,team:"B",rating:7,defensivePerformance:7}],
     events:[...ev("ada","goal",5),...ev("ben","assist",5)],classification:{clasico:true,clubMatch:false},motmWinner:"ada",votingClosed:true}));
   const recap=buildWrappedRecap({players,matches,awards:selectAwards(players,matches,{year:2026}),playerId:viewer});
@@ -759,7 +759,7 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await expect(cinema.locator(".bl-cinema-personal")).toHaveCount(0);
   await page.keyboard.press("ArrowRight");await page.keyboard.press("ArrowRight");
   await expect(cinema.getByRole("heading",{name:"Days on the pitch"})).toBeVisible();
-  await expect(cinema.locator(".ss-comparison")).toContainText("6 out of 6");
+  await expect(cinema.locator(".ss-comparison")).toContainText("5 out of 5");
   const thriller=recap.editorial.chapters.findIndex(c=>c.id==="thrillers");
   expect(recap.editorial.model.matchSets.highest.some(m=>recap.editorial.model.matchSets.peak.some(p=>p.id===m.id))).toBe(true);
   await cinema.locator(".bl-cinema-chapters button").nth(thriller).tap();
