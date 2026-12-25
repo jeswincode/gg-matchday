@@ -659,7 +659,13 @@ test("personal contributions, paired bars, full end lists and globe replay stay 
   await expect(dialog).toHaveAttribute("data-phase","keepsake");
   await page.keyboard.press("ArrowLeft");
   await expect(dialog.locator(".bl-keepsake-face[data-active] h2")).toHaveText("18");
-  await page.keyboard.press("Enter");
+  // Reopen by tapping the actual face. Enter on a focused close button
+  // correctly closes the modal rather than opening a globe panel.
+  const globe=dialog.locator(".bl-keepsake-stage");
+  await expect(dialog.locator(".bl-wrapped-keepsake")).not.toHaveAttribute("data-busy","true");
+  const globeBox=await globe.boundingBox();
+  await page.touchscreen.tap(globeBox.x+globeBox.width/2,globeBox.y+globeBox.height*.48);
+  await expect(dialog).toHaveAttribute("data-phase","story");
   await expect(cinema).toHaveAttribute("data-evidence","true");
   await expect(cinema.locator(".bl-cinema-personal strong")).toHaveText("18");
   await expect.poll(()=>cinema.locator(".bl-cinema-viewport").evaluate(e=>e.scrollTop)).toBe(0);
