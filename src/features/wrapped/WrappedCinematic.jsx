@@ -5,7 +5,6 @@ import "./wrapped-cinematic.css";
 // Each highlight is a short editorial scene, not a separate card for every
 // metric. The data determines its beats; the presentation never guesses a
 // player, score or honour.
-const displayNumber = index => String(index + 1).padStart(2, "0");
 const numberPattern = /^(-?\d+(?:\.\d+)?)(%|\s*\/\s*\d+(?:\.\d+)?)?$/;
 const tones = new Set(["purple", "mint", "gold"]);
 const isNumber = value => numberPattern.test(String(value ?? "").trim());
@@ -142,17 +141,64 @@ function Jerseys({ pair }) {
   </div>;
 }
 
+function HonourTrophy({ title, reveal }) {
+  const name = String(title || "").toLowerCase();
+  const icon = /boot|goal/.test(name) ? "boot" : /defen/.test(name) ? "shield" :
+    /assist|offen/.test(name) ? "star" : /player.*year|player.*season/.test(name) ? "crown" : "cup";
+  return <div className="bl-cinema-honour-trophy" data-reveal={reveal || undefined} aria-hidden="true">
+    <div className="bl-cinema-medal-rays" />
+    <svg viewBox="0 0 160 160" role="presentation">
+      <path className="bl-cinema-medal-edge" d="M80 5 145 43 145 117 80 155 15 117 15 43Z" />
+      <path className="bl-cinema-medal-face" d="M80 13 138 47 138 113 80 147 22 113 22 47Z" />
+      {icon === "boot" && <path className="bl-cinema-medal-icon" d="M49 50 68 50 74 73 111 88Q119 91 119 103H40V85L49 77ZM45 103V111M61 103V111M101 103V111" />}
+      {icon === "shield" && <path className="bl-cinema-medal-icon" d="M48 48 80 39 112 48V78Q112 103 80 119Q48 103 48 78Z M64 80 76 92 96 67" />}
+      {icon === "star" && <path className="bl-cinema-medal-icon" d="M80 35 92 65 124 67 100 88 107 121 80 104 53 121 60 88 36 67 68 65Z" />}
+      {icon === "crown" && <path className="bl-cinema-medal-icon" d="M39 55 61 76 80 43 99 76 121 55 109 110H51Z M51 117H109" />}
+      {icon === "cup" && <path className="bl-cinema-medal-icon" d="M53 44H107V76Q107 96 80 101Q53 96 53 76Z M53 53H35V65Q35 83 55 84 M107 53H125V65Q125 83 105 84 M80 101V115 M60 116H100V125H60Z" />}
+    </svg>
+    <div className="bl-cinema-medal-sparkles">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ "--angle": (i * 30) + "deg", "--spark": i }} />)}</div>
+  </div>;
+}
+
+function SceneMotif({ beat, chapter }) {
+  if (chapter.id === "honours" && beat.style !== "list") return <HonourTrophy title={beat.headline} reveal={Boolean(beat.value)} />;
+  const title = String(beat.headline || "").toLowerCase();
+  const numeric = /^\d+$/.test(String(beat.value)) ? Number(beat.value) : 0;
+  if (chapter.id === "community" && /players/.test(title) && numeric > 0) {
+    return <div className="bl-cinema-roster" aria-hidden="true">{Array.from({length: Math.min(32, numeric)}, (_, i) => <i key={i} style={{"--item-index":i}} />)}</div>;
+  }
+  if (chapter.id === "duo" && beat.style !== "duo" && beat.style !== "tease") {
+    const pair = chapter.beats?.find(entry => entry.style === "duo")?.detail;
+    return <Jerseys pair={pair} />;
+  }
+  if (beat.style === "score") return <div className="bl-cinema-score-motif" aria-hidden="true">
+    <svg viewBox="0 0 180 72" role="presentation"><path d="M10 61V12H170V61M10 12 24 5H156L170 12M24 5V53H156V5M10 26H170M10 41H170M10 56H170M35 12V61M57 12V61M79 12V61M101 12V61M123 12V61M145 12V61"/></svg>
+    <img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{filter:ALL_STARS_BALL_FILTER}} />
+  </div>;
+  if (beat.style !== "stat" || !numeric) return null;
+  if (/goals|scor|assist|contribution/.test(title)) return <div className="bl-cinema-ball-orbit" aria-hidden="true">
+    <i /><i /><img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{filter:ALL_STARS_BALL_FILTER}} />
+  </div>;
+  if (/matches|showed up|appearance|year under/.test(title)) return <svg className="bl-cinema-pitch-motif" viewBox="0 0 196 86" aria-hidden="true">
+    <g><rect x="5" y="5" width="186" height="76" rx="3"/><path d="M98 5V81M5 24H35V62H5M191 24H161V62H191"/><circle cx="98" cy="43" r="14"/><circle cx="98" cy="43" r="2"/></g>
+    <path className="bl-cinema-pitch-trail" d="M43 59 82 43 122 24 151 39" /><circle className="bl-cinema-pitch-point" cx="151" cy="39" r="5"/>
+  </svg>;
+  return null;
+}
+
 function Beat({ beat, chapter, reduced }) {
   const style = beat.style || "stat";
   const hasValue = beat.value !== undefined && beat.value !== null && beat.value !== "";
+  const honour = chapter.id === "honours" && style !== "list";
   const showHeadline = beat.headline && String(beat.headline).trim().toLowerCase() !== String(beat.value ?? "").trim().toLowerCase();
-  return <div className="bl-cinema-beat" data-style={style} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined}>
+  return <div className="bl-cinema-beat" data-style={style} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined}>
     {style === "identity" && <div className="bl-cinema-identity-frame" aria-hidden="true"><span>BALLERS<span>.</span></span><span>2027 / PASS</span><i /></div>}
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
     {showHeadline && <h2 className="bl-cinema-headline" data-long={String(beat.headline).length > 37 || undefined}>{beat.headline}</h2>}
     {!beat.headline && !hasValue && <h2 className="bl-cinema-headline">{chapter.title}</h2>}
+    <SceneMotif beat={beat} chapter={chapter} />
     {style === "tokens" && <BallMarks beat={beat} chapter={chapter} />}
-    {style === "duo" && <Jerseys pair={beat.detail} />}
+    {style === "duo" && <Jerseys pair={chapter.id === "duo-night" && beat.items?.length === 2 ? beat.items.map(item => item.label).join(" + ") : beat.detail} />}
     <Value value={beat.value} reduced={reduced} />
     <Items items={beat.items} style={style} reduced={reduced} />
     {beat.detail && <p className="bl-cinema-detail">{beat.detail}</p>}
@@ -161,16 +207,25 @@ function Beat({ beat, chapter, reduced }) {
 
 // A chapter owns its own timeline, keyed by chapter ID from the controlled
 // parent. Time spent in another tab does not silently consume story beats.
-function Timeline({ chapter, index, count, onNext, onPrevious, reduced, preview, communityName, replay, onReturn, startBeat }) {
+function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd }) {
+  const count = chapters.length;
   const beats = chapter.beats?.length ? chapter.beats : [{ headline: chapter.title, style: "tease" }];
-  const [beatIndex, setBeatIndex] = useState(() => Math.max(0, Math.min(beats.length - 1, Number.isInteger(startBeat) ? startBeat : 0)));
+  const [beatIndex, setBeatIndex] = useState(() => startAtEnd ? beats.length - 1 : Math.max(0, Math.min(beats.length - 1, Number.isInteger(startBeat) ? startBeat : 0)));
   const [finished, setFinished] = useState(false);
   const [restart, setRestart] = useState(0);
+  const [paused, setPaused] = useState(() => document.hidden);
   const beat = beats[beatIndex] || beats.at(-1);
   const complete = finished;
+  const atLastBeat = beatIndex === beats.length - 1;
   const stage = useRef(null);
   const press = useRef(null);
   const tone = tones.has(beat.tone) ? beat.tone : "purple";
+
+  useEffect(() => {
+    const visibility = () => setPaused(document.hidden);
+    document.addEventListener("visibilitychange", visibility);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, []);
 
   useEffect(() => {
     if (finished) return;
@@ -200,15 +255,12 @@ function Timeline({ chapter, index, count, onNext, onPrevious, reduced, preview,
   }, [beatIndex, beats.length, beat, finished, restart]);
 
   const advance = () => {
-    if (!complete) {
-      setBeatIndex(beats.length - 1);
-      setFinished(true);
-      return;
-    }
+    if (!atLastBeat) { setBeatIndex(n => n + 1); setFinished(false); return; }
     if (replay) onReturn?.();
     else onNext?.();
   };
   const previous = () => {
+    if (beatIndex > 0) { setBeatIndex(n => n - 1); setFinished(false); return; }
     if (replay) { setBeatIndex(0); setFinished(false); setRestart(n => n + 1); }
     else onPrevious?.();
   };
@@ -238,39 +290,40 @@ function Timeline({ chapter, index, count, onNext, onPrevious, reduced, preview,
   const current = beatIndex + 1;
   return <section className="bl-wrapped-cinematic" data-cinema-tone={tone} data-reduced={reduced || undefined}
     data-chapter-id={chapter.id} data-chapter-index={index} data-beat-index={beatIndex}
-    data-complete={complete ? "true" : "false"} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
+    data-complete={complete ? "true" : "false"} data-paused={paused || undefined} data-replay={replay || undefined} aria-label={`${chapter.title}, chapter ${index + 1} of ${count}`}
     ref={stage} onPointerDown={onHold} onPointerUp={onRelease} onPointerCancel={() => { press.current = null; }}>
     <Background kind={sceneKind(chapter)} />
-    <div className="bl-cinema-top">
-      <p className="bl-cinema-kicker">{preview ? "ADMIN PREVIEW · PROVISIONAL" : communityName || "2026 · YOUR SEASON"}</p>
-      <div className="bl-cinema-chapters" aria-label={`Chapter ${index + 1} of ${count}`}>
-        {Array.from({ length: count }, (_, i) => <span key={i} data-state={i < index || (i === index && complete) ? "past" : i === index ? "current" : "next"} />)}
-      </div>
-      <p className="bl-cinema-chapter-title">{displayNumber(index)} / {String(count).padStart(2, "0")} <span>·</span> {chapter.title}</p>
-    </div>
+    {preview && <p className="bl-cinema-kicker bl-cinema-preview">Admin preview · Provisional</p>}
     <div className="bl-cinema-viewport">
       <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live="polite" aria-atomic="true">
         <Beat beat={beat} chapter={chapter} reduced={reduced} />
       </div>
     </div>
     <div className="bl-cinema-bottom">
-      {beats.length > 1 && <div className="bl-cinema-beat-track" aria-label={`Reveal ${current} of ${beats.length}`}>
-        {beats.map((_, i) => <span key={i} data-state={i < beatIndex || complete ? "past" : i === beatIndex ? "current" : "next"} />)}
-      </div>}
+      <div className="bl-cinema-chapters" aria-label={`Highlight ${index + 1} of ${count}`}>
+        {chapters.map((entry, i) => <button type="button" key={entry.id} aria-label={`Highlight ${i + 1}: ${entry.title}`}
+          aria-current={i === index ? "step" : undefined} disabled={replay && i !== index}
+          data-state={i < index || (i === index && complete) ? "past" : i === index ? "current" : "next"}
+          onClick={() => { if (i === index) { setBeatIndex(0); setFinished(false); setRestart(n => n + 1); } else onSelectChapter?.(i); }}>
+          <span key={i === index ? `${beatIndex}-${restart}` : i} style={{ "--segment-from": i === index ? beatIndex / beats.length : 0,
+            "--segment-to": i === index ? current / beats.length : 1,
+            "--segment-time": `${beatDuration(beat)}ms` }} />
+        </button>)}
+      </div>
       <div className="bl-cinema-controls">
         <button type="button" className="bl-cinema-previous" onClick={previous} aria-label={replay ? "Replay this highlight from the beginning" : "Previous highlight"}>{replay ? "↶ Again" : "‹ Previous"}</button>
         {replay && <button type="button" className="bl-cinema-back-ball" onClick={onReturn}>Return to ball</button>}
-        <button type="button" className="bl-cinema-next" onClick={advance} aria-label={complete ? replay ? "Return to summary ball" : "Next highlight" : "Reveal the chapter payoff"}>
-          {complete ? replay ? "Done ›" : index === count - 1 ? "Your ball ›" : "Tap to continue ›" : "Tap to reveal ›"}
+        <button type="button" className="bl-cinema-next" onClick={advance} aria-label={atLastBeat ? replay ? "Return to summary ball" : "Next highlight" : "Next reveal"}>
+          {atLastBeat ? replay ? "Done ›" : index === count - 1 ? "Your ball ›" : "Tap to continue ›" : "Tap to reveal ›"}
         </button>
       </div>
     </div>
   </section>;
 }
 
-export default function WrappedCinematic({ chapters, index, onNext, onPrevious, reduced = false, preview = false, communityName, replay = false, onReturn, startBeat = 0 }) {
+export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false }) {
   const chapter = chapters?.[index];
   if (!chapter) return null;
-  return <Timeline key={`${chapter.id}-${index}-${startBeat}`} chapter={chapter} index={index} count={chapters.length} onNext={onNext} onPrevious={onPrevious}
-    reduced={reduced} preview={preview} communityName={communityName} replay={replay} onReturn={onReturn} startBeat={startBeat} />;
+  return <Timeline key={`${chapter.id}-${index}-${startBeat}-${startAtEnd}`} chapter={chapter} index={index} chapters={chapters} onNext={onNext} onPrevious={onPrevious} onSelectChapter={onSelectChapter}
+    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} />;
 }

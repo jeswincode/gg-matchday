@@ -200,5 +200,97 @@ test("large tied sets keep the true totals and bounded examples without oversize
   assert.ok(chapter(result, "perfect").beats.some(b => b.detail?.includes("6 of 12")));
   assert.ok(chapter(result, "sweeps").beats.some(b => b.detail?.includes("6 of 12")));
   assert.ok(chapter(result, "thrillers").beats.some(b => b.detail?.includes("of 12")));
+  assert.ok(result.chapters.every(c => c.beats.length <= 20));
   assert.ok(isCinematicWrapped(result));
+});
+
+test("new cinematic milestones use IST matchdays, normalized outcomes and credited evidence without guessing assists", () => {
+  const fixtures = [
+    // These are different UTC dates but one Indian matchday.
+    game(1, { date: new Date("2026-09-14T18:40:00.000Z"), a: { ada: 3, ben: 2 }, b: { cam: 4, dee: 0 }, assists: { ada: 2, ben: 3 }, clasico: true }),
+    game(2, { date: new Date("2026-09-15T00:15:00.000Z"), a: { ada: 5, ben: 0 }, b: { cam: 0, dee: 0 }, own: { dee: 1 }, assists: { ben: 2 }, clasico: true }),
+    game(3, { date: new Date("2026-09-15T12:00:00.000Z"), a: { ada: 2, ben: 3 }, b: { cam: 1, dee: 2 }, assists: { ada: 3 }, clasico: true }),
+    game(4, { date: new Date("2026-09-16T12:00:00.000Z"), a: { ada: 0, ben: 3 }, b: { cam: 2, dee: 1 } }),
+    game(5, { date: new Date("2026-09-17T12:00:00.000Z"), a: { ada: 1, ben: 0 }, b: { cam: 1, dee: 0 } }),
+    game(6, { date: new Date("2026-09-18T12:00:00.000Z"), a: { ada: 2 }, b: { ben: 3, cam: 0, dee: 0 } }),
+  ];
+  const result = buildWrappedRecap({ players, matches: fixtures, playerId: "ada", awards: selectAwards(players, fixtures, { year: 2026 }) });
+  assert.deepEqual(result.community.matchdays, {
+    count: 4, peak: { date: "15 Sept", matches: 3, goals: 23, assists: 10, total: 23, ties: 1 },
+  });
+  assert.equal(result.community.oneGoalMatches, 2);
+  assert.equal(result.community.shutoutWins, 1);
+  assert.equal(result.community.goals, 36);
+  assert.equal(result.community.creditedGoals, 35);
+  assert.equal(result.community.hatTricks.count, 6);
+  assert.equal(result.community.hatTricks.playerCount, 3);
+  assert.deepEqual(result.community.hatTricks.leaders.map(p => [p.name, p.count]), [["Ben", 3], ["Ada", 2], ["Cam", 1]]);
+  assert.equal(result.personal.creditedGoals, 13);
+  assert.equal(result.personal.communityGoalShare, 37.14);
+  assert.equal(result.personal.fiveContributionMatches, 3);
+  assert.deepEqual(result.personal.peakContributionDay, {
+    date: "15 Sept", matches: 3, goals: 10, assists: 5, total: 15, ties: 1,
+  });
+  assert.equal(result.personal.winningRun.count, 3);
+  const pair = result.personal.bestTeammate;
+  assert.equal(pair.name, "Ben");
+  assert.equal(pair.matchesTogether, 5);
+  assert.equal(pair.bothScored, 2);
+  assert.equal(pair.sharedTeamGoals, 20);
+  assert.equal(pair.combinedGoals, 19);
+  assert.equal(pair.teamGoalShare, 95);
+  assert.equal(pair.winningRun.count, 3);
+  assert.equal(result.community.cleanSweeps.count, 0, "five credited goals plus opponent own goal are not an all-five sweep");
+  for (const [id, title, value] of [
+    ["months", "Highest-scoring matchday", "23"],
+    ["thrillers", "Just one goal in it", "2"],
+    ["thrillers", "Nothing got past them", "1"],
+    ["streaks", "The three-goal club", "6"],
+    ["contributions", "Your share of the goals", "37.14%"],
+    ["contributions", "Your biggest contribution day", "15"],
+    ["duo", "Both on target", "2"],
+    ["duo", "Your share of team goals", "95%"],
+    ["duo", "Your winning run together", "3"],
+  ]) assert.ok(chapter(result, id).beats.some(b => b.headline === title && b.value === value), title);
+  assert.equal(result.keepsake[0].faceIndex, 0);
+  assert.equal(result.keepsake.at(-1).faceIndex, 19);
+  for (const face of result.keepsake.slice(1)) assert.ok(chapter(result, face.chapterId)?.beats[face.beatIndex], face.title);
+  assert.ok(isCinematicWrapped(result));
+});
+
+test("Hall of Fame awards build sequential suspense and authoritative payoffs, without preview winners on the tease", () => {
+  const fixtures = Array.from({ length: 6 }, (_, i) =>
+    game(i + 1, { clasico: true, a: { ada: 3, ben: 2 }, b: { cam: 1, dee: 0 }, assists: { ada: 2, ben: 1 } }));
+  const awards = selectAwards(players, fixtures, { year: 2026 });
+  assert.equal(awards.length, 6);
+  for (const preview of [false, true]) {
+    const result = buildWrappedRecap({ players, matches: fixtures, playerId: "ada", awards, preview });
+    const honour = chapter(result, "honours");
+    assert.equal(honour.title, "Hall of Fame");
+    const expectedLabel = preview ? "PROVISIONAL HONOURS" : "SEASON HONOURS";
+    assert.equal(honour.beats[0].headline, "Hall of Fame");
+    assert.equal(honour.beats[0].value, undefined);
+    for (const [i, award] of result.community.awards.entries()) {
+      const reveal = honour.beats[i * 2 + 2], tease = honour.beats[i * 2 + 1];
+      assert.equal(tease.style, "tease");
+      assert.equal(tease.headline, award.title);
+      assert.equal(tease.eyebrow, expectedLabel);
+      assert.equal(tease.value, undefined);
+      assert.equal(tease.items, undefined);
+      assert.ok(!tease.detail.includes(award.playerName));
+      assert.equal(reveal.style, "stat");
+      assert.equal(reveal.headline, award.title);
+      assert.equal(reveal.value, award.playerName);
+      assert.equal(reveal.eyebrow, expectedLabel);
+      assert.ok(reveal.detail.includes(String(award.value)));
+      assert.equal(reveal.detail.includes("not finalized"), preview);
+      assert.equal(reveal.detail.includes("finalized season honour"), !preview);
+    }
+    assert.ok(honour.beats.length <= 20);
+    const face = result.keepsake.find(f => f.chapterId === "honours");
+    assert.equal(honour.beats[face.beatIndex].style, "stat");
+    assert.equal(honour.beats[face.beatIndex].value, result.community.awards[0].playerName);
+    assert.equal(face.eyebrow, expectedLabel);
+    assert.ok(isCinematicWrapped(result));
+  }
 });

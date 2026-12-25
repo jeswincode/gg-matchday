@@ -414,17 +414,22 @@ test("cinematic Wrapped lands on 2026, plays real beat reveals, finishes at anti
   await tapRight();
   await expect(cinema).toHaveAttribute("data-chapter-id","sweeps");
   await tapRight();
-  await expect(cinema).toHaveAttribute("data-complete","true");
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
   await expect(cinema.getByText("3",{exact:true})).toBeVisible();
   await tapRight();
   await expect(cinema).toHaveAttribute("data-chapter-id","duo");
   await page.keyboard.press("ArrowLeft");
   await expect(cinema).toHaveAttribute("data-chapter-id","sweeps");
-  for (const id of ["sweeps","duo","identity"]) {
-    await expect(cinema).toHaveAttribute("data-chapter-id",id);
-    await tapRight();await expect(cinema).toHaveAttribute("data-complete","true");
-    await tapRight();
-  }
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await page.keyboard.press("ArrowLeft");
+  await expect(cinema).toHaveAttribute("data-beat-index","0");
+  await expect(cinema).toHaveAttribute("data-chapter-id","sweeps");
+  await expect(cinema.locator(".bl-cinema-chapters button")).toHaveCount(cinematicPayload.chapters.length);
+  await cinema.locator(".bl-cinema-chapters button").last().tap();
+  await expect(cinema).toHaveAttribute("data-chapter-id","identity");
+  await tapRight();
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await tapRight();
   await expect(dialog).toHaveAttribute("data-phase","keepsake");
   await expect(dialog.locator(".bl-keepsake-face")).toHaveCount(5);
   await expect(dialog.locator(".bl-keepsake-face[data-active]")).toHaveAttribute("data-face-index","19");
@@ -481,7 +486,7 @@ test("cinematic compact Gold preview remains truthful and allows keyboard reveal
   const cinema=dialog.locator(".bl-wrapped-cinematic");
   await expect(cinema).toContainText("ADMIN PREVIEW");
   await page.keyboard.press("ArrowRight");
-  await expect(cinema).toHaveAttribute("data-complete","true");
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
   const viewport=await cinema.boundingBox();
   expect(viewport.width).toBeLessThanOrEqual(320);
   expect(await cinema.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
@@ -489,4 +494,106 @@ test("cinematic compact Gold preview remains truthful and allows keyboard reveal
   await page.evaluate(()=>dispatchEvent(new Event("online")));
   await expect(dialog).toHaveCount(0);
   await expect(opener).toHaveCount(0);
+});
+
+test("physical keepsake pinches into readable surface, rotates at zoom, replays and restores zoom", async ({page, browserName})=>{
+  test.skip(browserName !== "chromium", "CDP two-contact touch input requires Chromium");
+  await setup(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.route(route, intercepted=>intercepted.fulfill({json:cinematicPayload}));
+  await page.goto(home);
+  await page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR}).tap();
+  const dialog=readDialog(page);
+  const opening=dialog.locator(".bl-keepsake-stage");
+  await expect(opening).toBeVisible();
+  const initial=await opening.boundingBox();
+  await page.touchscreen.tap(initial.x+initial.width/2,initial.y+initial.height/2);
+  const cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  await cinema.locator(".bl-cinema-chapters button").last().tap();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  const globe=dialog.locator(".bl-keepsake-stage");
+  const box=await globe.boundingBox();
+  const cdp=await page.context().newCDPSession(page);
+  const center={x:box.x+box.width/2,y:box.y+box.height*.49};
+  const pinch=async(from,to)=>{
+    const points=distance=>[{x:center.x-distance/2,y:center.y,id:1},{x:center.x+distance/2,y:center.y,id:2}];
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:points(from)});
+    for(let i=1;i<=8;i++) await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:points(from+(to-from)*i/8)});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  };
+  await expect(globe).toHaveAttribute("data-zoom","0.000");
+  await pinch(85,330);
+  await expect(globe).toHaveAttribute("data-zoom","1.000");
+  await expect(dialog.locator(".bl-wrapped-keepsake")).toHaveAttribute("data-surface","");
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  const face=dialog.locator(".bl-keepsake-face[data-active]");
+  const previous=await face.getAttribute("data-face-index");
+  await page.keyboard.press("ArrowLeft");
+  await expect(face).not.toHaveAttribute("data-face-index",previous);
+  await expect(globe).toHaveAttribute("data-zoom","1.000");
+  // One-finger drag over the zoomed print rotates the actual globe, not the page.
+  await page.mouse.move(center.x,center.y+box.height*.28);
+  await page.mouse.down();
+  await page.mouse.move(center.x,center.y-box.height*.28,{steps:12});
+  await page.mouse.up();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await expect(globe).toHaveAttribute("data-zoom","1.000");
+  // Select a known non-opening panel and replay it from the zoomed surface.
+  await page.keyboard.press("ArrowRight");
+  await page.touchscreen.tap(box.x+box.width*.5,box.y+box.height*.5);
+  await expect(dialog).not.toHaveAttribute("data-phase","keepsake");
+  if(await dialog.getAttribute("data-phase")==="opening"){
+    await dialog.getByRole("button",{name:"Back to keepsake"}).click();
+  }else{
+    await expect(dialog).toHaveAttribute("data-phase","story");
+    await dialog.getByRole("button",{name:"Return to ball"}).click();
+  }
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await expect(globe).toHaveAttribute("data-zoom","1.000");
+  await pinch(330,85);
+  await expect(globe).toHaveAttribute("data-zoom","0.000");
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await cdp.detach();
+});
+
+test("honours tease categories without spoiling the winner; taps go one beat each way", async ({page})=>{
+  await setup(page);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const honours=cinemaChapter("honours","The honours board","community","honours",[
+    {headline:"Golden Boot",detail:"Who finished on top?",eyebrow:"SEASON HONOURS",style:"tease",tone:"gold"},
+    {headline:"Golden Boot",value:"Fixture scorer",detail:"53 goals",eyebrow:"SEASON HONOURS",style:"stat",tone:"gold"},
+    {headline:"Best Defensive",detail:"Who's our defensive standout?",eyebrow:"SEASON HONOURS",style:"tease",tone:"gold"},
+    {headline:"Best Defensive",value:"Fixture defender",detail:"8.2 GG Rating",eyebrow:"SEASON HONOURS",style:"stat",tone:"gold"},
+  ]);
+  const story={...cinematicPayload,chapters:[...cinematicPayload.chapters.slice(0,-1),honours,cinematicPayload.chapters.at(-1)],
+    keepsake:[...cinematicPayload.keepsake.slice(0,-1),{...cinemaFace(16,"honours","Golden Boot","Fixture scorer"),beatIndex:1},cinematicPayload.keepsake.at(-1)]};
+  await page.route(route, intercepted=>intercepted.fulfill({json:story}));
+  await page.goto(home);
+  await page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR}).tap();
+  const dialog=readDialog(page);
+  const cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema).toBeVisible();
+  await cinema.getByRole("button",{name:/Highlight 4: The honours board/}).tap();
+  await expect(cinema.locator(".bl-cinema-beat")).toHaveAttribute("data-honour","suspense");
+  await expect(cinema.getByText("Fixture scorer",{exact:true})).toHaveCount(0);
+  await expect(cinema.locator(".bl-cinema-kicker")).toHaveCount(0);
+  const box=await cinema.boundingBox();
+  const tap=side=>page.touchscreen.tap(box.x+box.width*side,box.y+box.height*.45);
+  await tap(.85);
+  await expect(cinema.locator(".bl-cinema-beat")).toHaveAttribute("data-honour","winner");
+  await expect(cinema.getByText("Fixture scorer",{exact:true})).toBeVisible();
+  await tap(.85);
+  await expect(cinema).toHaveAttribute("data-beat-index","2");
+  await expect(cinema.getByText("Fixture defender",{exact:true})).toHaveCount(0);
+  await tap(.15);
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await expect(cinema.getByText("Fixture scorer",{exact:true})).toBeVisible();
+  await expect(cinema.locator(".bl-cinema-chapters button[aria-current='step']")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 });

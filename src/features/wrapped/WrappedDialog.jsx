@@ -19,6 +19,8 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
   const cinematic = isCinematicWrapped(entry.data);
   const [phase, setPhase] = useState(entry.intro ? "intro" : cinematic ? "opening" : "story");
   const [chapterIndex, setChapterIndex] = useState(0);
+  const [startAtEnd, setStartAtEnd] = useState(false);
+  const [keepsakeZoom, setKeepsakeZoom] = useState(0);
   const [keepsakeFace, setKeepsakeFace] = useState(19);
   const [replay, setReplay] = useState(false);
   const [replayBeat, setReplayBeat] = useState(0);
@@ -34,20 +36,24 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
 
   function finishOpening() {
     if (openingReplay) { setOpeningReplay(false);setArriveAtKeepsake(true);setPhase("keepsake"); }
-    else { setReplay(false);setChapterIndex(0);setPhase("story"); }
+    else { setReplay(false);setChapterIndex(0);setStartAtEnd(false);setPhase("story"); }
   }
   function finishStory() {
-    setReplay(false);setKeepsakeFace(19);setArriveAtKeepsake(true);setPhase("keepsake");
+    setReplay(false);setKeepsakeFace(19);setKeepsakeZoom(0);setArriveAtKeepsake(true);setPhase("keepsake");
   }
   function nextChapter() {
     if (replay) { returnToKeepsake();return; }
     if (chapterIndex >= entry.data.chapters.length - 1) { finishStory();return; }
-    setChapterIndex(index => index + 1);
+    setStartAtEnd(false);setChapterIndex(index => index + 1);
   }
   function previousChapter() {
     if (replay) { returnToKeepsake();return; }
     if (chapterIndex === 0) { setOpeningReplay(false);setPhase("opening");return; }
-    setChapterIndex(index => index - 1);
+    setStartAtEnd(true);setChapterIndex(index => index - 1);
+  }
+  function selectChapter(index) {
+    if (replay || index < 0 || index >= entry.data.chapters.length) return;
+    setStartAtEnd(false);setChapterIndex(index);
   }
   function returnToKeepsake() {
     setReplay(false);setOpeningReplay(false);setArriveAtKeepsake(true);setPhase("keepsake");
@@ -56,7 +62,7 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
     setKeepsakeFace(face.faceIndex);setArriveAtKeepsake(false);
     if (face.chapterId === "opening") { setOpeningReplay(true);setPhase("opening");return; }
     const index = entry.data.chapters.findIndex(chapter => chapter.id === face.chapterId);
-    if (index >= 0) { setChapterIndex(index);setReplayBeat(face.beatIndex ?? 0);setReplay(true);setPhase("story"); }
+    if (index >= 0) { setStartAtEnd(false);setChapterIndex(index);setReplayBeat(face.beatIndex ?? 0);setReplay(true);setPhase("story"); }
   }
 
   const dismiss = useEffectEvent(onClose);
@@ -137,8 +143,8 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
       phase === "opening" ? <WrappedKeepsake key="opening" faces={entry.data.keepsake} mode="opening" initialFace={0} reduced={reduced}
         communityName={communityName} preview={entry.data.preview} openingReplay={openingReplay} onContinue={finishOpening} /> :
       phase === "keepsake" ? <WrappedKeepsake key="keepsake" faces={entry.data.keepsake} initialFace={keepsakeFace} reduced={reduced}
-        communityName={communityName} preview={entry.data.preview} arrival={arriveAtKeepsake} onSelected={setKeepsakeFace} onOpen={openHighlight} /> :
-      <WrappedCinematic chapters={entry.data.chapters} index={chapterIndex} onNext={nextChapter} onPrevious={previousChapter}
+        communityName={communityName} preview={entry.data.preview} arrival={arriveAtKeepsake} initialZoom={keepsakeZoom} onZoom={setKeepsakeZoom} onSelected={setKeepsakeFace} onOpen={openHighlight} /> :
+      <WrappedCinematic chapters={entry.data.chapters} index={chapterIndex} onNext={nextChapter} onPrevious={previousChapter} onSelectChapter={selectChapter} startAtEnd={startAtEnd}
         reduced={reduced} preview={entry.data.preview} communityName={communityName} replay={replay} startBeat={replay ? replayBeat : 0} onReturn={returnToKeepsake} />}
   </section>;
 }

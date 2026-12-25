@@ -132,6 +132,68 @@ function sweepEvidence(players, facts) {
   };
 }
 
+// Date labels are unique within the already-filtered IST season. Keep
+// record order chronological, rather than sorting literal day strings.
+function matchdayEvidence(facts, pid = null) {
+  const days = new Map();
+  for (const f of facts) {
+    if (pid !== null && !f.participants.has(pid)) continue;
+    const day = dates.format(new Date(f.summary.date));
+    const row = days.get(day) || { date: day, matches: 0, goals: 0, assists: 0, first: f.summary.date };
+    row.matches++;
+    row.goals += pid === null ? f.summary.scoreA + f.summary.scoreB : f.goals.get(pid) || 0;
+    row.assists += pid === null ? f.recordedAssists : f.assists.get(pid) || 0;
+    days.set(day, row);
+  }
+  const rows = [...days.values()];
+  // Aggregate every matching local calendar day. A single-game peak is
+  // already covered by the match reveal; call out a true multi-game day.
+  const metric = row => row.goals + (pid === null ? 0 : row.assists);
+  const max = Math.max(0, ...rows.map(metric));
+  const tied = rows.filter(r => metric(r) === max);
+  const peak = max > 0 ? tied.find(r => r.matches >= 2) || null : null;
+  return {
+    count: rows.length,
+    peak: peak ? { date: peak.date, matches: peak.matches, goals: peak.goals, assists: peak.assists, total: max, ties: tied.length } : null,
+  };
+}
+
+function hatTrickEvidence(players, facts) {
+  const names = new Map(players.map(p => [id(p), p.name]));
+  const byPlayer = new Map();
+  let count = 0;
+  for (const f of facts) {
+    for (const [pid, goals] of f.goals) {
+      if (goals < 3 || !names.get(pid)) continue;
+      const row = byPlayer.get(pid) || { playerId: pid, name: names.get(pid), count: 0 };
+      row.count++;
+      count++;
+      byPlayer.set(pid, row);
+    }
+  }
+  const ordered = [...byPlayer.values()].sort((a, b) => b.count - a.count || nameOrder(a, b));
+  return { count, playerCount: byPlayer.size, leaders: ordered.slice(0, maxExamples) };
+}
+
+function maxRunOfWins(facts, pid, other = null) {
+  let current = 0, maximum = 0, from, bestFrom, bestTo;
+  for (const f of facts) {
+    const part = f.participants.get(pid);
+    if (!part || (other !== null && f.participants.get(other)?.team !== part.team)) continue;
+    // Count only the chosen player's (or pair's shared) appearances.
+    // Any non-win in that sample breaks the run.
+    if (winner(f.summary) !== part.team) { current = 0; continue; }
+    if (!current) from = f.summary.date;
+    current++;
+    if (current >= maximum) {
+      maximum = current;
+      bestFrom = from;
+      bestTo = f.summary.date;
+    }
+  }
+  return { count: maximum, from: bestFrom || null, to: bestTo || null };
+}
+
 function bestPersonalMatches(facts, pid) {
   const performances = facts.flatMap(f => {
     const part = f.participants.get(pid);
@@ -160,6 +222,7 @@ function pairEvidence(facts, self, partner) {
     return a && b && a.team === b.team;
   });
   const own = { goals: 0, assists: 0 }, mate = { goals: 0, assists: 0 };
+  let bothScored = 0, sharedTeamGoals = 0;
   const allScoringNights = [];
   for (const f of rows) {
     const a = f.goals.get(self.playerId) || 0, b = f.goals.get(partner.playerId) || 0;
@@ -167,6 +230,8 @@ function pairEvidence(facts, self, partner) {
     own.goals += a; mate.goals += b;
     own.assists += ac; mate.assists += bc;
     const side = f.participants.get(self.playerId).team;
+    if (a > 0 && b > 0) bothScored++;
+    sharedTeamGoals += scoreFor(f.summary, side);
     // A pair jointly supplied every credited goal in a five-or-more-goal
     // win. Both scored, and own goals cannot be included. Assists are
     // aggregate events only: the schema does not link assister to scorer.
@@ -186,6 +251,9 @@ function pairEvidence(facts, self, partner) {
   return {
     playerGoals: own.goals, teammateGoals: mate.goals, combinedGoals: own.goals + mate.goals,
     playerAssists: own.assists, teammateAssists: mate.assists, combinedAssists: own.assists + mate.assists,
+    bothScored, sharedTeamGoals,
+    teamGoalShare: sharedTeamGoals > 0 ? rounded(100 * (own.goals + mate.goals) / sharedTeamGoals) : null,
+    winningRun: maxRunOfWins(facts, self.playerId, partner.playerId),
     scoringNights: allScoringNights.length, night,
   };
 }
@@ -222,7 +290,22 @@ function playerArchetype(self, personal, community) {
 function awardMetric(award) {
   if (award.metric === "goals") return plural(award.value, "goal");
   if (award.metric === "assists") return plural(award.value, "assist");
+  if (award.metric === "ggRating") return `${award.value} GG Rating`;
+  if (award.metric === "offensiveRating") return `${award.value} offensive rating`;
+  if (award.metric === "defensiveRating") return `${award.value} defensive rating`;
   return display(award.value);
+}
+
+function awardQuestion(award) {
+  switch (award.type) {
+    case "player": return "Who topped the eligible GG Ratings?";
+    case "offensive": return "Who led the eligible offensive ratings?";
+    case "defensive": return "Who led the eligible defensive ratings?";
+    case "golden-boot": return "Who led the eligible goalscorers?";
+    case "assist-leader": return "Who led the eligible assist totals?";
+    case "clasico": return "Who topped the eligible El Clásico ratings?";
+    default: return "Who earned this season's honour?";
+  }
 }
 
 export function buildWrappedCinematic({
@@ -241,6 +324,10 @@ export function buildWrappedCinematic({
   const largestMargin = community.biggestWin ? Math.abs(community.biggestWin.scoreA - community.biggestWin.scoreB) : null;
   const margins = largestMargin === null ? [] : summaries.filter(s => Math.abs(s.scoreA - s.scoreB) === largestMargin);
   const cleanSweeps = sweepEvidence(players, facts);
+  const matchdays = matchdayEvidence(facts);
+  const oneGoalMatches = summaries.filter(s => Math.abs(s.scoreA - s.scoreB) === 1).length;
+  const shutoutWins = summaries.filter(s => winner(s) && Math.min(s.scoreA, s.scoreB) === 0).length;
+  const hatTricks = hatTrickEvidence(players, facts);
   const streaks = streakEvidence(players, facts);
   const longest = Math.max(0, ...[...streaks.values()].map(s => s.maximum));
   const scoringLeaders = longest ? [...streaks.values()].filter(s => s.maximum === longest).sort(nameOrder).map(s => ({
@@ -252,12 +339,18 @@ export function buildWrappedCinematic({
     months: monthsPlayed,
     highestScoringMatches: { count: highest.length, goals: highestTotal, matches: highest.slice(0, maxExamples) },
     biggestWins: { count: margins.length, margin: largestMargin, matches: margins.slice(0, maxExamples) },
-    cleanSweeps, scoringStreak: { appearances: longest, count: scoringLeaders.length, players: scoringLeaders.slice(0, maxExamples) },
+    cleanSweeps, matchdays, oneGoalMatches, shutoutWins, hatTricks,
+    scoringStreak: { appearances: longest, count: scoringLeaders.length, players: scoringLeaders.slice(0, maxExamples) },
   });
   if (personal && self) {
     const ownFacts = facts.filter(f => f.participants.has(self.playerId));
     const bestTied = bestPersonalMatches(facts, self.playerId);
+    const evidencedGoals = ownFacts.reduce((n, f) => n + (f.goals.get(self.playerId) || 0), 0);
+    const peakDay = matchdayEvidence(ownFacts, self.playerId).peak;
+    const fiveContributionMatches = ownFacts.filter(f => (f.goals.get(self.playerId) || 0) + (f.assists.get(self.playerId) || 0) >= 5).length;
     Object.assign(personal, {
+      creditedGoals: evidencedGoals, communityGoalShare: creditedGoals ? rounded(100 * evidencedGoals / creditedGoals) : null,
+      peakContributionDay: peakDay, fiveContributionMatches, winningRun: maxRunOfWins(facts, self.playerId),
       goalContributions: personal.goals + personal.assists, scoringAppearances: ownFacts.filter(f => f.goals.get(self.playerId) > 0).length,
       threeGoalMatches: ownFacts.filter(f => f.goals.get(self.playerId) >= 3).length,
       longestScoringStreak: streaks.get(self.playerId)?.maximum || 0,
@@ -279,7 +372,8 @@ export function buildWrappedCinematic({
       scope: ch.scope, eyebrow: entry.eyebrow || (ch.scope === "personal" ? "YOUR SEASON" : "2026 · MATCHDAY"),
       // Reopening a specific secondary highlight starts at its own beat,
       // not at an unrelated teaser earlier in the same chapter.
-      beatIndex: entry.targetHeadline ? Math.max(0, ch.beats.findIndex(b => b.headline === entry.targetHeadline)) : 0,
+      beatIndex: entry.targetHeadline ? Math.max(0, ch.beats.findIndex(b =>
+        b.headline === entry.targetHeadline && (!entry.targetStyle || b.style === entry.targetStyle))) : 0,
     });
     panels.push(panel(highlight));
     extras.forEach(extra => secondary.push({ priority: extra.priority ?? 99, panel: panel(extra) }));
@@ -293,6 +387,7 @@ export function buildWrappedCinematic({
       ? `${plural(creditedGoals, "credited player goal")} · ${plural(ownGoals, "own goal")}.` : "Across the season's recorded results.";
     const extent = [
       headline("A year under the lights", community.matches, "One season. One community."),
+      ...(matchdays.count > 1 ? [headline("Days on the pitch", matchdays.count, `${community.matches} matches across distinct local matchdays.`, "mint")] : []),
       headline("The players who made it", community.players, "Distinct participants on the pitch."),
       headline("Goals on the record", community.goals, goalBreakdown),
       headline("Chances created", recordedAssists, "Recorded assists across the community.", "mint"),
@@ -316,6 +411,12 @@ export function buildWrappedCinematic({
       beat("months", "purple", "MATCHDAY RHYTHM", tied.length === 1 ? best.name : "Busiest months", best.matches,
         tied.length === 1 ? `${plural(best.matches, "match")} in ${best.name}.` : `${tied.map(m => m.name).join(", ")} tied at ${plural(best.matches, "match")} each.`,
         monthsPlayed.map(m => item(m.name.slice(0, 3).toUpperCase(), m.matches, m.name))),
+      ...(matchdays.peak ? [
+        beat("tease", "purple", "THE BIG MATCHDAYS", "What a day for goals.", null, "Add up every match played on the same day."),
+        beat("stat", "gold", "THE BIG MATCHDAYS", matchdays.peak.ties === 1 ? "Highest-scoring matchday" : "A joint-highest-scoring matchday",
+          matchdays.peak.goals, `${matchdays.peak.date} · ${plural(matchdays.peak.matches, "match", "matches")} in one local day.` +
+          (matchdays.peak.ties > 1 ? ` ${plural(matchdays.peak.ties, "day")} tied at this total.` : "")),
+      ] : []),
     ]), { title: "Busiest month", value: tied.length === 1 ? best.name : best.matches,
       detail: tied.length === 1 ? plural(best.matches, "match") : `${plural(tied.length, "month")} tied` });
   }
@@ -336,6 +437,10 @@ export function buildWrappedCinematic({
         [matchItem(first)]));
       if (margins.length > 1) beats.push(...listBeats(margins.map(s => matchItem(s)), "BIGGEST WIN", "The biggest wins", "gold"));
     }
+    if (oneGoalMatches >= 2) beats.push(beat("stat", "purple", "MATCHDAY THRILLERS", "Just one goal in it", oneGoalMatches,
+      "Matches decided by a single goal."));
+    if (shutoutWins > 0) beats.push(beat("stat", "mint", "BIGGEST WIN", "Nothing got past them", shutoutWins,
+      `${plural(shutoutWins, "win")} without conceding. Draws are not included.`));
     add(chapter("thrillers", "community", "Neck and neck", "score", beats),
       { title: "Highest-scoring match", value: highestTotal, detail: plural(highest.length, "match", "matches") + " at this total." },
       margins.length ? [{ title: "Biggest win", value: scoreline(margins[0], winner(margins[0])), detail: plural(margins.length, "win") + " at this margin.", targetHeadline: "The biggest margin", priority: 2 }] : []);
@@ -364,17 +469,29 @@ export function buildWrappedCinematic({
       { title: "Clean sweeps", value: cleanSweeps.count, detail: "All five winning-team goals by one player." });
   }
 
-  // A single goal is ordinary, not a streak highlight.
-  if (longest >= 2) {
+  // A single goal is ordinary, not a streak highlight. Hat-trick
+  // performances count player/match pairs, never distinct matches.
+  if (longest >= 2 || hatTricks.count > 0) {
     const leaderItems = scoringLeaders.slice(0, maxExamples).map(s => item(s.name, s.appearances,
       dates.format(new Date(s.from)) + " – " + dates.format(new Date(s.to)) + (s.active ? " · still active" : "")));
-    add(chapter("streaks", "community", "Kept finding the net", "tokens", [
+    const scoringBeats = [];
+    if (longest >= 2) scoringBeats.push(
       beat("tease", "purple", "SCORING RUNS", "Who kept scoring?", null, "Consecutive personal appearances."),
       beat("tokens", "purple", "SCORING RUNS", "Longest scoring streak", longest,
         `${plural(scoringLeaders.length, "player")} scored in ${plural(longest, "appearance")} in a row.`,
         leaderItems.slice(0, listLimit)),
-      ...(leaderItems.length > listLimit ? listBeats(leaderItems, "SCORING RUNS", "The scoring streak leaders") : []),
-    ]), { title: "Scoring streak", value: longest, detail: "Consecutive scoring appearances." });
+      ...(leaderItems.length > listLimit ? listBeats(leaderItems, "SCORING RUNS", "The scoring streak leaders") : []));
+    if (hatTricks.count > 0) {
+      const runners = hatTricks.leaders.slice(0, listLimit);
+      scoringBeats.push(
+        beat("tokens", "purple", "HAT-TRICK CLUB", "Three. Or more.", 3, "At least three goals credited to one player in one match."),
+        beat("stat", "gold", "HAT-TRICK CLUB", "The three-goal club", hatTricks.count,
+          `${plural(hatTricks.playerCount, "player")} delivered these 3+ goal performances.`,
+          runners.map(p => item(p.name, p.count, "3+ goal appearances."))));
+    }
+    add(chapter("streaks", "community", "Kept finding the net", "tokens", scoringBeats), longest >= 2
+      ? { title: "Scoring streak", value: longest, detail: "Consecutive scoring appearances." }
+      : { title: "3+ goal performances", value: hatTricks.count, detail: "Player appearances with at least three goals." });
   }
 
   if (personal && self && personal.matches > 0) {
@@ -389,6 +506,8 @@ export function buildWrappedCinematic({
     if (personal.ggRating !== null) personalBeats.push(personalStat("Your GG Rating", personal.ggRating, preview ? "Your season GG Rating so far." : "Your final season GG Rating."));
     else if (personal.averageRating !== null) personalBeats.push(personalStat("Your average match rating", personal.averageRating, "Season GG Rating eligibility was not met."));
     if (personal.cleanSheets > 0) personalBeats.push(personalStat("Clean sheets with your team", personal.cleanSheets, "Appearances without conceding.", "mint"));
+    if (personal.winningRun.count >= 2) personalBeats.push(personalStat("Your longest winning run", personal.winningRun.count,
+      `${dates.format(new Date(personal.winningRun.from))} – ${dates.format(new Date(personal.winningRun.to))} · consecutive appearances won.`, "mint"));
     add(chapter("personal", "personal", "Your season on the record", "stat", personalBeats),
       { title: "Your appearances", value: personal.matches, detail: appearancesDetail },
       [
@@ -408,6 +527,16 @@ export function buildWrappedCinematic({
       personal.scoringAppearances, `Recorded goals in ${personal.scoringAppearances} of ${personal.matches} appearances.`));
     if (personal.threeGoalMatches > 0) contributionBeats.push(personalStat("Three or more", personal.threeGoalMatches, "Appearances with at least three recorded goals.", "gold"));
     if (personal.longestScoringStreak >= 2) contributionBeats.push(personalStat("Your longest scoring run", personal.longestScoringStreak, "Consecutive scoring appearances."));
+    if (personal.creditedGoals > 0 && personal.communityGoalShare !== null) contributionBeats.push(personalStat("Your share of the goals", `${personal.communityGoalShare}%`,
+      `${personal.creditedGoals} of ${community.creditedGoals} goals credited to players across the community.`));
+    if (personal.fiveContributionMatches > 0) contributionBeats.push(personalStat("Five contributions or more", personal.fiveContributionMatches,
+      "Matches with at least five recorded goals and assists combined.", "gold"));
+    if (personal.peakContributionDay) {
+      const day = personal.peakContributionDay;
+      contributionBeats.push(personalStat(day.ties === 1 ? "Your biggest contribution day" : "A joint-biggest contribution day", day.total,
+        `${day.date} · ${plural(day.matches, "appearance")}. Goals and recorded assists combined.`, "mint",
+        [item("Goals", day.goals), item("Assists", day.assists)]));
+    }
     add(chapter("contributions", "personal", "You changed the scoreline", "stat", contributionBeats),
       { title: "Goal contributions", value: contributions, detail: `${personal.goals} goals + ${personal.assists} assists.` },
       [
@@ -448,6 +577,18 @@ export function buildWrappedCinematic({
         beat("stat", "mint", "YOUR BEST TEAMMATE", "Combined recorded assists", duo.combinedAssists,
           "Recorded assists in the matches you shared.",
           [item(personal.name, duo.playerAssists), item(duo.name, duo.teammateAssists)]),
+        ...(duo.bothScored > 0 ? [
+          beat("stat", "gold", "YOUR BEST TEAMMATE", "Both on target", duo.bothScored,
+            `You both scored in ${duo.bothScored} of ${duo.matchesTogether} same-team appearances.`),
+        ] : []),
+        ...(duo.teamGoalShare !== null && duo.combinedGoals > 0 ? [
+          beat("stat", "purple", "YOUR BEST TEAMMATE", "Your share of team goals", `${duo.teamGoalShare}%`,
+            `${duo.combinedGoals} of ${duo.sharedTeamGoals} team-score goals in your shared appearances were credited to the pair.`),
+        ] : []),
+        ...(duo.winningRun.count >= 2 ? [
+          beat("stat", "mint", "YOUR BEST TEAMMATE", "Your winning run together", duo.winningRun.count,
+            `${dates.format(new Date(duo.winningRun.from))} – ${dates.format(new Date(duo.winningRun.to))} · consecutive shared-team appearances won.`),
+        ] : []),
       ]), { title: "Best teammate", value: duo.name, detail: `${duo.winsTogether} wins in ${duo.matchesTogether} together.` },
       [{ title: "Wins together", value: `${duo.winsTogether}/${duo.matchesTogether}`, detail: pair + ` · ${duo.winRate}%.`, targetHeadline: "Wins together", priority: 5 }]);
 
@@ -496,12 +637,24 @@ export function buildWrappedCinematic({
     const titles = awards.map(a => item(a.title, a.playerName,
       awardMetric(a) + (preview ? " · not finalized" : "")));
     const honourBeats = [
-      beat("tease", "gold", label, preview ? "The season honours so far" : "The 2026 honours", null,
-        preview ? "Provisional leaders. Finalized at midnight IST." : "The season's finalized awards."),
-      ...listBeats(titles, label, preview ? "Leaders so far · not finalized" : "The honours board", "gold"),
+      beat("tease", "gold", label, "Hall of Fame", null,
+        preview ? "Provisional leaders. Finalized at midnight IST." : "The season's finalized awards. The moment of truth."),
     ];
-    add(chapter("honours", "community", "The honours board", "list", honourBeats),
-      { title: preview ? "Provisional honours" : "Season honours", value: awards.length, detail: preview ? "Not finalized." : "Finalized season awards.", eyebrow: label });
+    for (const award of awards) {
+      // Never disclose the winner or numeric result on the suspense beat.
+      // Each official category has a distinct question, then a single
+      // authoritative winner/leader payoff. Preview is never a final award.
+      honourBeats.push(
+        beat("tease", "gold", label, award.title, null, awardQuestion(award)),
+        beat("stat", "gold", label, award.title, award.playerName,
+          awardMetric(award) + (preview ? " · provisional leader, not finalized." : " · finalized season honour.")),
+      );
+    }
+    honourBeats.push(...listBeats(titles, label, preview ? "Leaders so far · not finalized" : "The honours board", "gold"));
+    add(chapter("honours", "community", "Hall of Fame", "list", honourBeats),
+      { title: preview ? "Provisional honours" : "Season honours", value: awards.length,
+        detail: preview ? "Not finalized." : "Finalized season awards.", eyebrow: label,
+        targetHeadline: awards[0].title, targetStyle: "stat" });
   }
 
   // An empty or unlinked season is never given a fabricated player type.
