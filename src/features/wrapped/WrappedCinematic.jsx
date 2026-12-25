@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import BallersIcon from "../ballers/BallersIcon";
 import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import "./wrapped-cinematic.css";
 import { PersonalHighlight, PairedMonths, EvidenceGroups } from "./WrappedPersonalHighlights";
@@ -26,7 +27,8 @@ function beatDuration(beat) {
     total + [item.label, item.detail, item.value].reduce((sum, text) => sum + String(text || "").split(/\s+/).filter(Boolean).length, 0), 0);
   // 350 ms entrance, at least two seconds to actually read the reveal,
   // and more time for longer names or a multi-row comparison.
-  return Math.max(2600, Math.min(8500, 1300 + (length + itemWords) * 175 + (beat.items?.length || 0) * 220));
+  if (/HONOURS/i.test(beat.eyebrow || "")) return Math.max(2600, Math.min(8500, 1300 + (length + itemWords) * 175 + (beat.items?.length || 0) * 220));
+  return Math.max(beat.style === "tease" ? 3400 : 3100, Math.min(9500, 1600 + (length + itemWords) * 190 + (beat.items?.length || 0) * 220));
 }
 
 function NumberReveal({ value, reduced }) {
@@ -188,9 +190,93 @@ function SceneMotif({ beat, chapter }) {
   return null;
 }
 
+function VisualRecord({ beat, chapter }) {
+  const title = String(beat.headline || "");
+  const v = Number(beat.value);
+  const own = Number(beat.personal?.value);
+  const streak = /scoring streak|winning streak|longest scoring run|longest winning run/i.test(title);
+  const wins = /winning streak|winning run/i.test(title);
+  if (streak && Number.isInteger(v) && v > 0 && v <= 24) {
+    const row = (label, count, mine) => <div className="bl-inline-visual-line" data-mine={mine || undefined}>
+      <span>{label}</span><div className="bl-inline-visual-marks">{Array.from({length:v}, (_, i) => <i key={i} data-active={i<count || undefined} style={{"--mark":i}}>
+        {wins ? "W" : <img src={ALL_STARS_BALL_SMALL} style={{filter:ALL_STARS_BALL_FILTER}} alt="" />}
+      </i>)}</div><b>{count}</b>
+    </div>;
+    return <div className="bl-inline-visual" aria-label={`Record ${v}${Number.isFinite(own) ? ", your streak "+own : ""}`}>
+      {row(chapter.scope === "community" ? "Community record" : "Your record",v,false)}
+      {Number.isFinite(own) && row("Your streak",own,true)}
+    </div>;
+  }
+  if (/three-goal club|clean sweeps/i.test(title) && beat.groups?.[0]?.rows?.length) {
+    const rows=beat.groups[0].rows;
+    const leaders=rows.slice(0,3);
+    const my=rows.find(r=>r.mine);
+    const shown=[...leaders,...(my&&!leaders.includes(my)?[my]:!my&&Number.isFinite(own)?[{label:"You",value:String(own),mine:true}]:[])];
+    const max=Math.max(1,...rows.map(r=>Number(r.value)));
+    return <div className="bl-inline-ranking-visual" aria-label="Leading players and your contribution">
+      {shown.map((r,i)=><div key={i} data-mine={r.mine||undefined} style={{"--mark":i}}>
+        <span title={r.label}>{r.mine?"You":r.label}</span><div><i style={{width:(Number(r.value)/max*100)+"%"}}/></div><b>{r.value}</b>
+      </div>)}
+    </div>;
+  }
+  if (beat.style === "score" && /^\d+\s*[–-]\s*\d+$/.test(String(beat.value))) {
+    const [a,b] = String(beat.value).split(/[–-]/).map(Number);
+    if (a+b <= 16) return <div className="bl-inline-scoreballs" aria-hidden="true">
+      {[a,b].map((n,j)=><div key={j}>{Array.from({length:n},(_,i)=><img key={i} style={{"--mark":i+j*2,filter:ALL_STARS_BALL_FILTER}} src={ALL_STARS_BALL_SMALL} alt=""/>)}</div>)}
+    </div>;
+  }
+  if (chapter.id==="duo" && /Combined (goals|assists)/i.test(title) && beat.items?.length===2 && v>0) {
+    return <div className="bl-inline-ranking-visual" aria-label="Your contributions together">
+      {beat.items.map((r,i)=><div key={i} data-mine={i===0||undefined} style={{"--mark":i}}><span title={r.label}>{i===0?"You":r.label}</span><div><i style={{width:(Number(r.value)/v*100)+"%"}}/></div><b>{r.value}</b></div>)}
+    </div>;
+  }
+  if (chapter.id==="duo" && /Wins together/i.test(title)) {
+    const [won,all]=String(beat.value).split("/").map(Number);
+    if(Number.isInteger(all)&&all>0&&all<=20) return <div className="bl-inline-visual" aria-label={`${won} wins out of ${all} shared matches`}>
+      <div className="bl-inline-visual-line" data-mine><span>Matches together</span><div className="bl-inline-visual-marks">{Array.from({length:all},(_,i)=><i key={i} data-active={i<won||undefined} style={{"--mark":i}}>{i<won?"W":"·"}</i>)}</div><b>{won}/{all}</b></div>
+    </div>;
+  }
+  return null;
+}
+
+function InlineEvidence({ groups, reduced }) {
+  const [opened,setOpened]=useState(false);
+  const uid=useId();
+  const scroller=useRef(null);
+  const ranked=groups.some(g=>g.rows.some(r=>r.rank!==undefined&&r.mine));
+  const jump=()=>{const root=scroller.current;const row=root?.querySelector(".bl-cinema-evidence-row[data-mine]:has(.bl-cinema-evidence-rank)");if(root&&row)root.scrollTo({top:row.getBoundingClientRect().top-root.getBoundingClientRect().top+root.scrollTop-8,behavior:reduced?"instant":"smooth"})};
+  const count=groups.reduce((n,g)=>n+g.rows.length,0);
+  return <div className="bl-inline-evidence" data-open={opened||undefined} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}>
+    <button type="button" aria-expanded={opened} aria-controls={uid} onClick={()=>setOpened(v=>!v)} className="bl-inline-evidence-toggle">
+      <span>{opened?"Hide details":groups.length===1?"View "+groups[0].label.replace(/ · .*$/,""):"Explore the full record"}</span><b>{count}</b><i>{opened?"⌃":"⌄"}</i>
+    </button>
+    {opened&&<>{ranked&&<button type="button" className="bl-inline-jump-you" onClick={jump}>Find your position ↘</button>}<div id={uid} className="bl-inline-evidence-scroll" ref={scroller} tabIndex={0} aria-label="Scroll through the full list">
+      <EvidenceGroups groups={groups} reduced={reduced}/>
+    </div></>}
+  </div>;
+}
+
+// A record reveal builds its visual before the name payoff and the viewer's
+// personal stamp. The names are authoritative ranked rows from the server.
+function RecordLeaders({ beat }) {
+  if (!/scoring streak|winning streak/i.test(beat.headline || "") || !beat.groups?.length) return null;
+  const leaders=beat.groups[0].rows.filter(row=>row.rank===1);
+  if (!leaders.length) return null;
+  return <div className="bl-cinema-record-leaders">
+    <span>{leaders.length===1 ? "SEASON RECORD HOLDER" : "JOINT SEASON RECORD HOLDERS"}</span>
+    <strong>{leaders.slice(0,3).map(r=>r.label).join(" · ")}{leaders.length>3 ? " + "+(leaders.length-3)+" more" : ""}</strong>
+  </div>;
+}
+function QuestionMotif({ chapter, beat }) {
+  if (beat.style!=="tease" || !["months","thrillers","sweeps","streaks","perfect","duo-night"].includes(chapter.id)) return null;
+  const icon=chapter.id==="months"?"calendar":chapter.id==="perfect"?"trophy":/winning/i.test(beat.eyebrow || "")?"trophy":null;
+  return <div className="bl-cinema-question-motif" aria-hidden="true">
+    <i/><i/>{icon ? <BallersIcon name={icon}/> : <img src={ALL_STARS_BALL_SMALL} alt="" style={{filter:ALL_STARS_BALL_FILTER}}/>}
+  </div>;
+}
 function Beat({ beat, chapter, reduced }) {
   const style = beat.style || "stat";
-  if (beat.groups?.length) return <div className="bl-cinema-beat bl-cinema-list-beat" data-scope={chapter.scope}>
+  if (beat.groups?.length && !beat.inline) return <div className="bl-cinema-beat bl-cinema-list-beat" data-scope={chapter.scope}>
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
     <h2 className="bl-cinema-headline">{beat.headline || chapter.title}</h2>
     <PersonalHighlight personal={beat.personal} NumberReveal={NumberReveal} reduced={reduced}/>
@@ -198,19 +284,25 @@ function Beat({ beat, chapter, reduced }) {
   </div>;
   const hasValue = beat.value !== undefined && beat.value !== null && beat.value !== "";
   const honour = chapter.id === "honours" && style !== "list";
+  const staged = Boolean(beat.inline && /scoring streak|winning streak/i.test(beat.headline || ""));
   const showHeadline = beat.headline && String(beat.headline).trim().toLowerCase() !== String(beat.value ?? "").trim().toLowerCase();
-  return <div className="bl-cinema-beat" data-style={style} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined} data-personal={Boolean(beat.personal) || undefined}>
+  return <div className="bl-cinema-beat" data-style={style} data-inline={beat.inline||undefined} data-record-reveal={staged||undefined} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined} data-personal={Boolean(beat.personal) || undefined}>
     {style === "identity" && <div className="bl-cinema-identity-frame" aria-hidden="true"><span>BALLERS<span>.</span></span><span>2027 / PASS</span><i /></div>}
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
     {showHeadline && <h2 className="bl-cinema-headline" data-long={String(beat.headline).length > 37 || undefined}>{beat.headline}</h2>}
     {!beat.headline && !hasValue && <h2 className="bl-cinema-headline">{chapter.title}</h2>}
-    <SceneMotif beat={beat} chapter={chapter} />
-    {style === "tokens" && <BallMarks beat={beat} chapter={chapter} />}
+    {!staged && <SceneMotif beat={beat} chapter={chapter} />}
+    <QuestionMotif chapter={chapter} beat={beat}/>
+    {style === "tokens" && !beat.inline && <BallMarks beat={beat} chapter={chapter} />}
     {style === "duo" && <Jerseys pair={chapter.id === "duo-night" && beat.items?.length === 2 ? beat.items.map(item => item.label).join(" + ") : beat.detail} />}
+    {staged && <VisualRecord beat={beat} chapter={chapter}/>}
     <Value value={beat.value} reduced={reduced} />
-    <Items items={beat.items} style={style} reduced={reduced} />
+    <RecordLeaders beat={beat}/>
+    {!staged && <VisualRecord beat={beat} chapter={chapter}/>}
+    {!beat.inline && !(chapter.id==="duo" && /Combined (goals|assists)/i.test(beat.headline||"") && Number(beat.value)>0 && beat.items?.length===2) && <Items items={beat.items} style={style} reduced={reduced} />}
     {beat.detail && <p className="bl-cinema-detail">{beat.detail}</p>}
     <PersonalHighlight personal={beat.personal} NumberReveal={NumberReveal} reduced={reduced}/>
+    {beat.inline && beat.groups?.length>0 && <InlineEvidence groups={beat.groups} reduced={reduced}/> }
   </div>;
 }
 

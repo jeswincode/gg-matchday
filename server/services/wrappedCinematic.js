@@ -390,12 +390,11 @@ export function buildWrappedCinematic({
       ? `${plural(creditedGoals, "credited player goal")} · ${plural(ownGoals, "own goal")}.` : "Across the season's recorded results.";
     const extent = [
       headline("A year under the lights", community.matches, "One season. One community."),
-      ...(matchdays.count > 1 ? [headline("Days on the pitch", matchdays.count, `${community.matches} matches across distinct local matchdays.`, "mint")] : []),
-      headline("The players who made it", community.players, "Distinct participants on the pitch."),
+      ...(matchdays.count > 1 ? [headline("Days on the pitch", matchdays.count, `${community.matches} matches across different days on the pitch.`, "mint")] : []),
+      headline("The players who made it", community.players, "Players who took part this season."),
       headline("Goals on the record", community.goals, goalBreakdown),
       headline("Assists on the record", recordedAssists, "Recorded assists across the community.", "mint"),
-      headline("Draws on the record", draws,
-        draws === 0 ? "Not a single draw. Every match had a winner." : `${plural(community.decidedMatches, "match", "matches")} had a winner.`),
+
     ];
     add(chapter("community", "community", "Under the floodlights", "stat", extent),
       { title: "Matches played", value: community.matches, detail: "On the record in 2026." },
@@ -412,38 +411,38 @@ export function buildWrappedCinematic({
     add(chapter("months", "community", "The season had a pulse", "months", [
       beat("tease", "purple", K, "When did the pitch get busiest?", null, "Every match counted."),
       beat("months", "purple", "MATCHDAY RHYTHM", tied.length === 1 ? best.name : "Busiest months", best.matches,
-        tied.length === 1 ? `${plural(best.matches, "match")} in ${best.name}.` : `${tied.map(m => m.name).join(", ")} tied at ${plural(best.matches, "match")} each.`,
+        tied.length === 1 ? `${plural(best.matches, "match", "matches")} in ${best.name}.` : `${tied.map(m => m.name).join(", ")} tied at ${plural(best.matches, "match", "matches")} each.`,
         monthsPlayed.map(m => item(m.name.slice(0, 3).toUpperCase(), m.matches, m.name))),
       ...(matchdays.peak ? [
-        beat("tease", "purple", "THE BIG MATCHDAYS", "What a day for goals.", null, "Add up every match played on the same day."),
+        beat("tease", "purple", "THE BIG MATCHDAYS", "Which day had the most goals?", null, "Every goal, across every match that day."),
         beat("stat", "gold", "THE BIG MATCHDAYS", matchdays.peak.ties === 1 ? "Highest-scoring matchday" : "A joint-highest-scoring matchday",
           matchdays.peak.goals, `${matchdays.peak.date} · ${plural(matchdays.peak.matches, "match", "matches")} in one local day.` +
           (matchdays.peak.ties > 1 ? ` ${plural(matchdays.peak.ties, "day")} tied at this total.` : "")),
       ] : []),
     ]), { title: "Busiest month", value: tied.length === 1 ? best.name : best.matches,
-      detail: tied.length === 1 ? plural(best.matches, "match") : `${plural(tied.length, "month")} tied` });
+      detail: tied.length === 1 ? plural(best.matches, "match", "matches") : `${plural(tied.length, "month")} tied` });
   }
 
   if (highest.length || margins.length) {
     const beats = [];
     if (highest.length) {
       const first = highest[0];
-      beats.push(beat("score", "purple", "MATCHDAY THRILLERS", "Most goals in one match", scoreline(first, winner(first)),
+      beats.push(beat("tease", "purple", "MATCHDAY THRILLERS", "How many goals fit into one match?", null, "The highest-scoring game of the season."), beat("score", "purple", "MATCHDAY THRILLERS", "Most goals in one match", scoreline(first, winner(first)),
         `${plural(highestTotal, "total goal")} · ${highest.length === 1 ? "One match reached this total." : plural(highest.length, "match", "matches") + " tied at this total."}`,
         [matchItem(first)]));
       if (highest.length > 1) beats.push(...listBeats(highest.map(s => matchItem(s)), "MATCHDAY THRILLERS", "Highest-scoring matches"));
     }
     if (margins.length) {
       const first = margins[0];
-      beats.push(beat("score", "gold", "BIGGEST WIN", "The biggest margin", scoreline(first, winner(first)),
+      beats.push(beat("tease", "gold", "BIGGEST WIN", "Which result was the most decisive?", null, "The biggest gap between two teams."), beat("score", "gold", "BIGGEST WIN", "The biggest margin", scoreline(first, winner(first)),
         `${plural(largestMargin, "goal")} between the teams · ${plural(margins.length, "win")} at this margin.`,
         [matchItem(first)]));
       if (margins.length > 1) beats.push(...listBeats(margins.map(s => matchItem(s)), "BIGGEST WIN", "The biggest wins", "gold"));
     }
-    if (oneGoalMatches >= 2) beats.push(beat("stat", "purple", "MATCHDAY THRILLERS", "Just one goal in it", oneGoalMatches,
-      "Matches decided by a single goal."));
+    if (oneGoalMatches >= 1) beats.push(beat("stat", "purple", "MATCHDAY THRILLERS", "Just one goal in it", oneGoalMatches,
+      "One goal made all the difference."));
     if (shutoutWins > 0) beats.push(beat("stat", "mint", "BIGGEST WIN", "Nothing got past them", shutoutWins,
-      `${plural(shutoutWins, "win")} without conceding. Draws are not included.`));
+      `${plural(shutoutWins, "win")} without conceding a single goal.`));
     add(chapter("thrillers", "community", "Neck and neck", "score", beats),
       { title: "Highest-scoring match", value: highestTotal, detail: plural(highest.length, "match", "matches") + " at this total." },
       margins.length ? [{ title: "Biggest win", value: scoreline(margins[0], winner(margins[0])), detail: plural(margins.length, "win") + " at this margin.", targetHeadline: "The biggest margin", priority: 2 }] : []);
@@ -460,8 +459,7 @@ export function buildWrappedCinematic({
     ];
     for (const row of leaders) {
       sweepBeats.push(beat("stat", row.count > 1 ? "purple" : "gold", "THE CLEAN-SWEEP SCORERS", row.name, `${row.count}×`,
-        `${plural(row.count, "five-goal win")} with every team goal credited to this player.` +
-        (row.count > listLimit ? " First three matches shown." : ""),
+        `${plural(row.count, "five-goal win")} with every team goal scored by this player.`,
         row.matches.slice(0, listLimit).map(m => matchItem(m, m.winningSide, "5 goals"))));
     }
     if (cleanSweeps.playerCount > leaders.length) sweepBeats.push(beat("stat", "purple", "ALL FIVE", "The clean-sweep scorers", cleanSweeps.playerCount, countText(leaders.length, cleanSweeps.playerCount, "players")));
@@ -479,18 +477,18 @@ export function buildWrappedCinematic({
       dates.format(new Date(s.from)) + " – " + dates.format(new Date(s.to)) + (s.active ? " · still active" : "")));
     const scoringBeats = [];
     if (longest >= 2) scoringBeats.push(
-      beat("tease", "purple", "SCORING RUNS", "Who kept scoring?", null, "Consecutive personal appearances."),
+      beat("tease", "purple", "SCORING RUNS", "How long could a Baller keep finding the net?", null, "A goal in game after game."),
       beat("tokens", "purple", "SCORING RUNS", "Longest scoring streak", longest,
-        `${plural(scoringLeaders.length, "player")} scored in ${plural(longest, "appearance")} in a row.`,
+        `${plural(scoringLeaders.length, "player")} scored in ${plural(longest, "match", "matches")} in a row.`,
         leaderItems.slice(0, listLimit)),
       ...(leaderItems.length > listLimit ? listBeats(leaderItems, "SCORING RUNS", "The scoring streak leaders") : []));
-    if (longestWinning >= 2) scoringBeats.push(beat("stat", "mint", "WINNING RUNS", "Longest winning streak", longestWinning, "Consecutive wins in individual appearances."));
+    if (longestWinning >= 2) scoringBeats.push(beat("tease","mint","WINNING RUNS","Who kept winning, game after game?",null,"From one win to the next."), beat("stat", "mint", "WINNING RUNS", "Longest winning streak", longestWinning, "Wins in consecutive matches a player appeared in."));
     if (hatTricks.count > 0) {
       const runners = hatTricks.leaders.slice(0, listLimit);
       scoringBeats.push(
-        beat("tokens", "purple", "HAT-TRICK CLUB", "Three. Or more.", 3, "At least three goals credited to one player in one match."),
+        beat("tokens", "purple", "HAT-TRICK CLUB", "Three. Or more.", 3, "Three or more goals by one player in a single game."),
         beat("stat", "gold", "HAT-TRICK CLUB", "The three-goal club", hatTricks.count,
-          `${plural(hatTricks.playerCount, "player")} delivered these 3+ goal performances.`,
+          `${plural(hatTricks.playerCount, "player")} scored 3 or more goals in a game. Counted once per player per match.`,
           runners.map(p => item(p.name, p.count, "3+ goal appearances."))));
     }
     add(chapter("streaks", "community", "Kept finding the net", "tokens", scoringBeats), longest >= 2
@@ -501,7 +499,7 @@ export function buildWrappedCinematic({
   if (personal && self && personal.matches > 0) {
     const appearancesDetail = personal.matches === community.matches
       ? "You appeared in every recorded match." : `${personal.matches} of ${community.matches} recorded matches.`;
-    const recordItems = [item("Won", personal.wins), item("Drawn", personal.draws), item("Lost", personal.losses)];
+    const recordItems = [item("Won", personal.wins), ...(personal.draws ? [item("Drawn",personal.draws)] : []), item("Lost", personal.losses)];
     const personalBeats = [
       personalStat("You showed up", personal.matches, appearancesDetail),
       beat("list", "mint", Y, "Your results", personal.wins, "Matches won.", recordItems),
@@ -553,6 +551,7 @@ export function buildWrappedCinematic({
       const first = best.matches[0];
       const matchRows = best.matches.map(m => matchItem(m, m.side, `${m.goals}G · ${m.assists}A`));
       const bestBeats = [
+        beat("tease","gold",Y,"When were you at your very best?",null,"Your highest-rated performance of the season."),
         personalStat(best.perfectCount > 0 ? "The perfect ten" : "Your highest-rated match", best.perfectCount > 0 ? "10/10" : best.rating,
           best.count > 1 ? `${plural(best.count, "appearance")} reached your highest effective rating.` : detailFor(first), "gold"),
         ...(best.perfectCount > 1 ? [personalStat("Perfect tens", best.perfectCount, "Appearances rated exactly 10/10.", "gold")] : []),
@@ -574,11 +573,11 @@ export function buildWrappedCinematic({
           [item("Shared appearances", duo.matchesTogether)]),
         beat("stat", "mint", "YOUR BEST TEAMMATE", "Wins together", `${duo.winsTogether} / ${duo.matchesTogether}`,
           `${duo.winRate}% win rate together.`,
-          [item("Won", duo.winsTogether), item("Drawn", duo.drawsTogether), item("Lost", duo.lossesTogether)]),
+          [item("Won", duo.winsTogether), ...(duo.drawsTogether ? [item("Drawn",duo.drawsTogether)] : []), item("Lost", duo.lossesTogether)]),
         beat("stat", "purple", "YOUR BEST TEAMMATE", "Combined goals", duo.combinedGoals,
           "Goals in the matches you played on the same team.",
           [item(personal.name, duo.playerGoals), item(duo.name, duo.teammateGoals)]),
-        beat("stat", "mint", "YOUR BEST TEAMMATE", "Combined recorded assists", duo.combinedAssists,
+        beat("stat", "mint", "YOUR BEST TEAMMATE", "Combined assists", duo.combinedAssists,
           "Recorded assists in the matches you shared.",
           [item(personal.name, duo.playerAssists), item(duo.name, duo.teammateAssists)]),
         ...(duo.bothScored > 0 ? [
@@ -587,7 +586,7 @@ export function buildWrappedCinematic({
         ] : []),
         ...(duo.teamGoalShare !== null && duo.combinedGoals > 0 ? [
           beat("stat", "purple", "YOUR BEST TEAMMATE", "Your share of team goals", `${duo.teamGoalShare}%`,
-            `${duo.combinedGoals} of ${duo.sharedTeamGoals} team-score goals in your shared appearances were credited to the pair.`),
+            `${duo.combinedGoals} of ${duo.sharedTeamGoals} team goals when playing together were scored by you two.`),
         ] : []),
         ...(duo.winningRun.count >= 2 ? [
           beat("stat", "mint", "YOUR BEST TEAMMATE", "Your winning run together", duo.winningRun.count,
@@ -600,6 +599,7 @@ export function buildWrappedCinematic({
         const night = duo.night;
         const total = night.playerGoals + night.teammateGoals;
         add(chapter("duo-night", "personal", "A night to remember", "score", [
+          beat("tease","gold","A NIGHT TO REMEMBER","One match. A partnership to remember.",null,"When both of you changed the game."),
           beat("score", "gold", "A NIGHT TO REMEMBER", "Together you delivered", scoreline(night, night.winningSide),
             `${detailFor(night)} · ${teamFor(night, night.winningSide)} won.`),
           beat("duo", "mint", "A NIGHT TO REMEMBER", "Two names. Every goal.", total,

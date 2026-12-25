@@ -131,7 +131,9 @@ test("duo, scoring streak, tied best ratings, all season chapters and the opposi
   assert.equal(result.keepsake[19].title, "The Game Breaker");
   assert.equal(new Set(result.keepsake.map(face => face.title + " / " + face.value + " / " + face.detail)).size, 20);
   assert.ok(result.chapters.flatMap(c => c.beats).every(b => b.value === undefined || typeof b.value === "string"));
-  assert.ok(chapter(result, "community").beats.some(b => b.headline === "Draws on the record" && b.value === "0"));
+  assert.ok(!chapter(result, "community").beats.some(b => b.headline === "Draws on the record"));
+  assert.equal(result.community.draws,0);
+  assert.ok(!chapter(result,"personal").beats.find(b=>b.headline==="Your results").items.some(i=>i.label==="Drawn"));
   for (const f of result.keepsake.filter(f => f.chapterId !== "opening")) {
     assert.ok(Number.isInteger(f.beatIndex) && f.beatIndex >= 0 && f.beatIndex < chapter(result, f.chapterId).beats.length);
   }
@@ -188,7 +190,7 @@ test("no evidence means no invented names or personal achievements; club gaps an
   assert.ok(!chapter(unrated, "personal").beats.some(b => /rating/i.test(b.headline)));
 });
 
-test("large tied sets keep bounded summary examples and complete scrollable end lists", () => {
+test("large tied sets keep bounded summary examples and full evidence on each relevant reveal", () => {
   const fixtures = Array.from({ length: 12 }, (_, i) =>
     game(i + 1, { a: { ada: 5, ben: 0 }, b: { cam: 0, dee: 0 }, rating: { ada: 10 }, assists: { ben: 3 } }));
   const result = buildWrappedRecap({ players, matches: fixtures, playerId: "ada" });
@@ -201,11 +203,19 @@ test("large tied sets keep bounded summary examples and complete scrollable end 
   assert.equal(result.personal.bestMatches.count, 12);
   assert.equal(result.personal.bestMatches.perfectCount, 12);
   assert.equal(result.personal.bestMatches.matches.length, 6);
-  assert.equal(chapter(result, "perfect").beats.at(-1).groups[0].rows.length, 12);
-  assert.equal(chapter(result, "sweeps").beats.at(-1).groups[1].rows.length, 12);
-  assert.equal(chapter(result, "thrillers").beats.at(-1).groups[0].rows.length, 12);
-  assert.equal(chapter(result, "thrillers").beats.at(-1).groups[1].rows.length, 12);
-  for (const id of ["perfect", "sweeps", "thrillers"]) assert.equal(chapter(result,id).beats.filter(b => b.groups).length,1);
+  const reveal=(id,title)=>chapter(result,id).beats.find(b=>b.headline===title);
+  assert.equal(reveal("perfect","The perfect ten").groups[0].rows.length,12);
+  assert.equal(reveal("sweeps","Clean sweeps").groups[1].rows.length,12);
+  assert.equal(reveal("thrillers","Most goals in one match").groups[0].rows.length,12);
+  assert.equal(reveal("thrillers","The biggest margin").groups[0].rows.length,12);
+  for (const id of ["perfect","sweeps","thrillers"]) {
+    assert.ok(chapter(result,id).beats.filter(b=>b.groups).every(b=>b.inline && b.value));
+    assert.ok(!chapter(result,id).beats.some(b=>b.headline==="The matchday record"||b.headline==="Every clean sweep"||b.headline==="Your standout matches"));
+  }
+  for (const [id,title] of [["thrillers","Most goals in one match"],["perfect","The perfect ten"],["sweeps","Clean sweeps"]]) {
+    const f=result.keepsake.find(x=>x.chapterId===id);
+    assert.equal(chapter(result,id).beats[f.beatIndex].headline,title);
+  }
   assert.ok(result.chapters.every(c => c.beats.length <= 20));
   assert.ok(isCinematicWrapped(result));
 });
@@ -316,13 +326,19 @@ test("personalized monthly pairs, ranked ties, own rows and all evidence derive 
   const months=chapter(recap,"months").beats.find(b=>b.style==="months");
   assert.deepEqual(months.items.map(i=>[i.value,i.personal]),[["2","1"],["2","2"]]);
   assert.equal(months.personal.value,"3/4");
-  const boards=chapter(recap,"streaks").beats.at(-1).groups;
+  const boards=chapter(recap,"streaks").beats.flatMap(b=>b.groups||[]);
   const hats=boards.find(g=>g.label.startsWith("3+")).rows;
   assert.deepEqual(hats.map(r=>[r.label,r.value,r.rank,r.mine]),[["Ada","2",1,true],["Cam","2",1,false],["Ben","1",3,false]]);
-  const scoring=boards.find(g=>g.label.startsWith("Longest scoring")).rows;
+  const scoring=boards.find(g=>g.label.startsWith("Scoring streak")).rows;
   assert.equal(scoring.find(r=>r.mine).value,"1");
-  const wins=boards.find(g=>g.label.startsWith("Longest winning")).rows;
+  const wins=boards.find(g=>g.label.startsWith("Winning streak")).rows;
   assert.equal(wins.find(r=>r.mine).value,"2");
+  const streak=chapter(recap,"streaks");
+  assert.ok(streak.beats.some(b=>b.headline==="Who kept winning, game after game?" && b.style==="tease" && b.value===undefined && b.groups===undefined));
+  assert.ok(!streak.beats.some(b=>b.headline==="The streaks leaderboard"));
+  assert.equal(streak.beats.find(b=>b.headline==="The three-goal club").personal.value,"2");
+  assert.ok(streak.beats.find(b=>b.headline==="The three-goal club").personal.detail.includes("share the community record"));
+  assert.ok(streak.beats.filter(b=>b.groups).every(b=>b.inline));
   assert.equal(chapter(recap,"community").beats.find(b=>b.headline==="Assists on the record").personal.value,"2");
   const unlinked=buildWrappedRecap({players:roster,matches:fixtures});
   assert.ok(unlinked.chapters.every(c=>c.beats.every(b=>!b.personal)));

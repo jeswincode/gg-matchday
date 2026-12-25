@@ -41,7 +41,7 @@ export function EvidenceGroups({ groups, reduced }) {
   const uid = useId();
   function jump(event, index) {
     const root = event.currentTarget.closest(".bl-cinema-evidence");
-    const viewport = root?.closest(".bl-cinema-viewport");
+    const viewport = root?.closest(".bl-inline-evidence-scroll") || root?.closest(".bl-cinema-viewport");
     const target = root?.querySelectorAll(".bl-cinema-evidence-group")[index];
     if (!viewport || !target) return;
     const offset = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;

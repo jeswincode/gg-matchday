@@ -26,7 +26,8 @@ export function isCinematicWrapped(data) {
         !(beat.headline || beat.value || beat.detail || beat.items?.length)) return false;
       if (beat.items !== undefined && (!Array.isArray(beat.items) || beat.items.length > 20 || beat.items.some(item => !validItem(item)))) return false;
       if (beat.personal !== undefined && !validPersonal(beat.personal)) return false;
-      if (beat.groups !== undefined && (beat.style !== "list" || !Array.isArray(beat.groups) || !beat.groups.length || beat.groups.length > 12 ||
+      if (!optionalBoolean(beat.inline) || (beat.inline && (!beat.groups?.length || !str(beat.value)))) return false;
+      if (beat.groups !== undefined && ((!beat.inline && beat.style !== "list") || !Array.isArray(beat.groups) || !beat.groups.length || beat.groups.length > 12 ||
         beat.groups.some(group => !str(group?.label) || !Array.isArray(group.rows) || !group.rows.length || group.rows.some(row => !validItem(row))))) return false;
     }
   }
