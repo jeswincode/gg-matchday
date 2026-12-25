@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeWrappedDust, wrappedDustPosition, wrappedShot, WRAPPED_DUST } from "../src/features/wrapped/wrappedAnimation.js";
+import { makeWrappedDust, wrappedDustPosition, wrappedShot, groundedWrappedBall, WRAPPED_DUST, WRAPPED_SKILL_BALL_RADIUS } from "../src/features/wrapped/wrappedAnimation.js";
 import { WRAPPED_FACES, faceRotation, rotateVector, interpolateRotation, dragRotation, nearestWrappedSlide, wovenCarbonFibre } from "../src/features/wrapped/wrappedGlobe.js";
 
 test("Wrapped dust stays a distributed cloud above the dock and converges without flattening into a line", () => {
@@ -80,4 +80,21 @@ test("Carbon twill has perpendicular alternating bundles with a four-cell repeat
   assert.ok(spread(Array.from(weave.filter((_, i) => i % 4 === 0))) > 40);
   assert.ok(weave.every((value, i) => i % 4 !== 3 || value === 255));
   assert.deepEqual(weave, wovenCarbonFibre(neutral, size, 100));
+});
+
+test("the reveal ball rests on the standing support before the kick, not the raised boot", () => {
+  const viewport = { width: 390, height: 844 };
+  const dock = { x: 190, floor: 730 };
+  for (const geometry of [
+    { x: 68, y: 738, contactX: 108, contactY: 716 },
+    { x: 330, y: 738, contactX: 290, contactY: 718 },
+    { x: 190, y: 730, contactX: 150, contactY: 710 },
+    null,
+  ]) {
+    const ball = groundedWrappedBall(geometry, dock, viewport);
+    assert.equal(ball.radius, WRAPPED_SKILL_BALL_RADIUS);
+    assert.ok(Math.abs(ball.y + ball.radius * .92 - (geometry?.y ?? dock.floor)) < .001);
+    assert.equal(ball.x, geometry?.contactX ?? dock.x);
+    assert.equal(wrappedShot(ball, viewport, 0).y, ball.y);
+  }
 });

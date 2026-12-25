@@ -21,6 +21,20 @@ export function wrappedShot(start, viewport, progress) {
   };
 }
 
+// Use Pip's standing support plane, not the raised boot at the strike.
+// The source asset has a thin transparent margin; its visible lower edge
+// is about 92% of the 8.5px radius. Rest that edge on the support surface.
+export function groundedWrappedBall(geometry, dock, viewport) {
+  const radius = WRAPPED_SKILL_BALL_RADIUS;
+  const floor = geometry?.y ?? dock.floor;
+  return {
+    x: clamp(geometry?.contactX ?? dock.x, radius, viewport.width - radius),
+    y: clamp(floor - radius * .92, radius, viewport.height - radius),
+    radius,
+    floor,
+  };
+}
+
 export function wrappedDockGeometry() {
   const nav = document.querySelector('.bl-phone-dock-layer [aria-label="Ballers mobile navigation"]');
   if (!nav) return null;

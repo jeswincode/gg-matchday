@@ -29,7 +29,7 @@ const readDialog = page => page.getByRole("dialog", { name: "Ballers Wrapped " +
 const activeStory = dialog => dialog.locator(".bl-wrapped-face[data-active]");
 const activeValue = dialog => activeStory(dialog).locator(".bl-wrapped-value");
 
-test("Wrapped fails closed, then opens the server's season and supports swipe, keyboard, sharing and Back", async ({ page }) => {
+test("Wrapped fails closed, then opens the server's season and supports swipe, keyboard and Back", async ({ page }) => {
   await setup(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   let response = { ...wrappedReleaseStatus(WRAPPED_RELEASE_AT - 1000), revealed: true, slides: payload.slides };
@@ -95,16 +95,17 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   await expect(dialog.getByRole("button", { name: "Replay reveal" })).toHaveCount(0);
   await expect(dialog.locator(".bl-wrapped-floating-progress")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const close = await dialog.getByRole("button", { name: "Close Ballers Wrapped" }).boundingBox();
-  const exportCard = await dialog.getByRole("button", { name: "Share this season card" }).boundingBox();
   expect(close.x).toBeLessThan(box.width / 2);
-  expect(exportCard.x).toBeGreaterThan(box.width / 2);
-  await page.evaluate(() => {
-    // Test the isolated explicit download route, not an OS share sheet.
-    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => false });
-  });
-  const download = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Share this season card" }).click();
-  expect((await download).suggestedFilename()).toBe("Ballers-Wrapped-2026.png");
+  await expect(dialog.getByRole("button", { name: "Share this season card" })).toHaveCount(0);
+  const header = dialog.locator(".bl-wrapped-dialog-head");
+  await expect(header).toHaveCSS("background-image", "none");
+  await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(header).toHaveCSS("box-shadow", "none");
+  await expect(header).toHaveCSS("border-top-width", "0px");
+  await expect(dialog.locator(".bl-wrapped-close")).toHaveCSS("background-image", "none");
+  await expect(dialog.locator(".bl-wrapped-recap-caption")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const brand = await header.locator("strong").boundingBox();
+  expect(Math.abs(brand.x + brand.width / 2 - box.width / 2)).toBeLessThan(2);
   await page.goBack();
   await expect(dialog).toHaveCount(0);
   expect(await page.locator("#root").evaluate(node => node.inert)).toBe(false);
@@ -135,6 +136,22 @@ test("Wrapped uses the existing Pip, runs the articulated slow-motion kick, then
   await expect.poll(() => opener.evaluate(node => getComputedStyle(node, "::after").animationIterationCount)).toContain("infinite");
   // Preserve an identity marker on the real DOM element across the reveal.
   await actor.evaluate(node => { node.dataset.wrappedTestIdentity = "original"; });
+  await page.evaluate(() => {
+    const original = CanvasRenderingContext2D.prototype.drawImage;
+    window.wrappedGroundSamples = [];
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (this.canvas.classList.contains("bl-wrapped-intro-canvas") && args.length === 5 && args[3] === 17 && this.globalAlpha > .98) {
+        const transform = this.getTransform();
+        const density = this.canvas.width / this.canvas.clientWidth;
+        const pip = document.querySelector(".gg-companion-token")?.getBoundingClientRect();
+        if (pip) window.wrappedGroundSamples.push({
+          y: transform.f / density, floor: pip.bottom, radius: args[3] / 2,
+          kicked: document.querySelector(".gg-footballer")?.dataset.action === "wrapped-kick",
+        });
+      }
+      return original.apply(this, args);
+    };
+  });
   await opener.tap();
   const dialog = readDialog(page);
   const stage = page.locator(".gg-companion-stage[data-wrapped]");
@@ -143,6 +160,10 @@ test("Wrapped uses the existing Pip, runs the articulated slow-motion kick, then
   await expect(dialog.getByRole("button", { name: "Skip reveal" })).toHaveCSS("clip-path", "inset(50%)");
   await expect(stage).toHaveCount(1);
   await expect(stage.locator(".gg-footballer")).toHaveAttribute("data-action", "wrapped-kick", { timeout: 8_000 });
+  await expect.poll(() => page.evaluate(() => window.wrappedGroundSamples.filter(s => s.kicked).length)).toBeGreaterThan(3);
+  const grounded = await page.evaluate(() => window.wrappedGroundSamples);
+  expect(grounded.some(s => s.kicked)).toBe(true);
+  expect(grounded.every(s => Math.abs(s.y + s.radius * .92 - s.floor) < 2)).toBe(true);
   await expect(dialog.getByRole("heading", { name: "A year under the lights" })).toBeVisible({ timeout: 12_000 });
   await expect(stage).toHaveCount(0);
   await expect(actor).toHaveCount(1);
@@ -239,7 +260,7 @@ test("Wrapped has distinct story graphics, exact supplied record and a readable 
 });
 
 
-test("server-authorized private preview is labelled, exports a provisional PNG and returns to locked state when withdrawn", async ({ page }) => {
+test("server-authorized private preview is labelled, has no export action and returns to locked state when withdrawn", async ({ page }) => {
   await setup(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   let response = { ...wrappedReleaseStatus(WRAPPED_RELEASE_AT - 60000), preview: true,
@@ -253,10 +274,7 @@ test("server-authorized private preview is labelled, exports a provisional PNG a
   const dialog = readDialog(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".bl-wrapped-dialog-head")).toContainText("PREVIEW");
-  await page.evaluate(() => Object.defineProperty(navigator,"canShare",{configurable:true,value:()=>false}));
-  const download = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Share this season card" }).tap();
-  expect((await download).suggestedFilename()).toBe("Ballers-Wrapped-2026-Preview.png");
+  await expect(dialog.getByRole("button", { name: "Share this season card" })).toHaveCount(0);
   response = wrappedReleaseStatus(WRAPPED_RELEASE_AT - 59000);
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await expect(dialog).toHaveCount(0);

@@ -339,7 +339,7 @@
   15% { rotate: calc(15deg * var(--wrapped-direction)); }
   40% { rotate: calc(57deg * var(--wrapped-direction)); animation-timing-function: cubic-bezier(.8,0,1,.4); }
   54% { rotate: calc(8deg * var(--wrapped-direction)); animation-timing-function: linear; }
-  60% { rotate: calc(-46deg * var(--wrapped-direction)); }
+  60% { rotate: calc(-32deg * var(--wrapped-direction)); }
   72% { rotate: calc(-82deg * var(--wrapped-direction)); animation-timing-function: ease-out; }
   88% { rotate: calc(-17deg * var(--wrapped-direction)); }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  WRAPPED_FACES, faceRotation, dragRotation, nearestWrappedSlide, projectWrappedGlobe, interpolateRotation, rotateVector,
+  WRAPPED_FACES, WRAPPED_NORTH, faceRotation, dragRotation, nearestWrappedSlide, projectWrappedGlobe, interpolateRotation, rotateVector,
 } from "../src/features/wrapped/wrappedGlobe.js";
 
 const view = { width: 390, height: 844 };
@@ -70,4 +70,29 @@ test("trackball accumulates curved drags and never settles on an unpopulated fac
       assert.ok(facing[index] >= Math.max(...facing) - .00021);
     }
   }
+});
+
+test("all printed labels align with one geographic north pole, including neighbours of the players face", () => {
+  for (let i = 0; i < WRAPPED_FACES.length; i++) {
+    const rotation = faceRotation(i);
+    const north = rotateVector(rotation, WRAPPED_NORTH);
+    assert.ok(close(north[0], 0));
+    assert.ok(north[1] > .5);
+    // Under any fixed globe orientation, each face's projected up is
+    // precisely the tangent component of the SAME geographic north.
+    const arbitrary = dragRotation(rotation, 47, -82, view.width);
+    const projected = projectWrappedGlobe(view, arbitrary);
+    const pole = rotateVector(arbitrary, WRAPPED_NORTH);
+    projected.faces.forEach(({ normal, matrix }) => {
+      const along = normal.reduce((sum, value, j) => sum + value * pole[j], 0);
+      const tangent = pole.map((value, j) => value - along * normal[j]);
+      const length = Math.hypot(...tangent);
+      assert.ok(close(-matrix[2], tangent[0] / length));
+      assert.ok(close(matrix[3], tangent[1] / length));
+    });
+  }
+  const players = projectWrappedGlobe(view, faceRotation(2));
+  const below = players.faces.filter(face => face.visible && face.normal[1] < -.3);
+  assert.ok(below.length > 0);
+  assert.ok(below.every(face => face.matrix[3] > 0), "nearby prints below the players face are upright too");
 });
