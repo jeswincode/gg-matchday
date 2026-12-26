@@ -88,7 +88,8 @@ export async function withCommunityWorkspace(req, res, next) {
   // event stream must not keep a single-member community alive indefinitely.
   const requestPath = req.path.toLowerCase().replace(/\/+$/, "");
   const streaming = ["GET", "HEAD"].includes(req.method) &&
-    ["/chat/stream", "/live/account", "/live/profile-updates"].includes(requestPath);
+    (["/chat/stream", "/live/account", "/live/profile-updates"].includes(requestPath) ||
+      /^\/world\/room\/[a-f0-9-]{36}\/stream$/.test(requestPath));
   let release;
   try { release = await platform.acquireWorkspaceLease(id); }
   catch (error) {

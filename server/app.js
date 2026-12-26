@@ -23,6 +23,7 @@ import { profileLiveRouter } from "./services/profileLive.js";
 import { streamPrivateUpdates } from "./services/liveData.js";
 import companionAppearance from "./routes/companionAppearance.js";
 import companionGameRoutes from "./routes/companionGame.js";
+import communityWorldRoutes from "./routes/communityWorld.js";
 import { requireAuth } from "./middleware/auth.js";
 import immersiveNewsRoutes from "./routes/immersiveNews.js";
 import systemRoutes from "./routes/system.js";
@@ -116,6 +117,7 @@ matchday.use("/api/matches", matchDetailRoutes);
 
 matchday.use("/api/auth", authRoutes);
 matchday.use("/api/world/appearance", companionAppearance);
+matchday.use("/api/world", communityWorldRoutes);
 matchday.use("/api/companion-game", companionGameRoutes);
 matchday.use("/api/live", profileLiveRouter);
 matchday.get("/api/live/account", requireAuth, streamPrivateUpdates);

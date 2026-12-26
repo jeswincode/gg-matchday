@@ -37,6 +37,7 @@ export const pruneExpiredChat = (db, now = new Date()) => pruneExpiredScopedReco
 // TTL normally removes the sessions automatically. Keep the same scoped
 // fallback as chat for deployments where automatic index creation is disabled.
 export const pruneExpiredGameRuns = (db, now = new Date()) => pruneExpiredScopedRecords(db, "game_run_sessions", now);
+export const pruneExpiredWorldSessions = (db, now = new Date()) => pruneExpiredScopedRecords(db, "world_room_sessions", now);
 
 export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
   const clubs = getClubsConnection();
@@ -58,6 +59,14 @@ export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
         if (removed) console.log("Expired game verification sessions removed.", { removed });
       } catch (error) {
         console.error("Game session retention sweep failed.", { errorName: error?.name || "Error" });
+      }
+      try {
+        const removed = await pruneExpiredWorldSessions(mongoose.connection.db);
+        if (removed) console.log("Expired World presence sessions removed.", { removed });
+      } catch (error) {
+        console.error("World session retention sweep failed.", {
+          errorName: error?.name || "Error", code: error?.code, codeName: error?.codeName,
+        });
       }
       if (!communitiesEnabled() || clubs.readyState !== 1) return;
       const removed = await communityStore().sweepSoloCommunities(
