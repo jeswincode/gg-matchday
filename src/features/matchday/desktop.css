@@ -67,8 +67,8 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: var(--bl-bg);
-    border-bottom: 1px solid var(--bl-line);
+    background: linear-gradient(var(--bl-bg), color-mix(in srgb,var(--bl-bg) 76%,transparent));
+    backdrop-filter: blur(12px);
   }
   .bl-community-shortcut { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .bl-community-shortcut > button + button { display: none; }

@@ -13,16 +13,11 @@ const groups = [
     ["Matchday moment", "#journal-matchday-moment"],
     ["About", "#journal-about"],
   ] },
-  { name: "Matches", destination: { tab: "matches" }, entries: [
-    ["Results", { tab: "matches" }], ["Fixtures", { tab: "matches", section: "fixtures" }],
-    ["Calendar", { tab: "matches", section: "calendar" }], ["El Clásico", { tab: "matches", section: "clasico" }],
-    ["POTM voting", { tab: "matches", section: "votes" }],
-  ] },
   { name: "Rankings", destination: { tab: "rankings" }, entries: [
-    ...sectionLinks("rankings", rankingsSections), ["Awards", { tab: "rankings", section: "awards" }],
+    ...sectionLinks("rankings", rankingsSections),
   ] },
   { name: "Hall of Fame", destination: { tab: "rankings", section: "honours" } },
-  { name: "Squad", destination: { tab: "players" }, entries: [["Starting XI", { tab: "players", section: "squad" }], ...sectionLinks("players", squadSections)] },
+  { name: "Squad", destination: { tab: "players" }, entries: sectionLinks("players", squadSections) },
   { name: "Club", destination: { tab: "clubs" }, entries: sectionLinks("clubs", clubSections) },
   { name: "Career" },
 ];
@@ -47,6 +42,7 @@ export default function MatchdayFeatureNav({ route, playerId, onNavigate, onJump
   const career = careerRoute(playerId);
   const active = !route ? null : route.panel === "account" || (playerId && route.player === playerId) ? "Career"
     : route.tab === "rankings" && route.section === "honours" ? "Hall of Fame"
+    : route.tab === "matches" ? "Discover"
     : groups.find(group => group.destination?.tab === route.tab)?.name;
 
   function show(index) {

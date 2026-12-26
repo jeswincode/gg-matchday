@@ -12,6 +12,7 @@ import { Scoreboard } from "../features/matches/Scoreboard";
 import Modal from "./Modal";
 import MatchBallot from "../features/matches/MatchBallot";
 import BroadcastScore from "../features/ballers/BroadcastScore";
+import ReportOverview from "../features/matches/ReportOverview";
 import MobileMatchReport from "../features/matches/MobileMatchReport";
 
 function MobileResultHeader({ match, clubs, shareEnabled }) {
@@ -195,6 +196,8 @@ export default function MatchDetail({
             {voting && <button type="button" className="text-button" onClick={() => ballotSection.current.focus()}>POTM voting ↓</button>}
             <button type="button" className="text-button" onClick={() => commentarySection.current.focus()}>Commentary ↓</button>
           </div>}
+          {desktopReport && section === "Overview" && <ReportOverview key={match._id} match={match} roster={roster}
+            voting={voting} onPlayer={onPlayer} onLineups={() => changeDetail("Lineups")} />}
           {polished ? <MobileMatchReport match={match} clubs={clubs} roster={roster} story={story} detail={detail}
             hasBallot={Boolean(voting)} onPlayer={onPlayer} currentPlayerId={isSignedIn ? currentPlayerId : null} />
             : (mobile || desktopReport) && section === "Overview" && <MatchRecap match={match} heading={recapHeading} story={story} />}

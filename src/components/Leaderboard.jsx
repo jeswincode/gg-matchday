@@ -114,7 +114,7 @@ export default function Leaderboard({
   const updating = loading && Boolean(data);
   const matchingRows = search.trim() ? rows.filter(row => row.name?.toLowerCase().includes(search.trim().toLowerCase())) : rows;
   const sort = onDesktopFilters && preferences.sort;
-  const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll">
+  const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll" data-summary={onDesktopFilters && !preferences.expanded ? "" : undefined}>
     <table className="gg-table gg-leaderboard-table">
       <caption className="sr-only">Player ranking statistics</caption>
       <thead><tr>{[...columns, brand.rating].map((label, index) => {
@@ -124,12 +124,12 @@ export default function Leaderboard({
         return <th key={key} scope="col" aria-sort={current ? sort?.descending ? "descending" : "ascending" : undefined}>
           <button type="button" aria-label={"Sort by " + (metrics[index] || brand.rating)}
             onClick={() => updateFilter("sort", { key, descending: current ? !sort?.descending : index > 2 })}>
-            {label}{current && <span aria-hidden="true">{sort?.descending ? " ↓" : " ↑"}</span>}
+            {onDesktopFilters && !preferences.expanded ? key === "rank" ? "#" : key === "ggRating" ? "Rating" : label : label}{current && <span aria-hidden="true">{sort?.descending ? " ↓" : " ↑"}</span>}
           </button>
         </th>;
       })}</tr></thead>
       <tbody>{orderRows(matchingRows, sort).map(player => <tr key={player.playerId} data-player-origin={onDesktopFilters ? "overall-" + player.playerId : undefined}>
-        <td>{player.rank || "—"}</td><td><PlayerButton player={player} onPlayer={onPlayer} /></td>
+        <td>{player.rank || "—"}</td><td>{onDesktopFilters && <BallersAvatar player={player} lazy />}<PlayerButton player={player} onPlayer={onPlayer} /></td>
         <td>{player.position || player.preferredPositions?.join(" / ") || "—"}</td>
         {statKeys.map(key => <td key={key}>{player[key]}</td>)}
         <td><strong>{rating(player.ggRating)}</strong>{player.ggRating === null && <small>{ratingStatus(player)}</small>}</td>
@@ -139,7 +139,7 @@ export default function Leaderboard({
 
   const filters = <div className={polished ? "bl-ranking-filters" : "gg-filters gg-ranking-filters"}
       role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
-      <label>{polished ? "Season" : "Period"}<select value={period} onChange={event => updateFilter("period", event.target.value)}>
+      <label>{polished || onDesktopFilters ? "Season" : "Period"}<select value={period} onChange={event => updateFilter("period", event.target.value)}>
         <option value="all">All Time</option><option value="month">Current Month</option>
         {[...new Set([year, ...(history.data?.years || [])])].map(season => <option key={season} value={season}>
           {season === year ? (polished ? "Current" : "Current Season") : `${season} Season`}
@@ -153,6 +153,8 @@ export default function Leaderboard({
       {onDesktopFilters && view === "overall" && <label>Find player<input type="search" data-player-origin="ranking-search" value={search}
         onChange={event => updateFilter("search", event.target.value)}
         onKeyDown={event => { if (event.key === "Enter" && matchingRows.length === 1) onPlayer(matchingRows[0].playerId); }} /></label>}
+      {onDesktopFilters && view === "overall" && <button type="button" className="bl-table-mode" aria-pressed={!!preferences.expanded}
+        onClick={() => onDesktopFilters({ ...preferences, expanded: !preferences.expanded, sort: preferences.expanded && (statKeys.includes(sort?.key) || sort?.key === "position") ? undefined : sort })}>Full stats</button>}
       {!polished && updating && <span className="gg-ranking-pending" role="status">Updating rankings…</span>}
     </div>;
 

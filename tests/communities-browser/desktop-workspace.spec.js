@@ -14,10 +14,11 @@ for (const theme of ["dark", "gold"]) {
     const nav = page.getByRole("navigation", { name: "Matchday features" });
     const link = name => nav.getByRole("link", { name, exact: true });
     await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
-    await link("Matches").press("ArrowDown");
-    await expect(link("Results")).toBeFocused();
-    await link("Calendar").press("Enter");
-    await expect(link("Matches")).toHaveAttribute("aria-current", "page");
+    await link("Discover").press("ArrowDown");
+    await expect(link("Matchday news")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.getByRole("navigation", { name: "Matchday shortcuts" }).getByRole("button", { name: "Calendar" }).press("Enter");
+    await expect(link("Discover")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".calendar-grid")).toBeVisible();
     await page.getByRole("button", { name: "Next month" }).click();
     await page.getByRole("button", { name: "Previous month" }).click();
@@ -29,9 +30,20 @@ for (const theme of ["dark", "gold"]) {
     const dates = page.getByRole("combobox", { name: "Match date" });
     await dates.selectOption({ index: 1 });
     const selectedDay = await dates.inputValue();
+    const day = page.getByRole("button", { name: "Results on " + selectedDay });
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await day.click();
+    await expect(dates).toHaveValue("");
+    await day.click();
+    await expect(dates).toHaveValue(selectedDay);
     const match = page.locator(".mc-result-list .gg-match-open").first();
     await match.click();
     const report = page.locator(".bl-report");
+    const side = report.locator(".bl-report-sides button").last();
+    await side.click();
+    await expect(side).toHaveAttribute("aria-pressed", "true");
+    await report.getByRole("button", { name: "View lineups", exact: false }).click();
+    await expect(report.getByText("Recorded lineups")).toBeVisible();
     await report.getByRole("button", { name: "Stats", exact: true }).click();
     await expect(report.getByText("Player performances")).toBeVisible();
     await report.getByRole("button", { name: "Lineups", exact: true }).click();
@@ -47,6 +59,7 @@ for (const theme of ["dark", "gold"]) {
     await search.fill("No player by this name");
     await expect(page.getByText("No matching players.", { exact: true }).first()).toBeVisible();
     await search.fill("Player One");
+    await page.getByRole("button", { name: "Full stats", exact: true }).click();
     const goals = page.getByRole("button", { name: "Sort by Goals", exact: true });
     await goals.click();
     await expect(goals.locator("..")).toHaveAttribute("aria-sort", "descending");
@@ -57,6 +70,13 @@ for (const theme of ["dark", "gold"]) {
     await expect(page.locator(".gg-leaderboard-table .gg-player-link").first()).toBeFocused();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(nav).toBeInViewport();
+    await link("Squad").click();
+    const formation = page.locator(".gg-lineup-select select");
+    await formation.selectOption("4-4-2");
+    await expect(formation).toHaveValue("4-4-2");
+    const sort = page.locator(".bl-roster-order").getByRole("button", { name: /Rating/ });
+    await sort.click();
+    await expect(sort).toHaveAttribute("aria-pressed", "true");
   });
 }
 
@@ -96,7 +116,7 @@ test("selected career trophy survives a profile visit and restores its control",
   const wins = records.getByRole("button", { name: /Most wins/ });
   await wins.click();
   const featured = page.getByRole("region", { name: "Featured career record" });
-  await expect(featured.locator("svg[data-career-trophy]")).toHaveAttribute("data-career-trophy", "wins");
+  await expect(featured.locator(".bl-trophy-display svg[data-career-trophy]")).toHaveAttribute("data-career-trophy", "wins");
   await featured.getByRole("button").click();
   await page.locator(".player-profile .back-button").click();
   await expect(wins).toHaveAttribute("aria-pressed", "true");

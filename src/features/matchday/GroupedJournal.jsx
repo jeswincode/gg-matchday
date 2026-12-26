@@ -14,19 +14,38 @@ export function GroupedChapters({ tab, sections, renderSection }) {
   </Chapter>);
 }
 
-export function GroupedPlayerRatings({ ratings, ratingName, onPlayer }) {
-  return <div className="gg-table-scroll bl-grouped-ratings">
+export function GroupedPlayerRatings({ ratings, ratingName, onPlayer, filters = {}, onFilter }) {
+  const { query = "", sort, descending } = filters;
+  const columns = [["name", "Player"], ["ggRating", ratingName], ["offensiveRating", "Attack"], ["defensiveRating", "Defense"]];
+  const visible = ratings.filter(row => !query || row.name?.toLowerCase().includes(query.trim().toLowerCase()));
+  if (sort) visible.sort((a, b) => {
+    if (a[sort] == null || b[sort] == null) return Number(a[sort] == null) - Number(b[sort] == null);
+    const difference = sort === "name" ? a.name.localeCompare(b.name) : a[sort] - b[sort];
+    return descending ? -difference : difference;
+  });
+  return <>
+    {onFilter && <label className="bl-rating-search">Search ratings
+      <input type="search" value={query} onChange={event => onFilter({ ...filters, query: event.target.value })} />
+    </label>}
+    <div className="gg-table-scroll bl-grouped-ratings">
     {ratings.length ? <table className="gg-table">
       <caption className="bl-sr-only">Recorded player ratings</caption>
-      <thead><tr><th scope="col">Player</th><th scope="col">{ratingName}</th><th scope="col">Attack</th><th scope="col">Defense</th></tr></thead>
-      <tbody>{ratings.map(player => <tr key={player.playerId} data-player-origin={"rating-" + player.playerId}>
+      <thead><tr>{columns.map(([key, title]) =>
+        <th scope="col" key={key} aria-sort={sort === key ? descending ? "descending" : "ascending" : undefined}>
+          {onFilter ? <button type="button" onClick={() => onFilter({ ...filters, sort: key, descending: key === sort ? !descending : key !== "name" })}>
+            {title}{sort === key && <span aria-hidden="true">{descending ? " ↓" : " ↑"}</span>}
+          </button> : title}
+        </th>)}</tr></thead>
+      <tbody>{visible.map(player => <tr key={player.playerId} data-player-origin={"rating-" + player.playerId}>
         <th scope="row"><button className="bl-editorial-link" type="button" aria-label={`View ratings for ${player.name}`}
           onClick={() => onPlayer(player.playerId)}>{player.name}</button></th>
         {[player.ggRating, player.offensiveRating, player.defensiveRating].map((value, index) =>
           <td key={index}>{Number.isFinite(value) ? value.toFixed(2) : "—"}</td>)}
       </tr>)}</tbody>
     </table> : <p>No player ratings to show yet.</p>}
-  </div>;
+    </div>
+    {query && !visible.length && <p role="status">No matching ratings.</p>}
+  </>;
 }
 
 export function GroupedRankingHighlights({ ratings, onPlayer }) {
@@ -58,11 +77,13 @@ export default function GroupedJournal({ title, tab, brand, theme, tools, sectio
       </button>}
       {!polished && <p>{brand.name}</p>}
       <h1 id={`${tab}-group-top`} tabIndex={-1}>{title}</h1>
+      {tab === "honours" && <span className="bl-gallery-caption">Ballers Hall of Honours</span>}
       {polished && <p>{brand.name}</p>}
       {!!sections.length && <nav className="bl-grouped-index" aria-label={`${title} section links`} data-no-tab-swipe={polished ? "" : undefined}>
         {sections.map(({ key, label }) => {
           const destination = { tab, section: key };
-          return <a key={key} href={matchdayUrl(destination).href} onClick={event => {
+          const shortLabel = !polished && tab === "rankings" && ({ offensive: "Offensive", defensive: "Defensive", votes: "POTM" })[key];
+          return <a key={key} aria-label={shortLabel ? label : undefined} href={matchdayUrl(destination).href} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
             event.preventDefault();
             onNavigate(destination);
@@ -71,7 +92,7 @@ export default function GroupedJournal({ title, tab, brand, theme, tools, sectio
             const bounds = event.currentTarget.getBoundingClientRect();
             event.currentTarget.style.setProperty("--group-card-x", `${event.clientX - bounds.left}px`);
             event.currentTarget.style.setProperty("--group-card-y", `${event.clientY - bounds.top}px`);
-          }}>{label}<BallersIcon name="down" /></a>;
+          }}>{shortLabel || label}<BallersIcon name="down" /></a>;
         })}
       </nav>}
       {tools}

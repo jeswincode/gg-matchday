@@ -21,6 +21,7 @@ import NotificationIndicator from './components/NotificationIndicator';
 // Otherwise the top-level Suspense boundary replaces the entire app shell
 // with “Opening Matchday…” the first time a user opens each tab.
 import LeaderboardView from './components/Leaderboard';
+import ArchiveDays from "./features/matches/ArchiveDays";
 import MatchHistoryCard from './components/ui/MatchHistoryCard';
 import PlayersDirectory from './features/players/PlayersDirectory';
 import PlayerProfile from './features/players/PlayerProfile';
@@ -2564,7 +2565,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       })}
       onCloseClub={() => leaveDetail({ tab: "clubs", section: "overview" })}
       onNavigateSection={section => (platform ? openFeature : go)({ tab: "clubs", section: section === "matches" ? "bookings" : section })}
-      onPublicFixtures={club => browseMatches("fixtures", { club })} onPublicResults={club => browseMatches("results", { club })}
+      onCalendar={() => browseMatches("calendar")} onPublicFixtures={club => browseMatches("fixtures", { club })} onPublicResults={club => browseMatches("results", { club })}
       onPublicPlayer={showPlayer} onOpenFixture={openFixture} onOpenMatch={openMatchDetail}
       touchline={ballersMobile || groupedClub} requestedSection={(platform || ballersMobile) && productMode === "clubs" ? route.section : undefined} bookingView={clubFixtureView} onBookingViewChange={setClubFixtureView}
       fadePage={action => action()}
@@ -2707,6 +2708,12 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
                 <input type="search" placeholder="Match or team" value={archiveQuery} onChange={event => setArchiveQuery(event.target.value)} />
               </label>}
             </div>
+            {desktopArchive && !route.action && !!archiveDates.length && <ArchiveDays dates={archiveDates}
+              value={selectedDate} onChange={setArchiveDate} onCalendar={() => browseMatches("calendar", { club: route.club, season: route.season })}>
+              {visibleFixtures[0] && <><h3>Next confirmed fixture</h3>
+                <FixtureCard fixture={visibleFixtures[0]} teams={fixtureData.teamsFor(visibleFixtures[0])}
+                  onOpen={() => openFixture(visibleFixtures[0]._id)} /></>}
+            </ArchiveDays>}
             {archiveError && <p className="global-message" role="alert">{archiveError}</p>}
             <div className="mc-result-list">
               {visibleMatches.map(match => <MatchHistoryCard key={match._id} match={match} canEdit={isEditor}
@@ -2909,6 +2916,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const groupedContent = groupedRankings && !mobileRanking && !polishedVotes ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature} tools={!ballersMobile &&
       <div className="bl-honours-links">
+        <button type="button" onClick={() => openFeature({ tab: "rankings", section: "honours" })}>Hall of Fame</button>
         <button type="button" onClick={() => openFeature({ tab: "rankings", section: "awards" })}>Awards</button>
         <button type="button" onClick={startComparison}>Compare players</button>
       </div>}>
@@ -2931,13 +2939,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       if (key === "comparison") return <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />;
       if (key === "squad") return <Squad embedded players={rosterPlayers} statistics={leaderboard} onPlayer={showPlayer}
         mobile ownPlayer={linkedPlayerId} ownBallersId={identity?.profile?.username} polished />;
-      if (key === "ratings" && !polishedMobileYou) return <GroupedPlayerRatings ratings={leaderboard} ratingName={brand.rating} onPlayer={showPlayer} />;
+      if (key === "ratings" && !polishedMobileYou) return <GroupedPlayerRatings filters={rankingPreferences.ratings} onFilter={ballersMobile ? undefined : ratings => setRankingPreferences(previous => ({ ...previous, ratings }))} ratings={leaderboard} ratingName={brand.rating} onPlayer={showPlayer} />;
       return <PlayersDirectory {...directoryProps} embedded polished={Boolean(rankingFeatureTitle)} showRatings={polishedMobileYou} ratingName={brand.rating}
-        directory={{ view: directoryView, search: directorySearch, setView: setDirectoryView, setSearch: setDirectorySearch }}
+        directory={{ view: directoryView, search: directorySearch, sort: rankingPreferences.roster,
+          onSort: roster => setRankingPreferences(previous => ({ ...previous, roster })), setView: setDirectoryView, setSearch: setDirectorySearch }}
+        onRatings={() => openFeature({ tab: "players", section: "ratings" })}
         onCompare={() => openFeature({ tab: "players", section: "comparison" })} />;
     }} />
   </GroupedJournal> : route.tab === "rankings" && focusedFeature && !rankingFeatureTitle ? <GroupedJournal key={route.section} title={focusedFeature.title}
-    tab={route.section} brand={brand} theme={theme}>
+    tab={route.section} brand={brand} theme={theme} tools={!ballersMobile && route.section === "honours" &&
+      <div className="bl-honours-links"><button type="button" onClick={() => openFeature({ tab: "rankings", section: "awards" })}>Season awards →</button></div>}>
     <div className="bl-grouped-honours" data-journal-reveal="">{focusedFeature.content}</div>
   </GroupedJournal> : null;
 

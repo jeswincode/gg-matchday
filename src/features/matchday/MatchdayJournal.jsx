@@ -136,7 +136,7 @@ export default function MatchdayJournal({ brand, theme, moment, news, results, c
       {organizer && <button type="button" onClick={onRecord}><BallersIcon name="record" />Record Result</button>}
     </nav>}
     <Chapter id="matchday-moment" name="Matchday Moment">
-      <MatchdayMoment {...moment} onMatch={onMatch} />
+      <MatchdayMoment {...moment} desktop={!mobile} onMatch={onMatch} />
       {community}
       {mobile && <div className="bl-journal-tools" data-journal-reveal="">
         {organizer && <button className="bl-journal-action" type="button" onClick={onRecord}>Record Result <BallersIcon name="right" /></button>}

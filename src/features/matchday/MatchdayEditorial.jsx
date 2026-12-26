@@ -5,6 +5,7 @@ import { matchPerformers, matchPlayerId } from "../../../shared/matchPerformers.
 import Modal from "../../components/Modal";
 import { matchDateKey } from "../../lib/date";
 import { date } from "../../lib/format";
+import BallersAvatar from "../ballers/BallersAvatar";
 import BallersIcon from "../ballers/BallersIcon";
 import { Scoreboard } from "../matches/Scoreboard";
 import ScrollGallery from "./ScrollGallery";
@@ -25,16 +26,19 @@ function ReportBody({ body }) {
   return body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>);
 }
 
-function Leaders({ label, leaders, unit, empty, placement, icon }) {
+function Leaders({ roster, label, leaders, unit, empty, placement, icon }) {
   const count = leaders[0]?.count;
   return <dl className="bl-editorial-performer" data-placement={placement}>
     <dt><BallersIcon name={icon} />{leaders.length > 1 ? `Joint ${label.toLowerCase()}` : label}</dt>
-    <dd>{count ? <><strong>{leaders.map(player => <span key={player.id}>{player.name || "Player unavailable"}</span>)}</strong>
+    <dd>{count ? <><strong>{leaders.map(player => <span key={player.id}>
+      {roster && <BallersAvatar lazy player={roster.find(member => matchPlayerId(member) === player.id) || player} />}
+      {player.name || "Player unavailable"}
+    </span>)}</strong>
       <span>{count} {unit}{count === 1 ? "" : "s"}{leaders.length > 1 ? " each" : ""}</span></> : empty}</dd>
   </dl>;
 }
 
-export function MatchdayMoment({ match, clubs, story, players, loading, error, onRetry, onMatch }) {
+export function MatchdayMoment({ desktop, match, clubs, story, players, loading, error, onRetry, onMatch }) {
   if (!match) return <div className="bl-editorial-notice">
     <p role={error ? "alert" : "status"}>{loading ? "Loading latest result…" : error || "No matches recorded yet."}</p>
     {error && <button className="secondary-button" type="button" onClick={onRetry}>Retry loading matches</button>}
@@ -48,14 +52,15 @@ export function MatchdayMoment({ match, clubs, story, players, loading, error, o
         <div className="bl-editorial-meta"><span>Full time</span><MatchDate value={match.date} /></div>
         <h3>{matchTitle(match)}</h3>
         <Scoreboard match={match} clubs={clubs} pixel />
-        <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>
+        {!desktop && <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>}
       </div>
-      <Leaders label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" placement="scorer" icon="leaderboard" />
-      <Leaders label="Top assister" leaders={assisters} unit="assist" empty="No assists recorded" placement="assister" icon="players" />
+      <Leaders roster={desktop && (players || [])} label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" placement="scorer" icon="leaderboard" />
+      <Leaders roster={desktop && (players || [])} label="Top assister" leaders={assisters} unit="assist" empty="No assists recorded" placement="assister" icon="players" />
       <dl className="bl-editorial-performer" data-placement="winner">
         <dt><BallersIcon name="trophy" />Player of the Match</dt>
         <dd>{winner ? <strong>{winner.name || "Player unavailable"}</strong> : match.votingClosed ? "No winner awarded" : "Winner pending"}</dd>
       </dl>
+      {desktop && <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>}
     </div>
     {recap && <div className="bl-editorial-recap">
       <span className="bl-editorial-kicker">{story.generatedBy === "gemini" ? "Gemini match report" : "Match report"}</span>

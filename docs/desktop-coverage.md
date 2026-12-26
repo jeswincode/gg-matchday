@@ -4,6 +4,21 @@ The baseline is [main at b0709ca](https://github.com/jeswincode/gg-matchday/comm
 
 [Dark walkthrough](desktop-review/dark.webm) covers the floating navigation, Discover scroll and match report tabs. [Gold walkthrough](desktop-review/gold.webm) covers Rankings, Hall of Fame and formation selection. [Jump to the screenshot index](#desktop-captures).
 
+## Reference comparison
+
+The supplied PNGs guide the composition and lighting. The interactive layout places live data over text-free WebP scenery adapted from the supplied artwork. These are browser renders with fixture data. Reconstructed artwork, fallback initials, variable name lengths, available history and the current user’s permissions differ from the illustrative references. The review does not certify pixel identity.
+
+| Reference | Implementation and review |
+| --- | --- |
+| 01 and 03 | [Dark podium](desktop-review/dark-rankings.webp) and [Gold podium](desktop-review/gold-rankings.webp) with a ten-row standings viewport at the reference size. Full stats exposes all sortable metrics. Filters use the existing eligibility and scoring logic. |
+| 02 | [Squad](desktop-review/dark-players.webp) projects the existing slots onto the board. Bench and roster scroll independently. The formation selector, list, position and rating sort, player profiles and comparison links remain interactive. |
+| 04 | [Gallery](desktop-review/dark-honours.webp) has a selectable centrepiece and career records. History uses the seasons available in the community. |
+| 05, 07 and 14 | [News](desktop-review/dark-news.webp), [results](desktop-review/dark-results.webp) and [Moment](desktop-review/dark-moment.webp) use the ticket layout and the floodlit score stage from 07. News opens an article and linked match when available. |
+| 06 | [My Club](desktop-review/dark-clubs.webp) pairs the locker room and contracts with the role-specific budget, squad status and fixture actions. |
+| 08 and 09 | [Overview](desktop-review/dark-overview.webp) reuses the mobile formation helper to illustrate the recorded players. The game stores team assignments without a historical formation. [Archive](desktop-review/dark-matches.webp) marks loaded result dates. Full calendar opens the existing schedule. |
+| 10 and 11 | [Career](desktop-review/dark-profile.webp) uses the actual profile media, snapshot and ratings. [Two-player results](desktop-review/dark-comparison-result.webp) place the comparison table between the players. Three-player results keep three columns. |
+| 12 and 13 | [Opening](desktop-review/dark-home.webp) and [floating text links](desktop-review/dark-hover.webp) retain the existing identity. Discover, Rankings, Hall of Fame, Squad, Club and Career remain the six top-level destinations. Match archive and Calendar are available from Discover. |
+
 ## Reading the checklist
 
 Rows group related controls by their entry point. Names include URL parameters, section aliases and dialog titles. The verification column distinguishes visual checks from exercised actions. Opening a view does not establish that all mutations or permutations work. Shared checks refer to repository tests. See also [mobile coverage](mobile-product-coverage.md).
@@ -24,7 +39,7 @@ Rows group related controls by their entry point. Names include URL parameters, 
 | match ID and detail | Share, overview, stats, lineups, recap, scorers, explanations, disputes and commentary | Scoreboard, routed detail buttons, rating expansion, commentary and voting links | Dark/Gold recording, focus return, scoring and lineup data. No external commentary generation |
 | matches/action=record | Editor, booked fixture, participants, events, validation, review, confirmation, edit | Keep form ownership. Live score, participant controls and codes aligned in the wizard | Desktop selections, goals and running totals in eight widths. Shared editor save cases. No remote writes |
 | rankings, leaderboard | Overall, offensive, defensive, year/month/all time, position, Clásico, eligibility and rank | Trophy scene, podium synchronized with period and position, search and sorting with original ranks, per-category filters retained | Dark/Gold search, zero matches, column sorting, profile and return. Long-name fixture renders the podium and table |
-| rankings/awards and honours | Season awards and records, ties, player links | Compact trophy intro, selectable record trophies, current awards, historic seasons and linked winners | Dark/Gold gallery and award board. Selected record and focus restored after profile. No manual award finalization |
+| rankings/awards and honours | Season awards and records, ties, player links | Trophy room, selectable record trophies, current awards, historic seasons and linked winners | Dark/Gold gallery and award board. Selected record and focus restored after profile. No manual award finalization |
 | players, roster, squad | Starting XI, formation, bench, vacancies, list, directory | Group tactics and roster, simplify name and position labels, expand on focus | Both themes with approved XI, bench and missing preferences. Formation switch and roster query exercised |
 | players/ratings, comparison, action=compare | Ratings table, selector, comparison dialog | Tighter tables and selectors, direct comparison shortcuts | Both themes, selector, two-player comparison and directory captures |
 | player ID and Career | Profile, performance, history, attributes, snapshot, honours, edit, requests and disputes | Tunnel, snapshot, profile link, history and two-column attributes. Pause invisible video | Dark/Gold profile navigation, return and widths. Shared profile and dispute tests. No actual background upload |
@@ -50,8 +65,9 @@ Rows group related controls by their entry point. Names include URL parameters, 
 
 ## Local verification
 
-- Clean dependency install with npm ci, lint, build, bundle check and 429 unit and integration tests passed. The build retains Vite's large chunk advisory. JavaScript measured 391.1 KiB gzip across 32 chunks.
-- Chromium community, journal, season-release and desktop-workspace specs yielded 14 desktop passes and 7 mobile passes. The other nine cases were excluded by viewport. The five desktop-workspace tests passed again after adding result search and column sorting. The PR checks track the complete CI suites separately.
+- Clean dependency install with npm ci, lint, build, bundle check and 429 unit and integration tests passed. The build retains Vite's large chunk advisory. JavaScript measured 392.8 KiB gzip across 30 chunks.
+- Chromium coverage includes desktop workspace, community, journal and season release. Desktop scenarios exercise both themes, the date grid and select, report team switching, return focus, formation selection, roster ordering and expanded ranking columns. The pull request tracks the full browser suites.
+- The 390px comparison covered nine routes in each theme against the previous branch build. Seventeen PNGs were byte-identical. The remaining Dark Club capture showed a different Companion position.
 - Playwright inspected Discover, Rankings, Squad, Club, Matches, Calendar, editor scoring and Career at 768, 820, 1024, 1280, 1366, 1440, 1920 and 2560 pixels in both themes. The 1280 viewport was 600 pixels tall. Home was also checked at 320, 390, 767 and 768. Geometry probes cover document width, selected panels and pitch boundaries.
 - Local browser exercises included editor save, viewer access, profile return, empty search, a failed calendar request and retry, and opening all 11 admin destinations. These checks use Chromium with test identities. Real authentication providers, external delivery, production data, every destructive or role-dependent action, screen readers, physical touch devices and other rendering engines remain unverified.
 

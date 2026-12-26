@@ -156,7 +156,7 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
-  sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
+  sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onCalendar, onPublicFixtures, onPublicResults, onPublicPlayer,
   touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange, renderGrouped, platform,
   polishedMobile, mobileFooter, dockGestures,
 }) {
@@ -2678,6 +2678,7 @@ export default function ClubsMode({
     </div>}
     <div className="clubs-screen-reader-status" aria-live="polite">{announcement}</div>
     {renderGrouped(renderPane, <div className="bl-grouped-club-tools" role="group" aria-label="Club sections">
+      {onCalendar && <button type="button" className="secondary-button" onClick={onCalendar}>Calendar</button>}
       {navigationItems.filter(item => ["market", "players", "reviews", "admin"].includes(item.key)).map(item =>
         <button key={item.key} className="secondary-button" type="button" data-primary-tab={item.key}
           onClick={() => navigatePrimaryTab(item.key)}>{item.label}</button>)}
