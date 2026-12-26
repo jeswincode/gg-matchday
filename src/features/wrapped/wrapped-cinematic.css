@@ -529,3 +529,13 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .b
 .bl-wrapped-cinematic:not([data-replay]) .bl-cinema-controls :is(.bl-cinema-previous,.bl-cinema-next) { position:static; opacity:0; pointer-events:none; }
 .bl-wrapped-cinematic:not([data-replay]) .bl-cinema-controls :is(.bl-cinema-previous,.bl-cinema-next):focus-visible { opacity:1; outline:2px solid var(--cine-accent); background:#15101de0; pointer-events:auto; }
 .bl-wrapped-cinematic[data-paused] *, .bl-wrapped-cinematic[data-paused] *::after, .bl-wrapped-cinematic[data-paused] *::before { animation-play-state:paused !important; }
+
+/* Equal side tracks keep the ball control centred even when the action
+   changes from “Tap to reveal” to the much shorter “Done”. */
+.bl-wrapped-cinematic[data-replay] .bl-cinema-controls {
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;gap:3px;
+}
+.bl-wrapped-cinematic[data-replay] .bl-cinema-controls .bl-cinema-previous {justify-self:start;min-width:0}
+.bl-wrapped-cinematic[data-replay] .bl-cinema-controls .bl-cinema-back-ball {justify-self:center;white-space:nowrap}
+.bl-wrapped-cinematic[data-replay] .bl-cinema-controls .bl-cinema-next {justify-self:end;min-width:0;max-width:100%;overflow-wrap:anywhere}
