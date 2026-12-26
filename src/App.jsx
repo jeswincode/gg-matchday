@@ -42,6 +42,8 @@ import { matchPlayerId } from "../shared/matchPerformers.js";
 import HomeAnalyticsHub from "./components/HomeAnalyticsHub";
 import HomeNextKickoff from "./features/home/HomeNextKickoff";
 import MobileMatchdayHome from "./features/home/MobileMatchdayHome";
+import useCommunityWorldRelease from "./features/home/useCommunityWorldRelease";
+const CommunityWorld = lazy(() => import("./features/community-world/CommunityWorld"));
 import MobileMatches from "./features/matches/MobileMatches";
 import MobileRankingPage from "./features/matchday/MobileRankingPage";
 import HomePage from './features/home/HomePage';
@@ -191,6 +193,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const activeTab = adminOpen ? TABS.ADMIN : route.tab === "clubs" ? TABS.HOME : route.tab;
   const productMode = route.tab === "clubs" ? "clubs" : "matchday";
   const platform = Boolean(onCommunities);
+  const worldRevealed = useCommunityWorldRelease(platform && isSignedIn);
   const journal = platform && route.tab === TABS.HOME && !adminOpen;
   const focusedComparison = platform && route.action === "compare" && !adminOpen;
   const fullRecord = platform && route.tab === TABS.RECORD && route.action === "record" && !adminOpen;
@@ -852,11 +855,16 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   }, [platform]);
 
   const accountId = isSignedIn ? backendUser?.id : null;
+  const worldAllowed = Boolean(platform && accountId && worldRevealed);
+  const worldActive = worldAllowed && route.panel === "world";
+  function openCommunityWorld() { if (worldAllowed) go({ ...route, panel: "world" }, { returnable: true }); }
+  function closeCommunityWorld() { leaveDetail({ ...route, panel: null }); }
+  function worldNavigate(destination) { go(destination, { replace: true }); }
   const matchdayActive = productMode === "matchday";
   const primaryTabsActive = matchdayActive && !inboxOnly && activeTab !== TABS.ADMIN;
   const showBallot = Boolean(route.ballot && !signingInOverlay);
   const showFixture = Boolean(route.fixture && route.section === "fixtures" && (!ballersMobile || !showBallot));
-  const showPanel = Boolean(route.panel && (!ballersMobile || (!showBallot && !showFixture)));
+  const showPanel = Boolean(route.panel && route.panel !== "world" && (!ballersMobile || (!showBallot && !showFixture)));
   // ActiveWorkspace remounts App on a community or account change. Keep drafts in memory only.
   const inboxCommunity = brand.founding ? "founding" : new URLSearchParams(window.location.search).get("community");
   const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role], ["community", inboxCommunity]]), [accountId, backendUser?.role, inboxCommunity]);
@@ -2847,7 +2855,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     (!mobileHome || accountId) && <CompanionWorld mobile={ballersMobile}
       enabled={Boolean(accountId)} account={backendUser} clasicoSide={clasicoSide}
       guide={{ workspace: productMode, tab: activeTab, matchView: route.section, leaderboard, selectedPlayer: route.player }}
-      onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
+      onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} onWorld={worldAllowed ? openCommunityWorld : undefined} />;
   const squadChapters = polishedMobileYou ? mobileSquadSections : squadSections;
   const groupedContent = groupedRankings && !mobileRanking && !polishedVotes ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
     sections={rankingsSections} onNavigate={openFeature}>
@@ -2960,7 +2968,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onMatch={openMatchDetail} onFixture={openFixture} onArchive={browseResults} onCompare={startComparison}
           onHonours={() => openFeature({ tab: "rankings", section: "honours" })}
           onAwards={() => openFeature({ tab: "rankings", section: "awards" })} onHome={openJournal}
-          worldEntrance={ballersMobile && isSignedIn} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
+          worldEntrance={ballersMobile && isSignedIn} worldRevealed={worldAllowed} onWorldOpen={openCommunityWorld} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
           wrappedScope={platform && accountId ? JSON.stringify([inboxCommunity, accountId, linkedPlayerId || ""]) : ""}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
@@ -2979,6 +2987,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           community={<div className="bl-editorial-community" data-journal-reveal="">
             <div>
               {!ballersMobile && kickoff}
+              {!ballersMobile && worldAllowed && <button className="secondary-button" type="button" aria-label="Open Community World" onClick={openCommunityWorld}>
+                Community World · Explore campus
+              </button>}
               {leaderboard[0] && <section className="bl-editorial-leader" aria-label="Current leader">
                 <h3>Current leader</h3>
                 <button type="button" className="bl-editorial-link" onClick={() => showPlayer(leaderboard[0].playerId)}>
@@ -3221,6 +3232,22 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       onMatch={(id, detail) => openMatchDetail(id, detail, true)} onPlayer={showPlayer} />
     </Suspense>}
     {!inboxOnly && companion}
+    {worldActive && <Suspense fallback={<div className="loading-panel" role="status">Opening Community World…</div>}>
+      <CommunityWorld theme={theme} brandName={brand.name} onClose={closeCommunityWorld} navigate={{
+        fixtures: () => worldNavigate({ tab: "matches", section: "fixtures" }),
+        results: () => worldNavigate({ tab: "matches", section: "results" }),
+        calendar: () => worldNavigate({ tab: "matches", section: "calendar" }),
+        chat: () => worldNavigate({ tab: "home", panel: "chat" }),
+        rankings: () => worldNavigate({ tab: "rankings" }),
+        squad: () => worldNavigate({ tab: "players", section: "squad" }),
+        ...(onCommunitySettings ? { settings: () => { worldNavigate({ tab: "home" }); onCommunitySettings(); } } : {}),
+        ...(ballersMobile && preferences.companion !== false && !preferences.pipDocked ? {
+          inferno: () => { worldNavigate({ ...route, panel: null }); requestAnimationFrame(() => {
+            window.dispatchEvent(new CustomEvent("gg:community-world:inferno"));
+          }); }
+        } : {})
+      }} />
+    </Suspense>}
     </div>;
 }
 

@@ -30,6 +30,12 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
       // Contradictory pre-release availability must still fail closed.
       return route.fulfill({ json: status });
     });
+    const self = { id: "fixture-session", name: "Player", x: .498, y: .695, zone: "world", look: {}, facing: "right", action: "stand" };
+    const snapshot = () => ({ self, players: [self], serverNow: Date.now() });
+    await page.route("**/api/world/room", route => route.fulfill({ json: snapshot() }));
+    await page.route("**/api/world/room/*/stream", route => route.fulfill({ contentType: "text/event-stream", body: "event: snapshot\ndata: " + JSON.stringify(snapshot()) + "\n\n" }));
+    await page.route(/\/api\/world\/room\/[^/]+$/, route => route.fulfill({ json: {} }));
+    await page.route("**/api/world/clubhouses", route => route.fulfill({ json: { clubs: [] } }));
     await page.route(/\/api\/(?:communities\/[^/]+\/)?news(?:\?.*)?$/, route => route.fulfill({ json: stories }));
     await page.goto(pageUrl);
     const momentsRegion = page.getByRole("region", { name: "Matchday moments" });
@@ -98,7 +104,8 @@ for (const width of [320, 390, 430]) for (const palette of ["dark", "gold"]) {
     expect(actual.height).toBeCloseTo(Math.min(actual.width * 1.1, actual.width + 32) / 2, 0);
     await opener.tap();
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "COMMUNITY WORLD" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Show facilities" })).toBeVisible();
     await page.goBack();
     await expect(dialog).toHaveCount(0);
     await page.goForward();

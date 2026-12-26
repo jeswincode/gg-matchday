@@ -10,7 +10,7 @@ import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "./allStarsBall";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
-export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
+export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, onWorld, inFlow }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
   const origin = useRef(null);
@@ -44,10 +44,17 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
       const entry = captureGameEntry(token.current);
       if (entry) setGameEntry(entry);
     }
+    if (action === "world" && !legacy && account && !gameActive) onWorld?.();
     const detail = { type: action === "emote" ? "skill" : action === "celebration" ? "emote" : "dismiss", quiet: true };
     window.dispatchEvent(new CustomEvent("gg:companion", { detail }));
   }
   const selectFromGesture = useEffectEvent(selectAction);
+  useEffect(() => {
+    if (!mobile || legacy || !account || gameActive) return;
+    function arcadeEntry() { selectFromGesture("games"); }
+    window.addEventListener("gg:community-world:inferno", arcadeEntry);
+    return () => window.removeEventListener("gg:community-world:inferno", arcadeEntry);
+  }, [mobile, legacy, account, gameActive]);
 
   useLayoutEffect(() => {
     if (!sharedDock) return;
