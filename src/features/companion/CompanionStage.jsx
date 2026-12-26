@@ -10,6 +10,8 @@ import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "./allStarsBall";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
+const arenaHistoryKey = "companion-inferno";
+
 export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
   const brand = useWorkspaceBrand();
   const stage = useRef(null);
@@ -42,7 +44,14 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
     // Games leases only this signed-in mobile Companion and the real dock.
     if (action === "games" && mobile && !legacy && account && !gameActive) {
       const entry = captureGameEntry(token.current);
-      if (entry) setGameEntry(entry);
+      if (entry) {
+        // Give the arena its own same-URL entry, like the other mobile overlays.
+        // Back should exit the run without also navigating away from its tab.
+        if (window.history.state?.directory !== arenaHistoryKey) {
+          window.history.pushState({ ...window.history.state, directory: arenaHistoryKey }, "");
+        }
+        setGameEntry(entry);
+      }
     }
     const detail = { type: action === "emote" ? "skill" : action === "celebration" ? "emote" : "dismiss", quiet: true };
     window.dispatchEvent(new CustomEvent("gg:companion", { detail }));
@@ -111,7 +120,12 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         : <CompanionTouchMenu layout={menuMode} />)}
     </div>
   );
-  const game = gameEntry && <CompanionGame entry={gameEntry} look={look} onClose={contact => { gameReturnDock.current = contact; setGameEntry(null); }} />;
+  const game = gameEntry && <CompanionGame entry={gameEntry} look={look} onClose={contact => {
+    gameReturnDock.current = contact;
+    setGameEntry(null);
+    // Browser Back has already consumed the entry. Explicit exits still own it.
+    if (window.history.state?.directory === arenaHistoryKey) window.history.back();
+  }} />;
   return sharedDock ? <>
     <div className="gg-companion-host" ref={origin}><div className="gg-companion-origin" ref={viewport} /></div>
     {createPortal(content, host)}

@@ -93,6 +93,7 @@ test("real mobile hold, unchanged tile dimensions, tap play, pause, verified inp
   await expect(actor).toBeVisible();
   expect(await original.evaluate(node => node === document.querySelector(".gg-companion-token"))).toBe(true);
   expect(await dock.evaluate(node => node.inert)).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.history.state?.directory)).toBeUndefined();
   expect(errors).toEqual([]);
   await client.detach();
 });
@@ -298,5 +299,22 @@ test("saved run waits for the board without prompting another submission", async
   expect(submissions).toBe(1);
   await arena.getByRole("button", { name: "RETURN TO BALLERS" }).tap();
   await expect(arena).toHaveCount(0);
+  await client.detach();
+});
+
+test("browser Back exits a live run on the original page and releases the dock", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/**", route => route.fulfill({ json: {
+    practice: true, seed: 20261225, version: INFERNO_VERSION, entries: [],
+  } }));
+  const { arena, actor, dock, client } = await openGame(page, { width: 390, height: 844 }, true);
+  const originalURL = page.url();
+  await arena.getByRole("button", { name: "TAP TO START" }).tap();
+  await expect(arena).toHaveAttribute("data-phase", "playing");
+  await page.goBack();
+  await expect(arena).toHaveCount(0);
+  await expect(page).toHaveURL(originalURL);
+  await expect(actor).toBeVisible();
+  expect(await dock.evaluate(node => node.inert)).toBe(false);
   await client.detach();
 });
