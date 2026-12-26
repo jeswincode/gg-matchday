@@ -247,7 +247,7 @@ export function wovenCarbonFibre(source, size, strength) {
   return out;
 }
 
-export function globeTextures(context, image, filter) {
+export function globeTextures(context, image, filter, gold = false) {
   if (!image || !image.complete || !image.naturalWidth) return null;
   const size = 28;
   function material(x, y, span, contrast, lift, adjustment, weaveStrength) {
@@ -270,15 +270,15 @@ export function globeTextures(context, image, filter) {
   }
   // The approved image's central violet star and upper white panel have
   // verified, fully interior material patches. Neither includes a seam,
-  // neighbouring panel or sphere edge. Use the same brighter violet filter
+  // neighbouring panel or sphere edge. Use the same selected material filter
   // and preserve subtle white weave without clipping white highlights.
   return {
-    purple: material(.46, .45, .12, .12, [-29, -13, -23], filter, 103),
+    purple: material(.46, .45, .12, .12, gold ? [11, 13, 4] : [-29, -13, -23], filter, 103),
     white: material(.54, .21, .10, .12, [13, 13, 16], "none", 13),
   };
 }
 
-export function drawWrappedGlobe(ctx, viewport, rotation, textures, projection = projectWrappedGlobe(viewport, rotation)) {
+export function drawWrappedGlobe(ctx, viewport, rotation, textures, projection = projectWrappedGlobe(viewport, rotation), gold = false) {
   const { width, height } = viewport;
   if (!(width > 0 && height > 0)) return;
   const { x, y, radius, faces } = projection;
@@ -298,7 +298,7 @@ export function drawWrappedGlobe(ctx, viewport, rotation, textures, projection =
     .rotate(Math.atan2(-materialAxis[1], materialAxis[0]) * 180 / Math.PI);
   textures?.purple?.setTransform(textureMatrix);
   textures?.white?.setTransform(textureMatrix);
-  ctx.fillStyle = textures?.purple || "#843cc0";
+  ctx.fillStyle = textures?.purple || (gold ? "#b68b41" : "#843cc0");
   ctx.fillRect(0, 0, width, height);
   for (const { points, normal } of faces) {
     if (points.length < 3) continue;
@@ -312,28 +312,28 @@ export function drawWrappedGlobe(ctx, viewport, rotation, textures, projection =
     ctx.fillStyle = textures?.white || "#f0eef4";
     ctx.fill();
     // Raised, pearl-white panels receive individually oriented highlights.
-    // The double seam gives the purple star points a tangible molded edge.
+    // The double seam gives the star points a tangible molded edge.
     const light = ctx.createLinearGradient(x - radius * .34, y - radius * .52,
       x + radius * .24, y + radius * .58);
     light.addColorStop(0, "rgba(255,255,255,.17)");
     light.addColorStop(.59, "rgba(255,255,255,0)");
-    light.addColorStop(1, "rgba(27,14,46," + (.10 + (1 - brightness) * .24) + ")");
+    light.addColorStop(1, (gold ? "rgba(43,27,8," : "rgba(27,14,46,") + (.10 + (1 - brightness) * .24) + ")");
     ctx.fillStyle = light;
     ctx.fill();
-    ctx.strokeStyle = "rgba(24,10,39,.72)";
+    ctx.strokeStyle = gold ? "rgba(40,24,6,.72)" : "rgba(24,10,39,.72)";
     ctx.lineWidth = Math.max(2.4, width * .007);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(237,212,255,.60)";
+    ctx.strokeStyle = gold ? "rgba(255,228,172,.60)" : "rgba(237,212,255,.60)";
     ctx.lineWidth = Math.max(.7, width * .0022);
     ctx.stroke();
   }
 
   const sheen = ctx.createRadialGradient(x - radius * .20, y - radius * .35, radius * .035, x, y, radius);
-  sheen.addColorStop(0, "rgba(254,234,255,.27)");
-  sheen.addColorStop(.31, "rgba(254,234,255,.09)");
+  sheen.addColorStop(0, gold ? "rgba(255,242,203,.27)" : "rgba(254,234,255,.27)");
+  sheen.addColorStop(.31, gold ? "rgba(255,242,203,.09)" : "rgba(254,234,255,.09)");
   sheen.addColorStop(.53, "rgba(255,255,255,0)");
-  sheen.addColorStop(.80, "rgba(21,6,42,.23)");
-  sheen.addColorStop(1, "rgba(9,2,21,.62)");
+  sheen.addColorStop(.80, gold ? "rgba(43,27,8,.23)" : "rgba(21,6,42,.23)");
+  sheen.addColorStop(1, gold ? "rgba(20,12,4,.62)" : "rgba(9,2,21,.62)");
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();

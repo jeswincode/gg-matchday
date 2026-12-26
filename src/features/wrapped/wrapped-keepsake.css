@@ -99,3 +99,14 @@
   text-shadow:none;
 }
 .bl-wrapped-keepsake[data-mode="summary"][data-surface] .bl-keepsake-face .bl-keepsake-detail { display:block; }
+
+/* The printed hexagons share the gold material's ink, without changing
+   the typography, projection, controls, or other story backgrounds. */
+html[data-ballers-entry-theme="gold"] .bl-wrapped-keepsake {
+  background:radial-gradient(ellipse at 50% 47%,#47351b80 0%,#23190f4d 40%,transparent 68%),#09090d;
+}
+html[data-ballers-entry-theme="gold"] .bl-keepsake-print { color:#493317; }
+html[data-ballers-entry-theme="gold"] .bl-keepsake-print h2 { color:#705023; }
+html[data-ballers-entry-theme="gold"] .bl-keepsake-eyebrow { color:#6e502a; }
+html[data-ballers-entry-theme="gold"] .bl-keepsake-print-title { color:#493315; }
+html[data-ballers-entry-theme="gold"] :is(.bl-keepsake-edition,.bl-keepsake-detail) { color:#534026; }

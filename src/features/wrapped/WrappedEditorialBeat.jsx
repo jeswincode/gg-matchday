@@ -1,6 +1,6 @@
 import { useState } from "react";
 import BallersIcon from "../ballers/BallersIcon";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import "./wrapped-editorial.css";
 
 const plural=(n,word,multiple=word+"s")=>n+" "+(n===1?word:multiple);
@@ -13,7 +13,7 @@ const Marker=({children})=><div className="ss-marker">{children}</div>;
 const Rule=()=> <div className="ss-rule"><i/><b>✦</b><i/></div>;
 const Head=({kicker,children})=><><Marker>{kicker}</Marker><h2 className="ss-headline">{children}</h2></>;
 const Tip=({children})=><p className="ss-tip">{children}</p>;
-const Ball=({style})=><img className="ss-ball" src={ALL_STARS_BALL_SMALL} style={{filter:ALL_STARS_BALL_FILTER,...style}} alt="" draggable={false}/>;
+const Ball=({style})=><img className="ss-ball" src={ALL_STARS_BALL_SMALL} style={{filter:ALL_STARS_BALL_DOM_FILTER,...style}} alt="" draggable={false}/>;
 function Big({children,label,NumberReveal,reduced}) {return <div className="ss-mega"><strong><NumberReveal value={children} reduced={reduced}/></strong>{label&&<span>{label}</span>}</div>}
 function Compare({show=true,value,label,detail}) {
   if(!show||value===undefined||value===null||value==="")return null;

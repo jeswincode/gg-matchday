@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from "react";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_LARGE, allStarsBallFilter, isGoldBallTheme, watchAllStarsBallTheme } from "../companion/allStarsBall";
 import { clamp, makeWrappedDust, smooth, wrappedDockGeometry, wrappedDustPosition, wrappedShot, WRAPPED_DUST, groundedWrappedBall } from "./wrappedAnimation";
 
 function paintBall(ctx, art, x, y, radius, angle = 0, opacity = 1) {
@@ -11,9 +11,10 @@ function paintBall(ctx, art, x, y, radius, angle = 0, opacity = 1) {
     ctx.drawImage(art, -radius, -radius, radius * 2, radius * 2);
   } else {
     const gradient = ctx.createRadialGradient(-radius * .3, -radius * .3, 0, 0, 0, radius);
-    gradient.addColorStop(0, "#f7f0ff");
-    gradient.addColorStop(.45, "#a15bff");
-    gradient.addColorStop(1, "#352050");
+    const gold = isGoldBallTheme();
+    gradient.addColorStop(0, gold ? "#fff3d0" : "#f7f0ff");
+    gradient.addColorStop(.45, gold ? "#c79743" : "#a15bff");
+    gradient.addColorStop(1, gold ? "#573919" : "#352050");
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -33,9 +34,10 @@ export default function WrappedIntro({ run, onComplete }) {
       complete();
       return;
     }
-    const gold = document.documentElement.dataset.ballersEntryTheme === "gold";
-    const palette = gold ? ["255,231,163", "232,181,84"] : ["238,212,255", "177,107,255"];
-    const particles = makeWrappedDust(run.origin, undefined, gold);
+    let gold = isGoldBallTheme();
+    const paletteFor = gold => gold ? ["255,231,163", "232,181,84"] : ["238,212,255", "177,107,255"];
+    let palette = paletteFor(gold);
+    let particles = makeWrappedDust(run.origin, undefined, gold);
     const image = new Image();
     let smallArt = null;
     let largeArt = null;
@@ -72,7 +74,7 @@ export default function WrappedIntro({ run, onComplete }) {
       texture.height = source.naturalHeight;
       const paint = texture.getContext("2d");
       if (!paint) return;
-      paint.filter = ALL_STARS_BALL_FILTER;
+      paint.filter = allStarsBallFilter(gold);
       paint.drawImage(source, 0, 0);
       if (large) largeArt = texture;
       else smallArt = texture;
@@ -82,6 +84,13 @@ export default function WrappedIntro({ run, onComplete }) {
     prepareArt(run.ballImage);
     image.onload = () => prepareArt(image, true);
     image.src = ALL_STARS_BALL_LARGE;
+    const unwatchTheme = watchAllStarsBallTheme(nextGold => {
+      gold = nextGold;
+      palette = paletteFor(gold);
+      particles = makeWrappedDust(run.origin, undefined, gold);
+      prepareArt(run.ballImage);
+      prepareArt(image, true);
+    });
 
     function measure(now) {
       const width = canvas.clientWidth;
@@ -234,6 +243,7 @@ export default function WrappedIntro({ run, onComplete }) {
     return () => {
       alive = false;
       image.onload = null;
+      unwatchTheme();
       cancelAnimationFrame(animationFrame);
       document.removeEventListener("visibilitychange", visibility);
     };

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import BallersIcon from "../ballers/BallersIcon";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_LARGE, allStarsBallFilter, isGoldBallTheme, watchAllStarsBallTheme } from "../companion/allStarsBall";
 import { clamp, smooth } from "./wrappedAnimation";
 import { dragRotation, drawWrappedGlobe, faceRotation, globeTextures, interpolateRotation, nearestWrappedSlide, projectWrappedGlobe } from "./wrappedGlobe";
 import WrappedStorySlide from "./WrappedStorySlide";
@@ -28,7 +28,7 @@ export default function WrappedRecap({ data, communityName, reduced }) {
     const size = viewport.current;
     if (!ctx || !(size.width > 0 && size.height > 0)) return;
     const projection = projectWrappedGlobe(size, rotation.current);
-    drawWrappedGlobe(ctx, size, rotation.current, textures.current, projection);
+    drawWrappedGlobe(ctx, size, rotation.current, textures.current, projection, isGoldBallTheme());
     // Twenty permanent editorial labels, attached to the tangent plane of
     // their own hexagon. Reuse the canvas projection, rotate/foreshorten the
     // same DOM content and clip to the actual curved visible face. No
@@ -109,12 +109,16 @@ export default function WrappedRecap({ data, communityName, reduced }) {
       drawLatest();
     }
     const image = new Image();
-    image.onload = () => {
+    const refreshTexture = () => {
       if (!alive) return;
-      textures.current = globeTextures(context, image, ALL_STARS_BALL_FILTER);
+      const gold = isGoldBallTheme();
+      textures.current = image.complete && image.naturalWidth
+        ? globeTextures(context, image, allStarsBallFilter(gold), gold) : null;
       drawLatest();
     };
+    image.onload = refreshTexture;
     image.src = ALL_STARS_BALL_LARGE;
+    const unwatchTheme = watchAllStarsBallTheme(refreshTexture);
     const observer = new ResizeObserver(resize);
     observer.observe(node);
     const contentObserver = new ResizeObserver(fitFaces);
@@ -127,6 +131,7 @@ export default function WrappedRecap({ data, communityName, reduced }) {
     return () => {
       alive = false;
       image.onload = null;
+      unwatchTheme();
       observer.disconnect();
       contentObserver.disconnect();
       cancelAnimationFrame(animation.current);
@@ -226,7 +231,7 @@ export default function WrappedRecap({ data, communityName, reduced }) {
       onPointerDown={onHold} onPointerMove={onDrag} onPointerUp={releaseGesture}
       onPointerCancel={event => releaseGesture(event, true)} onLostPointerCapture={event => releaseGesture(event, true)}>
       <canvas className="bl-wrapped-globe" ref={canvas} aria-hidden="true" />
-      {!reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball" src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_FILTER }} />}
+      {!reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball" src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_DOM_FILTER }} />}
       <div className="bl-wrapped-faces">
         {slides.map((faceSlide, i) => <div className="bl-wrapped-face" key={faceSlide.id}
           ref={node => { faceNodes.current[i] = node; }}

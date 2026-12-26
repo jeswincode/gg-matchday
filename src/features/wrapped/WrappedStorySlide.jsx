@@ -1,5 +1,5 @@
 import { wrappedStoryKind, wrappedPlayers, wrappedRating, wrappedRecord } from "./wrappedStory";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import "./wrapped-story.css";
 
 function Value({ slide }) {
@@ -54,7 +54,7 @@ function GoalHero({ slide }) {
       <svg viewBox="0 0 180 120"><path d="M28 18H148V102H28ZM28 18 6 39v64h22m120-85 22 21v64h-22" fill="none" stroke="currentColor" strokeWidth="3" />
         <path d="M48 18v84m20-84v84m20-84v84m20-84v84m20-84v84M28 35h120m-120 17h120m-120 17h120m-120 17h120" fill="none" stroke="currentColor" strokeWidth=".8" />
       </svg>
-      <img src={ALL_STARS_BALL_SMALL} alt="" draggable="false" style={{ filter: ALL_STARS_BALL_FILTER }} />
+      <img src={ALL_STARS_BALL_SMALL} alt="" draggable="false" style={{ filter: ALL_STARS_BALL_DOM_FILTER }} />
     </div>
     <Value slide={slide} />
   </div>;
@@ -104,7 +104,7 @@ function ContributionHero({ slide }) {
     <PitchLines />
     <div className="bl-story-contribution-labels" aria-hidden="true"><span>GOALS</span><span>ASSISTS</span></div>
     {pair ? <strong className="bl-wrapped-value"><span>{pair[1]}</span><i> + </i><span>{pair[2]}</span></strong> : <Value slide={slide} />}
-    <div className="bl-story-contribution-icons" aria-hidden="true"><img src={ALL_STARS_BALL_SMALL} alt="" draggable="false" style={{ filter: ALL_STARS_BALL_FILTER }} /><Emblem kind="assist-leader" /></div>
+    <div className="bl-story-contribution-icons" aria-hidden="true"><img src={ALL_STARS_BALL_SMALL} alt="" draggable="false" style={{ filter: ALL_STARS_BALL_DOM_FILTER }} /><Emblem kind="assist-leader" /></div>
   </div>;
 }
 
