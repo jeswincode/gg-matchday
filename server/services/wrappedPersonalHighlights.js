@@ -1,7 +1,7 @@
 // Presentation evidence derived from the same normalized season facts as
 // Wrapped. No independent dates, score interpretation or award decisions.
 import { seasonMonth, SEASON_TIME_ZONE } from "../../shared/seasonCalendar.js";
-import { buildStatistics, id, sortOverall, sortOffensive, sortDefensive, sortGoldenBoot, sortPlaymaker } from "./statistics.js";
+import { id } from "./statistics.js";
 import { effectiveMatchRating } from "./ratings/index.js";
 
 const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: SEASON_TIME_ZONE });
@@ -15,9 +15,7 @@ const sum = (rows, prop, pid) => rows.reduce((n, f) => n + count(f, prop, pid), 
 const win = (f, pid) => own(f, pid) && winner(f.summary) === f.participants.get(pid).team;
 const personalValue = (value, label, detail) => ({ value: String(value), label, ...(detail ? { detail } : {}) });
 const group = (label, rows) => ({ label, rows });
-const fmt = n => String(Number(n.toFixed(2)));
 const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
-const allAwardSorts = { player: sortOverall, offensive: sortOffensive, defensive: sortDefensive, "golden-boot": sortGoldenBoot, "assist-leader": sortPlaymaker, clasico: sortOverall };
 
 function rankRows(rows, key, pid) {
   const sorted = rows.filter(row => row[key] > 0).sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -206,27 +204,8 @@ export function personalizeWrappedHighlights({ chapters, panels, secondary, play
   }
 
   if (byChapter.has("honours")) {
-    const honours = byChapter.get("honours");
-    const seasonStats = personal ? buildStatistics(players, period) : [];
-    const rivalryStats = personal ? buildStatistics(players, period.filter((_, i) => facts[i].clasico), { minimumMatches: 3 }) : [];
+    // Individual reveals celebrate the winner only; personal placement is on the board.
     const label = preview ? "PROVISIONAL HONOURS" : "SEASON HONOURS";
-    for (const award of community.awards) {
-      const reveal = honours.beats.find(b => b.style === "stat" && b.headline === award.title);
-      if (!reveal || !personal) continue;
-      const eligible = (award.type === "clasico" ? rivalryStats : seasonStats).filter(s => {
-        if (["player", "clasico"].includes(award.type)) return s.ggRating !== null;
-        if (award.type === "defensive") return s.eligible && s.defensiveEligible;
-        if (award.type === "golden-boot") return s.eligible && s.goals > 0;
-        if (award.type === "assist-leader") return s.eligible && s.assists > 0;
-        return s.eligible && s.offensiveRating !== null;
-      }).sort(allAwardSorts[award.type]);
-      const rank = eligible.findIndex(s => s.playerId === pid);
-      const stat = eligible[rank]?.[award.metric];
-      const kind = award.metric === "goals" ? "goals" : award.metric === "assists" ? "assists" : "rating";
-      reveal.personal = rank >= 0 && Number.isFinite(stat)
-        ? personalValue(fmt(stat), "YOUR " + kind.toUpperCase(), award.playerId === pid ? (preview ? "You lead this provisional category." : "You earned this honour.") : "Position " + (rank + 1) + " of " + eligible.length + " eligible players")
-        : personalValue("—", "YOUR RESULT", "Not eligible for this category");
-    }
     const awards = community.awards.map(a => ({
       label: a.title, value: a.playerName, detail: String(a.value) + (a.metric === "goals" ? " goals" : a.metric === "assists" ? " assists" : " rating") + (preview ? " · not finalized" : " · finalized"),
       mine: a.playerId === pid,
