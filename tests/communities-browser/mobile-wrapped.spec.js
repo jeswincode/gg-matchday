@@ -743,7 +743,7 @@ test("editorial Wrapped preserves original titles and honours while making commu
   const ev=(player,type,count)=>Array.from({length:count},()=>({player,type}));
   const matches=Array.from({length:6},(_,i)=>({_id:"editorial-"+i,name:"Football Match",date:new Date(Date.UTC(2026,8,Math.max(1,i),12)),teamA:{label:"North",score:5},teamB:{label:"South",score:0},
     participants:[{player:"ada",team:"A",rating:10,ratingSystem:"gg-v3",defensivePerformance:7},{player:"ben",team:"A",rating:8,defensivePerformance:7},{player:"cam",team:"B",rating:7,defensivePerformance:7},{player:viewer,team:"B",rating:7,defensivePerformance:7}],
-    events:[...ev("ada","goal",5),...ev("ben","assist",5)],classification:{clasico:true,clubMatch:false},motmWinner:"ada",votingClosed:true}));
+    events:[...ev("ada","goal",5),...ev("ben","assist",5)],classification:{clasico:i!==2,clubMatch:i===1||i===2},motmWinner:"ada",votingClosed:true}));
   const recap=buildWrappedRecap({players,matches,awards:selectAwards(players,matches,{year:2026}),playerId:viewer});
   const data={...wrappedReleaseStatus(WRAPPED_RELEASE_AT),...recap};
   await page.route(route,intercepted=>intercepted.fulfill({json:data}));
@@ -806,6 +806,28 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await expect(cinema.locator(".bl-inline-evidence-toggle")).toHaveCount(0);
   await expect(cinema.locator(".ss-rank-list")).toBeVisible();
   expect(await cinema.locator(".ss-rank-list").evaluate(el=>el.getBoundingClientRect().right-Math.max(...[...el.querySelectorAll("div>strong")].map(row=>row.getBoundingClientRect().right)))).toBeGreaterThanOrEqual(11);
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"The winning run in dates"})).toBeVisible();
+  await expect(cinema.locator(".ss-streak-date-row")).toHaveCount(2);
+  await expect(cinema.locator(".ss-streak-date-row").first()).toContainText("1 Sept – 5 Sept");
+  await expect(cinema.locator(".ss-streak-dates .ss-reel-personal")).toContainText("No winning run");
+  const scoringBeat=recap.editorial.chapters[streak].beats.findIndex(b=>b.editorial?.key==="scoring-dates");
+  await cinema.locator(".bl-cinema-chapters button").nth(streak).tap();
+  for(let i=0;i<scoringBeat;i++)await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"The run that made history"})).toBeVisible();
+  await expect(cinema.locator(".ss-streak-date-row")).toHaveCount(1);
+  await expect(cinema.locator(".ss-streak-date-row")).toContainText("Unbroken at season end");
+  const rivalry=recap.editorial.chapters.findIndex(c=>c.id==="rivalries");
+  await cinema.locator(".bl-cinema-chapters button").nth(rivalry).tap();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"Rivalries and club nights"})).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"The rivalry matchday reel"})).toBeVisible();
+  await expect(cinema.locator(".ss-rivalry-group")).toHaveCount(3);
+  await expect(cinema.locator(".ss-film")).toHaveCount(6);
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("6 out of 6 played");
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("0 goals · 0 assists");
+  expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
   const fingerprintChapter=recap.editorial.chapters.findIndex(c=>c.beats.some(b=>b.editorial?.key==="fingerprint"));
   await cinema.locator(".bl-cinema-chapters button").nth(fingerprintChapter).tap();
   const fingerprintBeat=recap.editorial.chapters[fingerprintChapter].beats.findIndex(b=>b.editorial?.key==="fingerprint"&&b.editorial.phase==="answer");
@@ -820,7 +842,7 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await cinema.locator(".bl-cinema-chapters button").nth(hc).tap();
   await page.keyboard.press("ArrowRight");await page.keyboard.press("ArrowRight");
   await expect(cinema.locator(".bl-cinema-honour-trophy")).toHaveCount(1);
-  await expect(cinema.locator(".bl-cinema-personal")).toBeVisible();
+  await expect(cinema.locator(".bl-cinema-personal")).toHaveCount(0);
   await expect(cinema).not.toHaveAttribute("data-editorial","true");
   for(let n=2;n<old.length-1;n++)await page.keyboard.press("ArrowRight");
   await expect(cinema.locator(".ss-awards-wall")).toBeVisible();
