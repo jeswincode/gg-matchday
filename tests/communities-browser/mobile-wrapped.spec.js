@@ -961,10 +961,14 @@ test("Home keeps only the latest ticket; You opens the swipeable season collecti
   expect(storyReads).toEqual([2027]);
   await old.tap();
   await expect(activeValue(readDialog(page))).toHaveText("34");
-  await expect(collection).toHaveCount(0); // the covered portal is inert
+  // Playwright's role locator can still match inert DOM. Verify the native
+  // interactivity and focus boundary directly, then that it is lifted.
+  const covered = page.locator('.gg-backdrop:has(.bl-mobile-you--wrapped)');
+  await expect(covered).toHaveJSProperty('inert', true);
   await page.keyboard.press("Escape");
   await expect(readDialog(page)).toHaveCount(0);
   await expect(collection).toBeVisible();
+  await expect(covered).toHaveJSProperty('inert', false);
   await expect(old).toBeFocused();
   archived = { ...archived, slides: archived.slides.map(s => s.id === "season" ? {...s, value: "35"} : s) };
   await old.tap();
