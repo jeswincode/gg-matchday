@@ -49,7 +49,31 @@ function podiumsFor(awards,players,period,facts,pid) {
   }));
 }
 
-export function buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds=[]}) {
+// Use the same active-player rates and official eligible ratings as the season
+// statistics. A missing rating stays null (not a zero on the radar).
+function footballFingerprint(statRows, official, pid, matchCount) {
+  const active=statRows.map(row=>{
+    const stat=official.get(row.id);
+    return {id:row.id,goals:row.goals/row.matches,assists:row.assists/row.matches,
+      offensive:stat?.offensiveRating??null,defensive:stat?.defensiveRating??null,
+      wins:row.wins/row.matches*100,attendance:row.matches/matchCount*100};
+  });
+  const self=active.find(row=>row.id===pid);
+  if(!self)return null;
+  const axes=[["goals","Goals / match","rate"],["assists","Assists / match","rate"],
+    ["offensive","Offensive","rating"],["defensive","Defensive","rating"],
+    ["wins","Win rate","percent"],["attendance","Attendance","percent"]].map(([key,label,unit])=>{
+      const values=active.map(row=>row[key]).filter(Number.isFinite);
+      const scale=unit==="rate"?(Math.max(0,...values)||1):unit==="rating"?10:100;
+      const mean=values.length?values.reduce((n,v)=>n+v,0)/values.length:null;
+      return {key,label,unit,scale,value:self[key],mean};
+    });
+  const edge=axes.filter(a=>Number.isFinite(a.value)&&Number.isFinite(a.mean)&&a.value>a.mean)
+    .sort((a,b)=>(b.value-b.mean)/b.scale-(a.value-a.mean)/a.scale)[0]?.key??null;
+  return {axes,edge};
+}
+
+export function buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds=[],allCleanSweeps}) {
   // A zero-match recap keeps its simple existing opening/closing path.
   if (!facts.length) return null;
   const pid=personal?.playerId??null, roster=new Map(players.map(p=>[id(p),p.name]));
@@ -93,7 +117,22 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
   const clasico=facts.filter(f=>f.clasico);
   const allRatingValues=facts.flatMap(f=>[...f.participants.values()].map(effectiveMatchRating).filter(x=>x!==null));
   const highRating=allRatingValues.length?allRatingValues.reduce((n,r)=>Math.max(n,r),-Infinity):null;
-  const model={rankings,matchSets,month,scoring,winning,hat,clean,
+  const personalRow=statRows.find(row=>row.id===pid);
+  const seasonStats=new Map(buildStatistics(players,period).map(row=>[row.playerId,row]));
+  const fingerprint=footballFingerprint(statRows,seasonStats,pid,facts.length);
+  const seasonImpact=[
+    {key:"matches",label:"Matches",total:facts.length,own:personal?personalRow?.matches??0:null},
+    {key:"goals",label:"Goals",total:community.goals,own:personal?personalRow?.goals??0:null},
+    {key:"assists",label:"Assists",total:community.recordedAssists,own:personal?personalRow?.assists??0:null},
+    {key:"clean-sheets",label:"Clean sheets",total:facts.reduce((n,f)=>n+Number(f.summary.scoreA===0)+Number(f.summary.scoreB===0),0),own:personal?personalRow?.cleanSheets??0:null},
+  ];
+  const factById=new Map(facts.map(f=>[f.summary.matchId,f]));
+  const sweepPlayers=(allCleanSweeps?.players??[]).map(row=>({
+    name:row.name,count:row.count,mine:row.playerId===pid,
+    matches:row.matches.map(m=>matchRecord(factById.get(m.matchId),pid)),
+  })).sort((a,b)=>a.count-b.count||a.name.localeCompare(b.name));
+  // Equal top counts are joint records; reveal in ascending count order.
+  const model={rankings,matchSets,month,scoring,winning,hat,clean,seasonImpact,fingerprint,sweepPlayers,
     opponents:rivals,ownDays:new Set(facts.filter(f=>f.participants.has(pid)).map(f=>dates.format(new Date(f.summary.date)))).size,ownResults:facts.filter(f=>f.participants.has(pid)).map(f=>matchRecord(f,pid)),
     highRating:round(highRating),highRatingHolders:highRating===null?[]:players.filter(p=>facts.some(f=>effectiveMatchRating(f.participants.get(id(p)))===highRating)).map(p=>p.name),
     rivalry:{clasico:clasico.filter(f=>f.participants.has(pid)).length,club:club.filter(f=>f.participants.has(pid)).length},
@@ -116,7 +155,13 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
   if(biggest.length&&!same(highest,biggest)) add("thrillers","Matchday classics","ribbon","community","margin","What was the most decisive result?","The biggest margin","gold",7500,true);
   if(extraTight.length) add("thrillers","Matchday classics","ribbon","community","tight","Which other games came down to one goal?","One-goal thrillers","purple",7000,true);
   if(extraShutouts.length) add("thrillers","Matchday classics","ribbon","community","shutouts","Which other sides kept a clean sheet?","Other shutout wins","gold",7000,true);
-  if(clean&&community.cleanSweeps.count) add("sweeps","The five-goal feat","pitch","community","rare","Could one Baller score all five?","Clean sweeps","gold",6500,true);
+  if(clean&&community.cleanSweeps.count) {
+    add("sweeps","The five-goal feat","pitch","community","rare","Could one Baller score all five?","Clean sweeps","gold",6500);
+    const beats=out.at(-1).beats;
+    if(sweepPlayers.length)beats.at(-1).editorial.replayThrough=true;
+    sweepPlayers.forEach((_,i)=>beats.push({style:"editorial",tone:"gold",headline:"All five. One Baller.",
+      editorial:{key:"rare-player",phase:"answer",kind:"pitch",holdMs:8000,interactive:true,playerIndex:i,replayThrough:i<sweepPlayers.length-1}}));
+  }
   if(hat?.groups?.[0]?.rows.length) add("streaks","The record runs","ribbon","community","hat","Who joined the three-goal club most often?","The three-goal club","purple",6500,true);
   if(scoring?.groups?.[0]?.rows.length) add("streaks","The record runs","ribbon","community","scoring-streak","How long could a Baller keep scoring?","Longest scoring streak","purple",6600,true);
   if(winning?.groups?.[0]?.rows.length) add("streaks","The record runs","pitch","community","winning-streak","Who kept winning, game after game?","Longest winning streak","gold",6600,true);
@@ -126,12 +171,21 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
   if(rivals.length) add("opponent","Across the pitch","duo","personal","opponent","Who did you keep meeting on the other side?","Your most-faced rivals","purple",7000);
   if(personal?.bestTeammate) add("duo","Winning combinations","duo","personal","duo","Who made the perfect partner for your year?","Some combinations just click","mint",7200);
   if(clasico.length||club.length) add("rivalries","Rivalries and club nights","tunnel","community","rivalry","When did it become a rivalry?","Rivalries and club nights","purple",6500);
+  // Related story beats share the existing physical face rather than adding
+  // impossible extra faces or removing any approved printed highlight.
+  const appendRecap=(key,question,answer,tone,kind,holdMs)=>{
+    const ch=out.at(-1);
+    if(ch.beats.at(-1).editorial)ch.beats.at(-1).editorial.replayThrough=true;
+    add(ch.id,ch.title,kind,ch.scope,key,question,answer,tone,holdMs);
+  };
+  if(fingerprint)appendRecap("fingerprint","What is the shape of your game?","Your football fingerprint","purple","ribbon",11000);
   const honours=chapters.find(c=>c.id==="honours");
   if(honours) {
     const preserved=honours.beats.filter(b=>b.style!=="list");
     targets.set("honours",{chapterId:"honours",beatIndex:preserved.length});
     out.push({...honours,beats:[...preserved,{style:"editorial",tone:"gold",headline:"The honours board",editorial:{key:"board",phase:"answer",kind:"season",holdMs:8000,interactive:true}}]});
   }
+  appendRecap("season-impact","What did we leave on the pitch?","A season of impact","purple","pitch",11500);
   const identity=chapters.at(-1);
   targets.set("identity",{chapterId:"identity",beatIndex:0});
   out.push({...identity,beats:[{style:"editorial",tone:"purple",headline:identity.title,editorial:{key:"identity",phase:"answer",kind:"season",holdMs:9000}}]});
@@ -158,6 +212,8 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
     buildFace("duo","Best teammate",personal?.bestTeammate?.name,"Your winning combination","personal"),
     buildFace("rivalry",clasico.length?"El Clásico matches":"Club matches",me?(clasico.length?model.rivalry.clasico:model.rivalry.club):(clasico.length?clasico.length:club.length),me?"Your appearances":"Recorded fixtures",me?"personal":"community"),
     buildFace("honours",me?"Your honours":"Season honours",me?personal.awards.length:community.awards.length,preview?"Provisional until midnight IST":"Season honours",me?"personal":"community"),
+    buildFace("fingerprint","Your football fingerprint",fingerprint?Math.round(fingerprint.axes.at(-1).value)+"%":"—","Attendance · six dimensions of your game","personal"),
+    buildFace("season-impact","A season of impact",community.matches,"Community matches · your contribution"),
   ].filter(Boolean);
   // All chapter entry points need a unique physical face; the remaining
   // spaces can represent additional related highlights. No synthetic stats.
