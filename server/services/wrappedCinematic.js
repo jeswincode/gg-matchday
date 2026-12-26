@@ -193,7 +193,7 @@ function maxRunOfWins(facts, pid, other = null) {
       bestTo = f.summary.date;
     }
   }
-  return { count: maximum, from: bestFrom || null, to: bestTo || null };
+  return { count: maximum, from: bestFrom || null, to: bestTo || null, active: maximum > 0 && current === maximum };
 }
 
 function bestPersonalMatches(facts, pid) {
@@ -693,6 +693,6 @@ export function buildWrappedCinematic({
     detail: identity ? `${personal.name} · ${identity.detail}` : "A new season begins.",
     scope: closingScope, eyebrow: identity ? "YOUR 2027" : "BALLERS · 2027", beatIndex: 0,
   }];
-  const editorial = buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds,allCleanSweeps});
+  const editorial = buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds,allCleanSweeps,streaks,winningRuns});
   return { chapters, keepsake, ...(editorial ? {editorial} : {}) };
 }

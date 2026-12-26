@@ -46,10 +46,11 @@ export function isCinematicWrapped(data, { editorial = false } = {}) {
     [...ids].every(id => keepsake.some(face => face.chapterId === id));
 }
 
-const editorialKeys=new Set(["attendance","days","impact","rhythm","matchday","thriller","margin","tight","shutouts","rare","rare-player","fingerprint","season-impact","hat","scoring-streak","winning-streak","results","performance","potm","opponent","duo","rivalry","board","identity"]);
+const editorialKeys=new Set(["attendance","days","impact","rhythm","matchday","thriller","margin","tight","shutouts","rare","rare-player","fingerprint","season-impact","hat","scoring-streak","winning-streak","scoring-dates","winning-dates","rivalry-matches","results","performance","potm","opponent","duo","rivalry","board","identity"]);
 const editorialKinds=new Set(["pitch","ribbon","tunnel","duo","season"]);
 const validNumber=n=>Number.isFinite(n)&&n>=0;
 const validRecordRow=r=>str(r?.name)&&validNumber(r.n)&&Number.isInteger(r.rank)&&r.rank>0&&typeof r.mine==="boolean";
+const validStreakRow=r=>validRecordRow(r)&&Number.isInteger(r.n)&&r.n>0&&str(r.from)&&str(r.to)&&typeof r.active==="boolean";
 const nullableNumber=n=>n===null||validNumber(n);
 const fingerprintKeys=["goals","assists","offensive","defensive","wins","attendance"];
 const validFingerprint=f=>Array.isArray(f?.axes)&&f.axes.length===6&&f.axes.every((a,i)=>
@@ -83,6 +84,13 @@ export function isEditorialWrapped(data) {
     if(e.key==="hat"&&!model.hat?.groups?.[0]?.rows?.length)return false;
     if(e.key==="scoring-streak"&&!model.scoring?.groups?.[0]?.rows?.length)return false;
     if(e.key==="winning-streak"&&!model.winning?.groups?.[0]?.rows?.length)return false;
+    if(e.key==="scoring-dates"||e.key==="winning-dates") {
+      const key=e.key==="scoring-dates"?"scoring":"winning",rows=model.streakTimelines?.[key],ranking=model[key]?.groups?.[0]?.rows;
+      if(!Array.isArray(rows)||!rows.length||!rows.every(validStreakRow)||rows.length!==ranking?.length||
+        rows.some((r,i)=>r.name!==ranking[i].label||r.n!==Number(ranking[i].value)||r.rank!==ranking[i].rank||r.mine!==ranking[i].mine))return false;
+    }
+    if(e.key==="rivalry-matches"&&["clasico","club"].some((key)=>!Array.isArray(model.matchSets[key])||
+      !model.matchSets[key].every(validMatchRow)||model.matchSets[key].length!==data.community[key==="clasico"?"clasicoMatches":"clubMatches"]))return false;
     if(e.key==="opponent"&&!model.opponents.length)return false;
     if(e.key==="duo"&&!data.personal?.bestTeammate)return false;
     if(e.key==="potm"&&!model.rankings.potm.length)return false;

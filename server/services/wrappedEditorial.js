@@ -23,6 +23,21 @@ function ranking(rows, key, pid) {
     return {name:r.name,n:r.n,rank,mine:r.id===pid};
   });
 }
+// Reuse the exact canonical run and tie ordering already used by the headline.
+function streakTimeline(players, runs, pid, winning) {
+  const ranked = players.flatMap(p => {
+    const playerId=id(p), run=runs.get(playerId), n=winning?run?.count:run?.maximum;
+    if (!n) return [];
+    return [{id:playerId,name:p.name,n,from:run.from,to:run.to,
+      active:winning?run.active:run.current===run.maximum}];
+  }).sort((a,b)=>b.n-a.n || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  let rank=0,previous=null;
+  return ranked.map((r,i)=>{
+    if(previous!==r.n){previous=r.n;rank=i+1;}
+    return {name:r.name,n:r.n,rank,mine:r.id===pid,
+      from:dates.format(new Date(r.from)),to:dates.format(new Date(r.to)),active:r.active};
+  });
+}
 function matchRecord(f,pid) {
   const part = f.participants.get(pid), winning=winSide(f);
   return {id:f.summary.matchId, date:dates.format(new Date(f.summary.date)), name:f.summary.name,
@@ -73,7 +88,7 @@ function footballFingerprint(statRows, official, pid, matchCount) {
   return {axes,edge};
 }
 
-export function buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds=[],allCleanSweeps}) {
+export function buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds=[],allCleanSweeps,streaks,winningRuns}) {
   // A zero-match recap keeps its simple existing opening/closing path.
   if (!facts.length) return null;
   const pid=personal?.playerId??null, roster=new Map(players.map(p=>[id(p),p.name]));
@@ -115,6 +130,9 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
   const legacy=new Set(legacyClubMatchIds.map(String));
   const club=facts.filter((f,i)=>period[i].classification?period[i].classification.clubMatch===true:legacy.has(f.summary.matchId));
   const clasico=facts.filter(f=>f.clasico);
+  matchSets.clasico=clasico.map(f=>matchRecord(f,pid));
+  matchSets.club=club.map(f=>matchRecord(f,pid));
+  const streakTimelines={scoring:streakTimeline(players,streaks,pid,false),winning:streakTimeline(players,winningRuns,pid,true)};
   const allRatingValues=facts.flatMap(f=>[...f.participants.values()].map(effectiveMatchRating).filter(x=>x!==null));
   const highRating=allRatingValues.length?allRatingValues.reduce((n,r)=>Math.max(n,r),-Infinity):null;
   const personalRow=statRows.find(row=>row.id===pid);
@@ -132,7 +150,7 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
     matches:row.matches.map(m=>matchRecord(factById.get(m.matchId),pid)),
   })).sort((a,b)=>a.count-b.count||a.name.localeCompare(b.name));
   // Equal top counts are joint records; reveal in ascending count order.
-  const model={rankings,matchSets,month,scoring,winning,hat,clean,seasonImpact,fingerprint,sweepPlayers,
+  const model={rankings,matchSets,month,scoring,winning,hat,clean,seasonImpact,fingerprint,sweepPlayers,streakTimelines,
     opponents:rivals,ownDays:new Set(facts.filter(f=>f.participants.has(pid)).map(f=>dates.format(new Date(f.summary.date)))).size,ownResults:facts.filter(f=>f.participants.has(pid)).map(f=>matchRecord(f,pid)),
     highRating:round(highRating),highRatingHolders:highRating===null?[]:players.filter(p=>facts.some(f=>effectiveMatchRating(f.participants.get(id(p)))===highRating)).map(p=>p.name),
     rivalry:{clasico:clasico.filter(f=>f.participants.has(pid)).length,club:club.filter(f=>f.participants.has(pid)).length},
@@ -163,14 +181,28 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
       editorial:{key:"rare-player",phase:"answer",kind:"pitch",holdMs:8000,interactive:true,playerIndex:i,replayThrough:i<sweepPlayers.length-1}}));
   }
   if(hat?.groups?.[0]?.rows.length) add("streaks","The record runs","ribbon","community","hat","Who joined the three-goal club most often?","The three-goal club","purple",6500,true);
-  if(scoring?.groups?.[0]?.rows.length) add("streaks","The record runs","ribbon","community","scoring-streak","How long could a Baller keep scoring?","Longest scoring streak","purple",6600,true);
-  if(winning?.groups?.[0]?.rows.length) add("streaks","The record runs","pitch","community","winning-streak","Who kept winning, game after game?","Longest winning streak","gold",6600,true);
+  const appendDetails=(key,headline,tone,kind)=>{
+    const beats=out.at(-1).beats;
+    beats.at(-1).editorial.replayThrough=true;
+    beats.push({style:"editorial",tone,headline,editorial:{key,phase:"answer",kind,holdMs:8000,interactive:true}});
+  };
+  if(scoring?.groups?.[0]?.rows.length) {
+    add("streaks","The record runs","ribbon","community","scoring-streak","How long could a Baller keep scoring?","Longest scoring streak","purple",6600,true);
+    appendDetails("scoring-dates","The run that made history","purple","ribbon");
+  }
+  if(winning?.groups?.[0]?.rows.length) {
+    add("streaks","The record runs","pitch","community","winning-streak","Who kept winning, game after game?","Longest winning streak","gold",6600,true);
+    appendDetails("winning-dates","The winning run in dates","gold","pitch");
+  }
   if(rankings.wins[0]?.n>0) add("personal","The winning standard","pitch","community","results","Who won more matches than anyone?","The winning standard","purple",6600);
   if(highRating!==null) add("perfect","The high point","season","community","performance","Who reached the highest match rating?","At the highest level","gold",6500);
   if(rankings.potm[0]?.n>0) add("potm","Player of the Match","season","community","potm","Who collected the most matchday awards?","The spotlight","gold",6200,true);
   if(rivals.length) add("opponent","Across the pitch","duo","personal","opponent","Who did you keep meeting on the other side?","Your most-faced rivals","purple",7000);
   if(personal?.bestTeammate) add("duo","Winning combinations","duo","personal","duo","Who made the perfect partner for your year?","Some combinations just click","mint",7200);
-  if(clasico.length||club.length) add("rivalries","Rivalries and club nights","tunnel","community","rivalry","When did it become a rivalry?","Rivalries and club nights","purple",6500);
+  if(clasico.length||club.length) {
+    add("rivalries","Rivalries and club nights","tunnel","community","rivalry","When did it become a rivalry?","Rivalries and club nights","purple",6500);
+    appendDetails("rivalry-matches","The rivalry matchday reel","purple","tunnel");
+  }
   // Related story beats share the existing physical face rather than adding
   // impossible extra faces or removing any approved printed highlight.
   const appendRecap=(key,question,answer,tone,kind,holdMs)=>{
