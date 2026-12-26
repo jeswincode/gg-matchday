@@ -172,3 +172,24 @@
 .ss-radar-close .ss-tip{color:var(--cine-player)}
 .ss-radar-close>small{color:var(--cine-muted);font:550 9px/1.3 "Ballers Body",sans-serif;text-wrap:balance}
 @media(max-height:730px){.ss-impact-scene,.ss-fingerprint{gap:7px}.ss-impact-rings{width:min(100%,298px);gap:5px 9px}.ss-fingerprint .ss-radar{width:min(100%,320px)}}
+
+/* Date evidence gets its own paced, transparent scene. Rank and date columns
+   remain readable on narrow phones, with a separate scrollbar inset. */
+.ss-streak-dates{display:grid;justify-items:center;gap:11px;width:100%;min-width:0}
+.ss-streak-dates>.ss-match-label{width:100%;margin:0}
+.ss-streak-list{width:100%;box-sizing:border-box;padding-inline-end:12px;scrollbar-gutter:stable;max-height:min(42dvh,340px);overflow:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--cine-accent) transparent;text-align:left}
+.ss-streak-date-row{display:grid;grid-template-columns:24px minmax(0,1fr) 45px;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid #d2bcee2b;animation:ss-film .55s ease-out calc(.65s + var(--n)*.25s) both}
+.ss-streak-date-row>div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.ss-streak-date-row span{font:750 13px/1.2 "Ballers Body",sans-serif;color:var(--cine-ink)}
+.ss-streak-date-row small{display:block;font:550 11px/1.3 "Ballers Body",sans-serif;color:var(--cine-muted)}
+.ss-streak-date-row>b,.ss-streak-date-row>strong{font:800 25px/1 "Ballers Display",sans-serif;color:var(--cine-accent)}
+.ss-streak-date-row>strong{text-align:right}
+.ss-streak-date-row>strong small{font-size:9px;margin-top:4px}
+.ss-streak-date-row[data-mine] :is(b,span,strong,small){color:var(--cine-player)}
+.ss-streak-date-row[data-mine] span{text-shadow:0 0 9px color-mix(in srgb,var(--cine-player) 55%,transparent)}
+.ss-streak-list:focus-visible{outline:2px solid var(--cine-accent);outline-offset:2px}
+.ss-rivalry-reel .ss-reel{max-height:min(42dvh,320px)}
+.ss-rivalry-reel .ss-match-detail{animation-name:ss-open-rivalry-reel!important}
+@keyframes ss-open-rivalry-reel{from{max-height:0;opacity:0}to{max-height:520px;opacity:1}}
+.ss-rivalry-group+.ss-rivalry-group{margin-top:14px}
+.ss-rivalry-group .ss-match-label{font-weight:800;margin:7px 0 2px}
