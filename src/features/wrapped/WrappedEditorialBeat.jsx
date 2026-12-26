@@ -32,12 +32,13 @@ function Ranking({rows,label}) {
   if(!rows?.length)return null;
   return <><span className="ss-rank-list-label">{label} · {rows.length}</span><div className="ss-rank-list" tabIndex={0} aria-label={label}>{rows.map((r,i)=><div key={i} data-mine={r.mine||undefined}><b>{String(r.rank).padStart(2,"0")}</b><span>{r.label||r.name}{r.mine?" · YOU":""}</span><strong>{r.value??r.n}</strong></div>)}</div></>;
 }
+function MatchRows({list,linked,offset=0}) {
+  return list.map((r,i)=><div key={r.id} className="ss-film" data-mine={r.played||undefined} style={{"--n":Math.min(i+offset,8)}}><div><span>{r.date} · {r.name}</span><small>{r.teamA} · {r.teamB}</small></div><b>{r.a}–{r.b}</b>{linked&&<strong>{r.result?r.result+" · "+r.goals+"G · "+r.assists+"A":"Did not play"}</strong>}</div>);
+}
 function MatchReel({list,linked}) {
   // Every distinct highlight must show its complete qualifying evidence.
   // A match can legitimately belong to more than one record.
-  return <div className="ss-reel" tabIndex={0} aria-label="Matchday reel">
-    {list.map((r,i)=><div key={r.id} className="ss-film" data-mine={r.played||undefined} style={{"--n":Math.min(i,8)}}><div><span>{r.date} · {r.name}</span><small>{r.teamA} · {r.teamB}</small></div><b>{r.a}–{r.b}</b>{linked&&<strong>{r.result?r.result+" · "+r.goals+"G · "+r.assists+"A":"Did not play"}</strong>}</div>)}
-  </div>;
+  return <div className="ss-reel" tabIndex={0} aria-label="Matchday reel"><MatchRows list={list} linked={linked}/></div>;
 }
 function ReelContribution({list,linked,day=false}) {
   if(!linked)return null;
@@ -115,6 +116,45 @@ function StreakRecord({record,winning,linked,bigProps,beat}) {
     <Compare show={linked&&!!personal} value={personal?outOf(personal.value,record.value):null} label={winning?"your winning streak":"your scoring streak"} detail={personal?.detail}/>
     <Ranking rows={rows} label={winning?"Full winning streak ranking":"Full scoring streak ranking"}/>
   </>;
+}
+
+function StreakDates({rows,record,winning,linked,preview,beat}) {
+  const own=rows.find(row=>row.mine);
+  return <div className="ss-streak-dates">
+    <Head kicker={winning?"THE WINNING RUN · THE TIMELINE":"SCORING RUNS · THE TIMELINE"}>{beat.headline}</Head>
+    <Tip>{winning?"Win after win.":"Goal after goal."} Every run has a beginning.</Tip>
+    <Rule/>
+    <div className="ss-match-label">SEASON-BEST {winning?"WINNING":"SCORING"} RUNS · {rows.length}</div>
+    <div className="ss-streak-list" tabIndex={0} aria-label={winning?"Winning streak dates":"Scoring streak dates"}>
+      {rows.map((row,i)=><div className="ss-streak-date-row" data-mine={row.mine||undefined} key={i} style={{"--n":Math.min(i,10)}}>
+        <b>{String(row.rank).padStart(2,"0")}</b>
+        <div><span>{row.name}{row.mine?" · YOU":""}</span>
+          <small>{row.from===row.to?row.from:row.from+" – "+row.to}{row.active?(preview?" · Still active":" · Unbroken at season end"):""}</small></div>
+        <strong>{row.n}<small>{winning?"wins":"games"}</small></strong>
+      </div>)}
+    </div>
+    {linked&&<p className="ss-reel-personal">{own?<><b>YOU · {own.n} {winning?"consecutive wins":"scoring appearances"}</b><span>{own.from===own.to?own.from:own.from+" – "+own.to}</span></>:<>YOU · No {winning?"winning":"scoring"} run this season.</>}</p>}
+    <Tip>{plural(Number(record.value),winning?"win":"scoring appearance")} in the community’s longest run. Gaps between appearances do not break a streak.</Tip>
+  </div>;
+}
+function RivalryMatches({sets,linked,beat}) {
+  const clubIds=new Set(sets.club.map(r=>r.id)),clasicoIds=new Set(sets.clasico.map(r=>r.id));
+  const groups=[
+    {label:"EL CLÁSICO",list:sets.clasico.filter(r=>!clubIds.has(r.id))},
+    {label:"CLUB MATCHES",list:sets.club.filter(r=>!clasicoIds.has(r.id))},
+    {label:"EL CLÁSICO + CLUB",list:sets.clasico.filter(r=>clubIds.has(r.id))},
+  ].filter(g=>g.list.length);
+  const list=groups.flatMap(g=>g.list);
+  return <div className="ss-match-scene ss-rivalry-reel">
+    <Head kicker="MORE THAN A MATCH">{beat.headline}</Head>
+    <Tip>{plural(list.length,"recorded fixture")} · Rivalries that defined the season.</Tip>
+    <div className="ss-match-detail"><Rule/>
+      <div className="ss-reel" tabIndex={0} aria-label="Rivalry and club matchday reel">
+        {groups.map((g,i)=><section key={g.label} className="ss-rivalry-group"><h3 className="ss-match-label">{g.label} · {g.list.length}</h3>
+          <MatchRows list={g.list} linked={linked} offset={groups.slice(0,i).reduce((n,prev)=>n+prev.list.length,0)}/></section>)}
+      </div><ReelContribution list={list} linked={linked}/>
+    </div>
+  </div>;
 }
 
 const impactDescriptions={matches:"you played",goals:"you scored",assists:"you created","clean-sheets":"you helped keep"};
@@ -238,6 +278,10 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
       body=<><Head kicker="THE THREE-GOAL CLUB">{beat.headline}</Head>{big(hat.groups[0].rows[0].value,"Most 3+ goal performances")}<RecordHolder names={maxName(hat.groups[0].rows.filter(x=>x.rank===1),"label")}/><div className="ss-5balls">{Array.from({length:3},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div><Tip>{plural(c.hatTricks.count,"performance")} across {plural(c.hatTricks.playerCount,"player")}.</Tip><Compare show={linked} value={p?.threeGoalMatches} label="your 3+ goal performances" detail={hat.personal?.detail}/><Ranking rows={hat.groups[0].rows} label="Full 3+ goal ranking"/></>;break;
     case "scoring-streak":case "winning-streak":
       body=<StreakRecord record={key==="scoring-streak"?scoring:winning} winning={key==="winning-streak"} linked={linked} beat={beat} bigProps={bigProps}/>;break;
+    case "scoring-dates":case "winning-dates": {
+      const wins=key==="winning-dates";
+      body=<StreakDates rows={model.streakTimelines[wins?"winning":"scoring"]} record={wins?winning:scoring} winning={wins} linked={linked} preview={preview} beat={beat}/>;break;
+    }
     case "results":
       body=<><Head kicker="THE MATCHDAY JOURNEY">{beat.headline}</Head>{big(top("wins")[0].n,"Most match wins")}<RecordHolder names={topNames("wins")}/>{linked&&<><Rule/><div className="ss-results"><strong>{p.wins}<span>your wins</span></strong><strong>{p.losses}<span>your losses</span></strong>{p.draws>0&&<strong>{p.draws}<span>drawn</span></strong>}</div><div className="ss-result-pips" aria-label="Your match results">{mine.slice(0,70).map((row,i)=><i key={row.id} data-result={row.result} style={{"--n":Math.min(i,20)}}>{row.result}</i>)}</div><Tip><b>{rankText("wins")}</b> · {pct(p.wins,p.matches)}% win rate.</Tip><div className="ss-secondary-record"><b>{top("cleanSheets")[0]?.n||0}</b><span>{topNames("cleanSheets")} · most clean sheets</span><strong>YOU · {p.cleanSheets}</strong></div></>}</>;break;
     case "performance": {
@@ -255,6 +299,7 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
       body=<><Head kicker="YOUR BEST TEAMMATE">{beat.headline}</Head><div className="ss-matchup"><Jersey letter={p.name[0]} label={shortName(p.name)}/><b>+</b><Jersey letter={duo.name[0]} label={shortName(duo.name)}/></div><div className="ss-bigword">{duo.name}</div><Tip>Your winning combination.</Tip><div className="ss-duo-win"><b>{outOf(duo.winsTogether,duo.matchesTogether)}</b><span>matches won together</span></div><Stats personal items={[[duo.combinedGoals,"combined goals"],[duo.combinedAssists,"combined assists"]]}/><Tip>{duo.teamGoalShare}% of your teams’ goals together.{duo.night?" One shared match: "+duo.night.scoreA+"–"+duo.night.scoreB+" · "+plural(duo.night.playerGoals,"goal")+" and "+plural(duo.night.playerAssists,"assist")+" from you.":""}</Tip></>;break;
     case "rivalry":
       body=<><Head kicker="MORE THAN A MATCH">{beat.headline}</Head><div className="ss-rivals">{c.clasicoMatches>0&&<div><strong>{c.clasicoMatches}</strong><span>community El Clásico matches</span><Compare show={linked} value={outOf(model.rivalry.clasico,c.clasicoMatches)} label="you played"/></div>}{c.clasicoMatches>0&&c.clubMatches>0&&<Rule/>}{c.clubMatches>0&&<div><strong>{c.clubMatches}</strong><span>community Club {c.clubMatches===1?"match":"matches"}</span><Compare show={linked} value={outOf(model.rivalry.club,c.clubMatches)} label="you played"/></div>}</div></>;break;
+    case "rivalry-matches": body=<RivalryMatches sets={model.matchSets} linked={linked} beat={beat}/>;break;
     case "board": body=<HonourBoard awards={c.awards} podiums={model.podiums} linked={linked} Trophy={HonourTrophy} preview={preview}/>;break;
     case "identity": body=<Identity personal={p}/>;break;
     default: body=<Head kicker="BALLERS · 2026">{beat.headline}</Head>;
