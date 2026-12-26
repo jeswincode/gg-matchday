@@ -287,9 +287,10 @@ function Beat({ beat, chapter, reduced, story, replay, communityName, preview })
   </div>;
   const hasValue = beat.value !== undefined && beat.value !== null && beat.value !== "";
   const honour = chapter.id === "honours" && style !== "list";
+  const personal = honour ? undefined : beat.personal;
   const staged = Boolean(beat.inline && /scoring streak|winning streak/i.test(beat.headline || ""));
   const showHeadline = beat.headline && String(beat.headline).trim().toLowerCase() !== String(beat.value ?? "").trim().toLowerCase();
-  return <div className="bl-cinema-beat" data-style={style} data-inline={beat.inline||undefined} data-record-reveal={staged||undefined} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined} data-personal={Boolean(beat.personal) || undefined}>
+  return <div className="bl-cinema-beat" data-style={style} data-inline={beat.inline||undefined} data-record-reveal={staged||undefined} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined} data-personal={Boolean(personal) || undefined}>
     {style === "identity" && <div className="bl-cinema-identity-frame" aria-hidden="true"><span>BALLERS<span>.</span></span><span>2027 / PASS</span><i /></div>}
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
     {showHeadline && <h2 className="bl-cinema-headline" data-long={String(beat.headline).length > 37 || undefined}>{beat.headline}</h2>}
@@ -304,7 +305,7 @@ function Beat({ beat, chapter, reduced, story, replay, communityName, preview })
     {!staged && <VisualRecord beat={beat} chapter={chapter}/>}
     {!beat.inline && !(chapter.id==="duo" && /Combined (goals|assists)/i.test(beat.headline||"") && Number(beat.value)>0 && beat.items?.length===2) && <Items items={beat.items} style={style} reduced={reduced} />}
     {beat.detail && <p className="bl-cinema-detail">{beat.detail}</p>}
-    <PersonalHighlight personal={beat.personal} NumberReveal={NumberReveal} reduced={reduced}/>
+    <PersonalHighlight personal={personal} NumberReveal={NumberReveal} reduced={reduced}/>
     {beat.inline && beat.groups?.length>0 && <InlineEvidence groups={beat.groups} reduced={reduced}/> }
   </div>;
 }

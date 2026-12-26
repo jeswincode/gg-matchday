@@ -22,10 +22,11 @@ test("community-first story preserves original honours, season cutoff and physic
   assert.ok(isEditorialWrapped(data));assert.equal(data.community.matches,6);
   assert.equal(e.chapters[0].beats[1].headline,"A year under the lights");
   assert.equal(e.chapters[0].beats[3].headline,"Days on the pitch");
-  assert.ok(e.chapters.every(c=>c.id==="honours"||c.id==="identity"||c.beats.filter(b=>b.editorial.key!=="rare-player").every((b,i)=>b.editorial.phase===(i%2?"answer":"question"))));
+  assert.ok(e.chapters.every(c=>c.id==="honours"||c.id==="identity"||c.beats.filter(b=>!["rare-player","scoring-dates","winning-dates","rivalry-matches"].includes(b.editorial.key)).every((b,i)=>b.editorial.phase===(i%2?"answer":"question"))));
   const old=data.chapters.find(c=>c.id==="honours").beats.filter(b=>b.style!=="list");
   const honours=e.chapters.find(c=>c.id==="honours").beats;
   assert.deepEqual(honours.slice(0,old.length),old);
+  assert.ok(old.every(b=>b.personal===undefined));
   assert.equal(honours[old.length].editorial.key,"board");
   assert.deepEqual(honours.slice(old.length+1).map(b=>b.editorial.key),["season-impact","season-impact"]);
   assert.equal(e.chapters.at(-2).id,"honours");
@@ -116,4 +117,49 @@ test("clean sweep player reveals contain all exact matches, support ties, no cap
   assert.equal(d.editorial.keepsake.at(-1).faceIndex,19);
   const malformed=structuredClone(d);malformed.editorial.model.sweepPlayers.at(-1).matches.pop();
   assert.equal(isEditorialWrapped(malformed),false);
+});
+
+test("streak timeline dates use consecutive appearances, tie ordering and the latest equal best run",()=>{
+  const fixtures=[
+    game(1,2,0,{date:new Date("2026-10-01T20:00:00Z")}),
+    game(2,2,0),game(3,2,0),game(4,0,2),
+    game(5,2,0),game(6,2,0),game(7,2,0),
+  ];
+  // A missing appearance is not a break for Ada; a draw/non-scoring
+  // appearance is a break. Equal best runs resolve to the latest evidence.
+  fixtures[1].participants=fixtures[1].participants.filter(p=>p.player!=="a");
+  const d=buildWrappedRecap({players,matches:fixtures,playerId:"a",preview:true});
+  const m=d.editorial.model;
+  assert.ok(isEditorialWrapped(d));
+  assert.deepEqual(m.streakTimelines.scoring[0],{name:"Ada",n:3,rank:1,mine:true,from:"5 Oct",to:"7 Oct",active:true});
+  assert.deepEqual(m.streakTimelines.winning[0],{name:"Ada",n:3,rank:1,mine:true,from:"5 Oct",to:"7 Oct",active:true});
+  assert.equal(m.streakTimelines.winning.find(r=>r.mine).n,3);
+  assert.equal(m.streakTimelines.winning.find(r=>r.mine).rank,1);
+  const beats=d.editorial.chapters.find(c=>c.id==="streaks").beats;
+  for(const key of ["scoring","winning"]){
+    const index=beats.findIndex(b=>b.editorial.key===key+"-streak"&&b.editorial.phase==="answer");
+    assert.equal(beats[index].editorial.replayThrough,true);
+    assert.equal(beats[index+1].editorial.key,key+"-dates");
+    assert.equal(beats[index+1].editorial.interactive,true);
+  }
+  const bad=structuredClone(d);bad.editorial.model.streakTimelines.scoring[0].n=100;
+  assert.equal(isEditorialWrapped(bad),false);
+});
+test("rivalry and club reels retain all classified and legacy matches, and each viewer's contributions",()=>{
+  const fixtures=[game(1,5,1,{clasico:true,club:true}),game(2,3,1,{clasico:true}),game(3,2,0,{clasico:false,club:true}),game(4,1,0,{clasico:false})];
+  delete fixtures[3].classification;
+  fixtures[2].participants=fixtures[2].participants.filter(p=>p.player!=="a");
+  const d=buildWrappedRecap({players,matches:fixtures,playerId:"a",legacyClubMatchIds:["game4"]});
+  assert.ok(isEditorialWrapped(d));
+  assert.equal(d.community.clasicoMatches,2);
+  assert.equal(d.community.clubMatches,3);
+  const sets=d.editorial.model.matchSets;
+  assert.deepEqual(sets.clasico.map(r=>r.id),["game1","game2"]);
+  assert.deepEqual(sets.club.map(r=>r.id),["game1","game3","game4"]);
+  assert.equal(sets.club[1].played,false);
+  assert.equal(sets.clasico[0].goals,5);
+  const beats=d.editorial.chapters.find(c=>c.id==="rivalries").beats;
+  assert.equal(beats[2].editorial.key,"rivalry-matches");
+  assert.equal(beats[1].editorial.replayThrough,true);
+  const bad=structuredClone(d);bad.editorial.model.matchSets.club.pop();assert.equal(isEditorialWrapped(bad),false);
 });
