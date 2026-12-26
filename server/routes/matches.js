@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { reviewCorrection } from "../services/clubCorrections.js";
 import { detectMatch, resolveRecord } from "../services/matchClassification.js";
 import { prepareMatch } from "../services/validation.js";
@@ -428,6 +429,57 @@ router.post("/detect", requireAuth, requireEditor, async (req, res) => {
   catch (error) { res.status(400).json({ message: error.message }); }
 });
 
+// select:false does not hide private fields on newly created documents.
+function publicRecord(match) {
+  const record = match.toObject();
+  delete record.submissionKey;
+  delete record.submissionDigest;
+  return record;
+}
+
+async function acknowledgeRetry(res, submissionKey, digest) {
+  const existing = await Match.findOne({ submissionKey }).select("+submissionDigest");
+  if (!existing) return false;
+  if (existing.submissionDigest !== digest) {
+    res.status(409).json({ message: "This submission already recorded a different result. Check Matches before continuing." });
+  } else {
+    res.json({ match: publicRecord(existing), replayed: true, clubsSyncPending: Boolean(existing.clubSyncPending) });
+  }
+  return true;
+}
+
+// The core write has committed. A failed read or derived update must not
+// prompt a duplicate submission or prevent the remaining refreshes.
+async function confirmMatch(res, match, status, affectedPlayerIds) {
+  let refreshPending = false;
+  let news;
+  let clubsSync;
+  function delayed(step, error) {
+    refreshPending = true;
+    console.error("Post-save match refresh failed.", { step, errorName: error?.name });
+  }
+  try {
+    news = await createNewsForMatch(await populateMatch(match));
+    if (!news) refreshPending = true;
+  } catch (error) { delayed("report", error); }
+  scheduleHistory();
+  try {
+    await Promise.all([
+      ...affectedPlayerIds.map(id => refreshPlayerAttributes(id)),
+      rebuildPlayerStatistics(affectedPlayerIds),
+    ]);
+  } catch (error) { delayed("statistics", error); }
+  try {
+    clubsSync = await syncClubsOrQueue(match);
+  } catch (error) { delayed("clubs", error); }
+  return res.status(status).json({
+    match: publicRecord(match), newsCreated: Boolean(news),
+    ...(refreshPending ? { refreshPending } : {}),
+    clubsSyncPending: Boolean(clubsSync?.pending ?? match.clubSyncPending),
+    clubResult: clubsSync?.result?.source || "unlinked",
+  });
+}
+
 router.post(
   "/",
   requireAuth,
@@ -436,7 +488,19 @@ router.post(
     req,
     res
   ) => {
+    let submissionKey, submissionDigest;
     try {
+      if (req.body?.submissionId !== undefined) {
+        const id = req.body.submissionId;
+        if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+          return res.status(400).json({ message: "Invalid recording reference." });
+        }
+        // Match is workspace-scoped. Only this editor can replay the exact
+        // request, checked before validation normalizes the labels and scores.
+        submissionKey = req.user._id + ":" + id;
+        submissionDigest = createHash("sha256").update(JSON.stringify(req.body)).digest("hex");
+        if (await acknowledgeRetry(res, submissionKey, submissionDigest)) return;
+      }
       try { prepareMatch(req.body); } catch (error) { return res.status(400).json({ message: error.message }); }
       const validationError =
         await validateMatchData(
@@ -483,6 +547,7 @@ router.post(
 
       const match =
         await Match.create({
+          ...(submissionKey ? { submissionKey, submissionDigest } : {}),
           date: matchDate,
           classification, clubSyncPending: classification.clubMatch,
           clubFixtureId: clubFixtureId || undefined,
@@ -517,38 +582,10 @@ router.post(
           events,
         });
 
-      const populatedMatch =
-        await populateMatch(
-          match
-        );
-
-      // Match is saved.
-      // Fallback news is saved.
-      // Gemini upgrade starts
-      // in the background.
-      const news =
-        await createNewsForMatch(
-          populatedMatch
-        );
-
-      scheduleHistory();
-      try {
-        const affectedPlayerIds = [...new Set(participants.map(participant => String(participant.player)))];
-        await Promise.all([
-          Promise.all(affectedPlayerIds.map(playerId => refreshPlayerAttributes(playerId))),
-          rebuildPlayerStatistics(affectedPlayerIds),
-        ]);
-      } catch (ovrError) {
-        console.error("Player OVR snapshot refresh failed:", ovrError);
-      }
-      const clubsSync = await syncClubsOrQueue(populatedMatch);
-      res.status(201).json({
-        match: populatedMatch,
-        newsCreated: Boolean(news),
-        clubsSyncPending: Boolean(clubsSync.pending),
-        clubResult: clubsSync.result?.source || "unlinked",
-      });
+      const affectedPlayerIds = [...new Set(participants.map(participant => String(participant.player)))];
+      return confirmMatch(res, match, 201, affectedPlayerIds);
     } catch (error) {
+      if (submissionKey && error?.code === 11000 && await acknowledgeRetry(res, submissionKey, submissionDigest)) return;
       if (error?.code === 11000 && error?.keyPattern?.clubFixtureId) {
         return res.status(409).json({ message: "This Club fixture already has a Match Record." });
       }
@@ -583,6 +620,9 @@ router.put(
     try {
       const previous = await Match.findById(req.params.id);
       if (!previous) return res.status(404).json({message:"Match not found."});
+      if (req.body?.expectedUpdatedAt !== undefined && +new Date(req.body.expectedUpdatedAt) !== +previous.updatedAt) {
+        return res.status(409).json({ message: "This match changed. Reopen it to review the latest result." });
+      }
       if (!ensureClubsMutationSafety(res)) return;
       if (await Vote.exists({match:previous._id})) return res.status(409).json({message:"Matches with votes are locked to preserve final votes and recognition."});
       const linkedSettled = await hasLinkedClubMatch(previous._id, { settledOnly: true });
@@ -607,21 +647,10 @@ router.put(
           });
       }
 
-      const match =
-        await Match.findById(
-          req.params.id
-        );
-
-      if (!match) {
-        return res
-          .status(
-            404
-          )
-          .json({
-            message:
-              "Match not found.",
-          });
-      }
+      // Apply the change only to the exact snapshot validated above.
+      const priorPlayers = previous.participants.map(participant => String(participant.player));
+      const match = previous;
+      if (previous.updatedAt) match.$where = { updatedAt: previous.updatedAt };
 
       const {
         date,
@@ -680,37 +709,15 @@ router.put(
       await match.save();
 
       const affectedPlayerIds = [...new Set([
-        ...(previous.participants || []).map(participant => String(participant.player)),
+        ...priorPlayers,
         ...(participants || []).map(participant => String(participant.player)),
       ])];
 
-      const populatedMatch =
-        await populateMatch(
-          match
-        );
-
-      const news =
-        await createNewsForMatch(
-          populatedMatch
-        );
-
-      scheduleHistory();
-      try {
-        await Promise.all([
-          Promise.all(affectedPlayerIds.map(playerId => refreshPlayerAttributes(playerId))),
-          rebuildPlayerStatistics(affectedPlayerIds),
-        ]);
-      } catch (ovrError) {
-        console.error("Player OVR snapshot refresh failed:", ovrError);
-      }
-      const clubsSync = await syncClubsOrQueue(match);
-      res.json({
-        match: populatedMatch,
-        newsCreated: Boolean(news),
-        clubsSyncPending: Boolean(clubsSync.pending),
-        clubResult: clubsSync.result?.source || "unlinked",
-      });
+      return confirmMatch(res, match, 200, affectedPlayerIds);
     } catch (error) {
+      if (error?.name === "DocumentNotFoundError" || error?.name === "VersionError") {
+        return res.status(409).json({ message: "This match changed. Reopen it to review the latest result." });
+      }
       console.error(
         "Error updating match:",
         error

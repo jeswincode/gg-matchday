@@ -622,6 +622,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // MATCH FORM
   // =========================================================
 
+  const recordingAttempt = useRef(null);
+  const editSnapshot = useRef(null);
+  const submittingResult = useRef(false);
+
   const [
     editingMatchId,
     setEditingMatchId,
@@ -1485,6 +1489,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   // =========================================================
 
   function resetMatchForm() {
+    recordingAttempt.current = null;
+    editSnapshot.current = null;
     setEditingMatchId(null);
     setBookedFixture(null);
     setDate(
@@ -1660,6 +1666,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       (minutes[key] ||= []).push(entry.minute ?? "");
     }
     setEventMinutes(minutes);
+    editSnapshot.current = match.updatedAt;
     setEditingMatchId(
       match._id
     );
@@ -1877,6 +1884,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       return;
     }
 
+    if (submittingResult.current) return;
+    submittingResult.current = true;
     try {
       setSavingMatch(true);
 
@@ -1927,6 +1936,17 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           buildEvents(),
       };
 
+      if (editingMatchId) {
+        if (editSnapshot.current) payload.expectedUpdatedAt = editSnapshot.current;
+      } else {
+        // Reuse an intent only while retrying this unchanged form.
+        const snapshot = JSON.stringify(payload);
+        if (recordingAttempt.current?.snapshot !== snapshot) {
+          recordingAttempt.current = { snapshot, id: crypto.randomUUID() };
+        }
+        payload.submissionId = recordingAttempt.current.id;
+      }
+
       const url =
         editingMatchId
           ? `${API_URL}/matches/${editingMatchId}`
@@ -1972,7 +1992,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       } else if (data.clubResult === "booked" || data.clubResult === "unbooked") {
         clubMessage = data.clubResult === "booked"
           ? " The booked Club fixture is complete." : " Saved in Clubs as an unbooked result.";
-      } else if (/\bclubs\b/i.test(payload.name)) {
+      } else if (!data.replayed && !data.refreshPending && /\bclubs\b/i.test(payload.name)) {
         clubMessage = " No Club result was linked. Check the Club names and player contracts on the match date.";
       }
       refreshLiveTopics(["matchday", "news"]);
@@ -1980,7 +2000,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       if (fullRecord && window.history.state?.ggBack === navigationId && window.history.state?.ggFrom === "Match centre") {
         leaveDetail({ tab: TABS.HOME });
       } else go({ ...route, action: null }, { replace: true });
-      setMessage(savedMessage + clubMessage);
+      setMessage(savedMessage + clubMessage + (data.refreshPending ? " Some match details could not refresh. Check Matches before making changes." : ""));
       return true;
     } catch (error) {
       console.error(error);
@@ -1990,6 +2010,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           "Could not save match."
       );
     } finally {
+      submittingResult.current = false;
       setSavingMatch(false);
     }
   }

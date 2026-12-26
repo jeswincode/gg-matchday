@@ -503,3 +503,47 @@ test('season summary excludes per-match MOTM awards while match-level recognitio
   assert.equal(season.awards.some(award => award.type === 'motm'), false);
   assert.ok(await Award.exists({ key: `motm:${matchId}`, type: 'motm' }), 'match-level MOTM award remains persisted');
 });
+
+test("match creation retries cannot fork records, stale corrections cannot overwrite and readback failure is recoverable", async () => {
+  const submit = (body, id, token = 'admin') => request('/matches' + (id ? '/' + id : ''), {
+    token, method: id ? 'PUT' : 'POST', body,
+  });
+  const good = payload();
+  good.teamA.score = 1;
+  good.teamB.score = 0;
+  good.participants = good.participants.map(({ player, team }) => ({ player, team, ownGoals: 0, performanceCodes: [] }));
+  const recording = { ...good, submissionId: crypto.randomUUID() };
+  const parallel = await Promise.all([submit(recording), submit(recording)]);
+  const original = parallel[0].data.match;
+  const retried = await submit(recording);
+  const stale = { ...good, expectedUpdatedAt: original.updatedAt };
+  const edits = await Promise.all(['Edit A', 'Edit B'].map(name => submit({ ...stale, name }, original._id)));
+  const later = await submit({ ...stale, name: 'Stale form' }, original._id);
+  const originalPopulate = Match.prototype.populate;
+  let dropped;
+  try {
+    Match.prototype.populate = async () => { throw new Error('Fixture post-write read failure'); };
+    dropped = await submit({ ...good, name: 'Readback failure', submissionId: crypto.randomUUID() });
+  } finally { Match.prototype.populate = originalPopulate; }
+  const outcome = {
+    concurrentCreates: parallel.map(r => r.status).sort(),
+    replays: new Set([...parallel, retried].map(r => r.data.match?._id)).size,
+    conflicts: edits.map(r => r.status).sort(),
+    stale: later.status, readback: dropped.status,
+    stored: await Match.countDocuments({ name: 'Readback failure' }),
+  };
+
+  assert.deepEqual(outcome, { concurrentCreates: [200, 201], replays: 1, conflicts: [200, 409], stale: 409, readback: 201, stored: 1 });
+  assert.equal(retried.status, 200);
+  assert.equal((await submit(recording, null, 'viewer')).status, 403);
+  assert.equal((await submit({ ...recording, name: 'Conflicting intent' })).status, 409);
+  assert.equal((await submit({ ...recording, submissionId: 'bad' })).status, 400);
+  const fresh = await submit({ ...recording, submissionId: crypto.randomUUID() });
+  assert.equal(fresh.status, 201);
+  assert.notEqual(fresh.data.match._id, original._id);
+  assert.equal(dropped.data.refreshPending, true);
+  for (const { data } of [...parallel, retried, fresh, dropped]) {
+    assert.equal(data.match.submissionKey, undefined);
+    assert.equal(data.match.submissionDigest, undefined);
+  }
+});
