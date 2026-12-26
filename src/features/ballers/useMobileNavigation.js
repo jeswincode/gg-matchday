@@ -5,7 +5,7 @@ import { inboxTitles } from "../../lib/matchdayRoutes";
 export function mobileDestination(route) {
   if (route.fixture || route.ballot) return "sheet";
   if (route.panel === "account") return "tab";
-  if (route.panel) return inboxTitles[route.panel] || route.panel === "settings" ? "detail" : "sheet";
+  if (route.panel) return inboxTitles[route.panel] || ["settings", "wrapped-archive"].includes(route.panel) ? "detail" : "sheet";
   if (route.match || route.player || route.highlight || route.action || route.tab === "players") return "detail";
   if (route.tab === "clubs" && (route.club || route.section !== "overview")) return "detail";
   return ["awards", "honours", "votes", "clasico"].includes(route.section) ? "detail" : "tab";

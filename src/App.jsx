@@ -1,3 +1,4 @@
+import MobileWrapped from "./features/wrapped/MobileWrapped";
 import {lazy, useMemo, Suspense, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore} from 'react';
 import {API_URL, api, authenticatedFetch, invalidate, invalidateResources, matchdayApiBase} from './lib/api';
 import { useWorkspaceBrand } from './features/communities/WorkspaceBrand.jsx';
@@ -277,7 +278,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       if (ranking) setLastMobileRanking(ranking);
       setAdminOpen(false);
       setModal(null);
-      setMobileAccountFocus(next.panel === "account" && (inboxTitles[route.panel] || route.panel === "settings") ? "bl-you-" + route.panel : "");
+      setMobileAccountFocus(next.panel === "account" && (inboxTitles[route.panel] || ["settings", "wrapped-archive"].includes(route.panel)) ? "bl-you-" + route.panel : "");
       if (next.tab === "clubs") setClubsVisited(true);
       if (next.tab !== "clubs") setClubsAdminEntry(false);
     });
@@ -292,6 +293,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     }
     const from = polishedMobileYou && inboxTitles[route.panel] || (polishedMobileYou && route.panel === "account" ? "You"
       : polishedMobileYou && route.panel === "settings" ? "Settings"
+      : route.panel === "wrapped-archive" ? "Wrapped collection"
       : polishedMobileYou && mobileRankingFeatureTitle(route) ? mobileRankingFeatureTitle(route)
       : route.match ? "Match details" : route.tab === "rankings" ? "Rankings"
       : route.tab === "clubs" && route.club && ballersMobile && platform && isSignedIn ? "club" : journal ? "Match centre" : undefined);
@@ -384,7 +386,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
 
   useEffect(() => {
     document.documentElement.dataset.productMode = productMode;
-    document.title = brand.name + " · " + (ballersMobile && inboxTitles[route.panel] || (modal === "chat" ? "Messages" : modal === "account" || modal === "companion" || route.panel === "settings" ? "Account settings" : route.match ? "Match details" :
+    document.title = brand.name + " · " + (ballersMobile && inboxTitles[route.panel] || (route.panel === "wrapped-archive" ? "Wrapped collection" : modal === "chat" ? "Messages" : modal === "account" || modal === "companion" || route.panel === "settings" ? "Account settings" : route.match ? "Match details" :
       route.action === "compare" ? "Compare players" : ({ home: "Match centre", matches: "Matches", players: "Players", rankings: "Rankings", clubs: "Clubs" })[route.tab]));
   }, [brand.name, modal, productMode, route, ballersMobile]);
 
@@ -863,6 +865,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const showPanel = Boolean(route.panel && (!ballersMobile || (!showBallot && !showFixture)));
   // ActiveWorkspace remounts App on a community or account change. Keep drafts in memory only.
   const inboxCommunity = brand.founding ? "founding" : new URLSearchParams(window.location.search).get("community");
+  const wrappedScope = platform && accountId ? JSON.stringify([inboxCommunity, accountId, linkedPlayerId || ""]) : "";
   const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role], ["community", inboxCommunity]]), [accountId, backendUser?.role, inboxCommunity]);
   const inbox = polishedMobileYou && showPanel && inboxTitles[route.panel];
   const analyticsPanel = (platform || ballersMobile) && showPanel && route.tab === "home" && /^(goals|seasons|season-)/.test(route.panel)
@@ -2853,7 +2856,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const showMobileDock = signedInMobileDock ||
     (ballersMobile && platform && !fullRecord && !focusedComparison && !adminOpen && !route.match && !route.fixture);
   const mobileDock = showMobileDock && <BallersMobileDock
-    active={route.panel === "account" || signedInMobileDock && (route.panel === "settings" || adminOpen)
+    active={route.panel === "account" || signedInMobileDock && (["settings", "wrapped-archive"].includes(route.panel) || adminOpen)
       ? "you" : route.tab === "players" ? "rankings" : route.tab}
     signedIn={signedInMobileDock}
     navigate={tab => signedInMobileDock ? navigateMatchdayTab(tab) : openFeature({ tab })}
@@ -2982,7 +2985,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onHonours={() => openFeature({ tab: "rankings", section: "honours" })}
           onAwards={() => openFeature({ tab: "rankings", section: "awards" })} onHome={openJournal}
           worldEntrance={ballersMobile && isSignedIn} analytics={homeAnalytics} analyticsOpen={analyticsPanel != null} onBallot={openBallot}
-          wrappedScope={platform && accountId ? JSON.stringify([inboxCommunity, accountId, linkedPlayerId || ""]) : ""}
+          wrappedScope={wrappedScope}
           linkedPlayerId={linkedPlayerId} refreshKey={refreshKey}
           savedVotes={currentVoteConfirmation?.matchIds} voteNotice={currentVoteConfirmation?.message}
           news={{ stories: news, loading: newsLoading, error: newsError, onStory: id => openHighlight("news", id),
@@ -3142,14 +3145,15 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             <p>This confirmed fixture is no longer on the board.</p>}
         </Modal>)}
       {polishedMobileYou && !signingInOverlay && !modal && !profileRequestMode && showPanel &&
-        ["account", "settings"].includes(route.panel) && <WorkspacePage component={MobileYou} key={route.panel} view={route.panel}
-          onClose={closeAccount} onSettings={showSettings} onBackToYou={backToYou} initialFocusId={mobileAccountFocus}
+        ["account", "settings", "wrapped-archive"].includes(route.panel) && <WorkspacePage component={MobileYou} key={route.panel} view={route.panel}
+          onClose={closeAccount} onSettings={showSettings} onBackToYou={backToYou} initialFocusId={mobileAccountFocus} wrappedScope={wrappedScope}
           header={<MatchdayChrome brand={brand} signedIn={isSignedIn} onCommunities={onCommunities} />}
           dockSwipe={swipeAccount} dock={swipeAccount ? mobileDock : null}
           profile={{
             passOrigin, account: authUser, identity, inboxSession: inboxMemory, accountLoading: authLoading, opening: openingOwnProfile,
             role: backendUser?.role, companion: Boolean(accountId && preferences.companion !== false && !preferences.pipDocked),
             playerId: brand.founding && identity?.linkNeedsReview ? null : linkedPlayerId,
+            onWrappedArchive: wrappedScope ? () => go({ ...route, panel: "wrapped-archive" }, { returnable: true }) : null,
             onPlayer: () => openOwnProfile(), onPass: event => openMobileAccountDetails("pass", event),
             onMessages: () => go({ ...route, panel: "messages" }, { returnable: true }),
             onNotifications: () => go({ ...route, panel: "notifications" }, { returnable: true }),
@@ -3177,6 +3181,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           {authUser ? <>
             <button type="button" onClick={() => setModal("account")}>My account</button>
             {identity && <button type="button" onClick={() => setModal("pass")}>Lifetime Pass</button>}
+            {wrappedScope && <button type="button" onClick={() => go({ ...route, panel: "wrapped-archive" }, { returnable: true })}>Wrapped collection</button>}
             {linkedPlayerId && <button type="button" onClick={() => openOwnProfile()} disabled={openingOwnProfile}>My player profile</button>}
           </> : <button type="button" onClick={signInForAction} disabled={signingIn}>Sign in</button>}
           <button type="button" onClick={showSettings}>Settings</button>
@@ -3197,6 +3202,10 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         </div>
         {message && <p role="status">{message}</p>}
         {ownProfileError && <p role="alert">{ownProfileError}</p>}
+      </Modal>}
+      {!polishedMobileYou && !modal && showPanel && route.panel === "wrapped-archive" && <Modal title="Wrapped collection" onClose={backToYou} showBrand={false}>
+        {wrappedScope ? <MobileWrapped key={wrappedScope} active scope={wrappedScope} communityName={brand.name} archive />
+          : <button type="button" onClick={signInForAction}>Sign in to view your season recaps</button>}
       </Modal>}
       {!polishedMobileYou && !modal && showPanel && route.panel === "settings" && <Modal title="Settings" className="mc-account-sheet" onClose={closeAccount} showBrand={false} bottomSheet={ballersMobile}>
         <h3>Appearance</h3>{appearance}

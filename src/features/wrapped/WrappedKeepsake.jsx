@@ -16,18 +16,18 @@ const dimensions = (size, zoom) => ({
 
 // Each white hexagon always owns the same print. Both the artwork and the
 // labels are projected using the same world-space quaternion and camera.
-function FacePrint({ face, communityName, opening }) {
+function FacePrint({ face, communityName, opening, year }) {
   return <article className="bl-keepsake-print" data-opening={opening || undefined}
     data-long-value={face.value.length > 10 || undefined}>
     <p className="bl-keepsake-eyebrow">{opening ? "A SEASON TO REMEMBER" : face.eyebrow}</p>
     <h2>{face.value}</h2>
     <p className="bl-keepsake-print-title">{opening ? "OUR SEASON" : face.title}</p>
-    {opening && <p className="bl-keepsake-edition">{communityName} · 2026</p>}
+    {opening && <p className="bl-keepsake-edition">{communityName} · {year}</p>}
     <p className="bl-keepsake-detail">{face.detail}</p>
   </article>;
 }
 
-export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summary", reduced, communityName, preview,
+export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summary", reduced, communityName, preview, year=2026,
   onOpen, onContinue, onSelected, openingReplay = false, arrival = false, initialZoom = 0, onZoom }) {
   const opening = mode === "opening";
   const [index, setIndex] = useState(initialFace);
@@ -319,7 +319,7 @@ export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summar
 
   return <div className="bl-wrapped-keepsake" data-mode={mode} data-busy={busy||undefined} data-opening-replay={openingReplay||undefined}>
     <div className="bl-keepsake-stage bl-wrapped-physical-stage" ref={stage} data-dragging={dragging||undefined}
-      tabIndex={0} aria-label={opening ? "2026 season keepsake opening" : "Rotate the physical Wrapped football, pinch to zoom, then open a highlight"}
+      tabIndex={0} aria-label={opening ? `${year} season keepsake opening` : "Rotate the physical Wrapped football, pinch to zoom, then open a highlight"}
       onPointerDown={onHold} onPointerMove={onDrag} onPointerUp={release}
       onPointerCancel={event=>release(event,true)} onLostPointerCapture={event=>release(event,true)}>
       <canvas className="bl-keepsake-canvas" ref={canvas} aria-hidden="true"/>
@@ -330,7 +330,7 @@ export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summar
           ref={node=>{labels.current[face.faceIndex]=node;}}
           data-face-index={face.faceIndex} data-active={index===face.faceIndex||undefined}
           aria-hidden={index!==face.faceIndex||undefined}>
-          <div className="bl-wrapped-face-content"><FacePrint face={face} communityName={communityName} opening={face.faceIndex===0}/></div>
+          <div className="bl-wrapped-face-content"><FacePrint face={face} communityName={communityName} opening={face.faceIndex===0} year={year}/></div>
         </div>)}
       </div>
     </div>

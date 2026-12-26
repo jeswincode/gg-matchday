@@ -311,7 +311,7 @@ function awardQuestion(award) {
 }
 
 export function buildWrappedCinematic({
-  players, period, summaries, self, personal, partner, community, monthCounts, preview, legacyClubMatchIds = [],
+  year = WRAPPED_YEAR, players, period, summaries, self, personal, partner, community, monthCounts, preview, legacyClubMatchIds = [],
 }) {
   const facts = period.map((match, index) => matchFacts(match, summaries[index]));
   const draws = summaries.filter(s => s.scoreA === s.scoreB).length;
@@ -319,7 +319,7 @@ export function buildWrappedCinematic({
   const creditedGoals = facts.reduce((sum, f) => sum + f.creditedGoals, 0);
   const ownGoals = facts.reduce((sum, f) => sum + f.ownGoals, 0);
   const monthsPlayed = [...monthCounts.entries()].sort((a, b) => a[0] - b[0]).map(([month, matches]) => ({
-    month, name: months.format(new Date(Date.UTC(WRAPPED_YEAR, month - 1, 15))), matches,
+    month, name: months.format(new Date(Date.UTC(year, month - 1, 15))), matches,
   }));
   const highestTotal = community.highestScoringMatch ? community.highestScoringMatch.scoreA + community.highestScoringMatch.scoreB : null;
   const highest = highestTotal === null ? [] : summaries.filter(s => s.scoreA + s.scoreB === highestTotal);
@@ -376,7 +376,7 @@ export function buildWrappedCinematic({
     chapters.push(ch);
     const panel = entry => ({
       chapterId: ch.id, title: entry.title, value: display(entry.value), detail: entry.detail || "",
-      scope: ch.scope, eyebrow: entry.eyebrow || (ch.scope === "personal" ? "YOUR SEASON" : "2026 · MATCHDAY"),
+      scope: ch.scope, eyebrow: entry.eyebrow || (ch.scope === "personal" ? "YOUR SEASON" : `${year} · MATCHDAY`),
       // Reopening a specific secondary highlight starts at its own beat,
       // not at an unrelated teaser earlier in the same chapter.
       beatIndex: entry.targetHeadline ? Math.max(0, ch.beats.findIndex(b =>
@@ -385,7 +385,7 @@ export function buildWrappedCinematic({
     panels.push(panel(highlight));
     extras.forEach(extra => secondary.push({ priority: extra.priority ?? 99, panel: panel(extra) }));
   }
-  const K = "GG MATCHDAY · 2026", Y = "YOUR 2026";
+  const K = `GG MATCHDAY · ${year}`, Y = `YOUR ${year}`;
   const headline = (title, value, detail, tone = "purple") => beat("stat", tone, K, title, value, detail);
   const personalStat = (title, value, detail, tone = "purple", items) => beat("stat", tone, Y, title, value, detail, items);
 
@@ -401,7 +401,7 @@ export function buildWrappedCinematic({
 
     ];
     add(chapter("community", "community", "Under the floodlights", "stat", extent),
-      { title: "Matches played", value: community.matches, detail: "On the record in 2026." },
+      { title: "Matches played", value: community.matches, detail: `On the record in ${year}.` },
       [
         { title: "Goals on the record", value: community.goals, detail: goalBreakdown, targetHeadline: "Goals on the record", priority: 1 },
         { title: "The players", value: community.players, detail: "Distinct season participants.", targetHeadline: "The players who made it", priority: 6 },
@@ -546,8 +546,8 @@ export function buildWrappedCinematic({
     add(chapter("contributions", "personal", "You changed the scoreline", "stat", contributionBeats),
       { title: "Goal contributions", value: contributions, detail: `${personal.goals} goals + ${personal.assists} assists.` },
       [
-        { title: "Your goals", value: personal.goals, detail: "Recorded goals in 2026.", targetHeadline: "Goals scored", priority: 8 },
-        { title: "Your assists", value: personal.assists, detail: "Recorded assists in 2026.", targetHeadline: "Assists recorded", priority: 10 },
+        { title: "Your goals", value: personal.goals, detail: `Recorded goals in ${year}.`, targetHeadline: "Goals scored", priority: 8 },
+        { title: "Your assists", value: personal.assists, detail: `Recorded assists in ${year}.`, targetHeadline: "Assists recorded", priority: 10 },
       ]);
 
     const best = personal.bestMatches;
@@ -670,29 +670,29 @@ export function buildWrappedCinematic({
   const closingTitle = identity?.title || "See you on the pitch";
   const closingScope = identity ? "personal" : "community";
   const closingBeat = identity
-    ? beat("identity", "purple", "YOUR 2027", identity.title, "2027",
+    ? beat("identity", "purple", `YOUR ${year+1}`, identity.title, String(year+1),
       `${personal.name} · ${identity.detail}`,
       [item("Goals", personal.goals), item("Assists", personal.assists), item("POTM", personal.potm)])
-    : beat("identity", "purple", K, closingTitle, "2027",
+    : beat("identity", "purple", K, closingTitle, String(year+1),
       community.matches ? "A new season begins." : "A new year. Your story is still to come.");
   chapters.push(chapter("identity", closingScope, closingTitle, "identity", [closingBeat]));
 
   // 0 and 19 are opposite physical panels in the globe. Give every
   // populated chapter one primary panel before using remaining capacity
   // for distinct actual stats, without duplicating arbitrary fillers.
-  personalizeWrappedHighlights({ chapters, panels, secondary, players, period, facts, streaks, personal, community, preview, legacyClubMatchIds, winningRuns });
+  personalizeWrappedHighlights({ year, chapters, panels, secondary, players, period, facts, streaks, personal, community, preview, legacyClubMatchIds, winningRuns });
   const available = Math.max(0, 18 - panels.length);
   const extras = secondary.sort((a, b) => a.priority - b.priority).slice(0, available).map(x => x.panel);
   const ordered = panels.flatMap(panel => [panel, ...extras.filter(x => x.chapterId === panel.chapterId)]);
   const keepsake = [{
-    faceIndex: 0, chapterId: "opening", title: "Our season", value: display(WRAPPED_YEAR),
+    faceIndex: 0, chapterId: "opening", title: "Our season", value: display(year),
     detail: `${plural(community.matches, "match", "matches")} · ${plural(community.players, "player")}`,
     scope: "community", eyebrow: "A SEASON TO REMEMBER", beatIndex: 0,
   }, ...ordered.slice(0, 18).map((p, i) => ({ faceIndex: i + 1, ...p })), {
-    faceIndex: 19, chapterId: "identity", title: closingTitle, value: "2027",
+    faceIndex: 19, chapterId: "identity", title: closingTitle, value: String(year+1),
     detail: identity ? `${personal.name} · ${identity.detail}` : "A new season begins.",
-    scope: closingScope, eyebrow: identity ? "YOUR 2027" : "BALLERS · 2027", beatIndex: 0,
+    scope: closingScope, eyebrow: identity ? `YOUR ${year+1}` : `BALLERS · ${year+1}`, beatIndex: 0,
   }];
-  const editorial = buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds,allCleanSweeps,streaks,winningRuns});
+  const editorial = buildWrappedEditorial({year,players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds,allCleanSweeps,streaks,winningRuns});
   return { chapters, keepsake, ...(editorial ? {editorial} : {}) };
 }

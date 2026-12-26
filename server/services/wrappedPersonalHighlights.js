@@ -46,7 +46,7 @@ function evidenceBeat(headline, groups, personal, tone = "purple", eyebrow = "TH
   return { style: "list", tone, eyebrow, headline, detail: "Scroll to explore. Tap right to continue.", groups: nonempty, items: nonempty.flatMap(g => g.rows).slice(0, 3), ...(personal ? { personal } : {}) };
 }
 
-export function personalizeWrappedHighlights({ chapters, panels, secondary, players, period, facts, streaks, personal, community, preview, legacyClubMatchIds, winningRuns }) {
+export function personalizeWrappedHighlights({ year=2026, chapters, panels, secondary, players, period, facts, streaks, personal, community, preview, legacyClubMatchIds, winningRuns }) {
   const pid = personal?.playerId ?? null;
   const myFacts = facts.filter(f => own(f, pid));
   const byChapter = new Map(chapters.map(ch => [ch.id, ch]));
@@ -210,7 +210,7 @@ export function personalizeWrappedHighlights({ chapters, panels, secondary, play
       label: a.title, value: a.playerName, detail: String(a.value) + (a.metric === "goals" ? " goals" : a.metric === "assists" ? " assists" : " rating") + (preview ? " · not finalized" : " · finalized"),
       mine: a.playerId === pid,
     }));
-    end("honours", evidenceBeat("The honours board", [group(preview ? "Provisional season leaders" : "Season honours", awards)], personal && personalValue(personal.awards.length, preview ? "YOUR PROVISIONAL HONOURS" : "YOUR SEASON HONOURS", preview ? "Finalized at midnight IST." : "Finalized awards for 2026."), "gold", label));
+    end("honours", evidenceBeat("The honours board", [group(preview ? "Provisional season leaders" : "Season honours", awards)], personal && personalValue(personal.awards.length, preview ? "YOUR PROVISIONAL HONOURS" : "YOUR SEASON HONOURS", preview ? "Finalized at midnight IST." : `Finalized awards for ${year}.`), "gold", label));
   }
 
   // Preserve the original mapping for unaffected faces; removed example
@@ -229,7 +229,7 @@ export function personalizeWrappedHighlights({ chapters, panels, secondary, play
     if(panel&&target) panel.beatIndex=chapter.beats.indexOf(target);
   }
   if (!personal) return;
-  const setFace = (p, ch, b, title, value, detail, eyebrow = "YOUR 2026") => {
+  const setFace = (p, ch, b, title, value, detail, eyebrow = `YOUR ${year}`) => {
     if (!p || !b) return;
     Object.assign(p, { chapterId: ch, title, value: String(value), detail, scope: "personal", eyebrow, beatIndex: byChapter.get(ch).beats.indexOf(b) });
   };

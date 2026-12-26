@@ -276,8 +276,8 @@ function QuestionMotif({ chapter, beat }) {
     <i/><i/>{icon ? <BallersIcon name={icon}/> : <img src={ALL_STARS_BALL_SMALL} alt="" style={{filter:ALL_STARS_BALL_FILTER}}/>}
   </div>;
 }
-function Beat({ beat, chapter, reduced, story, replay, communityName, preview }) {
-  if (beat.editorial && story) return <WrappedEditorialBeat beat={beat} story={story} reduced={reduced} replay={replay} communityName={communityName} HonourTrophy={HonourTrophy} NumberReveal={NumberReveal} preview={preview}/>;
+function Beat({ beat, chapter, reduced, story, replay, communityName, preview, year }) {
+  if (beat.editorial && story) return <WrappedEditorialBeat beat={beat} story={story} reduced={reduced} replay={replay} communityName={communityName} HonourTrophy={HonourTrophy} NumberReveal={NumberReveal} preview={preview} year={year}/>;
   const style = beat.style || "stat";
   if (beat.groups?.length && !beat.inline) return <div className="bl-cinema-beat bl-cinema-list-beat" data-scope={chapter.scope}>
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
@@ -291,7 +291,7 @@ function Beat({ beat, chapter, reduced, story, replay, communityName, preview })
   const staged = Boolean(beat.inline && /scoring streak|winning streak/i.test(beat.headline || ""));
   const showHeadline = beat.headline && String(beat.headline).trim().toLowerCase() !== String(beat.value ?? "").trim().toLowerCase();
   return <div className="bl-cinema-beat" data-style={style} data-inline={beat.inline||undefined} data-record-reveal={staged||undefined} data-honour={honour ? hasValue ? "winner" : "suspense" : undefined} data-scope={chapter.scope} data-value={hasValue || undefined} data-items={Boolean(beat.items?.length) || undefined} data-personal={Boolean(personal) || undefined}>
-    {style === "identity" && <div className="bl-cinema-identity-frame" aria-hidden="true"><span>BALLERS<span>.</span></span><span>2027 / PASS</span><i /></div>}
+    {style === "identity" && <div className="bl-cinema-identity-frame" aria-hidden="true"><span>BALLERS<span>.</span></span><span>{year+1} / PASS</span><i /></div>}
     {beat.eyebrow && <p className="bl-cinema-eyebrow">{beat.eyebrow}</p>}
     {showHeadline && <h2 className="bl-cinema-headline" data-long={String(beat.headline).length > 37 || undefined}>{beat.headline}</h2>}
     {!beat.headline && !hasValue && <h2 className="bl-cinema-headline">{chapter.title}</h2>}
@@ -312,7 +312,7 @@ function Beat({ beat, chapter, reduced, story, replay, communityName, preview })
 
 // A chapter owns its own timeline, keyed by chapter ID from the controlled
 // parent. Time spent in another tab does not silently consume story beats.
-function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd, story, communityName }) {
+function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd, story, communityName, year }) {
   const count = chapters.length;
   const beats = chapter.beats?.length ? chapter.beats : [{ headline: chapter.title, style: "tease" }];
   const [beatIndex, setBeatIndex] = useState(() => startAtEnd ? beats.length - 1 : Math.max(0, Math.min(beats.length - 1, Number.isInteger(startBeat) ? startBeat : 0)));
@@ -406,7 +406,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
     {preview && <p className="bl-cinema-kicker bl-cinema-preview">ADMIN PREVIEW · Provisional</p>}
     <div className="bl-cinema-viewport" ref={viewport} tabIndex={evidence ? 0 : undefined} aria-label={evidence ? "Scrollable highlight details" : undefined}>
       <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live={evidence ? "off" : "polite"} aria-atomic={!evidence}>
-        <Beat beat={beat} chapter={chapter} reduced={reduced} story={story} replay={replay} communityName={communityName} preview={preview} />
+        <Beat beat={beat} chapter={chapter} reduced={reduced} story={story} replay={replay} communityName={communityName} preview={preview} year={year} />
       </div>
     </div>
     <div className="bl-cinema-bottom">
@@ -431,9 +431,9 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   </section>;
 }
 
-export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false, story, communityName }) {
+export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false, story, communityName, year=2026 }) {
   const chapter = chapters?.[index];
   if (!chapter) return null;
   return <Timeline key={`${chapter.id}-${index}-${startBeat}-${startAtEnd}`} chapter={chapter} index={index} chapters={chapters} onNext={onNext} onPrevious={onPrevious} onSelectChapter={onSelectChapter}
-    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} story={story} communityName={communityName} />;
+    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} story={story} communityName={communityName} year={year} />;
 }
