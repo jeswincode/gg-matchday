@@ -504,6 +504,21 @@ test('season summary excludes per-match MOTM awards while match-level recognitio
   assert.ok(await Award.exists({ key: `motm:${matchId}`, type: 'motm' }), 'match-level MOTM award remains persisted');
 });
 
+test("recording waits for the retry index and fails safely if initialization fails", async t => {
+  const index = (await Match.collection.indexes()).find(entry => entry.key.submissionKey === 1);
+  assert.equal(index?.unique, true);
+  assert.equal(index?.sparse, true);
+  const beforeCount = await Match.countDocuments();
+  const init = t.mock.method(mongoose.model("Match"), "init", async () => { throw new Error("Fixture index failure"); });
+  const response = await request("/matches", {
+    token: "admin", method: "POST", body: { ...payload(), submissionId: crypto.randomUUID() },
+  });
+  init.mock.restore();
+  assert.equal(response.status, 503);
+  assert.match(response.data.message, /retry shortly/);
+  assert.equal(await Match.countDocuments(), beforeCount);
+});
+
 test("match creation retries cannot fork records, stale corrections cannot overwrite and readback failure is recoverable", async () => {
   const submit = (body, id, token = 'admin') => request('/matches' + (id ? '/' + id : ''), {
     token, method: id ? 'PUT' : 'POST', body,

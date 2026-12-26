@@ -495,6 +495,14 @@ router.post(
         if (typeof id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
           return res.status(400).json({ message: "Invalid recording reference." });
         }
+        // During startup the first recording can race the unique index build.
+        // Mongoose caches this promise separately for each workspace model.
+        try {
+          await Match.init();
+        } catch (error) {
+          console.error("Match initialization failed.", { errorName: error?.name });
+          return res.status(503).json({ message: "Match recording is temporarily unavailable. Keep this form open and retry shortly." });
+        }
         // Match is workspace-scoped. Only this editor can replay the exact
         // request, checked before validation normalizes the labels and scores.
         submissionKey = req.user._id + ":" + id;
