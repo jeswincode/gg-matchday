@@ -1028,3 +1028,82 @@ test("Wrapped opens the year shown on the ticket across an annual cutoff", async
   await expect(activeValue(page.getByRole("dialog", { name: "Ballers Wrapped 2027" }))).toHaveText("42");
   expect(reads).toEqual([2026, 2027]);
 });
+
+test("Club Gold recolors the original Companion ball, fusion, zoomed globe and story balls", async ({ page }) => {
+  test.slow();
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Verify the real image draws that bake the fusion and flight textures.
+  await page.addInitScript(() => {
+    window.__allStarsDraws = [];
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (image instanceof HTMLImageElement && image.src.includes("/ballers-all-stars/")) {
+        window.__allStarsDraws.push({ src: image.src, filter: this.filter });
+      }
+      return draw.call(this, image, ...args);
+    };
+  });
+  await page.route(route, intercepted => intercepted.fulfill({json:cinematicPayload}));
+  await page.goto(home);
+  const ordinary = page.locator(".gg-companion-ball image");
+  await expect(ordinary).toHaveCSS("filter", /brightness\(1\.18\) saturate\(1\.14\)/);
+  const original = await ordinary.getAttribute("href");
+  const dock = page.getByRole("navigation", {name:"Ballers mobile navigation"});
+  await dock.getByRole("button", {name:"You",exact:true}).tap();
+  await page.getByRole("button", {name:"Settings",exact:true}).tap();
+  await page.getByRole("dialog",{name:"Settings",exact:true}).getByRole("button",{name:"Club Gold",exact:true}).click();
+  await page.goBack();
+  await page.getByRole("button",{name:"Close You"}).tap();
+  await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme","gold");
+  await expect(ordinary).toHaveCSS("filter", /hue-rotate\(135deg\)/);
+  await expect(ordinary).toHaveAttribute("href", original);
+  await expect(page.locator(".gg-companion-token")).toBeVisible();
+  await page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR}).tap();
+  const dialog = readDialog(page);
+  await expect(dialog).toHaveAttribute("data-phase","intro");
+  await expect.poll(() => page.evaluate(() => window.__allStarsDraws.filter(d => d.filter.includes("hue-rotate(135deg)")).map(d => d.src.split("/").pop())),{timeout:8000}).toEqual(expect.arrayContaining([
+    "ball-carbon-fibre-small.webp","ball-carbon-fibre.webp",
+  ]));
+  await expect(dialog).toHaveAttribute("data-phase","opening",{timeout:12_000});
+  // Read pixels, not merely the CSS or a data attribute: the physical globe
+  // has its own independently textured canvas and must be truly gold.
+  const canvas = dialog.locator(".bl-keepsake-canvas");
+  const colors = () => canvas.evaluate(node => {
+    const { data } = node.getContext("2d").getImageData(0,0,node.width,node.height);
+    let gold=0,violet=0;
+    for(let i=0;i<data.length;i+=16){
+      const [r,g,b,a]=data.subarray(i,i+4);
+      if(a<240) continue;
+      if(r-g>15 && g-b>15) gold++;
+      if(b-r>15 && r-g>15) violet++;
+    }
+    return gold>Math.max(violet*5,100) ? "gold" : violet>Math.max(gold*5,100) ? "violet" : "unknown";
+  });
+  await expect.poll(colors).toBe("gold");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(dialog).toHaveAttribute("data-phase","story",{timeout:7_000});
+  const cinema=dialog.locator(".bl-wrapped-cinematic");
+  await cinema.locator(".bl-cinema-chapters button").nth(1).tap();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  const marks=cinema.locator(".bl-cinema-balls img");
+  await expect(marks).toHaveCount(5);
+  for(const mark of await marks.all()) await expect(mark).toHaveCSS("filter",/hue-rotate\(135deg\)/);
+  await page.evaluate(() => {document.documentElement.dataset.ballersEntryTheme="dark";});
+  for(const mark of await marks.all()) await expect(mark).not.toHaveCSS("filter",/hue-rotate/);
+  await page.evaluate(() => {document.documentElement.dataset.ballersEntryTheme="gold";});
+  for(const mark of await marks.all()) await expect(mark).toHaveCSS("filter",/hue-rotate\(135deg\)/);
+  await cinema.locator(".bl-cinema-chapters button").last().tap();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await expect.poll(colors).toBe("gold");
+  await page.evaluate(() => {document.documentElement.dataset.ballersEntryTheme="dark";});
+  await expect.poll(colors).toBe("violet");
+  await page.evaluate(() => {document.documentElement.dataset.ballersEntryTheme="gold";});
+  await expect.poll(colors).toBe("gold");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(ordinary).toHaveCSS("filter",/hue-rotate\(135deg\)/);
+});

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import BallersIcon from "../ballers/BallersIcon";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_LARGE } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_LARGE, allStarsBallFilter, isGoldBallTheme, watchAllStarsBallTheme } from "../companion/allStarsBall";
 import { clamp, smooth } from "./wrappedAnimation";
 import { dragRotation, drawWrappedGlobe, faceRotation, globeTextures, interpolateRotation, nearestWrappedFace, projectWrappedGlobe, wrappedFaceAtPoint } from "./wrappedGlobe";
 import "./wrapped-physical-globe.css";
@@ -58,7 +58,7 @@ export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summar
     const view = dimensions(viewport, zoom.current);
     const projected = projectWrappedGlobe(viewport, rotation.current, view);
     projection.current = projected;
-    drawWrappedGlobe(ctx, viewport, rotation.current, textures.current, projected);
+    drawWrappedGlobe(ctx, viewport, rotation.current, textures.current, projected, isGoldBallTheme());
     stage.current?.style.setProperty("--print-size", Math.max(52, view.radius * .58) + "px");
     stage.current?.setAttribute("data-zoom", zoom.current.toFixed(3));
     stage.current?.parentElement?.toggleAttribute("data-surface", !opening && zoom.current >= .58);
@@ -164,15 +164,19 @@ export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summar
     const observer = new ResizeObserver(resize);
     observer.observe(node);
     const image = new Image();
-    image.onload = () => {
+    const refreshTexture = () => {
       if (!alive.current) return;
-      textures.current = globeTextures(context,image,ALL_STARS_BALL_FILTER);
+      const gold = isGoldBallTheme();
+      textures.current = image.complete && image.naturalWidth
+        ? globeTextures(context, image, allStarsBallFilter(gold), gold) : null;
       drawLatest();
     };
+    image.onload = refreshTexture;
     image.src = ALL_STARS_BALL_LARGE;
+    const unwatchTheme = watchAllStarsBallTheme(refreshTexture);
     resize();
     arrive();
-    return () => { alive.current=false; image.onload=null; observer.disconnect(); cancelAnimationFrame(animation.current); clearTimeout(wheelTimer.current); cancelAnimationFrame(gestureFrame.current); gestureFrame.current=null; activePointers.clear(); };
+    return () => { alive.current=false; image.onload=null; unwatchTheme(); observer.disconnect(); cancelAnimationFrame(animation.current); clearTimeout(wheelTimer.current); cancelAnimationFrame(gestureFrame.current); gestureFrame.current=null; activePointers.clear(); };
   }, []);
   useEffect(() => {
     if (!opening || openingReplay) return undefined;
@@ -324,7 +328,7 @@ export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summar
       onPointerCancel={event=>release(event,true)} onLostPointerCapture={event=>release(event,true)}>
       <canvas className="bl-keepsake-canvas" ref={canvas} aria-hidden="true"/>
       {opening && !openingReplay && !reduced && <img aria-hidden="true" className="bl-wrapped-arrival-ball"
-        src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{filter:ALL_STARS_BALL_FILTER}}/>}
+        src={ALL_STARS_BALL_LARGE} alt="" draggable={false} style={{filter:ALL_STARS_BALL_DOM_FILTER}}/>}
       <div className="bl-wrapped-faces">
         {faces.map(face=><div className="bl-wrapped-face bl-keepsake-face" key={face.faceIndex}
           ref={node=>{labels.current[face.faceIndex]=node;}}
