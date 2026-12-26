@@ -43,6 +43,7 @@ export default function useWrappedRelease(active, scope, year = null) {
         year: result.year, revealed: result.revealed, preview: result.preview,
         releaseAt: result.releaseAt, serverNow: result.serverNow,
         availableYears: result.availableYears,
+        archiveSupported: result.availability === true,
       } : null;
       setStatus({ scope, year, data });
       // Refresh at the next annual cutoff and revalidate the private grant.

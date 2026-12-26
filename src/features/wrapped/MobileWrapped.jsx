@@ -89,12 +89,17 @@ export default function MobileWrapped({ active, scope, communityName }) {
     try {
       // Re-read the requested edition every time, so even a later historical
       // correction is reflected without saving a duplicate story or video.
+      // Pin the visible ticket's year even if the next edition unlocks
+      // while its release metadata is still in flight. Older backends
+      // support only the unqualified endpoint during a rolling deployment.
+      const year = data.year;
+      const path = wrappedPath(data.archiveSupported ? year : selectedYear);
       const [module, recap] = await Promise.all([
         preloadDialog(),
-        api(wrappedPath(selectedYear), { cache: "no-store", signal: request.controller.signal }),
+        api(path, { cache: "no-store", signal: request.controller.signal }),
       ]);
       if (pending.current !== request) return;
-      if (!validWrappedRecap(recap, selectedYear) || recap.year !== data.year)
+      if (!validWrappedRecap(recap, year))
         throw new Error("Wrapped edition is unavailable.");
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const origin = getOrigin();
