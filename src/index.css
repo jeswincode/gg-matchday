@@ -1,3 +1,14 @@
+/* Match the shared All-Stars canvas treatment in all DOM/SVG ball art.
+   Ballers' selected palette wins over legacy light-mode attributes. */
+:root {
+  --all-stars-ball-filter: brightness(1.18) saturate(1.14);
+}
+:root[data-ballers-entry-theme="gold"],
+:root:not([data-ballers-entry-theme])[data-accent="gold"],
+:root:not([data-ballers-entry-theme]):not([data-accent])[data-theme="golden"] {
+  --all-stars-ball-filter: brightness(1.18) saturate(1.14) hue-rotate(135deg) saturate(.75) brightness(1.65);
+}
+
 :root {
   font-family:
     Inter,

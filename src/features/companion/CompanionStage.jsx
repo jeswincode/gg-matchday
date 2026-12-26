@@ -6,7 +6,7 @@ import { captureGameEntry } from "../companion-game/arenaTransition";
 import CompanionDesktopMenu from "./CompanionDesktopMenu.jsx";
 import CompanionTouchMenu from "./CompanionTouchMenu.jsx";
 import runCompanion from "./runCompanion";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "./allStarsBall";
+import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_SMALL } from "./allStarsBall";
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
@@ -108,7 +108,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
       </button>
       <svg className="gg-companion-ball" viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true">
         <image href={ALL_STARS_BALL_SMALL} x="0" y="0" width="24" height="24"
-          preserveAspectRatio="xMidYMid meet" style={{ filter: ALL_STARS_BALL_FILTER }} />
+          preserveAspectRatio="xMidYMid meet" style={{ filter: ALL_STARS_BALL_DOM_FILTER }} />
       </svg>
       <svg className="gg-companion-sparks" viewBox="0 0 44 44" shapeRendering="crispEdges" aria-hidden="true">
         <path className="gg-spark-wave" d="M10 12h3v-3h4V7h12v2h4v3h3v8h-2v-7h-3v-2H15v2h-3v5h-2Zm3 16h3v3h4v2h10v2H19v-2h-5v-3h-1Z" />

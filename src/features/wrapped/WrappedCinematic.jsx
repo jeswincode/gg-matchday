@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import BallersIcon from "../ballers/BallersIcon";
-import { ALL_STARS_BALL_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
+import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import "./wrapped-cinematic.css";
 import WrappedEditorialBeat from "./WrappedEditorialBeat";
 import { PersonalHighlight, PairedMonths, EvidenceGroups } from "./WrappedPersonalHighlights";
@@ -131,7 +131,7 @@ function BallMarks({ beat, chapter }) {
   if (!count) return null;
   if (count > 12) return <div className="bl-cinema-token-grid" aria-hidden="true">{Array.from({ length: count }, (_, i) => <i key={i} style={{ "--item-index": i }} />)}</div>;
   return <div className="bl-cinema-balls" aria-hidden="true">{Array.from({ length: count }, (_, i) =>
-    <img key={i} src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_FILTER, "--item-index": i }} />)}</div>;
+    <img key={i} src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{ filter: ALL_STARS_BALL_DOM_FILTER, "--item-index": i }} />)}</div>;
 }
 
 function Jerseys({ pair }) {
@@ -179,11 +179,11 @@ function SceneMotif({ beat, chapter }) {
   }
   if (beat.style === "score") return <div className="bl-cinema-score-motif" aria-hidden="true">
     <svg viewBox="0 0 180 72" role="presentation"><path d="M10 61V12H170V61M10 12 24 5H156L170 12M24 5V53H156V5M10 26H170M10 41H170M10 56H170M35 12V61M57 12V61M79 12V61M101 12V61M123 12V61M145 12V61"/></svg>
-    <img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{filter:ALL_STARS_BALL_FILTER}} />
+    <img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{filter:ALL_STARS_BALL_DOM_FILTER}} />
   </div>;
   if (beat.style !== "stat" || !numeric) return null;
   if (/goals|scor|assist|contribution/.test(title)) return <div className="bl-cinema-ball-orbit" aria-hidden="true">
-    <i /><i /><img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{filter:ALL_STARS_BALL_FILTER}} />
+    <i /><i /><img src={ALL_STARS_BALL_SMALL} alt="" draggable={false} style={{filter:ALL_STARS_BALL_DOM_FILTER}} />
   </div>;
   if (/matches|showed up|appearance|year under/.test(title)) return <svg className="bl-cinema-pitch-motif" viewBox="0 0 196 86" aria-hidden="true">
     <g><rect x="5" y="5" width="186" height="76" rx="3"/><path d="M98 5V81M5 24H35V62H5M191 24H161V62H191"/><circle cx="98" cy="43" r="14"/><circle cx="98" cy="43" r="2"/></g>
@@ -201,7 +201,7 @@ function VisualRecord({ beat, chapter }) {
   if (streak && Number.isInteger(v) && v > 0 && v <= 24) {
     const row = (label, count, mine) => <div className="bl-inline-visual-line" data-mine={mine || undefined}>
       <span>{label}</span><div className="bl-inline-visual-marks">{Array.from({length:v}, (_, i) => <i key={i} data-active={i<count || undefined} style={{"--mark":i}}>
-        {wins ? "W" : <img src={ALL_STARS_BALL_SMALL} style={{filter:ALL_STARS_BALL_FILTER}} alt="" />}
+        {wins ? "W" : <img src={ALL_STARS_BALL_SMALL} style={{filter:ALL_STARS_BALL_DOM_FILTER}} alt="" />}
       </i>)}</div><b>{count}</b>
     </div>;
     return <div className="bl-inline-visual" aria-label={`Record ${v}${Number.isFinite(own) ? ", your streak "+own : ""}`}>
@@ -224,7 +224,7 @@ function VisualRecord({ beat, chapter }) {
   if (beat.style === "score" && /^\d+\s*[–-]\s*\d+$/.test(String(beat.value))) {
     const [a,b] = String(beat.value).split(/[–-]/).map(Number);
     if (a+b <= 16) return <div className="bl-inline-scoreballs" aria-hidden="true">
-      {[a,b].map((n,j)=><div key={j}>{Array.from({length:n},(_,i)=><img key={i} style={{"--mark":i+j*2,filter:ALL_STARS_BALL_FILTER}} src={ALL_STARS_BALL_SMALL} alt=""/>)}</div>)}
+      {[a,b].map((n,j)=><div key={j}>{Array.from({length:n},(_,i)=><img key={i} style={{"--mark":i+j*2,filter:ALL_STARS_BALL_DOM_FILTER}} src={ALL_STARS_BALL_SMALL} alt=""/>)}</div>)}
     </div>;
   }
   if (chapter.id==="duo" && /Combined (goals|assists)/i.test(title) && beat.items?.length===2 && v>0) {
@@ -273,7 +273,7 @@ function QuestionMotif({ chapter, beat }) {
   if (beat.style!=="tease" || !["months","thrillers","sweeps","streaks","perfect","duo-night"].includes(chapter.id)) return null;
   const icon=chapter.id==="months"?"calendar":chapter.id==="perfect"?"trophy":/winning/i.test(beat.eyebrow || "")?"trophy":null;
   return <div className="bl-cinema-question-motif" aria-hidden="true">
-    <i/><i/>{icon ? <BallersIcon name={icon}/> : <img src={ALL_STARS_BALL_SMALL} alt="" style={{filter:ALL_STARS_BALL_FILTER}}/>}
+    <i/><i/>{icon ? <BallersIcon name={icon}/> : <img src={ALL_STARS_BALL_SMALL} alt="" style={{filter:ALL_STARS_BALL_DOM_FILTER}}/>}
   </div>;
 }
 function Beat({ beat, chapter, reduced, story, replay, communityName, preview, year }) {

@@ -1,4 +1,4 @@
-import { ALL_STARS_BALL_SMALL, ALL_STARS_BALL_FILTER } from "../companion/allStarsBall.js";
+import { ALL_STARS_BALL_SMALL, allStarsBallFilter, isGoldBallTheme } from "../companion/allStarsBall.js";
 import { WORLD_WIDTH as W, WORLD_HEIGHT as H, FLOOR, BALL_RADIUS } from "../../../shared/companionGame.js";
 
 const circle = Math.PI * 2;
@@ -130,12 +130,16 @@ export function createArenaEffects(canvas, gold, reduced) {
   const renderedFootball = document.createElement("canvas");
   renderedFootball.width = renderedFootball.height = 96;
   let footballReady = false;
-  football.onload = () => {
+  let ballGold = isGoldBallTheme();
+  function paintFootball() {
+    if (!football.complete || !football.naturalWidth) return;
     const imageContext = renderedFootball.getContext("2d");
-    imageContext.filter = ALL_STARS_BALL_FILTER;
+    imageContext.clearRect(0, 0, 96, 96);
+    imageContext.filter = allStarsBallFilter(ballGold);
     imageContext.drawImage(football, 0, 0, 96, 96);
     footballReady = true;
-  };
+  }
+  football.onload = paintFootball;
   football.src = ALL_STARS_BALL_SMALL;
   let particles = [];
   let width = 1, height = 1;
@@ -162,6 +166,8 @@ export function createArenaEffects(canvas, gold, reduced) {
     ctx.setTransform(width / W, 0, 0, height / H, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (!game) return;
+    const nextGold = isGoldBallTheme();
+    if (nextGold !== ballGold) { ballGold = nextGold; paintFootball(); }
     if (playing) {
       for (const b of game.balls) {
         if (b.vy < 0) continue;
@@ -188,7 +194,7 @@ export function createArenaEffects(canvas, gold, reduced) {
       if (footballReady) {
         ctx.drawImage(renderedFootball, -15, -15, 30, 30);
       } else {
-        ctx.fillStyle = "#efe8ff"; ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS, 0, circle); ctx.fill();
+        ctx.fillStyle = ballGold ? "#fff1d4" : "#efe8ff"; ctx.beginPath(); ctx.arc(0, 0, BALL_RADIUS, 0, circle); ctx.fill();
       }
       ctx.restore();
     }
