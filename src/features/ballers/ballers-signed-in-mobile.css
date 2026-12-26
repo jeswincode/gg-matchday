@@ -329,6 +329,8 @@
   [data-night-bar] .bl-community-title svg { width: 15px; flex: none; color: var(--bl-accent); }
   .bl-night-wordmark { font: 800 1.25rem/1 var(--bl-display); letter-spacing: -.04em; }
   .bl-night-wordmark span { color: var(--bl-signal); }
+  /* Keep punctuation in the same font run inside and outside .mc-shell. */
+  [data-night-bar] .bl-night-wordmark span { font-variant-numeric: inherit; }
 
   [data-ballers-signed-in-dock]:has(:is(input:not([type=checkbox], [type=radio]), textarea):focus) .bl-phone-dock-layer {
     display: none;

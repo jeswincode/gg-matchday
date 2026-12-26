@@ -89,6 +89,14 @@ router.post("/finish", async (req, res) => {
   if (!await saveGameHighScore({ userId: req.user._id, gameId, score: ticks })) {
     return res.status(403).json({ message: "This account is practice-only. Scores are not saved." });
   }
-  res.json({ ticks, ...(await leaderboard(req)) });
+  let board;
+  try {
+    board = await leaderboard(req);
+  } catch (error) {
+    // The score is durable. Refresh standings without resubmitting the run.
+    console.warn("Inferno standings read failed after save.", { errorName: error?.name });
+    return res.json({ gameId, ticks, saved: true, standingsPending: true, entries: [] });
+  }
+  res.json({ ticks, ...board });
 });
 export default router;

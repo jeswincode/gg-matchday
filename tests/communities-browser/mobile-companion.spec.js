@@ -73,9 +73,11 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
   expect(Math.abs(dockShift.gap)).toBeLessThan(2);
   // Simulate browser toolbar showing/hiding while scroll is compositor-led.
   // No JS animation frame may update either the actor or its anchor offsets.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     window.__companionTestRaf = window.requestAnimationFrame;
     window.requestAnimationFrame = () => 0;
+    // Drain any draw already queued before we freeze the animation loop.
+    await new Promise(resolve => window.__companionTestRaf(() => window.__companionTestRaf(resolve)));
   });
   try {
     for (const height of [640, 700, 760, 700]) {

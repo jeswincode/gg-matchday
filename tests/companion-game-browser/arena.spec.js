@@ -93,6 +93,7 @@ test("real mobile hold, unchanged tile dimensions, tap play, pause, verified inp
   await expect(actor).toBeVisible();
   expect(await original.evaluate(node => node === document.querySelector(".gg-companion-token"))).toBe(true);
   expect(await dock.evaluate(node => node.inert)).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.history.state?.directory)).toBeUndefined();
   expect(errors).toEqual([]);
   await client.detach();
 });
@@ -268,5 +269,52 @@ test("falling flame, full-body shield glow and slow-motion notice render through
   await arena.getByRole("button", { name: "Pause Inferno Keep-Up" }).tap();
   await arena.getByRole("button", { name: "RETURN TO BALLERS" }).tap();
   await expect(arena).toHaveCount(0);
+  await client.detach();
+});
+
+test("saved run waits for the board without prompting another submission", async ({ page }) => {
+  test.slow();
+  let submissions = 0;
+  await page.route("**/api/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/start")) return route.fulfill({ json: {
+      runId: "00000000-0000-4000-8000-123456789abc", seed: 20261225, version: INFERNO_VERSION,
+    } });
+    if (path.endsWith("/finish")) {
+      submissions++;
+      return route.fulfill({ json: { entries: [], saved: true, standingsPending: true } });
+    }
+    if (path.endsWith("/leaderboard")) return route.fulfill({ json: {
+      ownBest: 1200, ownRank: 1, entries: [{ rank: 1, name: "Recovered player", ticks: 1200, isYou: true }],
+    } });
+    return route.fulfill({ json: [] });
+  });
+  const { arena, client } = await openGame(page, { width: 390, height: 844 });
+  await arena.getByRole("button", { name: "TAP TO START" }).tap();
+  await page.keyboard.down("ArrowLeft");
+  await expect(arena.getByText(/Run saved/)).toBeVisible({ timeout: 70_000 });
+  await page.keyboard.up("ArrowLeft");
+  await expect(arena.getByText("RETRY SCORE")).toHaveCount(0);
+  await expect(arena.getByText("Recovered player")).toBeVisible({ timeout: 17_000 });
+  expect(submissions).toBe(1);
+  await arena.getByRole("button", { name: "RETURN TO BALLERS" }).tap();
+  await expect(arena).toHaveCount(0);
+  await client.detach();
+});
+
+test("browser Back exits a live run on the original page and releases the dock", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/**", route => route.fulfill({ json: {
+    practice: true, seed: 20261225, version: INFERNO_VERSION, entries: [],
+  } }));
+  const { arena, actor, dock, client } = await openGame(page, { width: 390, height: 844 }, true);
+  const originalURL = page.url();
+  await arena.getByRole("button", { name: "TAP TO START" }).tap();
+  await expect(arena).toHaveAttribute("data-phase", "playing");
+  await page.goBack();
+  await expect(arena).toHaveCount(0);
+  await expect(page).toHaveURL(originalURL);
+  await expect(actor).toBeVisible();
+  expect(await dock.evaluate(node => node.inert)).toBe(false);
   await client.detach();
 });

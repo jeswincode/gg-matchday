@@ -193,6 +193,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
                     key={`${calendarYear}-${calendarMonth}-${index}`}
                     type="button"
                     disabled={!day}
+                    aria-hidden={!day || undefined}
                     aria-current={isToday?"date":undefined}
                     aria-pressed={day?selectedDay===day:undefined}
                     data-upcoming={hasFixture || undefined}

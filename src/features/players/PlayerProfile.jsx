@@ -95,11 +95,24 @@ export default function PlayerProfile({
   const profileLink = matchdayUrl({ tab: "players", player: player._id }, { share: true });
   useLayoutEffect(() => {
     if (!profileFocusRequest && (!mobile || !visible)) return;
-    const frame = requestAnimationFrame(() => {
-      if (!document.activeElement?.closest('[role="dialog"]')) profileHeading.current?.focus({ preventScroll: true });
+    let waiting;
+    const focusHeading = () => {
+      waiting?.disconnect();
+      const heading = profileHeading.current;
+      if (!heading || document.activeElement?.closest('[role="dialog"]')) return;
+      // A profile deep link can mount before the launch or handoff completes.
+      const blocked = heading.closest("[inert]");
+      if (blocked) {
+        waiting = new MutationObserver(focusHeading);
+        waiting.observe(blocked, { attributes: true, attributeFilter: ["inert"] });
+        return;
+      }
+      if (waiting && document.activeElement !== document.body && document.activeElement !== heading) return;
+      heading.focus({ preventScroll: true });
       if (profileFocusRequest) profileSection.current?.scrollIntoView({ block: "start", behavior: "instant" });
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    const frame = requestAnimationFrame(focusHeading);
+    return () => { cancelAnimationFrame(frame); waiting?.disconnect(); };
   }, [mobile, profileFocusRequest, visible]);
   const [profileView, setProfileView] = useState("Overview");
   const [attributesRevision,setAttributesRevision]=useState(0);
