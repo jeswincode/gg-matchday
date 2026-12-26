@@ -46,7 +46,10 @@ function GameResults({ view, command }) {
         {board.entries.map((entry, i) => <div className="gg-inferno-score-row" role="row" data-current={entry.isYou || undefined} key={i}>
           <span role="cell">{String(entry.rank).padStart(2, "0")}</span><span role="cell" title={entry.name}>{entry.name}</span>
           <span role="cell">{formatGameTime(entry.ticks, true)}</span></div>)}
-      </div> : !view.saving && <p className="gg-inferno-muted">{view.practice && !view.accountPractice ? "Play a ranked run to join the community standings." : "No scores to display yet."}</p>}
+      </div> : !view.saving && <p className="gg-inferno-muted" role="status">
+        {board?.standingsPending ? "Run saved. Refreshing standings…" :
+          view.practice && !view.accountPractice ? "Play a ranked run to join the community standings." : "No scores to display yet."}
+      </p>}
       {view.error && <p role="alert" className="gg-inferno-error">{view.error}</p>}
       {view.error && !view.practice && <button type="button" className="gg-inferno-action" onClick={() => command("retry-save")}>RETRY SCORE</button>}
       <button type="button" className="gg-inferno-action" disabled={view.saving} onClick={() => command("restart")}>PLAY AGAIN ›</button>
