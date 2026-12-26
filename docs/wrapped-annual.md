@@ -17,16 +17,19 @@ Award records; the existing idempotent award finalizer fills missing eligible
 honours after the cutoff if necessary. The admin preview selects provisional
 honours without writing anything.
 
-No Wrapped collection, duplicate season data, persisted viewer story,
+No Wrapped database collection, duplicate season data, persisted viewer story,
 snapshot, or video is created. Reopening an edition recalculates its statistics
 from its own season, so later historical match corrections are reflected.
 Existing finalized annual honours retain their usual historical semantics.
 A temporary Clubs database outage does not fabricate Club participation; the
 recap reports only the authoritative information available.
 
-Home's latest Wrapped ticket stays in its existing location and displays the
-year selector only when multiple editions are accessible. The newest released
-edition is selected by default. Prior editions run the same Companion intro,
-story and physical-ball navigation, with their dates, year marks and final
-next-season label correctly tied to the chosen year. The frontend follows
-the server clock, including rollover when a tab remains open.
+Home's Wrapped ticket stays in its existing location and shows only the latest
+released edition, preserving the first edition's private admin preview. You
+(profile) has a Wrapped collection button that opens a separate swipeable
+showcase of released season covers, newest first, with no year selector.
+Tap a cover to replay that exact season. Verified admin metadata may show a
+separate private preview cover, never mixed with published editions. Every
+edition uses the same intro, story and physical-ball navigation with correctly
+scoped dates and next-season label. The frontend follows the server clock and
+pins the year printed on the tapped cover through midnight rollover.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { isWrappedPreview, isWrappedRevealed, latestWrappedYear, wrappedStatusDelay } from "../../../shared/wrappedRelease";
+import { isWrappedPreview, isWrappedRevealed, latestWrappedYear, wrappedReleaseAt, wrappedStatusDelay } from "../../../shared/wrappedRelease";
 
 export const wrappedPath = year => year === null ? "/wrapped" : `/wrapped/archive/${year}`;
 const validYear = (result, year) => year === null ? result?.year === latestWrappedYear(result?.serverNow) : result?.year === year;
@@ -45,9 +45,12 @@ export default function useWrappedRelease(active, scope, year = null) {
         availableYears: result.availableYears,
         archiveSupported: result.availability === true,
       } : null;
-      setStatus({ scope, year, data });
+      const locked = validYear(result, year) && result?.revealed === false &&
+        result.releaseAt === wrappedReleaseAt(result.year) && Number.isFinite(result.serverNow) && result.serverNow < result.releaseAt;
+      setStatus({ scope, year, data, kind: valid ? "ready" : locked ? "locked" : "unavailable" });
       // Refresh at the next annual cutoff and revalidate the private grant.
-      const delay = isWrappedPreview(result) ? Math.min(120_000, wrappedStatusDelay(result)) : wrappedStatusDelay(result);
+      const advertisesPreview = Array.isArray(data?.availableYears) && data.availableYears.some(edition => edition > data.year);
+      const delay = isWrappedPreview(result) || advertisesPreview ? Math.min(120_000, wrappedStatusDelay(result)) : wrappedStatusDelay(result);
       timer = setTimeout(sync, delay);
     };
     sync();
@@ -62,5 +65,5 @@ export default function useWrappedRelease(active, scope, year = null) {
     };
   }, [active, scope, year]);
 
-  return status?.scope === scope && status?.year === year ? status?.data || null : null;
+  return status?.scope === scope && status?.year === year ? status : { data: null, kind: "loading" };
 }

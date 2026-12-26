@@ -78,6 +78,10 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
     const lifecycle = lifetime.current;
     const generation = ++lifecycle.generation;
     if (root) root.inert = true;
+    // The You archive is portalled outside #root. Suspend its modal focus
+    // trap and controls while the story owns the viewport.
+    const parents = [...body.querySelectorAll(":scope > .gg-backdrop")].map(node => [node, node.inert]);
+    parents.forEach(([node]) => { node.inert = true; });
     body.style.overflow = "hidden";
     (closeButton.current || dialog.current)?.focus({ preventScroll: true });
     function keys(event) {
@@ -107,6 +111,7 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
       document.removeEventListener("keydown", keys);
       body.style.overflow = overflow;
       if (root) root.inert = Boolean(previousInert);
+      parents.forEach(([node, prior]) => { node.inert = prior; });
       // Dev StrictMode repeats mount/cleanup. Release the live actor only
       // after a genuine unmount and leave the lease intact on the probe.
       queueMicrotask(() => {

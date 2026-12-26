@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import BallersIcon from "../ballers/BallersIcon";
+import { HighlightRail } from "../ballers/MobileUI";
+import { validWrappedYear, wrappedReleaseAt } from "../../../shared/wrappedRelease";
 import { ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import { prepareWrappedCompanion } from "../companion/wrappedCompanionBridge";
 import useWrappedRelease, { validWrappedRecap, wrappedPath } from "./useWrappedRelease";
 import { api } from "../../lib/api";
 import "./mobile-wrapped.css";
 
-const historyKey = "home-wrapped";
+const homeHistoryKey = "home-wrapped";
+const archiveHistoryKey = "you-wrapped-story";
 const legacyHistoryKey = "home-wrapped-2026";
 let loadDialog;
 function preloadDialog() {
@@ -16,20 +19,25 @@ function preloadDialog() {
   });
   return loadDialog;
 }
-function stripHistory() {
-  if (![historyKey, legacyHistoryKey].includes(window.history.state?.directory)) return;
+function stripHistory(historyKey) {
+  const key = window.history.state?.directory;
+  if (key !== historyKey && !(historyKey === homeHistoryKey && key === legacyHistoryKey)) return;
   const state = { ...window.history.state };
   delete state.directory;
   delete state.wrappedYear;
   window.history.replaceState(state, "");
 }
 
-export default function MobileWrapped({ active, scope, communityName }) {
-  const latest = useWrappedRelease(active, scope);
-  const [selectedYear, setSelectedYear] = useState(null);
-  const archived = useWrappedRelease(active && selectedYear !== null, scope, selectedYear);
-  const data = latest ? (selectedYear === null ? latest : archived) : null;
-  const years = latest?.availableYears || (latest ? [latest.year] : []);
+export default function MobileWrapped({ active, scope, communityName, archive = false }) {
+  const historyKey = archive ? archiveHistoryKey : homeHistoryKey;
+  const { data, kind } = useWrappedRelease(active, scope);
+  const years = (Array.isArray(data?.availableYears) ? data.availableYears : data ? [data.year] : []).filter(validWrappedYear);
+  const released = years.filter(year => wrappedReleaseAt(year) <= data?.serverNow).sort((a,b) => b-a);
+  // Only verified admin metadata can advertise a private unclosed edition.
+  // Keep it separate from the released season collection.
+  const previewYear = years.find(year => wrappedReleaseAt(year) > data?.serverNow);
+  const canOpen = year => archive ? years.includes(year) : year === data?.year;
+  const collection = useRef(null);
   const opener = useRef(null);
   const ballImage = useRef(null);
   const pending = useRef(null);
@@ -37,13 +45,16 @@ export default function MobileWrapped({ active, scope, communityName }) {
   const returnAllowed = useRef(false);
   const [Dialog, setDialog] = useState(null);
   const [entry, setEntry] = useState(null);
-  const [opening, setOpening] = useState(false);
+  const [openingYear, setOpeningYear] = useState(null);
+  const opening = openingYear !== null;
   const [message, setMessage] = useState("");
   const [ticketLit, setTicketLit] = useState(false);
   const hasData = Boolean(data);
+  const previewEnded = Boolean(entry?.data.preview &&
+    (!years.includes(entry.data.year) || wrappedReleaseAt(entry.data.year) <= data?.serverNow));
 
   useEffect(() => {
-    if (!active || !hasData || !opener.current) return;
+    if (archive || !active || !hasData || !opener.current) return;
     let intersecting = false;
     const update = () => setTicketLit(intersecting && !document.hidden);
     const observer = new IntersectionObserver(entries => {
@@ -53,7 +64,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
     observer.observe(opener.current);
     document.addEventListener("visibilitychange", update);
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", update); };
-  }, [active, hasData]);
+  }, [active, archive, hasData]);
   const getOrigin = () => opener.current?.getBoundingClientRect();
 
   useLayoutEffect(() => {
@@ -76,14 +87,15 @@ export default function MobileWrapped({ active, scope, communityName }) {
         button.focus({ preventScroll: true });
       }
     });
-  }, []);
+  }, [historyKey]);
 
-  async function launch(intro, pushHistory) {
-    if (!active || !data || entry || pending.current) return;
+  async function launch(intro, pushHistory, year = data?.year, target = opener.current) {
+    if (!active || !data || !canOpen(year) || entry || pending.current) return;
     const request = { controller: new AbortController() };
     pending.current = request;
+    opener.current = target;
     opener.current?.focus({ preventScroll: true });
-    setOpening(true);
+    setOpeningYear(year);
     setMessage("");
     const timeout = setTimeout(() => request.controller.abort(), 30_000);
     try {
@@ -92,14 +104,13 @@ export default function MobileWrapped({ active, scope, communityName }) {
       // Pin the visible ticket's year even if the next edition unlocks
       // while its release metadata is still in flight. Older backends
       // support only the unqualified endpoint during a rolling deployment.
-      const year = data.year;
-      const path = wrappedPath(data.archiveSupported ? year : selectedYear);
+      const path = wrappedPath(data.archiveSupported ? year : null);
       const [module, recap] = await Promise.all([
         preloadDialog(),
         api(path, { cache: "no-store", signal: request.controller.signal }),
       ]);
       if (pending.current !== request) return;
-      if (!validWrappedRecap(recap, year))
+      if (!validWrappedRecap(recap, year) || (archive && released.includes(year) && !recap.revealed))
         throw new Error("Wrapped edition is unavailable.");
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const origin = getOrigin();
@@ -114,13 +125,13 @@ export default function MobileWrapped({ active, scope, communityName }) {
     } catch {
       if (pending.current === request) {
         setMessage("Couldn't open Wrapped. Tap to try again.");
-        stripHistory();
+        stripHistory(historyKey);
       }
     } finally {
       clearTimeout(timeout);
       if (pending.current === request) {
         pending.current = null;
-        setOpening(false);
+        setOpeningYear(null);
       }
     }
   }
@@ -136,35 +147,39 @@ export default function MobileWrapped({ active, scope, communityName }) {
       window.history.back();
       return;
     }
-    stripHistory();
+    stripHistory(historyKey);
     entry?.run.session?.release();
-    setOpening(false);
+    setOpeningYear(null);
     setEntry(null);
   }
 
   const onHistory = useEffectEvent(() => {
     closing.current = false;
-    if (window.history.state?.directory === historyKey && window.history.state?.wrappedYear === data?.year && active && data) launch(false, false);
+    const year = window.history.state?.wrappedYear;
+    if (window.history.state?.directory === historyKey && canOpen(year) && active && data) {
+      const target = archive ? collection.current?.querySelector(`[data-wrapped-year="${year}"]`) : opener.current;
+      if (target) launch(false, false, year, target);
+    }
     else {
-      stripHistory();
+      stripHistory(historyKey);
       pending.current?.controller.abort();
       pending.current = null;
       entry?.run.session?.release();
-      setOpening(false);
+      setOpeningYear(null);
       setEntry(null);
     }
   });
   const resetInactive = useEffectEvent(() => {
     entry?.run.session?.release();
     setEntry(null);
-    setOpening(false);
+    setOpeningYear(null);
   });
   useLayoutEffect(() => {
-    if (!active || !data || (entry?.data.preview && data.revealed && !data.preview)) {
+    if (!active || !data || previewEnded) {
       // Close a provisional admin story at the release boundary; the next
       // open must use the authoritative final recap, not the old snapshot.
       // Stale/forged same-URL Forward entries cannot bypass a server gate.
-      stripHistory();
+      stripHistory(historyKey);
       pending.current?.controller.abort();
       pending.current = null;
       closing.current = false;
@@ -172,7 +187,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
       queueMicrotask(() => { if (!cancelled) resetInactive(); });
       return () => { cancelled = true; };
     }
-  }, [active, data, entry?.data.preview]);
+  }, [active, data, previewEnded, historyKey]);
   // When authorization or the active Home scope disappears, the dialog
   // unmounts immediately and its lease, canvas and inputs are disposed.
   const cleanup = useEffectEvent(() => {
@@ -180,7 +195,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
     pending.current = null;
     closing.current = false;
     entry?.run.session?.release();
-    stripHistory();
+    stripHistory(historyKey);
   });
   useEffect(() => {
     window.addEventListener("popstate", onHistory);
@@ -190,18 +205,34 @@ export default function MobileWrapped({ active, scope, communityName }) {
     };
   }, []);
 
-  const open = active && Boolean(data && entry && Dialog) && !(entry?.data.preview && data?.revealed && !data?.preview) && window.history.state?.directory === historyKey;
-  if (!latest) return null;
-  const chooser = years.length > 1 && <label className="bl-wrapped-year-picker">
-    <span>Wrapped archive</span>
-    <select aria-label="Wrapped season" value={selectedYear ?? latest.year} disabled={opening || open}
-      onChange={event => setSelectedYear(Number(event.target.value) === latest.year ? null : Number(event.target.value))}>
-      {years.map(year => <option key={year} value={year}>{year}{year === latest.year ? " · Latest" : year > latest.year ? " · Preview" : ""}</option>)}
-    </select>
-  </label>;
-  if (!data) return <>{chooser}<p className="bl-wrapped-year-loading" role="status">Preparing season recap…</p></>;
+  const open = active && Boolean(data && entry && Dialog) && !previewEnded && window.history.state?.directory === historyKey;
+  if (archive) {
+    const card = (year, preview = false) => <button type="button" className="bl-wrapped-archive-card"
+      data-wrapped-year={year} aria-label={`Open Ballers Wrapped ${year}${preview ? " admin preview" : ""}`}
+      aria-haspopup="dialog" aria-busy={openingYear === year || undefined} aria-disabled={opening || undefined}
+      onClick={event => launch(true, true, year, event.currentTarget)}
+      onPointerEnter={() => { if (!opening) preloadDialog().catch(() => {}); }}>
+      <span className="bl-wrap-edition-kicker">{preview ? "PRIVATE · ADMIN PREVIEW" : "BALLERS · SEASON RECAP"}</span>
+      <strong>{year}<span>.</span></strong>
+      <span className="bl-wrap-edition-wordmark">WRAPPED.</span>
+      <span className="bl-wrap-edition-footer">{openingYear === year ? "Opening your season…" : preview ? "Preview season" : "Replay your season"}<BallersIcon name="right" /></span>
+    </button>;
+    return <div className="bl-wrapped-archive" ref={collection}>
+      <img ref={ballImage} src={ALL_STARS_BALL_SMALL} alt="" hidden decoding="async" />
+      {released.length > 0 ? <>
+        <div className="bl-wrap-collection-heading"><span>THE COLLECTION</span><b>{released.length} {released.length === 1 ? "season" : "seasons"}</b></div>
+        <HighlightRail label="Wrapped season collection" className="bl-wrap-editions" count={released.length}>
+          {released.map(year => <li key={year}>{card(year)}</li>)}
+        </HighlightRail>
+        {released.length > 1 && <p className="bl-wrap-archive-hint">Swipe through your seasons. Tap a card to revisit.</p>}
+      </> : <p role="status" className="bl-wrap-archive-empty">{kind === "loading" ? "Checking your seasons…" : kind === "locked" || previewYear != null ? "Your released season recaps will appear here after New Year." : "No editions are available right now. Reopen the collection to try again."}</p>}
+      {message && <p role="alert" className="bl-wrap-archive-hint">{message}</p>}
+      {previewYear != null && <section className="bl-wrap-preview-edition" aria-label="Private admin preview"><h2>Admin preview</h2>{card(previewYear, true)}</section>}
+      {open && <Dialog entry={entry} communityName={communityName} onClose={close} restoreFocus={restoreFocus} />}
+    </div>;
+  }
+  if (!data) return null;
   return <>
-    {chooser}
     {/* Decode the same lightweight skill ball before a reveal; no ball art on
         the ticket itself. The intro can draw it before the large asset loads. */}
     <img ref={ballImage} src={ALL_STARS_BALL_SMALL} alt="" hidden decoding="async" />
@@ -213,7 +244,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
       <span className="bl-wrapped-ticket-copy">
         <span className="bl-wrapped-ticket-kicker"><i aria-hidden="true" /> {data.preview ? "ADMIN PREVIEW" : "SEASON RECAP"} · {data.year}</span>
         <strong>WRAPPED.</strong>
-        <small>{opening ? "Opening your season…" : message || (data.preview ? "Private · provisional stats" : data.year === latest.year ? "Happy New Year!" : "Revisit your season")}</small>
+        <small>{opening ? "Opening your season…" : message || (data.preview ? "Private · provisional stats" : "Happy New Year!")}</small>
       </span>
       <span className="bl-wrapped-ticket-scene" aria-hidden="true"><i /><b /><em /></span>
       <span className="bl-wrapped-ticket-stub" aria-hidden="true"><BallersIcon name="right" /></span>

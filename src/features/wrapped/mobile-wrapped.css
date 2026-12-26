@@ -178,14 +178,96 @@
   }
 }
 
-@media (max-width: 767px) {
-  .bl-wrapped-year-picker {
-    display:flex; align-items:center; justify-content:space-between; gap:12px;
-    margin:8px 0 0; color:#d2cdd9; font-size:.75rem;
-  }
-  .bl-wrapped-year-picker select {
-    max-width:60%; padding:6px 10px; border-radius:8px; color:inherit; background:#18151f;
-    border:1px solid #a797b55c; font:inherit;
-  }
-  .bl-wrapped-year-loading { color:inherit; font-size:.75rem; }
+
+/* The archive is a quiet, tactile collection of season covers rather than
+   a filter on Home. Reuse Ballers' floodlit honours art and display type. */
+.bl-wrapped-archive {
+  --collection-accent: #c5a0ff;
+  --collection-art: url("/floodlights/voxel-season-dark.webp");
+  --collection-tint: #6d3fa9;
+  min-width: 0;
+}
+html[data-ballers-entry-theme="gold"] .bl-wrapped-archive {
+  --collection-accent: #f1c881;
+  --collection-art: url("/floodlights/voxel-season-gold.webp");
+  --collection-tint: #96682a;
+}
+.bl-wrap-collection-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin: 24px 0 12px;
+  color: var(--bl-muted, #b6b2be);
+  font: 750 .72rem/1.3 "Ballers Body", system-ui, sans-serif;
+  letter-spacing: .12em;
+}
+.bl-wrap-collection-heading b { color: var(--bl-ink, #f5f3f7); letter-spacing: 0; font-weight: 650; }
+.bl-wrap-editions {
+  display: grid; grid-auto-flow: column;
+  grid-auto-columns: min(84%, 350px);
+  gap: 12px; padding: 4px 16px 12px 0; margin: 0;
+  list-style: none; overflow-x: auto; overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory; scrollbar-width: thin;
+  scrollbar-color: var(--bl-track, #555) transparent;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.bl-wrap-editions:not([data-ballers-rail]) { grid-auto-columns: min(100%, 350px); padding-inline-end: 0; }
+.bl-wrap-editions > li { min-width: 0; scroll-snap-align: start; }
+html[data-theme] .bl-wrapped-archive-card {
+  position: relative; isolation: isolate;
+  width: 100%; min-height: clamp(205px, 65vw, 259px);
+  padding: 17px 15px 12px; border-radius: 14px;
+  display: flex; flex-direction: column; align-items: flex-start;
+  overflow: hidden; text-align: start;
+  border: 1px solid color-mix(in srgb, var(--collection-accent) 56%, #28242e);
+  color: #faf8ff;
+  background:
+    linear-gradient(90deg, #100c1bea 2%, #1b1229bd 37%, #100c1b22 100%),
+    linear-gradient(0deg, #100c1bf2, transparent 48%),
+    var(--collection-art) center / cover no-repeat,
+    #15121d;
+  box-shadow: inset 0 1px 0 #fff2, 0 4px 13px #0003;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms ease, border-color 160ms ease;
+}
+html[data-ballers-entry-theme="gold"][data-theme] .bl-wrapped-archive-card {
+  background:
+    linear-gradient(90deg, #17110aeb 2%, #282015a9 38%, #17110a22 100%),
+    linear-gradient(0deg, #17110af2, transparent 48%),
+    var(--collection-art) center / cover no-repeat,
+    #191611;
+}
+.bl-wrapped-archive-card::after {
+  content: ""; position: absolute; z-index:-1; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 75% 30%, color-mix(in srgb, var(--collection-tint) 33%, transparent), transparent 70%);
+}
+.bl-wrap-edition-kicker {
+  color: var(--collection-accent); font: 800 .65rem/1.25 "Ballers Body", system-ui, sans-serif;
+  letter-spacing: .10em;
+}
+.bl-wrapped-archive-card > strong {
+  display: block; margin-block-start: 19px;
+  font: 800 clamp(3.2rem, 15vw, 4.7rem)/.88 var(--bl-display, "Ballers Display"), sans-serif;
+  text-shadow: 0 2px 0 #100c1b, 0 0 18px color-mix(in srgb, var(--collection-accent) 27%, transparent);
+  letter-spacing: -.02em; color: #faf8ff;
+}
+.bl-wrapped-archive-card > strong span { color: var(--collection-accent); }
+.bl-wrap-edition-wordmark {
+  display: block; margin-top: 7px;
+  font: 800 clamp(1.25rem, 5.8vw, 1.85rem)/1 var(--bl-display, "Ballers Display"), sans-serif;
+  color: #faf8ff; letter-spacing: .045em;
+}
+.bl-wrap-edition-footer {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: auto; padding-top: 11px; border-top: 1px solid #fff3;
+  font: 750 .80rem/1.3 "Ballers Body", system-ui, sans-serif; color: #f2eef8;
+}
+.bl-wrap-edition-footer svg { width: 18px; height: 18px; color: var(--collection-accent); }
+html[data-theme] .bl-wrapped-archive-card:focus-visible { outline: 2px solid var(--collection-accent); outline-offset: -3px; }
+html[data-theme] .bl-wrapped-archive-card:active { transform: scale(.985); }
+.bl-wrap-archive-hint, .bl-wrap-archive-empty { color: var(--bl-muted, #b6b2be); font: 600 .82rem/1.45 "Ballers Body", system-ui, sans-serif; }
+.bl-wrap-archive-empty { padding: 16px 0; }
+.bl-wrap-preview-edition { margin-top: 26px; }
+.bl-wrap-preview-edition .bl-wrapped-archive-card { max-width: 350px; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .bl-wrapped-archive-card { transition: none; }
+  html[data-theme] .bl-wrapped-archive-card:active { transform: none; }
 }
