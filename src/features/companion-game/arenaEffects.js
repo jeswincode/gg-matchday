@@ -4,7 +4,7 @@ import { WORLD_WIDTH as W, WORLD_HEIGHT as H, FLOOR, BALL_RADIUS } from "../../.
 const circle = Math.PI * 2;
 export const bonusLabels = {
   multiball: ["3× MULTIBALL", "#c5f86a"], shield: ["SHIELD", "#77ddff"],
-  slow: ["SLOW TIME", "#9ebcff"], soft: ["SOFT TOUCH", "#c7a0ff"],
+  slow: ["SLOW MOTION ACTIVE", "#9ebcff"], soft: ["SOFT TOUCH", "#c7a0ff"],
   trap: ["FLAME TRAP", "#ff8356"], hurt: ["−1 HEART", "#ff8356"],
   "shield-hit": ["SHIELD ABSORBED", "#77ddff"], serve: ["BACK IN PLAY", "#d09fff"],
 };
@@ -49,8 +49,10 @@ function rune(ctx, r, time) {
     ctx.fillText(type === "trap" ? "!" : "3×", x, y + 1);
   }
 }
-function fireball(ctx, f, time) {
-  const { x, y, kind, vx } = f;
+// The falling hazard is pure flame: a bright, tapered base at the collision
+// point and several curling tongues trailing opposite its direction of travel.
+function fireball(ctx, f, time, reduced) {
+  const { x, y, kind, vx, vy } = f;
   const danger = "#ff8356";
   if (f.warn > 0) {
     ctx.save();
@@ -65,30 +67,62 @@ function fireball(ctx, f, time) {
     return;
   }
   const radius = kind === "twin" ? 12 : kind === "comet" ? 13 : 15;
-  glow(ctx, x, y, 42, "255,90,25", .33);
-  for (let i = 5; i > 0; i--) {
-    const tailY = y - i * 7;
-    const tailX = x - vx * i * .017 + Math.sin(time * 13 + i) * i;
-    ctx.fillStyle = ["#fff0b2", "#ffb050", "#ff7337", "#c74625", "#732d20", "#381721"][i];
-    ctx.globalAlpha = 1 - i * .1;
-    ctx.beginPath(); ctx.arc(tailX, tailY, radius - i * 1.6, 0, circle); ctx.fill();
+  const flicker = reduced ? 0 : time * 16 + f.id * 2.1;
+  const sway = Math.sin(flicker) * .25, ripple = Math.cos(flicker * .77) * .21;
+  glow(ctx, x, y, 40, "255,90,25", .26);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-Math.atan2(vx, vy));
+  ctx.scale(radius, radius);
+  // Flame silhouette, not a rocky or spherical core. Only the hot base
+  // surrounds the game hazard's position; the long wisps are decorative.
+  const outer = ctx.createLinearGradient(0, -3.5, 0, 1);
+  outer.addColorStop(0, "#ff3b1400"); outer.addColorStop(.24, "#ee431f");
+  outer.addColorStop(.68, "#ff7132"); outer.addColorStop(1, "#ffae52");
+  ctx.fillStyle = outer;
+  ctx.beginPath();
+  ctx.moveTo(-.08, .98);
+  ctx.bezierCurveTo(-.9, .91, -1.12, .22, -.89, -.55);
+  ctx.bezierCurveTo(-.7, -1.14, -1.18 + ripple, -1.65, -.91 + sway, -2.34);
+  ctx.bezierCurveTo(-.69, -1.67, -.23, -1.47, -.32, -.93);
+  ctx.bezierCurveTo(.02, -1.55, -.55 + sway, -2.67, .26 + sway, -3.46);
+  ctx.bezierCurveTo(.04 + sway, -2.36, .93, -1.91, .55, -1.18);
+  ctx.bezierCurveTo(.87, -1.38, .95 + ripple, -1.91, .78 + ripple, -2.25);
+  ctx.bezierCurveTo(1.48, -1.14, 1.08, -.78, 1.03, -.18);
+  ctx.bezierCurveTo(1.16, .55, .54, .95, -.08, .98);
+  ctx.fill();
+
+  const inner = ctx.createLinearGradient(0, -2.25, 0, 1);
+  inner.addColorStop(0, "#ff8d3700"); inner.addColorStop(.36, "#ffab3c");
+  inner.addColorStop(.78, "#ffcf72"); inner.addColorStop(1, "#fff0ad");
+  ctx.fillStyle = inner;
+  ctx.beginPath();
+  ctx.moveTo(-.05, .83);
+  ctx.bezierCurveTo(-.74, .78, -.73, .12, -.48, -.29);
+  ctx.bezierCurveTo(-.08, -.76, -.68 + ripple, -1.25, -.4 + ripple, -1.78);
+  ctx.bezierCurveTo(-.2, -1.12, .24, -.85, .11, -.4);
+  ctx.bezierCurveTo(.57, -.82, .08 + sway, -1.55, .4 + sway, -2.13);
+  ctx.bezierCurveTo(.29, -1.41, .84, -.94, .62, -.22);
+  ctx.bezierCurveTo(.93, .46, .4, .86, -.05, .83);
+  ctx.fill();
+  ctx.fillStyle = "#fff9dd";
+  ctx.beginPath();
+  ctx.moveTo(.02, .68);
+  ctx.bezierCurveTo(-.39, .6, -.4, .1, -.12, -.24);
+  ctx.bezierCurveTo(.08, -.5, .04 + ripple, -.8, .15 + ripple, -1.1);
+  ctx.bezierCurveTo(.17, -.62, .54, -.03, .37, .34);
+  ctx.bezierCurveTo(.28, .58, .16, .67, .02, .68);
+  ctx.fill();
+  if (!reduced) {
+    for (let i = 0; i < 4; i++) {
+      const q = (time * (1.9 + i * .21) + i * .27 + f.id * .13) % 1;
+      ctx.globalAlpha = (1 - q) * .8;
+      ctx.fillStyle = i % 2 ? "#ffcf72" : "#ff7132";
+      const sparkX = Math.sin(i * 4.1 + q * 3) * (.7 + q * .6);
+      ctx.fillRect(sparkX, -1.25 - q * 2.8, .09, .13 + (1 - q) * .13);
+    }
   }
-  ctx.globalAlpha = 1;
-  const g = ctx.createRadialGradient(x - 4, y - 4, 1, x, y, radius);
-  if (kind === "comet") {
-    g.addColorStop(0, "#fff8d1"); g.addColorStop(.45, "#ffc46e"); g.addColorStop(1, "#ea582c");
-  } else {
-    g.addColorStop(0, "#af5c34"); g.addColorStop(.52, "#652b20"); g.addColorStop(1, "#2a1618");
-  }
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, radius, 0, circle); ctx.fill();
-  ctx.strokeStyle = "#ff9b55"; ctx.lineWidth = 2; ctx.stroke();
-  if (kind !== "comet") {
-    ctx.strokeStyle = "#ffb268"; ctx.lineWidth = 1.7;
-    ctx.beginPath(); ctx.moveTo(x - radius * .8, y - 3); ctx.lineTo(x - 4, y - 5);
-    ctx.lineTo(x - 2, y + 1); ctx.lineTo(x + 4, y - 1); ctx.lineTo(x + radius * .75, y + 5);
-    ctx.moveTo(x - 2, y + 1); ctx.lineTo(x - 6, y + radius * .7);
-    ctx.moveTo(x + 4, y - 1); ctx.lineTo(x + 6, y - radius * .7); ctx.stroke();
-  }
+  ctx.restore();
 }
 export function createArenaEffects(canvas, gold, reduced) {
   const ctx = canvas.getContext("2d");
@@ -139,7 +173,7 @@ export function createArenaEffects(canvas, gold, reduced) {
       ctx.globalAlpha = 1;
     }
     for (const r of game.runes) rune(ctx, r, time);
-    for (const f of game.fires) fireball(ctx, f, time);
+    for (const f of game.fires) fireball(ctx, f, time, reduced);
     for (const b of game.balls) {
       glow(ctx, b.x, b.y, 30, rgb, .26);
       if (!reduced) for (let i = 4; i >= 1; i--) {
@@ -158,9 +192,9 @@ export function createArenaEffects(canvas, gold, reduced) {
       }
       ctx.restore();
     }
-    if (game.shield || game.soft > 0) {
-      ctx.strokeStyle = game.shield ? "#77ddffaa" : "#c7a0ffaa"; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.ellipse(game.player.x, FLOOR - 28, game.soft > 0 ? 36 : 28, 32, 0, 0, circle); ctx.stroke();
+    if (!game.shield && game.soft > 0) {
+      ctx.strokeStyle = "#c7a0ffaa"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(game.player.x, FLOOR - 28, 36, 32, 0, 0, circle); ctx.stroke();
     }
     if (playing) particles = particles.filter(p => {
       p.life -= elapsed; p.x += p.vx * elapsed; p.y += p.vy * elapsed; p.vy += 90 * elapsed;
