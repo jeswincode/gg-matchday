@@ -5,7 +5,7 @@ import "./companion.css";
 const CompanionStage = lazy(() => import("./CompanionStage.jsx"));
 const preview = new URLSearchParams(window.location.search).get("companion") === "preview";
 
-export default function CompanionWorld({ account, enabled, clasicoSide, guide, onVote, onFixture, mobile, inFlow }) {
+export default function CompanionWorld({ account, enabled, clasicoSide, guide, onVote, onFixture, onWorld, mobile, inFlow }) {
   const legacy = preview && !enabled;
   return <>
     {!mobile && !inFlow && <>
@@ -15,7 +15,7 @@ export default function CompanionWorld({ account, enabled, clasicoSide, guide, o
     {(enabled || legacy) && <Suspense fallback={null}>
       <CompanionStage key={account?.id || (legacy ? "preview" : "account")} account={account}
         look={account?.companion} celebration={iconicCelebration(account?.role, clasicoSide, account?.companion)}
-        legacy={legacy} mobile={mobile} inFlow={inFlow} guide={guide} onVote={onVote} onFixture={onFixture} />
+        legacy={legacy} mobile={mobile} inFlow={inFlow} guide={guide} onVote={onVote} onFixture={onFixture} onWorld={onWorld} />
     </Suspense>}
   </>;
 }

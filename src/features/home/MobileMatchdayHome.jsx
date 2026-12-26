@@ -49,7 +49,7 @@ function HomeShortcut({ id, icon, title, onClick, description }) {
 
 export default function MobileMatchdayHome({ header, brand, theme, jump, matches, leaderboard, onPlayer, selection, onSelect, active, complete, showcaseReady, loading, error, onRetry, fixtureData, organizer,
   onMatch, onFixture, onFixtures, onArchive, onRecord, onSquad, onRankings, onCalendar, onCompare, onHonours, onAwards, onHome, onBallot,
-  news, worldEntrance, analytics, analyticsOpen, wrappedScope, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
+  news, worldEntrance, worldRevealed, onWorldOpen, analytics, analyticsOpen, wrappedScope, linkedPlayerId, refreshKey, savedVotes, voteNotice }) {
   const [fixture] = upcomingFixtures(fixtureData.fixtures.data);
   const clubs = fixture && fixtureData.teamsFor(fixture);
   const fixtureNames = clubs?.map(club => club.name || "Club unavailable");
@@ -116,7 +116,7 @@ export default function MobileMatchdayHome({ header, brand, theme, jump, matches
         </HomeRow>
       </div>}
 
-      {worldEntrance && <MobileWorldEntrance active={active} theme={theme} momentsRegion={momentsRegion} />}
+      {worldEntrance && <MobileWorldEntrance active={active} theme={theme} momentsRegion={momentsRegion} revealed={worldRevealed} onOpen={onWorldOpen} />}
       <section className="bl-mobile-home-more" aria-labelledby="journal-recent-results">
         <SectionHeader id="journal-recent-results" tabIndex={-1}>More from Matchday</SectionHeader>
         <HomeRow title="Match archive" icon="recap" onClick={onArchive} />

@@ -559,6 +559,7 @@ test("Ronaldo swaps into the Madrid kit, runs along the dock and lands the SIUUU
 
 test("mobile Companion cancels a bare hold and fans inward at either edge", async ({ page }, info) => {
   test.skip(info.project.name !== "chromium-mobile", "Uses the touch-only menu.");
+  await page.route("**/api/community-world/status", route => route.fulfill({ status: 503, json: {} }));
   await page.goto("/?e2eRole=editor");
   await enterSignedInMatchday(page);
   const companion = page.getByRole("button", { name: "GG Companion", exact: true });
