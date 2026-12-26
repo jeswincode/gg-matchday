@@ -865,7 +865,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const inboxCommunity = brand.founding ? "founding" : new URLSearchParams(window.location.search).get("community");
   const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role], ["community", inboxCommunity]]), [accountId, backendUser?.role, inboxCommunity]);
   const inbox = polishedMobileYou && showPanel && inboxTitles[route.panel];
-  const analyticsPanel = ballersMobile && showPanel && route.tab === "home" && /^(goals|seasons|season-)/.test(route.panel)
+  const analyticsPanel = (platform || ballersMobile) && showPanel && route.tab === "home" && /^(goals|seasons|season-)/.test(route.panel)
     ? route.panel.startsWith("season-") ? Number(route.panel.slice(7)) : route.panel : null;
   const showHighlights = ballersMobile && Boolean(route.highlight) && !showBallot && !showPanel && !modal;
   const blockMobilePage = ballersMobile && Boolean(showHighlights || showBallot || showFixture || showPanel || modal || signingInOverlay || profileRequestMode);
@@ -3000,7 +3000,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           community={<div className="bl-editorial-community" data-journal-reveal="">
             <div>
               {!ballersMobile && kickoff}
-              {leaderboard[0] && <section className="bl-editorial-leader" aria-label="Current leader">
+              {leaderboard[0]?.rank === 1 && <section className="bl-editorial-leader" aria-label="Current leader">
                 <h3>Current leader</h3>
                 <button type="button" className="bl-editorial-link" onClick={() => showPlayer(leaderboard[0].playerId)}>
                   {leaderboard[0].name}<BallersIcon name="right" />
