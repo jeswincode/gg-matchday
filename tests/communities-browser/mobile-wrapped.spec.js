@@ -784,6 +784,17 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await expect(reel.locator(".ss-film")).toHaveCount(6);
   await expect(reel).not.toContainText("shown in an earlier matchday reel");
   expect(await reel.evaluate(el=>el.getBoundingClientRect().right-Math.max(...[...el.querySelectorAll(".ss-film>b")].map(row=>row.getBoundingClientRect().right)))).toBeGreaterThanOrEqual(11);
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("6 out of 6 played");
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("0 goals · 0 assists");
+  const sweep=recap.editorial.chapters.findIndex(c=>c.id==="sweeps");
+  await cinema.locator(".bl-cinema-chapters button").nth(sweep).tap();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"Clean sweeps"})).toBeVisible();
+  await expect(cinema.locator(".ss-sweep-name")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.locator(".ss-sweep-name")).toHaveText("Ada");
+  await expect(cinema.locator(".ss-film")).toHaveCount(6);
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("0 goals · 0 assists");
   const streak=recap.editorial.chapters.findIndex(c=>c.id==="streaks");
   await cinema.locator(".bl-cinema-chapters button").nth(streak).tap();
   const winBeat=recap.editorial.chapters[streak].beats.findIndex(b=>b.editorial?.key==="winning-streak"&&b.editorial.phase==="answer");
@@ -795,6 +806,15 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await expect(cinema.locator(".bl-inline-evidence-toggle")).toHaveCount(0);
   await expect(cinema.locator(".ss-rank-list")).toBeVisible();
   expect(await cinema.locator(".ss-rank-list").evaluate(el=>el.getBoundingClientRect().right-Math.max(...[...el.querySelectorAll("div>strong")].map(row=>row.getBoundingClientRect().right)))).toBeGreaterThanOrEqual(11);
+  const fingerprintChapter=recap.editorial.chapters.findIndex(c=>c.beats.some(b=>b.editorial?.key==="fingerprint"));
+  await cinema.locator(".bl-cinema-chapters button").nth(fingerprintChapter).tap();
+  const fingerprintBeat=recap.editorial.chapters[fingerprintChapter].beats.findIndex(b=>b.editorial?.key==="fingerprint"&&b.editorial.phase==="answer");
+  for(let i=0;i<fingerprintBeat;i++)await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"The shape of your game"})).toBeVisible();
+  await expect(cinema.locator(".ss-radar-axis")).toHaveCount(6);
+  await expect(cinema.locator(".ss-radar-mean polygon")).toHaveCount(1);
+  await expect(cinema.locator(".ss-radar-value polygon")).toHaveCount(1);
+  expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
   const old=recap.chapters.find(c=>c.id==="honours").beats;
   const hc=recap.editorial.chapters.findIndex(c=>c.id==="honours");
   await cinema.locator(".bl-cinema-chapters button").nth(hc).tap();
@@ -807,8 +827,66 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await cinema.locator(".ss-awards-wall button").filter({hasText:"Player of the Year"}).tap();
   await expect(cinema.locator(".ss-podium")).toContainText("Viewer · YOU");
   expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"What did we leave on the pitch?"})).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.getByRole("heading",{name:"A season of impact"})).toBeVisible();
+  await expect(cinema.locator(".ss-impact-total")).toHaveText(["6","30","30","6"]);
+  await expect(cinema.locator(".ss-impact-own")).toHaveText(["6 you played","0 you scored","0 you created","0 you helped keep"]);
+  expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
   await page.keyboard.press("ArrowRight");await page.keyboard.press("ArrowRight");
   await expect(dialog).toHaveAttribute("data-phase","keepsake");
   await expect(dialog.locator(".bl-keepsake-face")).toHaveCount(recap.editorial.keepsake.length);
+  // Reopen a clean-sweep face on the real summary ball.
+  const faceIndex=recap.editorial.keepsake.find(f=>f.chapterId==="sweeps").faceIndex;
+  const active=dialog.locator(".bl-keepsake-face[data-active]");
+  for(let i=0;i<recap.editorial.keepsake.length&&Number(await active.getAttribute("data-face-index"))!==faceIndex;i++)await page.keyboard.press("ArrowLeft");
+  await expect(active).toHaveAttribute("data-face-index",String(faceIndex));
+  await expect(dialog.locator(".bl-wrapped-keepsake")).not.toHaveAttribute("data-busy","true");
+  const globeBox=await dialog.locator(".bl-keepsake-stage").boundingBox();
+  await page.touchscreen.tap(globeBox.x+globeBox.width/2,globeBox.y+globeBox.height*.48);
+  await expect(dialog).toHaveAttribute("data-phase","story");
+  const centre=async()=>Math.abs(await cinema.locator(".bl-cinema-back-ball").evaluate(el=>{
+    const b=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return (b.left+b.width/2)-(p.left+p.width/2);
+  }));
+  await expect.poll(centre).toBeLessThanOrEqual(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(cinema.getByRole("heading",{name:"Could one Baller score all five?"})).toBeVisible();
+  await expect.poll(centre).toBeLessThanOrEqual(1);
+  await page.keyboard.press("ArrowRight");await page.keyboard.press("ArrowRight");
+  await expect(cinema.locator(".ss-sweep-name")).toHaveText("Ada");
+  await expect.poll(centre).toBeLessThanOrEqual(1);
+  await cinema.getByRole("button",{name:"Return to ball"}).tap();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
   await page.keyboard.press("Escape");await expect(dialog).toHaveCount(0);
+});
+
+test("match reel footer distinguishes a missed matchday from zero scoring in played matches", async ({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const {buildWrappedRecap}=await import("../../server/services/wrappedRecap.js");
+  const players=[{_id:"a",name:"Ada"},{_id:"b",name:"Ben"},{_id:viewer,name:"Viewer"}];
+  const make=(i,day,own,goals)=>({_id:"missed-"+i,name:"Football Match",date:new Date(Date.UTC(2026,8,day,12)),
+    teamA:{label:"A",score:goals},teamB:{label:"B",score:0},
+    participants:[{player:"a",team:"A"},{player:"b",team:"B"},...(own?[{player:viewer,team:"A"}]:[])],
+    events:Array.from({length:goals},()=>({player:"a",type:"goal"}))});
+  const recap=buildWrappedRecap({players,matches:[make(1,1,false,5),make(2,1,false,5),make(3,2,true,5)],playerId:viewer});
+  await page.route(route,r=>r.fulfill({json:{...wrappedReleaseStatus(WRAPPED_RELEASE_AT),...recap}}));
+  await page.goto(home);
+  await page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR}).tap();
+  const dialog=readDialog(page),cinema=dialog.locator(".bl-wrapped-cinematic");
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  const jump=async key=>{
+    const ch=recap.editorial.chapters.findIndex(c=>c.beats.some(b=>b.editorial?.key===key));
+    await cinema.locator(".bl-cinema-chapters button").nth(ch).tap();
+    const beat=recap.editorial.chapters[ch].beats.findIndex(b=>b.editorial?.key===key&&b.editorial.phase==="answer");
+    for(let i=0;i<beat;i++)await page.keyboard.press("ArrowRight");
+  };
+  await jump("matchday");
+  await expect(cinema.locator(".ss-reel-personal")).toHaveText("YOU · You missed out that day.");
+  await expect(cinema.locator(".ss-film")).toHaveCount(2);
+  await jump("thriller");
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("1 out of 3 played");
+  await expect(cinema.locator(".ss-reel-personal")).toContainText("0 goals · 0 assists");
 });

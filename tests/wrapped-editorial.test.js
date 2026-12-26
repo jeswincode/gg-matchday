@@ -22,9 +22,14 @@ test("community-first story preserves original honours, season cutoff and physic
   assert.ok(isEditorialWrapped(data));assert.equal(data.community.matches,6);
   assert.equal(e.chapters[0].beats[1].headline,"A year under the lights");
   assert.equal(e.chapters[0].beats[3].headline,"Days on the pitch");
-  assert.ok(e.chapters.every(c=>c.id==="honours"||c.id==="identity"||c.beats.every((b,i)=>b.editorial.phase===(i%2?"answer":"question"))));
+  assert.ok(e.chapters.every(c=>c.id==="honours"||c.id==="identity"||c.beats.filter(b=>b.editorial.key!=="rare-player").every((b,i)=>b.editorial.phase===(i%2?"answer":"question"))));
   const old=data.chapters.find(c=>c.id==="honours").beats.filter(b=>b.style!=="list");
-  assert.deepEqual(e.chapters.find(c=>c.id==="honours").beats.slice(0,-1),old);
+  const honours=e.chapters.find(c=>c.id==="honours").beats;
+  assert.deepEqual(honours.slice(0,old.length),old);
+  assert.equal(honours[old.length].editorial.key,"board");
+  assert.deepEqual(honours.slice(old.length+1).map(b=>b.editorial.key),["season-impact","season-impact"]);
+  assert.equal(e.chapters.at(-2).id,"honours");
+  assert.equal(e.chapters.at(-3).beats.at(-1).editorial.key,"fingerprint");
   assert.equal(e.keepsake[0].faceIndex,0);assert.equal(e.keepsake.at(-1).faceIndex,19);
   assert.equal(e.keepsake.at(-1).chapterId,"identity");
   for(const f of e.keepsake.slice(1)){const b=e.chapters.find(c=>c.id===f.chapterId).beats[f.beatIndex];assert.ok(b);assert.notEqual(b.editorial?.phase,"question");}
@@ -49,6 +54,9 @@ test("unlinked and empty season never construct a fake personal identity or podi
   assert.ok(isEditorialWrapped(d));assert.equal(d.personal,null);
   assert.deepEqual(d.editorial.model.opponents,[]);assert.deepEqual(d.editorial.model.ownResults,[]);
   assert.ok(!d.editorial.chapters.some(c=>c.id==="opponent"||c.id==="duo"));
+  assert.equal(d.editorial.model.fingerprint,null);
+  assert.ok(d.editorial.model.seasonImpact.every(r=>r.own===null));
+  assert.ok(!d.editorial.chapters.flatMap(c=>c.beats).some(b=>b.editorial?.key==="fingerprint"));
   const empty=buildWrappedRecap({players,matches:[],playerId:null});
   assert.equal(empty.editorial,undefined);
 });
@@ -60,4 +68,52 @@ test("historical podium is not invented if archived winner differs and malformed
   assert.equal(isEditorialWrapped(broken),false);
   const missing=structuredClone(data);missing.editorial.chapters[0].beats[0].editorial.key="unknown";
   assert.equal(isEditorialWrapped(missing),false);
+});
+
+test("season impact and football fingerprint use season-scoped facts and actual active player means",()=>{
+  const d=recap("a"),m=d.editorial.model;
+  assert.deepEqual(m.seasonImpact.map(r=>[r.key,r.total,r.own]),[
+    ["matches",6,6],["goals",36,25],["assists",25,0],["clean-sheets",2,2],
+  ]);
+  const axes=Object.fromEntries(m.fingerprint.axes.map(a=>[a.key,a]));
+  assert.equal(axes.goals.value,25/6);
+  assert.equal(axes.goals.scale,25/6);
+  assert.equal(axes.goals.mean,36/24);
+  assert.equal(axes.assists.mean,25/24);
+  assert.equal(axes.wins.value,100);
+  assert.equal(axes.wins.mean,50);
+  assert.equal(axes.attendance.value,100);
+  assert.equal(axes.attendance.scale,100);
+  assert.ok(axes.defensive.value<=10);
+  const sparse=buildWrappedRecap({players,matches:[game(1,2,1)],playerId:"a"});
+  assert.ok(isEditorialWrapped(sparse));
+  const rating=sparse.editorial.model.fingerprint.axes.find(a=>a.key==="offensive");
+  assert.equal(rating.value,null);assert.equal(rating.mean,null);
+  const bad=structuredClone(d);bad.editorial.model.fingerprint.axes[0].value=100;
+  assert.equal(isEditorialWrapped(bad),false);
+});
+test("clean sweep player reveals contain all exact matches, support ties, no cap and no fake participation",()=>{
+  const manyPlayers=Array.from({length:21},(_,i)=>({_id:"p"+i,name:"Scorer "+String(i).padStart(2,"0")}));
+  manyPlayers.push({_id:"other",name:"Opponent"});
+  const fixture=manyPlayers.slice(0,-1).flatMap((p,i)=>Array.from({length:i===0?8:1},(_,j)=>({
+    _id:p._id+"-"+j,name:"Football Match",date:new Date(Date.UTC(2026,8,i+1,12)),
+    teamA:{label:"Home",score:5},teamB:{label:"Away",score:0},participants:[{player:p._id,team:"A"},{player:"other",team:"B"}],
+    events:event(p._id,"goal",5),
+  })));
+  const d=buildWrappedRecap({players:manyPlayers,matches:fixture,playerId:"p0"});
+  assert.ok(isEditorialWrapped(d));
+  const {model,chapters}=d.editorial;
+  assert.equal(model.sweepPlayers.length,21);
+  assert.equal(model.sweepPlayers.at(-1).count,8);
+  assert.equal(model.sweepPlayers.at(-1).matches.length,8);
+  assert.ok(model.sweepPlayers.at(-1).matches.every(r=>r.played&&r.goals===5));
+  assert.ok(model.sweepPlayers[0].matches.every(r=>!r.played&&r.goals===0&&r.assists===0));
+  const beats=chapters.find(c=>c.id==="sweeps").beats;
+  assert.equal(beats.filter(b=>b.editorial.key==="rare-player").length,21);
+  assert.ok(beats.filter(b=>b.editorial.key==="rare-player").slice(0,-1).every(b=>b.editorial.replayThrough));
+  assert.equal(d.community.cleanSweeps.players.length,6); // legacy summaries remain bounded
+  assert.equal(d.community.cleanSweeps.count,28);
+  assert.equal(d.editorial.keepsake.at(-1).faceIndex,19);
+  const malformed=structuredClone(d);malformed.editorial.model.sweepPlayers.at(-1).matches.pop();
+  assert.equal(isEditorialWrapped(malformed),false);
 });

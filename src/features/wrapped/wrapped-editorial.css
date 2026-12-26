@@ -112,3 +112,63 @@
 .bl-wrapped-cinematic[data-editorial] .ss-mega>strong span{font:inherit;color:inherit;line-height:inherit}
 .bl-wrapped-cinematic[data-editorial] .ss-mega>span{font:700 12px/1.4 "Ballers Body",sans-serif;color:var(--cine-muted)}
 .bl-wrapped-cinematic[data-editorial] .ss-mega>strong .bl-cinema-sr{font:inherit}
+
+/* The match story opens first, then keeps the viewer's exact contribution
+   immediately below that reel. No additional panel or score overlay. */
+.bl-wrapped-cinematic[data-editorial] .ss-match-detail{animation-name:ss-open-reel}
+@keyframes ss-open-reel{from{max-height:0;opacity:0}to{max-height:410px;opacity:1}}
+.ss-reel-personal{display:grid;gap:3px;margin:9px 0 0;text-align:center;font:650 11px/1.3 "Ballers Body",sans-serif;color:var(--cine-player);text-shadow:0 0 10px color-mix(in srgb,var(--cine-player) 45%,transparent);animation:ss-enter .65s ease-out 3.4s both}
+.ss-reel-personal b{font-weight:800;letter-spacing:.025em}
+.ss-sweep-player .ss-5balls .ss-ball{width:min(12vw,47px)}
+.ss-sweep-player .ss-mega strong{font-size:clamp(48px,17cqw,83px)}
+.ss-sweep-name{font:800 clamp(28px,9.4cqw,49px)/1 "Ballers Display",sans-serif;color:var(--cine-accent);text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 0 22px color-mix(in srgb,var(--cine-accent) 45%,transparent);animation:ss-sweep-name .85s cubic-bezier(.14,.74,.22,1) .65s both}
+.ss-sweep-name>span{display:block;color:var(--cine-player);font:800 11px/1.5 "Ballers Body",sans-serif;letter-spacing:.15em;margin-top:4px;text-shadow:0 0 10px var(--cine-player)}
+@keyframes ss-sweep-name{from{transform:scale(.8);opacity:0;filter:blur(9px)}to{transform:none;opacity:1;filter:none}}
+.ss-sweep-player .ss-mega{animation:ss-enter .6s 1.2s both}
+
+/* Closing impact recap: two-by-two transparent rings. The community
+   totals arrive first, followed by the viewer's smaller neon contribution. */
+.ss-impact-scene,.ss-fingerprint{display:grid;justify-items:center;gap:11px;width:100%;min-width:0}
+.ss-impact-rings{width:min(100%,350px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;justify-items:center}
+.ss-impact-stat{width:100%;max-width:165px;min-width:0;animation:ss-enter .6s cubic-bezier(.17,.75,.22,1) calc(.24s + var(--n)*.22s) both}
+.ss-impact-circle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;aspect-ratio:1;isolation:isolate;padding:10%;box-sizing:border-box}
+.ss-impact-circle svg{inset:0;position:absolute;width:100%;height:100%;z-index:-1;overflow:visible;transform:rotate(-90deg);fill:none}
+.ss-impact-track{stroke:color-mix(in srgb,var(--cine-accent) 22%,transparent);stroke-width:1}
+.ss-impact-community{stroke:var(--cine-accent);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:100;animation:ss-impact-circle 1.5s cubic-bezier(.12,.7,.22,1) calc(.3s + var(--n)*.22s) both}
+.ss-impact-share{stroke:var(--cine-player);stroke-width:2.8;stroke-linecap:round;stroke-dasharray:var(--share) 100;filter:drop-shadow(0 0 2px var(--cine-player));animation:ss-impact-share 1.15s cubic-bezier(.15,.7,.25,1) calc(2.1s + var(--n)*.17s) both}
+@keyframes ss-impact-circle{from{stroke-dashoffset:100;opacity:.2}to{stroke-dashoffset:0;opacity:1}}
+@keyframes ss-impact-share{from{stroke-dasharray:0 100;opacity:0}to{stroke-dasharray:var(--share) 100;opacity:1}}
+.ss-impact-label{font:750 clamp(9px,2.7cqw,12px)/1.15 "Ballers Body",sans-serif;letter-spacing:.065em;text-transform:uppercase;color:var(--cine-accent)}
+.ss-impact-total,.ss-impact-total span{font:800 clamp(34px,11cqw,57px)/.92 "Ballers Display",sans-serif;color:var(--cine-ink)}
+.ss-impact-unit{font:650 9px/1.2 "Ballers Body",sans-serif;text-transform:uppercase;letter-spacing:.055em;color:var(--cine-muted)}
+.ss-impact-own{display:flex;align-items:baseline;justify-content:center;gap:4px;flex-wrap:wrap;color:var(--cine-player);font:650 clamp(8px,2.3cqw,11px)/1.2 "Ballers Body",sans-serif;animation:ss-enter .55s calc(2.25s + var(--n)*.17s) both;text-shadow:0 0 8px color-mix(in srgb,var(--cine-player) 50%,transparent)}
+.ss-impact-own b{font:800 clamp(15px,5cqw,25px)/1 "Ballers Display",sans-serif}
+.ss-impact-close{width:100%;display:grid;gap:9px;animation:ss-enter .65s 3.5s both}
+.ss-impact-close .ss-tip{font-size:13px;line-height:1.4}
+
+/* Radar: the community mean grows first; the neon player shape traces in
+   separately. Null axes are deliberately missing rather than drawn as zero. */
+.ss-fingerprint .ss-radar{display:block;width:min(100%,380px);height:auto;overflow:visible}
+.ss-radar-grid{fill:none;stroke:color-mix(in srgb,var(--cine-accent) 29%,transparent);stroke-width:.9;animation:ss-enter .65s .18s both}
+.ss-radar-grid polygon:last-of-type{stroke:color-mix(in srgb,var(--cine-accent) 63%,transparent)}
+.ss-radar-series{transform-origin:50% 50%;transform-box:view-box;stroke-linejoin:round;stroke-linecap:round}
+.ss-radar-mean{color:var(--cine-accent);animation:ss-radar-grow 1.25s cubic-bezier(.2,.7,.24,1) .8s both}
+.ss-radar-value{color:var(--cine-player);animation:ss-radar-grow 1.4s cubic-bezier(.2,.7,.24,1) 2.1s both}
+.ss-radar-series polygon{fill:color-mix(in srgb,currentColor 14%,transparent);stroke:currentColor;stroke-width:1.6}
+.ss-radar-value polygon{fill:color-mix(in srgb,currentColor 26%,transparent);stroke-width:2}
+.ss-radar-series line{stroke:currentColor;stroke-width:1.6}
+.ss-radar-series circle{fill:currentColor;stroke:none;filter:drop-shadow(0 0 3px currentColor)}
+@keyframes ss-radar-grow{from{opacity:0;transform:scale(.025)}to{opacity:1;transform:none}}
+.ss-radar-axis{text-anchor:middle}
+.ss-radar-label{font:750 10px "Ballers Body",sans-serif;letter-spacing:.025em;fill:var(--cine-muted);animation:ss-enter .5s calc(.5s + var(--n)*.1s) both}
+.ss-radar-own-value{font:800 20px "Ballers Display",sans-serif;fill:var(--cine-player);animation:ss-enter .5s calc(2.3s + var(--n)*.1s) both}
+.ss-radar-mean-value{font:650 10px "Ballers Body",sans-serif;fill:var(--cine-accent);animation:ss-enter .5s calc(1s + var(--n)*.1s) both}
+.ss-radar-legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;color:var(--cine-muted);font:700 10px "Ballers Body",sans-serif;animation:ss-enter .6s 2.7s both}
+.ss-radar-legend span{display:flex;gap:5px;align-items:center}
+.ss-radar-legend i{width:17px;height:2px;background:var(--cine-accent)}
+.ss-radar-legend span+span i{background:var(--cine-player)}
+.ss-radar-close{width:100%;display:grid;gap:7px;animation:ss-enter .65s 3.5s both}
+.ss-radar-close>strong{font:800 clamp(19px,6cqw,28px)/1.05 "Ballers Display",sans-serif;color:var(--cine-ink);text-wrap:balance}
+.ss-radar-close .ss-tip{color:var(--cine-player)}
+.ss-radar-close>small{color:var(--cine-muted);font:550 9px/1.3 "Ballers Body",sans-serif;text-wrap:balance}
+@media(max-height:730px){.ss-impact-scene,.ss-fingerprint{gap:7px}.ss-impact-rings{width:min(100%,298px);gap:5px 9px}.ss-fingerprint .ss-radar{width:min(100%,320px)}}

@@ -39,17 +39,25 @@ function MatchReel({list,linked}) {
     {list.map((r,i)=><div key={r.id} className="ss-film" data-mine={r.played||undefined} style={{"--n":Math.min(i,8)}}><div><span>{r.date} · {r.name}</span><small>{r.teamA} · {r.teamB}</small></div><b>{r.a}–{r.b}</b>{linked&&<strong>{r.result?r.result+" · "+r.goals+"G · "+r.assists+"A":"Did not play"}</strong>}</div>)}
   </div>;
 }
+function ReelContribution({list,linked,day=false}) {
+  if(!linked)return null;
+  const played=list.filter(row=>row.played);
+  if(!played.length)return <p className="ss-reel-personal">YOU · {day?"You missed out that day.":"You missed out on these matches."}</p>;
+  const goals=played.reduce((n,r)=>n+r.goals,0),assists=played.reduce((n,r)=>n+r.assists,0);
+  return <p className="ss-reel-personal"><b>YOU · {outOf(played.length,list.length)} played</b><span>{plural(goals,"goal")} · {plural(assists,"assist")} {day?"that day":"in these matches"}</span></p>;
+}
+function MatchDetails({list,linked,day=false,label="THE MATCHDAY REEL"}) {
+  return <div className="ss-match-detail"><Rule/><div className="ss-match-label">{label}</div><MatchReel list={list} linked={linked}/><ReelContribution list={list} linked={linked} day={day}/></div>;
+}
 function MatchScene({type,model,c,linked,beat,bigProps}) {
-  const sets=model.matchSets, list=sets[type]||[], me=list.filter(r=>r.played);
-  const a=me.reduce((n,r)=>n+r.assists,0),g=me.reduce((n,r)=>n+r.goals,0);
+  const sets=model.matchSets, list=sets[type]||[];
   const maxTotal=list.reduce((n,r)=>Math.max(n,r.a+r.b),0);
   const distinctScores=[...new Set(list.map(r=>Math.max(r.a,r.b)+"–"+Math.min(r.a,r.b)))];
   const peak=type==="peak",th=type==="highest",big=type==="biggest";
   const value=peak?c.matchdays.peak.goals:th||big?distinctScores.length===1?distinctScores[0]:th?maxTotal:Math.abs(list[0]?.a-list[0]?.b):list.length;
   const label=peak?"goals on "+c.matchdays.peak.date+" · "+plural(list.length,"match","matches"):th?plural(list.length,"highest-scoring match","highest-scoring matches")+(distinctScores.length>1?" · "+maxTotal+" goals each":""):big?plural(list.length,"biggest-margin win")+(list.every(r=>Math.min(r.a,r.b)===0)?" · all shutouts":distinctScores.length>1?" · goal margin":""):type==="tight"?"additional one-goal matches":"additional shutout wins";
   return <div className="ss-match-scene"><Head kicker={peak?"THE BIG MATCHDAYS":th?"MATCHDAY THRILLERS":big?"THE MOST DECISIVE SCORELINE":"MATCHDAY RECORDS"}>{beat.headline}</Head><Big {...bigProps} label={label}>{value}</Big>
-    {linked&&<div className="ss-match-personal"><b>{outOf(me.length,list.length)}</b><span>games you played · {plural(g,"goal")} · {plural(a,"assist")}</span></div>}
-    <div className="ss-match-detail"><Rule/><div className="ss-match-label">THE MATCHDAY REEL</div><MatchReel list={list} linked={linked}/></div>
+    <MatchDetails list={list} linked={linked} day={peak}/>
   </div>;
 }
 const questionMeta={
@@ -72,6 +80,8 @@ const questionMeta={
   opponent:["ACROSS THE PITCH","duo","More familiar faces than you might think."],
   duo:["YOUR WINNING COMBINATION","duo","Some combinations just click."],
   rivalry:["MORE THAN A MATCH","clubs","Different shirts. The same passion."],
+  fingerprint:["YOUR FOOTBALL FINGERPRINT","profile","Six numbers. One unique style."],
+  "season-impact":["ONE SEASON. ONE COMMUNITY.","trophy","Every Baller left a mark."],
 };
 function Question({beat}) {
   const [kicker,motif,caption]=questionMeta[beat.editorial.key]||["2026 · WRAPPED","ball",""];
@@ -106,6 +116,82 @@ function StreakRecord({record,winning,linked,bigProps,beat}) {
     <Ranking rows={rows} label={winning?"Full winning streak ranking":"Full scoring streak ranking"}/>
   </>;
 }
+
+const impactDescriptions={matches:"you played",goals:"you scored",assists:"you created","clean-sheets":"you helped keep"};
+function SeasonImpact({rows,linked,NumberReveal,reduced}) {
+  const contribution=rows.filter(r=>r.key==="goals"||r.key==="assists").reduce((n,r)=>n+(r.own??0),0);
+  return <div className="ss-impact-scene">
+    <Head kicker="2026 · ONE COMMUNITY">A season of impact</Head>
+    <Tip>Everyone played a part.</Tip>
+    <div className="ss-impact-rings">{rows.map((row,i)=><div className="ss-impact-stat" key={row.key} style={{"--n":i}}>
+      <div className="ss-impact-circle">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="ss-impact-track" cx="50" cy="50" r="47"/>
+          <circle className="ss-impact-community" cx="50" cy="50" r="47" pathLength="100"/>
+          {linked&&row.own!==null&&<circle className="ss-impact-share" cx="50" cy="50" r="42" pathLength="100" style={{"--share":row.total?Math.min(100,row.own/row.total*100):0}}/>}
+        </svg>
+        <span className="ss-impact-label">{row.label}</span>
+        <strong className="ss-impact-total"><NumberReveal value={row.total} reduced={reduced}/></strong>
+        <span className="ss-impact-unit">community</span>
+        {linked&&row.own!==null&&<span className="ss-impact-own"><b>{row.own}</b> {impactDescriptions[row.key]}</span>}
+      </div>
+    </div>)}</div>
+    <div className="ss-impact-close"><Rule/>{linked?<Tip><b>{contribution} direct goal contributions</b><br/>Your part of the season.</Tip>:<Tip>One season. A whole community.</Tip>}</div>
+  </div>;
+}
+const radarPoint=(i,ratio=1)=>{
+  const angle=-Math.PI/2+i*Math.PI/3;
+  return [180+90*ratio*Math.cos(angle),150+90*ratio*Math.sin(angle)];
+};
+const radarPoints=(ratios)=>ratios.map((v,i)=>radarPoint(i,v).map(n=>n.toFixed(2)).join(",")).join(" ");
+function RadarSeries({axes,metric}) {
+  const values=axes.map(a=>a[metric]===null?null:Math.min(1,Math.max(0,a[metric]/a.scale)));
+  const points=values.map((v,i)=>v===null?null:radarPoint(i,v));
+  return <g className={"ss-radar-series ss-radar-"+metric}>
+    {values.every(v=>v!==null)?<polygon points={radarPoints(values)}/>:points.map((p,i)=>{
+      const next=points[(i+1)%points.length];
+      return p&&next?<line key={i} x1={p[0]} y1={p[1]} x2={next[0]} y2={next[1]}/>:null;
+    })}
+    {points.map((p,i)=>p?<circle key={i} cx={p[0]} cy={p[1]} r="2.8"/>:null)}
+  </g>;
+}
+const radarValue=(a,k)=>a[k]===null?"N/A":a.unit==="percent"?Math.round(a[k])+"%":a[k].toFixed(2);
+const radarLabelPoints=[[180,14],[294,80],[294,201],[180,263],[66,201],[66,80]];
+function FootballFingerprint({fingerprint,personal}) {
+  const {axes,edge}=fingerprint, best=axes.find(a=>a.key===edge);
+  const edgeName={goals:"finishing",assists:"creating chances",offensive:"attacking",defensive:"defending",wins:"winning",attendance:"showing up"}[edge];
+  const detail=edge==="wins"?personal.wins+" wins from "+personal.matches+" appearances.":best?radarValue(best,"value")+" vs "+radarValue(best,"mean")+" community mean.":null;
+  return <div className="ss-fingerprint">
+    <Head kicker="YOUR FOOTBALL FINGERPRINT">The shape of your game</Head>
+    <Tip>Six numbers. One unique style.</Tip>
+    <svg className="ss-radar" viewBox="0 0 360 300" role="img" aria-label={axes.map(a=>a.label+": you "+radarValue(a,"value")+", community mean "+radarValue(a,"mean")).join("; ")}>
+      <g className="ss-radar-grid">
+        {[.25,.5,.75,1].map(r=><polygon key={r} points={radarPoints(Array(6).fill(r))}/>)}
+        {axes.map((a,i)=>{const [x,y]=radarPoint(i);return <line key={a.key} x1="180" y1="150" x2={x} y2={y}/>})}
+      </g>
+      <RadarSeries axes={axes} metric="mean"/><RadarSeries axes={axes} metric="value"/>
+      {axes.map((a,i)=>{const [x,y]=radarLabelPoints[i];return <g key={a.key} className="ss-radar-axis" style={{"--n":i}}>
+        <text className="ss-radar-label" x={x} y={y}>{a.label.toUpperCase()}</text>
+        <text className="ss-radar-own-value" x={x} y={y+20}>{radarValue(a,"value")}</text>
+        <text className="ss-radar-mean-value" x={x} y={y+33}>avg {radarValue(a,"mean")}</text>
+      </g>})}
+    </svg>
+    <div className="ss-radar-legend"><span><i/>Community mean</span><span><i/>You</span></div>
+    <div className="ss-radar-close"><Rule/>{edgeName?<><strong>Your strongest edge: {edgeName}.</strong><Tip>{detail}</Tip></>:<Tip>Every season shapes your game.</Tip>}
+      <small>Goal and assist rates scaled to the season high · ratings /10 · percentages /100 · N/A if unavailable.</small></div>
+  </div>;
+}
+function SweepPlayer({row,topCount,topTies,linked,bigProps}) {
+  const record=row.count===topCount;
+  return <div className="ss-match-scene ss-sweep-player">
+    <Head kicker={record?(topTies>1?"JOINT COMMUNITY RECORD":"COMMUNITY RECORD HOLDER"):"THE FIVE-GOAL FEAT"}>All five. One Baller.</Head>
+    <div className="ss-5balls">{Array.from({length:5},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div>
+    <div className="ss-sweep-name">{row.name}{row.mine&&<span>YOU</span>}</div>
+    <Big {...bigProps} label={row.count===1?"five-goal solo sweep":"five-goal solo sweeps"}>{row.count+"×"}</Big>
+    <MatchDetails list={row.matches} linked={linked} label="THE FIVE-GOAL MATCHDAY REEL"/>
+  </div>;
+}
+
 // Server owns all ranked totals; this component only presents the
 // approved visual sequence. No live DB requests or guessed winners.
 export default function WrappedEditorialBeat({beat,story,reduced,replay,communityName,HonourTrophy,NumberReveal,preview}) {
@@ -141,7 +227,13 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
     case "matchday":case "thriller":case "margin":case "tight":case "shutouts":
       body=<MatchScene type={key==="matchday"?"peak":key==="thriller"?"highest":key==="margin"?"biggest":key} c={c} model={model} linked={linked} beat={beat} bigProps={bigProps}/>;break;
     case "rare":
-      body=<><Head kicker="THE FIVE-GOAL FEAT">{beat.headline}</Head><div className="ss-5balls">{Array.from({length:5},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div>{big(c.cleanSweeps.count,"five-goal solo sweeps")}<div className="ss-name-row">{c.cleanSweeps.players.map(row=><div key={row.playerId}><strong>{row.name}</strong><b>{row.count}×</b></div>)}</div><Compare show={linked&&!!model.clean?.personal} value={model.clean?.personal?.value} label="your five-goal sweeps"/><Ranking rows={model.clean?.groups?.[0]?.rows} label="Full clean sweep ranking"/></>;break;
+      body=<><Head kicker="THE FIVE-GOAL FEAT">{beat.headline}</Head><div className="ss-5balls">{Array.from({length:5},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div>{big(c.cleanSweeps.count,"five-goal solo sweeps")}<Tip>{plural(c.cleanSweeps.playerCount,"Baller")} scored every goal in a five-goal win.</Tip><Compare show={linked&&!!model.clean?.personal} value={model.clean?.personal?.value} label="your five-goal sweeps"/>{!model.sweepPlayers&&<Ranking rows={model.clean?.groups?.[0]?.rows} label="Full clean sweep ranking"/>}</>;break;
+    case "rare-player": {
+      const topCount=model.sweepPlayers.at(-1).count;
+      body=<SweepPlayer row={model.sweepPlayers[beat.editorial.playerIndex]} topCount={topCount} topTies={model.sweepPlayers.filter(row=>row.count===topCount).length} linked={linked} bigProps={bigProps}/>;break;
+    }
+    case "fingerprint": body=<FootballFingerprint fingerprint={model.fingerprint} personal={p}/>;break;
+    case "season-impact": body=<SeasonImpact rows={model.seasonImpact} linked={linked} {...bigProps}/>;break;
     case "hat":
       body=<><Head kicker="THE THREE-GOAL CLUB">{beat.headline}</Head>{big(hat.groups[0].rows[0].value,"Most 3+ goal performances")}<RecordHolder names={maxName(hat.groups[0].rows.filter(x=>x.rank===1),"label")}/><div className="ss-5balls">{Array.from({length:3},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div><Tip>{plural(c.hatTricks.count,"performance")} across {plural(c.hatTricks.playerCount,"player")}.</Tip><Compare show={linked} value={p?.threeGoalMatches} label="your 3+ goal performances" detail={hat.personal?.detail}/><Ranking rows={hat.groups[0].rows} label="Full 3+ goal ranking"/></>;break;
     case "scoring-streak":case "winning-streak":
