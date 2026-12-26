@@ -124,13 +124,13 @@ function sweepEvidence(players, facts) {
       if (!byPlayer.has(pid)) byPlayer.set(pid, { playerId: pid, name: names.get(pid), count: 0, matches: [] });
       const row = byPlayer.get(pid);
       row.count++;
-      if (row.matches.length < maxExamples) row.matches.push(record);
+      row.matches.push(record);
     }
   }
   return {
     count: games.length, playerCount: byPlayer.size,
-    players: [...byPlayer.values()].sort((a, b) => b.count - a.count || nameOrder(a, b)).slice(0, maxExamples),
-    matches: games.slice(0, maxExamples),
+    players: [...byPlayer.values()].sort((a, b) => b.count - a.count || nameOrder(a, b)),
+    matches: games,
   };
 }
 
@@ -325,7 +325,10 @@ export function buildWrappedCinematic({
   const highest = highestTotal === null ? [] : summaries.filter(s => s.scoreA + s.scoreB === highestTotal);
   const largestMargin = community.biggestWin ? Math.abs(community.biggestWin.scoreA - community.biggestWin.scoreB) : null;
   const margins = largestMargin === null ? [] : summaries.filter(s => Math.abs(s.scoreA - s.scoreB) === largestMargin);
-  const cleanSweeps = sweepEvidence(players, facts);
+  const allCleanSweeps = sweepEvidence(players, facts);
+  // Keep the legacy summary bounded; the editorial reel receives complete evidence.
+  const cleanSweeps = { ...allCleanSweeps, players: allCleanSweeps.players.slice(0, maxExamples)
+    .map(row => ({ ...row, matches: row.matches.slice(0, maxExamples) })), matches: allCleanSweeps.matches.slice(0, maxExamples) };
   const matchdays = matchdayEvidence(facts);
   const oneGoalMatches = summaries.filter(s => Math.abs(s.scoreA - s.scoreB) === 1).length;
   const shutoutWins = summaries.filter(s => winner(s) && Math.min(s.scoreA, s.scoreB) === 0).length;
@@ -690,6 +693,6 @@ export function buildWrappedCinematic({
     detail: identity ? `${personal.name} · ${identity.detail}` : "A new season begins.",
     scope: closingScope, eyebrow: identity ? "YOUR 2027" : "BALLERS · 2027", beatIndex: 0,
   }];
-  const editorial = buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds});
+  const editorial = buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds,allCleanSweeps});
   return { chapters, keepsake, ...(editorial ? {editorial} : {}) };
 }
