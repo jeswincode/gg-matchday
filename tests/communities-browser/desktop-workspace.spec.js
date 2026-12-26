@@ -1,0 +1,104 @@
+import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ page, isMobile }) => {
+  test.skip(isMobile, "Desktop workspace starts at 768px");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+for (const theme of ["dark", "gold"]) {
+  test(`desktop ${theme} • navigate from Calendar to a report and return to search`, async ({ page }) => {
+    test.slow();
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+    await page.goto("/?e2eRole=editor&tab=home");
+    await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+    const nav = page.getByRole("navigation", { name: "Matchday features" });
+    const link = name => nav.getByRole("link", { name, exact: true });
+    await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
+    await link("Matches").press("ArrowDown");
+    await expect(link("Results")).toBeFocused();
+    await link("Calendar").press("Enter");
+    await expect(link("Matches")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".calendar-grid")).toBeVisible();
+    await page.getByRole("button", { name: "Next month" }).click();
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.locator(".mc-tabs").getByText("Results", { exact: true }).click();
+    const results = page.getByRole("searchbox", { name: "Search loaded results" });
+    await results.fill("no such fixture");
+    await expect(page.getByText("No results for these filters.")).toBeVisible();
+    await results.fill("Rating Side");
+    const dates = page.getByRole("combobox", { name: "Match date" });
+    await dates.selectOption({ index: 1 });
+    const selectedDay = await dates.inputValue();
+    const match = page.locator(".mc-result-list .gg-match-open").first();
+    await match.click();
+    const report = page.locator(".bl-report");
+    await report.getByRole("button", { name: "Stats", exact: true }).click();
+    await expect(report.getByText("Player performances")).toBeVisible();
+    await report.getByRole("button", { name: "Lineups", exact: true }).click();
+    await expect(report.getByText("Recorded lineups")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(report).toHaveCount(0);
+    await expect(match).toBeFocused();
+    await expect(dates).toHaveValue(selectedDay);
+    await expect(results).toHaveValue("Rating Side");
+
+    await link("Rankings").click();
+    const search = page.getByRole("searchbox", { name: "Find player" });
+    await search.fill("No player by this name");
+    await expect(page.getByText("No matching players.", { exact: true }).first()).toBeVisible();
+    await search.fill("Player One");
+    const goals = page.getByRole("button", { name: "Sort by Goals", exact: true });
+    await goals.click();
+    await expect(goals.locator("..")).toHaveAttribute("aria-sort", "descending");
+    await page.locator(".gg-leaderboard-table .gg-player-link").first().click();
+    await page.locator(".player-profile .back-button").click();
+    await expect(search).toHaveValue("Player One");
+    await expect(goals.locator("..")).toHaveAttribute("aria-sort", "descending");
+    await expect(page.locator(".gg-leaderboard-table .gg-player-link").first()).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(nav).toBeInViewport();
+  });
+}
+
+test("a viewer can browse the archive at 768px without editor actions", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 680 });
+  await page.goto("/?e2eRole=viewer&e2ePlayerId=65a000000000000000000002&tab=matches");
+  await expect(page.locator(".mc-result-list .gg-match-open").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Record match" })).toHaveCount(0);
+  await expect(page.locator(".mc-result-list").getByRole("button", { name: /Edit|Delete/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+});
+
+test("desktop navigation floats over the journal and supports keyboard and dismissal", async ({ page }) => {
+  await page.goto("/?e2eRole=editor&tab=home");
+  const nav = page.getByRole("navigation", { name: "Matchday features" });
+  const rankings = nav.getByRole("link", { name: "Rankings", exact: true });
+  await rankings.hover();
+  const links = nav.getByRole("list", { name: "Rankings links" });
+  await expect(links).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(links).toHaveCSS("border-top-width", "0px");
+  await expect(links).toHaveCSS("box-shadow", "none");
+  await expect(page.locator(".bl-feature-shade")).toBeVisible();
+  await rankings.press("ArrowDown");
+  await expect(links.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(links.getByRole("link").last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(links.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(links).toHaveCount(0);
+  await expect(nav.getByRole("button", { name: "Rankings options" })).toBeFocused();
+});
+
+test("selected career trophy survives a profile visit and restores its control", async ({ page }) => {
+  await page.goto("/?e2eRole=editor&tab=rankings&section=honours");
+  const records = page.getByRole("region", { name: "Career records" });
+  const wins = records.getByRole("button", { name: /Most wins/ });
+  await wins.click();
+  const featured = page.getByRole("region", { name: "Featured career record" });
+  await expect(featured.locator("svg[data-career-trophy]")).toHaveAttribute("data-career-trophy", "wins");
+  await featured.getByRole("button").click();
+  await page.locator(".player-profile .back-button").click();
+  await expect(wins).toHaveAttribute("aria-pressed", "true");
+  await expect(featured.getByRole("button")).toBeFocused();
+});

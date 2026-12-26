@@ -13,31 +13,41 @@ const groups = [
     ["Matchday moment", "#journal-matchday-moment"],
     ["About", "#journal-about"],
   ] },
-  { name: "Rankings", destination: { tab: "rankings" }, entries: sectionLinks("rankings", rankingsSections) },
+  { name: "Matches", destination: { tab: "matches" }, entries: [
+    ["Results", { tab: "matches" }], ["Fixtures", { tab: "matches", section: "fixtures" }],
+    ["Calendar", { tab: "matches", section: "calendar" }], ["El Clásico", { tab: "matches", section: "clasico" }],
+    ["POTM voting", { tab: "matches", section: "votes" }],
+  ] },
+  { name: "Rankings", destination: { tab: "rankings" }, entries: [
+    ...sectionLinks("rankings", rankingsSections), ["Awards", { tab: "rankings", section: "awards" }],
+  ] },
   { name: "Hall of Fame", destination: { tab: "rankings", section: "honours" } },
-  { name: "Squad", destination: { tab: "players" }, entries: sectionLinks("players", squadSections) },
+  { name: "Squad", destination: { tab: "players" }, entries: [["Starting XI", { tab: "players", section: "squad" }], ...sectionLinks("players", squadSections)] },
   { name: "Club", destination: { tab: "clubs" }, entries: sectionLinks("clubs", clubSections) },
   { name: "Career" },
 ];
 const careerRoute = playerId => playerId ? { tab: "players", player: playerId } : account;
 
-function FeatureLink({ label, target, className, onFollow, onPointerEnter }) {
+function FeatureLink({ label, target, className, current, onFollow, onPointerEnter }) {
   const href = matchdayUrl(typeof target === "string" ? { tab: "home", section: target.slice(1) } : target);
   href.hash = "";
-  return <a className={className} href={href.href} onPointerEnter={onPointerEnter} onClick={event => {
+  return <a className={className} aria-current={current ? "page" : undefined} href={href.href} onPointerEnter={onPointerEnter} onClick={event => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
     onFollow(target);
   }}>{label}</a>;
 }
 
-export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
+export default function MatchdayFeatureNav({ route, playerId, onNavigate, onJump }) {
   const [open, setOpen] = useState(null);
   const menu = useRef(null);
   const leave = useRef(0);
   const triggers = useRef([]);
   const panelId = useId();
   const career = careerRoute(playerId);
+  const active = !route ? null : route.panel === "account" || (playerId && route.player === playerId) ? "Career"
+    : route.tab === "rankings" && route.section === "honours" ? "Hall of Fame"
+    : groups.find(group => group.destination?.tab === route.tab)?.name;
 
   function show(index) {
     window.clearTimeout(leave.current);
@@ -62,7 +72,7 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
       }
     }
     function scrolled() {
-      if (menu.current?.getBoundingClientRect().bottom <= 0) setOpen(null);
+      if (!menu.current?.contains(document.activeElement)) setOpen(null);
     }
     function escape(event) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -105,7 +115,7 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
               show(index);
               requestAnimationFrame(() => menu.current?.querySelector(".bl-feature-item")?.focus());
             }}>
-              <FeatureLink label={name} target={destination} className="bl-feature-trigger" onFollow={follow} />
+              <FeatureLink label={name} target={destination} current={name === active} className="bl-feature-trigger" onFollow={follow} />
               <button className="bl-feature-disclosure" ref={element => { triggers.current[index] = element; }}
                 type="button" aria-label={name + " options"} aria-expanded={open === index}
                 aria-controls={open === index ? panelId : undefined} onClick={event => {
@@ -113,7 +123,16 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
                   else show(index);
                 }}><BallersIcon name="down" /></button>
             </div>
-            {open === index && <ul className="bl-feature-dropdown" id={panelId} aria-label={name + " links"}>
+            {open === index && <ul className="bl-feature-dropdown" id={panelId} aria-label={name + " links"}
+              onKeyDown={event => {
+                if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                const items = [...event.currentTarget.querySelectorAll("a")];
+                const current = items.indexOf(document.activeElement);
+                const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+                  : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                event.preventDefault();
+                items[next]?.focus();
+              }}>
               {entries.map(([label, target]) => <li key={label}>
                 <FeatureLink label={label} target={target} className="bl-feature-item" onFollow={destination => {
                   triggers.current[index]?.focus({ preventScroll: true });
@@ -121,7 +140,7 @@ export default function MatchdayFeatureNav({ playerId, onNavigate, onJump }) {
                 }} />
               </li>)}
             </ul>}
-          </> : <FeatureLink label={name} target={destination || career} className="bl-feature-trigger"
+          </> : <FeatureLink label={name} target={destination || career} current={name === active} className="bl-feature-trigger"
             onFollow={follow} onPointerEnter={close} />}
         </div>)}
       </div>

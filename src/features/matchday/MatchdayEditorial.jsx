@@ -34,7 +34,7 @@ function Leaders({ label, leaders, unit, empty, placement, icon }) {
   </dl>;
 }
 
-export function MatchdayMoment({ match, story, players, loading, error, onRetry, onMatch }) {
+export function MatchdayMoment({ match, clubs, story, players, loading, error, onRetry, onMatch }) {
   if (!match) return <div className="bl-editorial-notice">
     <p role={error ? "alert" : "status"}>{loading ? "Loading latest result…" : error || "No matches recorded yet."}</p>
     {error && <button className="secondary-button" type="button" onClick={onRetry}>Retry loading matches</button>}
@@ -47,7 +47,7 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
       <div className="bl-editorial-scoreboard">
         <div className="bl-editorial-meta"><span>Full time</span><MatchDate value={match.date} /></div>
         <h3>{matchTitle(match)}</h3>
-        <Scoreboard match={match} pixel />
+        <Scoreboard match={match} clubs={clubs} pixel />
         <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>
       </div>
       <Leaders label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" placement="scorer" icon="leaderboard" />

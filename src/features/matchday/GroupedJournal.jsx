@@ -19,7 +19,7 @@ export function GroupedPlayerRatings({ ratings, ratingName, onPlayer }) {
     {ratings.length ? <table className="gg-table">
       <caption className="bl-sr-only">Recorded player ratings</caption>
       <thead><tr><th scope="col">Player</th><th scope="col">{ratingName}</th><th scope="col">Attack</th><th scope="col">Defense</th></tr></thead>
-      <tbody>{ratings.map(player => <tr key={player.playerId}>
+      <tbody>{ratings.map(player => <tr key={player.playerId} data-player-origin={"rating-" + player.playerId}>
         <th scope="row"><button className="bl-editorial-link" type="button" aria-label={`View ratings for ${player.name}`}
           onClick={() => onPlayer(player.playerId)}>{player.name}</button></th>
         {[player.ggRating, player.offensiveRating, player.defensiveRating].map((value, index) =>
@@ -46,7 +46,7 @@ export function GroupedRankingHighlights({ ratings, onPlayer }) {
   </ScrollGallery>;
 }
 
-export default function GroupedJournal({ title, tab, brand, theme, sections = [], onNavigate, polished, onBack, backLabel, children }) {
+export default function GroupedJournal({ title, tab, brand, theme, tools, sections = [], onNavigate, polished, onBack, backLabel, children }) {
   const journal = useRef(null);
   useJournalReveal(journal);
 
@@ -74,6 +74,7 @@ export default function GroupedJournal({ title, tab, brand, theme, sections = []
           }}>{label}<BallersIcon name="down" /></a>;
         })}
       </nav>}
+      {tools}
     </div>
     {children}
     {!(polished && tab === "players") && <BallersAppFooter theme={theme} onArena={() => {

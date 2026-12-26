@@ -60,7 +60,7 @@ export function JournalLightLines() {
   </div>;
 }
 
-export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump,
+export function MatchdayChrome({ route, brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump,
   compactHome, onCommunities }) {
   const mobile = useBallersMobile();
   const crestPress = useCrestPress(onHome);
@@ -74,10 +74,15 @@ export function MatchdayChrome({ brand, home, theme, signedIn, avatar, onAccount
   return <header className={"bl-matchday-corners" + (compactHome ? " bl-mobile-home-header" : "")}
     data-journal-top={home && !compactHome || undefined} data-mobile={mobile || undefined}>
     {!mobile && <>
-      <button className="bl-home-brand" aria-label={"Back to " + brand.name + " home"} type="button" {...crestPress}>
-        <img src={ballersMark(theme)} alt="" width="35" height="35" />
-      </button>
-      <MatchdayFeatureNav playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
+      <div className="bl-community-shortcut">
+        <button className="bl-home-brand" aria-label={"Back to " + brand.name + " home"} type="button" {...crestPress}>
+          <img src={ballersMark(theme)} alt="" width="35" height="35" />
+        </button>
+        {signedIn && onCommunities && <button type="button" onClick={onCommunities} aria-label={"Change community, " + brand.name}>
+          <span>{brand.name}</span><BallersIcon name="down" />
+        </button>}
+      </div>
+      <MatchdayFeatureNav route={route} playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
     </>}
     {compactHome ? (onCommunities
       ? <button className="bl-mobile-home-community" type="button" aria-label={"Switch community, current community " + brand.name}
@@ -124,13 +129,19 @@ export default function MatchdayJournal({ brand, theme, moment, news, results, c
         {organizer && !moment.match && <button className="secondary-button" type="button" onClick={onRecord}>Record first result</button>}
       </div>
     </div>}
+    {!mobile && <nav className="bl-touchline" aria-label="Matchday shortcuts">
+      <button type="button" onClick={onArchive}><BallersIcon name="recap" />Match archive</button>
+      <button type="button" onClick={onCalendar}><BallersIcon name="calendar" />Calendar</button>
+      <button type="button" onClick={onCompare}><BallersIcon name="players" />Compare players</button>
+      {organizer && <button type="button" onClick={onRecord}><BallersIcon name="record" />Record Result</button>}
+    </nav>}
     <Chapter id="matchday-moment" name="Matchday Moment">
       <MatchdayMoment {...moment} onMatch={onMatch} />
       {community}
-      <div className="bl-journal-tools" data-journal-reveal="">
+      {mobile && <div className="bl-journal-tools" data-journal-reveal="">
         {organizer && <button className="bl-journal-action" type="button" onClick={onRecord}>Record Result <BallersIcon name="right" /></button>}
         <button className="bl-journal-action" type="button" onClick={onCompare}>Compare players <BallersIcon name="right" /></button>
-      </div>
+      </div>}
     </Chapter>
     <Chapter id="matchday-news" name="Latest news">
       <MatchdayNews {...news} onMatch={onMatch} />

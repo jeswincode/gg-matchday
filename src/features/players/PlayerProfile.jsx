@@ -1,5 +1,5 @@
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
-import {useLayoutEffect, useRef, useState} from "react";
+import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {formatDate} from "../../lib/date";
 import {invalidateResources} from "../../lib/api";
 import useResource from "../../components/useResource";
@@ -65,6 +65,7 @@ export default function PlayerProfile({
   isEditor,
   editingProfile,
   profileForm,
+  desktopProfile,
   lockName,
   onProfileFormChange,
   onOpenEditor,
@@ -89,6 +90,32 @@ export default function PlayerProfile({
 }){
   const profileSection = useRef(null);
   const profileHeading = useRef(null);
+  const backgroundVideo = useRef(null);
+  useEffect(() => {
+    const video = backgroundVideo.current;
+    if (!video || !desktopProfile) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let inView = false;
+    function syncPlayback() {
+      if (inView && !document.hidden && !motion.matches) {
+        // Autoplay can be blocked. The player's poster stays visible in that case.
+        video.play().catch(() => {});
+      } else video.pause();
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    });
+    observer.observe(video);
+    motion.addEventListener("change", syncPlayback);
+    document.addEventListener("visibilitychange", syncPlayback);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", syncPlayback);
+      document.removeEventListener("visibilitychange", syncPlayback);
+      video.pause();
+    };
+  }, [desktopProfile, visible, player.backgroundVideoUrl]);
   const stats = useResource("/stats/player/" + player._id, refreshKey);
   const season = stats.data?.seasons?.[0];
   const recent = stats.data?.stats?.recent || [];
@@ -193,7 +220,8 @@ export default function PlayerProfile({
               className="profile-hero-video"
               src={player.backgroundVideoUrl}
               poster={player.profileImage || undefined}
-              autoPlay
+              ref={backgroundVideo}
+              autoPlay={!desktopProfile}
               muted
               loop
               playsInline
@@ -245,6 +273,11 @@ export default function PlayerProfile({
         </div>
       </>}
     
+      {desktopProfile && <div className="bl-career-summary">
+        <PlayerSeasonSnapshot titleId="bl-career-season" seasons={stats.data?.seasons} ratingName={profileBrand.rating}
+          loading={stats.loading} error={stats.error} />
+        {profileLinkMenu}
+      </div>}
       {mobile && !polished && <section className="mc-panel mc-player-season" aria-label="Season numbers and recent form">
         {season && <><h3>{season.year} season</h3><dl>
           <div><dt>Matches</dt><dd>{season.matches}</dd></div><div><dt>Goals</dt><dd>{season.goals}</dd></div>
@@ -572,7 +605,7 @@ export default function PlayerProfile({
           </div>
     
           {!mobile && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} />}
-          {!mobile && ratingsPanel}
+          {desktopProfile ? <div className="bl-career-attributes">{ratingsPanel}</div> : !mobile && ratingsPanel}
 
           <section className="card">
     

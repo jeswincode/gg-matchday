@@ -35,7 +35,7 @@ export default function PlayersDirectory({
   const [localSearch, setLocalSearch] = useState("");
   const { view, search, setView, setSearch } = directory ?? { view: localView, search: localSearch, setView: setLocalView, setSearch: setLocalSearch };
   const query = search.trim().toLowerCase();
-  const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
+  const roster = (mobile || embedded) && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(leaderboard.map(row => [String(row.playerId), row]));
   const changeView = key => key === "Compare" && onCompare ? onCompare() : setView(key);
   const addPlayerForm = (
@@ -89,7 +89,7 @@ export default function PlayersDirectory({
           </div>
           <span className="muted">{players.length}</span>
         </div>}
-        {mobile && <label className="ballers-player-search">Search players
+        {(mobile || embedded) && <label className="ballers-player-search">Search players
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
         </label>}
 
@@ -132,6 +132,7 @@ export default function PlayersDirectory({
                 <button
                   type="button"
                   className="player-profile-row"
+                  data-player-origin={embedded && !mobile ? "roster-" + player._id : undefined}
                   key={player._id}
                   onClick={() => onOpenPlayer(player)}
                 >
@@ -154,7 +155,7 @@ export default function PlayersDirectory({
                     <span>{player.position || "Position not set"}</span>
                   </div>
 
-                  {mobile || showRatings ? <span className="ballers-directory-rating">
+                  {mobile || showRatings || embedded ? <span className="ballers-directory-rating">
                     <strong>{rating(playerRating)}</strong>
                     <small>{playerRating == null ? "Unrated" : "Rating"}</small>
                   </span> : <span className="profile-arrow" aria-hidden="true">→</span>}

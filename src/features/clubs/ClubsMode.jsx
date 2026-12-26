@@ -173,6 +173,7 @@ export default function ClubsMode({
   const [adminApplications, setAdminApplications] = useState([]);
   const [adminOverview, setAdminOverview] = useState(null);
   const [adminClubs, setAdminClubs] = useState([]);
+  const [directoryQuery, setDirectoryQuery] = useState("");
   const [adminClubSearch, setAdminClubSearch] = useState("");
   const [adminClubStatus, setAdminClubStatus] = useState("all");
   const [expandedAdminClubId, setExpandedAdminClubId] = useState(null);
@@ -239,6 +240,9 @@ export default function ClubsMode({
   const [commandCenter, setCommandCenter] = useState(null);
   const [receivedReviews, setReceivedReviews] = useState([]);
   const [clubDiscovery, setClubDiscovery] = useState(null);
+  const directoryClubs = grouped && !mobile && directoryQuery.trim()
+    ? clubs.filter(club => club.name.toLowerCase().includes(directoryQuery.trim().toLowerCase()) || String(club._id) === activeClubId)
+    : clubs;
   const [playerSearch, setPlayerSearch] = useState("");
   const [operationsSummary, setOperationsSummary] = useState(null);
   const [operationsQueue, setOperationsQueue] = useState({ items: [], pagination: { page: 1, pages: 1, total: 0 }, generatedAt: null });
@@ -1587,11 +1591,15 @@ export default function ClubsMode({
       {!touchline && clubFormationForm}
       <section id="clubs-official-directory" className="clubs-section clubs-hub-directory">
         <div className="clubs-section-heading"><div><p className="clubs-eyebrow">OFFICIAL CLUB DIRECTORY</p><h2>Find your next squad</h2><p>Browse approved Clubs and request to join an open squad.</p></div><span>{loading ? "Loading…" : clubs.length + " Clubs"}</span></div>
+        {grouped && !mobile && clubs.length > 0 && <label className="bl-club-search">Find club
+          <input type="search" value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} />
+        </label>}
+        {!loading && clubs.length > 0 && !directoryClubs.length && <p role="status">No matching clubs.</p>}
         {loading ? <div className="clubs-empty">Loading the official Club directory…</div> : clubs.length === 0 ? (
           touchline ? <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here.</span>{currentPlayerId && <button type="button" className="clubs-secondary-button" onClick={() => navigatePrimaryTab("myClub")}>Open My Club</button>}</div> :
           <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here. You can form one while the directory grows.</span>{authUser && <button type="button" className="clubs-secondary-button" onClick={() => { setShowFormationForm(true); window.setTimeout(() => document.getElementById("clubs-formation-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }}>Form the first Club →</button>}</div>
         ) : (
-          <div className="clubs-grid clubs-hub-club-grid">{clubs.map(club => {
+          <div className="clubs-grid clubs-hub-club-grid">{directoryClubs.map(club => {
             const isMember = club.memberIds?.some(id => String(id) === currentPlayerId);
             const full = (club.memberIds?.length || 0) >= 6;
             const requested = joinRequests.some(request => String(request.clubId) === String(club._id) && String(request.playerId) === currentPlayerId && request.status === "pending");

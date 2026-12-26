@@ -126,7 +126,7 @@ export default function MatchRecordForm({
 
 
         <div className="subsection" hidden={wizard && step !== 1}>
-          {mobile && wizard ? step === 1 && <RunningScore teamALabel={teamALabel} teamBLabel={teamBLabel}
+          {wizard ? step === 1 && <RunningScore teamALabel={teamALabel} teamBLabel={teamBLabel}
             teamAScore={teamAScore} teamBScore={teamBScore} teamACount={teamACount} teamBCount={teamBCount} /> :
             <div className="section-heading">
               {!wizard && <h3>Player performances</h3>}
@@ -140,7 +140,7 @@ export default function MatchRecordForm({
             {playerSearch && <button type="button" className="secondary-button" onClick={() => setPlayerSearch("")}>Clear</button>}
           </div>}
           <div className="gg-performance-head">
-            <span>Player</span><span>Side</span><span>Goals</span><span>Assists</span><span>Own Goal</span><span>Performance codes</span><span>Ratings</span>
+            <span>Player</span><span>Side</span><span>Goals</span><span>Assists</span><span>Own Goal</span>{wizard && !mobile ? <span>Performance codes &amp; ratings</span> : <><span>Performance codes</span><span>Ratings</span></>}
           </div>
 
           {playerQuery && !visiblePlayers.length && <p className="muted" role="status">No matching players.</p>}
