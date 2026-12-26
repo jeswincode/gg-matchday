@@ -1,9 +1,6 @@
 import express from "express";
 import { WRAPPED_YEAR, wrappedReleaseAt, wrappedReleaseStatus, validWrappedYear, latestWrappedYear } from "../../shared/wrappedRelease.js";
 import { seasonYear } from "../../shared/seasonCalendar.js";
-import { BSON } from "mongodb";
-import WrappedSnapshot from "../models/WrappedSnapshot.js";
-import { workspaceId } from "../config/workspaceModels.js";
 import { requireAuth } from "../middleware/auth.js";
 import { isVerifiedConfiguredAdminEmail } from "../services/adminIdentityPolicy.js";
 import Player from "../models/Player.js";
@@ -76,27 +73,6 @@ async function loadAnnualAwards(players, matches, now, year) {
   return persisted;
 }
 
-const sourceKey = "season-source";
-const pendingSources = new Map();
-async function readSnapshot(year, viewer) {
-  return WrappedSnapshot.findOne({ year, viewer }).select("payload").maxTimeMS(QUERY_TIMEOUT).lean();
-}
-async function saveSnapshot(year, viewer, payload) {
-  // Fail explicitly rather than silently truncate a large recap.
-  if (BSON.calculateObjectSize({ year, viewer, payload }) > 14 * 1024 * 1024)
-    throw new Error("Season snapshot exceeds storage capacity.");
-  const filter = { year, viewer };
-  await WrappedSnapshot.init();
-  try {
-    return await WrappedSnapshot.findOneAndUpdate(filter, { $setOnInsert: { ...filter, payload, schemaVersion: 1 } },
-      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }).select("payload").lean();
-  } catch (error) {
-    if (error?.code !== 11000) throw error;
-    const existing = await readSnapshot(year, viewer);
-    if (!existing) throw error;
-    return existing;
-  }
-}
 async function readSeason(year, now, preview) {
   const matchFilter = dateQuery(year);
   if (preview) matchFilter.date.$lte = new Date(now);
@@ -112,44 +88,14 @@ async function readSeason(year, now, preview) {
   ]);
   return { players, matches, awards, legacyClubMatchIds: legacy.ids, clubDataComplete: legacy.complete };
 }
-async function freezeSeason(year, now) {
-  if (!validWrappedYear(year) || !Number.isFinite(now) || now < wrappedReleaseAt(year))
-    throw new Error("Season recap has not been released.");
-  const key = `${workspaceId() || "founding"}:${year}`;
-  if (pendingSources.has(key)) return pendingSources.get(key);
-  const pending = (async () => {
-    const existing = await readSnapshot(year, sourceKey);
-    if (existing) return { source: existing.payload, frozen: true };
-    const source = await readSeason(year, now, false);
-    // Preserve the existing graceful fallback, but never permanently freeze
-    // an incomplete Club record; retry whenever storage becomes available.
-    if (!source.clubDataComplete) return { source, frozen: false };
-    const saved = await saveSnapshot(year, sourceKey, source);
-    return { source: saved.payload, frozen: true };
-  })().finally(() => pendingSources.delete(key));
-  pendingSources.set(key, pending);
-  return pending;
-}
-export async function freezeLatestWrappedSeason(now = Date.now()) {
-  const year = latestWrappedYear(now);
-  if (now < wrappedReleaseAt(year)) return;
-  await freezeSeason(year, now);
-}
+// Rebuild the selected calendar year from its existing workspace records.
+// No separate Wrapped collection, retained payload, or video is needed.
 export async function loadWrappedRecap({ playerId, now, year = WRAPPED_YEAR, preview = false }) {
   if (!validWrappedYear(year) || !Number.isFinite(now) ||
       (preview ? year !== seasonYear(now) || now >= wrappedReleaseAt(year) : now < wrappedReleaseAt(year)))
     throw new Error("Season recap has not been released.");
-  if (preview) {
-    const source = await readSeason(year, now, true);
-    return buildWrappedRecap({ ...source, year, playerId, preview: true });
-  }
-  const viewer = playerId == null ? "community" : `player:${String(playerId)}`;
-  const existing = await readSnapshot(year, viewer);
-  if (existing) return existing.payload;
-  const { source, frozen } = await freezeSeason(year, now);
-  const recap = buildWrappedRecap({ ...source, year, playerId });
-  if (!frozen) return recap;
-  return (await saveSnapshot(year, viewer, recap)).payload;
+  const source = await readSeason(year, now, preview);
+  return buildWrappedRecap({ ...source, year, playerId, preview });
 }
 
 // Dependency injection is for isolated tests only; the mounted router always
@@ -171,14 +117,18 @@ export function createWrappedRouter({ now = () => Date.now(), load = loadWrapped
     const preview = !status.revealed && status.year === seasonYear(status.serverNow) && admin;
     if (!status.revealed && !preview) return res.json(status);
     try {
-      const recap = await load({ playerId: req.user.playerProfile || null, now: status.serverNow, year: status.year, ...(preview ? { preview: true } : {}) });
       // The public release state stays false for the preview account too.
       // No query parameter can grant access, select a player or change time.
       const latest = latestWrappedYear(status.serverNow);
       const availableYears = Array.from({ length: Math.max(0, latest - WRAPPED_YEAR + 1) }, (_, i) => latest - i);
       const activeYear = seasonYear(status.serverNow);
       if (admin && validWrappedYear(activeYear) && activeYear > latest) availableYears.unshift(activeYear);
-      return res.json({ ...recap, ...status, availableYears, ...(preview ? { preview: true } : {}) });
+      const metadata = { ...status, availableYears, ...(preview ? { preview: true } : {}) };
+      // The Home ticket polls only this small authenticated status. Actual
+      // seasonal data is fetched and computed when a viewer opens an edition.
+      if (req.query.availability === "1") return res.json({ ...metadata, availability: true });
+      const recap = await load({ playerId: req.user.playerProfile || null, now: status.serverNow, year: status.year, ...(preview ? { preview: true } : {}) });
+      return res.json({ ...recap, ...metadata });
     } catch (error) {
       return next(error);
     }

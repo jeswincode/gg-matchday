@@ -2,7 +2,8 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import BallersIcon from "../ballers/BallersIcon";
 import { ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import { prepareWrappedCompanion } from "../companion/wrappedCompanionBridge";
-import useWrappedRelease from "./useWrappedRelease";
+import useWrappedRelease, { validWrappedRecap, wrappedPath } from "./useWrappedRelease";
+import { api } from "../../lib/api";
 import "./mobile-wrapped.css";
 
 const historyKey = "home-wrapped";
@@ -79,30 +80,39 @@ export default function MobileWrapped({ active, scope, communityName }) {
 
   async function launch(intro, pushHistory) {
     if (!active || !data || entry || pending.current) return;
-    const request = {};
+    const request = { controller: new AbortController() };
     pending.current = request;
     opener.current?.focus({ preventScroll: true });
     setOpening(true);
     setMessage("");
+    const timeout = setTimeout(() => request.controller.abort(), 30_000);
     try {
-      const module = await preloadDialog();
+      // Re-read the requested edition every time, so even a later historical
+      // correction is reflected without saving a duplicate story or video.
+      const [module, recap] = await Promise.all([
+        preloadDialog(),
+        api(wrappedPath(selectedYear), { cache: "no-store", signal: request.controller.signal }),
+      ]);
       if (pending.current !== request) return;
+      if (!validWrappedRecap(recap, selectedYear) || recap.year !== data.year)
+        throw new Error("Wrapped edition is unavailable.");
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const origin = getOrigin();
       const animated = intro && !reduced && Boolean(origin);
       // Prepare the actual dock actor before the dialog makes the app inert.
       const session = animated ? prepareWrappedCompanion() : null;
       if (pushHistory && window.history.state?.directory !== historyKey) {
-        window.history.pushState({ ...window.history.state, directory: historyKey, wrappedYear: data.year }, "");
+        window.history.pushState({ ...window.history.state, directory: historyKey, wrappedYear: recap.year }, "");
       }
       setDialog(() => module.default);
-      setEntry({ data, intro: animated, reduced, run: { origin, session, ballImage: ballImage.current } });
+      setEntry({ data: recap, intro: animated, reduced, run: { origin, session, ballImage: ballImage.current } });
     } catch {
       if (pending.current === request) {
         setMessage("Couldn't open Wrapped. Tap to try again.");
         stripHistory();
       }
     } finally {
+      clearTimeout(timeout);
       if (pending.current === request) {
         pending.current = null;
         setOpening(false);
@@ -112,6 +122,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
 
   function close() {
     if (closing.current) return;
+    pending.current?.controller.abort();
     pending.current = null;
     if (window.history.state?.directory === historyKey && window.history.length > 1) {
       // Let same-URL Back finish before unmounting; restoring focus before
@@ -131,6 +142,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
     if (window.history.state?.directory === historyKey && window.history.state?.wrappedYear === data?.year && active && data) launch(false, false);
     else {
       stripHistory();
+      pending.current?.controller.abort();
       pending.current = null;
       entry?.run.session?.release();
       setOpening(false);
@@ -148,6 +160,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
       // open must use the authoritative final recap, not the old snapshot.
       // Stale/forged same-URL Forward entries cannot bypass a server gate.
       stripHistory();
+      pending.current?.controller.abort();
       pending.current = null;
       closing.current = false;
       let cancelled = false;
@@ -158,6 +171,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
   // When authorization or the active Home scope disappears, the dialog
   // unmounts immediately and its lease, canvas and inputs are disposed.
   const cleanup = useEffectEvent(() => {
+    pending.current?.controller.abort();
     pending.current = null;
     closing.current = false;
     entry?.run.session?.release();

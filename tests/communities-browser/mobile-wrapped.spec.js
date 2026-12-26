@@ -919,9 +919,17 @@ test("Wrapped archive opens the chosen past edition and returns to the latest on
   const time = Date.parse("2027-12-31T18:30:00.000Z");
   const latest = { ...payload, ...wrappedReleaseStatus(time), availableYears: [2027, 2026],
     slides: payload.slides.map(s => ({ ...s, eyebrow: s.eyebrow.replace("2026", "2027"), value: s.id === "season" ? "42" : s.value })) };
-  const archived = { ...payload, ...wrappedReleaseStatus(time, 2026), availableYears: [2027, 2026] };
-  await page.route(route, r => r.fulfill({ json: latest }));
-  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?wrapped\/archive\/2026$/, r => r.fulfill({ json: archived }));
+  let archived = { ...payload, ...wrappedReleaseStatus(time, 2026), availableYears: [2027, 2026] };
+  let storyReads = 0;
+  const respond = (r, edition) => {
+    if (new URL(r.request().url()).searchParams.has("availability")) {
+      return r.fulfill({ json: { ...wrappedReleaseStatus(time, edition.year), availableYears: edition.availableYears, availability: true } });
+    }
+    storyReads++;
+    return r.fulfill({ json: edition });
+  };
+  await page.route(route, r => respond(r, latest));
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?wrapped\/archive\/2026(?:\?.*)?$/, r => respond(r, archived));
   await page.goto(home);
   const picker = page.getByRole("combobox", { name: "Wrapped season" });
   const current = page.getByRole("button", { name: "Open Ballers Wrapped 2027" });
@@ -930,10 +938,17 @@ test("Wrapped archive opens the chosen past edition and returns to the latest on
   await picker.selectOption("2026");
   const old = page.getByRole("button", { name: "Open Ballers Wrapped 2026" });
   await expect(old).toBeVisible();
+  expect(storyReads).toBe(0);
   await old.tap();
   await expect(activeValue(readDialog(page))).toHaveText("34");
   await page.keyboard.press("Escape");
   await expect(readDialog(page)).toHaveCount(0);
+  archived = { ...archived, slides: archived.slides.map(s => s.id === "season" ? {...s, value: "35"} : s) };
+  await old.tap();
+  await expect(activeValue(readDialog(page))).toHaveText("35");
+  await page.keyboard.press("Escape");
+  await expect(readDialog(page)).toHaveCount(0);
+  expect(storyReads).toBe(2);
   await picker.selectOption("2027");
   await expect(current).toBeVisible();
   await current.tap();

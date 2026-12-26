@@ -159,6 +159,10 @@ test("HTTP route is no-store, ignores caller clock/player/season, and does not l
     assert.deepEqual(await pre.json(), wrappedReleaseStatus(cutoff - 1));
     assert.equal(calls.length, 0);
     now = cutoff;
+    const availability = await fetch(url + "&availability=1", { headers: { Authorization: "Bearer isolated-member" } });
+    assert.equal(availability.status, 200);
+    assert.deepEqual(await availability.json(), { ...wrappedReleaseStatus(cutoff), availableYears: [2026], availability: true });
+    assert.equal(calls.length, 0, "Home must not calculate any recap");
     const live = await fetch(url, { headers: { Authorization: "Bearer isolated-member" } });
     assert.equal(live.status, 200);
     assert.equal(live.headers.get("Cache-Control"), "private, no-store");
@@ -259,11 +263,26 @@ test("annual release repeats at IST midnight; archived seasons remain valid", ()
 
 test("future edition calculations, names, ball print and identity use the chosen season", () => {
   const matches = [match(1), ...Array.from({ length: 6 }, (_, i) => match(i+2, {
-    date: new Date(Date.UTC(2027, 5, i+1, 12)),
+    date: new Date(Date.UTC(2027, 5, i+1, 12)), classification: { clubMatch: i===0, clasico: i===1 },
   })), match(10, { date: new Date("2027-12-31T18:30:00.000Z") })];
   const recap = buildWrappedRecap({year: 2027, players, matches, playerId: "alice", awards: selectAwards(players, matches, { year: 2027 })});
   assert.equal(recap.community.matches, 6);
   assert.equal(recap.personal.goals, 6);
+  assert.equal(recap.community.goals, 12);
+  assert.equal(recap.community.recordedAssists, 6);
+  assert.equal(recap.community.clubMatches, 1);
+  assert.equal(recap.community.clasicoMatches, 1);
+  const model=recap.editorial.model;
+  assert.equal(model.seasonImpact.find(r=>r.key==="matches").total, 6);
+  assert.equal(model.seasonImpact.find(r=>r.key==="goals").own, 6);
+  assert.equal(model.fingerprint.axes.find(r=>r.key==="goals").value, 1);
+  assert.equal(model.rankings.goals.find(r=>r.mine).n, 6);
+  assert.equal(model.matchSets.clasico.length, 1);
+  assert.equal(model.matchSets.club.length, 1);
+  assert.deepEqual(model.ownResults.map(r=>r.id), ["match2","match3","match4","match5","match6","match7"]);
+  assert.deepEqual(model.ownResults.map(r=>r.date), ["1 Jun","2 Jun","3 Jun","4 Jun","5 Jun","6 Jun"]);
+  assert.ok(model.streakTimelines.scoring.some(r=>r.mine));
+  assert.ok(model.streakTimelines.winning.some(r=>r.mine));
   assert.equal(recap.keepsake[0].value, "2027");
   assert.equal(recap.keepsake.at(-1).value, "2028");
   assert.equal(recap.editorial.keepsake[0].value, "2027");
