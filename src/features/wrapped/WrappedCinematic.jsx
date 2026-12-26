@@ -361,8 +361,9 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
     return () => { stop(); document.removeEventListener("visibilitychange", visibility); };
   }, [beatIndex, beats.length, beat, finished, restart, evidence]);
 
+  const replayStops = replay && beat.editorial?.phase === "answer" && !beat.editorial.replayThrough;
   const advance = () => {
-    if (replay && beat.editorial?.phase === "answer") { onReturn?.(); return; }
+    if (replayStops) { onReturn?.(); return; }
     if (!atLastBeat) { setBeatIndex(n => n + 1); setFinished(false); return; }
     if (replay) onReturn?.();
     else onNext?.();
@@ -421,8 +422,8 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
       <div className="bl-cinema-controls">
         <button type="button" className="bl-cinema-previous" onClick={previous} aria-label={replay ? "Replay this highlight from the beginning" : "Previous highlight"}>{replay ? "↶ Again" : "‹ Previous"}</button>
         {replay && <button type="button" className="bl-cinema-back-ball" onClick={onReturn}>Return to ball</button>}
-        <button type="button" className="bl-cinema-next" onClick={advance} aria-label={atLastBeat ? replay ? "Return to summary ball" : "Next highlight" : "Next reveal"}>
-          {atLastBeat ? replay ? "Done ›" : index === count - 1 ? "Your ball ›" : "Tap to continue ›" : "Tap to reveal ›"}
+        <button type="button" className="bl-cinema-next" onClick={advance} aria-label={atLastBeat || replayStops ? replay ? "Return to summary ball" : "Next highlight" : "Next reveal"}>
+          {atLastBeat || replayStops ? replay ? "Done ›" : index === count - 1 ? "Your ball ›" : "Tap to continue ›" : "Tap to reveal ›"}
         </button>
       </div>
     </div>
