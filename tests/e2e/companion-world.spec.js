@@ -419,14 +419,22 @@ test("desktop Clubs Companion hangs from the active navigation tab and climbs to
   const final = await companion.boundingBox();
   expect(final.y).toBeGreaterThan(initial.y);
   await expect(companion).toHaveAttribute("data-pose", "hang");
-  await page.clock.install();
+  // Native event timestamps, unlike JS timers, are not virtualized by
+  // page.clock. Send a real 25 ms flick even when CI stalls between calls.
   const right = await page.evaluate(() => innerWidth);
-  await page.mouse.move(final.x + final.width / 2, final.y + final.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(right - 160, 175);
-  await page.clock.runFor(25);
-  await page.mouse.move(right - 31, 175);
-  await page.mouse.up();
+  const client = await page.context().newCDPSession(page);
+  const start = Date.now() / 1000 - .050;
+  const mouse = (type, x, y, offset) => client.send("Input.dispatchMouseEvent", {
+    type, x, y, timestamp: start + offset, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1,
+  });
+  try {
+    await mouse("mousePressed", final.x + final.width / 2, final.y + final.height / 2, 0);
+    await mouse("mouseMoved", right - 160, 175, .010);
+    await mouse("mouseMoved", right - 31, 175, .035);
+    await mouse("mouseReleased", right - 31, 175, .040);
+  } finally {
+    await client.detach();
+  }
   await expect(companion).toHaveAttribute("data-pose", "slide");
   await expect(companion).toHaveAttribute("data-pose", "peek");
   await expect(companion).toHaveAttribute("data-peek", "tab");
