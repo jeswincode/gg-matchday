@@ -9,6 +9,7 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand";
 import { readEntryTheme } from "../ballers/entryAppearance";
 import { supportsBallersPassword } from "../communities/ballersPassword";
 import BallersIcon from "../ballers/BallersIcon";
+import MobileWrapped from "../wrapped/MobileWrapped";
 import { seasonYear } from "../../../shared/seasonCalendar";
 import "./mobile-you.css";
 
@@ -235,7 +236,7 @@ function ExpandedPass({ passProps, origin, close, openPlayer, opening }) {
 function YouProfile({
   passOrigin, identity, account, inboxSession, accountLoading, brand, playerId, opening, onPlayer, onPass, onMessages, onNotifications,
   onCommunities, onClubs, onCalendar, onCommunitySettings, canRequestEditor, editorPending,
-  onRequestEditor, onAdmin, onSettings, message, role, companion,
+  onRequestEditor, onAdmin, onSettings, onWrappedArchive, message, role, companion,
 }) {
   const pass = useRef(null);
   const animatePass = Boolean(passOrigin && !matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -328,6 +329,12 @@ function YouProfile({
         </ActionRow>}
       </PassFace>
     </div>
+    {onWrappedArchive && <button type="button" className="bl-you-wrapped-entry" id="bl-you-wrapped-archive"
+      onClick={onWrappedArchive} data-no-tab-swipe>
+      <span className="bl-you-wrapped-entry-icon" aria-hidden="true"><BallersIcon name="recap" /></span>
+      <span className="bl-you-wrapped-entry-copy"><strong>Wrapped collection</strong><small>Your seasons, all in one place</small></span>
+      <BallersIcon name="right" />
+    </button>}
     {!playerId && <section className="bl-you-section bl-you-link" aria-labelledby="bl-you-link-heading">
       <h2 id="bl-you-link-heading">Player profile</h2>
       {accountLoading ? <p role="status">Checking your linked player profile…</p>
@@ -366,9 +373,16 @@ function YouProfile({
   </>;
 }
 
-export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe, dock, header }) {
+export default function MobileYou({ view, profile, settings, onClose, onSettings, onBackToYou, initialFocusId, dockSwipe, dock, header, wrappedScope }) {
   const brand = useWorkspaceBrand();
   const inSettings = view === "settings";
+  const inArchive = view === "wrapped-archive";
+  if (inArchive) return <Modal title="Wrapped collection" titleAs="h1" className="bl-mobile-you bl-mobile-you--wrapped"
+    showBrand={false} onClose={onBackToYou} topBar={<BackBar className="bl-you-back" onBack={onBackToYou}>Back to You</BackBar>}>
+    <div className="bl-you-content"><p className="bl-wrap-collection-intro">Every season. Every memory.</p>
+      {wrappedScope && <MobileWrapped key={wrappedScope} active scope={wrappedScope} communityName={brand.name} archive />}
+    </div>
+  </Modal>;
   return <Modal title={inSettings ? "Settings" : "You"} titleAs="h1" className={"bl-mobile-you" + (inSettings ? "" : " bl-mobile-you--profile")}
     showBrand={false} closeIcon={<BallersIcon name="close" />} initialFocusId={initialFocusId} onClose={onClose} dockSwipe={dockSwipe && !inSettings}
     headerLeading={inSettings ? null : <button type="button" className="bl-close-you" aria-label="Close You" onClick={onClose}><BallersIcon name="close" /></button>}

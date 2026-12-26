@@ -62,8 +62,8 @@ function MatchScene({type,model,c,linked,beat,bigProps}) {
   </div>;
 }
 const questionMeta={
-  attendance:["GG MATCHDAY · 2026","calendar","Every time a Baller stepped onto the pitch counted."],
-  days:["GG MATCHDAY · 2026","calendar","Every matchday made memories."],
+  attendance:["","calendar","Every time a Baller stepped onto the pitch counted."],
+  days:["","calendar","Every matchday made memories."],
   impact:["EVERY TOUCH MATTERED","ball","Goals and assists. Every decisive touch."],
   rhythm:["THE SEASON'S RHYTHM","calendar","Some months hit different."],
   matchday:["THE BIG MATCHDAYS","ball","One day. The whole community."],
@@ -84,15 +84,15 @@ const questionMeta={
   fingerprint:["YOUR FOOTBALL FINGERPRINT","profile","Six numbers. One unique style."],
   "season-impact":["ONE SEASON. ONE COMMUNITY.","trophy","Every Baller left a mark."],
 };
-function Question({beat}) {
-  const [kicker,motif,caption]=questionMeta[beat.editorial.key]||["2026 · WRAPPED","ball",""];
+function Question({beat,year}) {
+  const [kicker,motif,caption]=["attendance","days"].includes(beat.editorial.key)?[`GG MATCHDAY · ${year}`, ...questionMeta[beat.editorial.key].slice(1)]:questionMeta[beat.editorial.key]||[`${year} · WRAPPED`,"ball",""];
   return <div className="ss-question"><Marker>{kicker}</Marker><div className="ss-question-art" data-motif={motif} aria-hidden="true"><i/><i/><i/>
     {motif==="ball"?<Ball/>:motif==="duo"?<div className="ss-question-duo"><Jersey letter="?" label=""/><b>+</b><Jersey letter="?" label=""/></div>:motif==="score"?<span className="ss-question-score">? – ?</span>:motif==="streak"?<div className="ss-question-run">{Array.from({length:5},(_,i)=><b style={{"--n":i}} key={i}>?</b>)}</div>:<BallersIcon name={motif}/>}
     </div><h2 className="ss-headline">{beat.headline}</h2><p className="ss-question-caption">{caption}</p><div className="ss-question-signal" aria-hidden="true"><i/><i/><i/></div></div>;
 }
-function HonourBoard({awards,podiums,linked,Trophy,preview}) {
+function HonourBoard({awards,podiums,linked,Trophy,preview,year}) {
   const [current,setCurrent]=useState(0),award=awards[current], podium=podiums[award.title];
-  return <><Head kicker={preview?"2026 · PROVISIONAL HONOURS":"2026 · THE HALL OF FAME"}>One season.<br/>{awards.length===6?"Six":awards.length} honours.</Head>
+  return <><Head kicker={preview?`${year} · PROVISIONAL HONOURS`:`${year} · THE HALL OF FAME`}>One season.<br/>{awards.length===6?"Six":awards.length} honours.</Head>
     <div className="ss-awards-wall">{awards.map((a,i)=><button key={a.title} type="button" aria-pressed={i===current} data-active={i===current||undefined} onClick={()=>setCurrent(i)}><div className="ss-tiny-trophy"><Trophy title={a.title} reveal/></div><div><span>{a.title}</span><b>{a.playerName}</b></div><strong>{a.value}</strong></button>)}</div>
     <div className="ss-podium" key={award.title} aria-live="polite"><Marker>{award.title} · PODIUM</Marker>
       {podium?.unavailable?<Tip>The archived winner is confirmed. The historical runner-up data is unavailable.</Tip>:<>
@@ -103,10 +103,10 @@ function HonourBoard({awards,podiums,linked,Trophy,preview}) {
     <Tip>Tap an honour to see its podium.{preview?" Leaders are provisional until midnight IST.":""}</Tip>
   </>;
 }
-function Identity({personal}) {
+function Identity({personal,year}) {
   const identity=personal?.archetype;
   return <div className="ss-finale"><Marker>EVERY MATCH MADE YOU</Marker><div className="ss-identity-emblem"><div/><div/><BallersIcon name={identity?"profile":"trophy"}/></div>
-    <div className="ss-finale-question">{identity?"So, what kind of Baller were you?":"What's next for Matchday?"}</div><div className="ss-finale-reveal"><span>{identity?"YOUR 2026 IDENTITY":"BALLERS · 2027"}</span><h2 className="ss-headline">{identity?.title||"See you on the pitch"}</h2><Tip>{identity?.detail||"A new season begins."}</Tip><Rule/><span>2027 · SEE YOU ON THE PITCH</span></div>
+    <div className="ss-finale-question">{identity?"So, what kind of Baller were you?":"What's next for Matchday?"}</div><div className="ss-finale-reveal"><span>{identity?`YOUR ${year} IDENTITY`:`BALLERS · ${year+1}`}</span><h2 className="ss-headline">{identity?.title||"See you on the pitch"}</h2><Tip>{identity?.detail||"A new season begins."}</Tip><Rule/><span>{year+1} · SEE YOU ON THE PITCH</span></div>
   </div>;
 }
 function StreakRecord({record,winning,linked,bigProps,beat}) {
@@ -158,10 +158,10 @@ function RivalryMatches({sets,linked,beat}) {
 }
 
 const impactDescriptions={matches:"you played",goals:"you scored",assists:"you created","clean-sheets":"you helped keep"};
-function SeasonImpact({rows,linked,NumberReveal,reduced}) {
+function SeasonImpact({rows,linked,NumberReveal,reduced,year}) {
   const contribution=rows.filter(r=>r.key==="goals"||r.key==="assists").reduce((n,r)=>n+(r.own??0),0);
   return <div className="ss-impact-scene">
-    <Head kicker="2026 · ONE COMMUNITY">A season of impact</Head>
+    <Head kicker={`${year} · ONE COMMUNITY`}>A season of impact</Head>
     <Tip>Everyone played a part.</Tip>
     <div className="ss-impact-rings">{rows.map((row,i)=><div className="ss-impact-stat" key={row.key} style={{"--n":i}}>
       <div className="ss-impact-circle">
@@ -234,7 +234,7 @@ function SweepPlayer({row,topCount,topTies,linked,bigProps}) {
 
 // Server owns all ranked totals; this component only presents the
 // approved visual sequence. No live DB requests or guessed winners.
-export default function WrappedEditorialBeat({beat,story,reduced,replay,communityName,HonourTrophy,NumberReveal,preview}) {
+export default function WrappedEditorialBeat({beat,story,reduced,replay,communityName,HonourTrophy,NumberReveal,preview,year=2026}) {
   const model=story.model,c=story.community,p=story.personal,linked=Boolean(p);
   const r=model.rankings, top=key=>r[key].filter(x=>x.rank===1), topNames=key=>maxName(top(key)), rank=key=>r[key].find(x=>x.mine)?.rank;
   const rankText=key=>rank(key)?"Rank "+rank(key):"No recorded appearances";
@@ -244,9 +244,9 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
   // Component identity remains stable across counter paints: the timeline
   // keys each reveal independently; avoid nested component definitions.
   const big=(value,label)=><Big {...bigProps} label={label}>{value}</Big>;
-  const seasonKicker=(communityName||"GG Matchday")+" · 2026";
+  const seasonKicker=(communityName||"GG Matchday")+" · "+year;
   let body;
-  if(beat.editorial.phase==="question")body=<Question beat={beat}/>;
+  if(beat.editorial.phase==="question")body=<Question beat={beat} year={year}/>;
   else switch(key) {
     case "attendance":
       body=<><Head kicker={seasonKicker}>{beat.headline}</Head><PitchMotif/>{big(c.matches,"community matches played")}<Tip>One season. One community. {plural(c.players,"Baller")}.</Tip>
@@ -273,7 +273,7 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
       body=<SweepPlayer row={model.sweepPlayers[beat.editorial.playerIndex]} topCount={topCount} topTies={model.sweepPlayers.filter(row=>row.count===topCount).length} linked={linked} bigProps={bigProps}/>;break;
     }
     case "fingerprint": body=<FootballFingerprint fingerprint={model.fingerprint} personal={p}/>;break;
-    case "season-impact": body=<SeasonImpact rows={model.seasonImpact} linked={linked} {...bigProps}/>;break;
+    case "season-impact": body=<SeasonImpact year={year} rows={model.seasonImpact} linked={linked} {...bigProps}/>;break;
     case "hat":
       body=<><Head kicker="THE THREE-GOAL CLUB">{beat.headline}</Head>{big(hat.groups[0].rows[0].value,"Most 3+ goal performances")}<RecordHolder names={maxName(hat.groups[0].rows.filter(x=>x.rank===1),"label")}/><div className="ss-5balls">{Array.from({length:3},(_,i)=><Ball key={i} style={{"--n":i}}/>)}</div><Tip>{plural(c.hatTricks.count,"performance")} across {plural(c.hatTricks.playerCount,"player")}.</Tip><Compare show={linked} value={p?.threeGoalMatches} label="your 3+ goal performances" detail={hat.personal?.detail}/><Ranking rows={hat.groups[0].rows} label="Full 3+ goal ranking"/></>;break;
     case "scoring-streak":case "winning-streak":
@@ -300,9 +300,9 @@ export default function WrappedEditorialBeat({beat,story,reduced,replay,communit
     case "rivalry":
       body=<><Head kicker="MORE THAN A MATCH">{beat.headline}</Head><div className="ss-rivals">{c.clasicoMatches>0&&<div><strong>{c.clasicoMatches}</strong><span>community El Clásico matches</span><Compare show={linked} value={outOf(model.rivalry.clasico,c.clasicoMatches)} label="you played"/></div>}{c.clasicoMatches>0&&c.clubMatches>0&&<Rule/>}{c.clubMatches>0&&<div><strong>{c.clubMatches}</strong><span>community Club {c.clubMatches===1?"match":"matches"}</span><Compare show={linked} value={outOf(model.rivalry.club,c.clubMatches)} label="you played"/></div>}</div></>;break;
     case "rivalry-matches": body=<RivalryMatches sets={model.matchSets} linked={linked} beat={beat}/>;break;
-    case "board": body=<HonourBoard awards={c.awards} podiums={model.podiums} linked={linked} Trophy={HonourTrophy} preview={preview}/>;break;
-    case "identity": body=<Identity personal={p}/>;break;
-    default: body=<Head kicker="BALLERS · 2026">{beat.headline}</Head>;
+    case "board": body=<HonourBoard year={year} awards={c.awards} podiums={model.podiums} linked={linked} Trophy={HonourTrophy} preview={preview}/>;break;
+    case "identity": body=<Identity personal={p} year={year}/>;break;
+    default: body=<Head kicker={`BALLERS · ${year}`}>{beat.headline}</Head>;
   }
   return <div className={"ss-main "+(key==="board"?"ss-board":key==="identity"?"ss-identity":beat.editorial.phase==="question"?"ss-question-main":"")}>{body}</div>;
 }

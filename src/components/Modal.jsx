@@ -69,7 +69,7 @@ export default function Modal({
     } else dialog?.querySelector("button")?.focus();
 
     function handleKey(event) {
-      if (dialog.querySelector("dialog[open]")) return;
+      if (dialog.closest("[inert]") || dialog.querySelector("dialog[open]")) return;
       if (event.key === "Escape") closeFromKeyboard();
       if (event.key !== "Tab" || !dialog) return;
       const controls = [...dialog.querySelectorAll(tabbable)].filter(node => node.offsetParent !== null ||

@@ -912,3 +912,115 @@ test("match reel footer distinguishes a missed matchday from zero scoring in pla
   await expect(cinema.locator(".ss-reel-personal")).toContainText("1 out of 3 played");
   await expect(cinema.locator(".ss-reel-personal")).toContainText("0 goals · 0 assists");
 });
+
+test("Home keeps only the latest ticket; You opens the swipeable season collection", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const time = Date.parse("2027-12-31T18:30:00.000Z");
+  const latest = { ...payload, ...wrappedReleaseStatus(time), availableYears: [2027, 2026],
+    slides: payload.slides.map(s => ({ ...s, eyebrow: s.eyebrow.replace("2026", "2027"), value: s.id === "season" ? "42" : s.value })) };
+  let archived = { ...payload, ...wrappedReleaseStatus(time, 2026), availableYears: [2027, 2026] };
+  const storyReads = [];
+  const respond = (r, edition) => {
+    if (new URL(r.request().url()).searchParams.has("availability")) {
+      return r.fulfill({ json: { ...wrappedReleaseStatus(time, edition.year), availableYears: edition.availableYears, availability: true } });
+    }
+    storyReads.push(edition.year);
+    return r.fulfill({ json: edition });
+  };
+  await page.route(route, r => respond(r, latest));
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?wrapped\/archive\/2027(?:\?.*)?$/, r => respond(r, latest));
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?wrapped\/archive\/2026(?:\?.*)?$/, r => respond(r, archived));
+  await page.goto(home);
+  const current = page.getByRole("button", { name: "Open Ballers Wrapped 2027" });
+  await expect(current).toBeVisible();
+  await expect(page.locator(".bl-mobile-home .bl-wrapped-ticket")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Open Ballers Wrapped 2026" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Wrapped season" })).toHaveCount(0);
+  expect(storyReads).toEqual([]);
+  await current.tap();
+  const currentDialog = page.getByRole("dialog", { name: "Ballers Wrapped 2027" });
+  await expect(activeValue(currentDialog)).toHaveText("42");
+  await page.keyboard.press("Escape");
+  await expect(currentDialog).toHaveCount(0);
+  await page.getByRole("navigation", {name:"Ballers mobile navigation"}).getByRole("button",{name:"You",exact:true}).tap();
+  const you = page.getByRole("dialog",{name:"You",exact:true});
+  const entry = you.getByRole("button",{name:/Wrapped collection/});
+  await expect(entry).toBeVisible();
+  await entry.tap();
+  const collection = page.getByRole("dialog",{name:"Wrapped collection",exact:true});
+  const rail = collection.getByRole("list",{name:"Wrapped season collection"});
+  await expect(rail.getByRole("button")).toHaveCount(2);
+  await expect(collection.getByRole("combobox")).toHaveCount(0);
+  const old = rail.getByRole("button", { name: "Open Ballers Wrapped 2026" });
+  const newCard = rail.getByRole("button", { name: "Open Ballers Wrapped 2027" });
+  await expect(newCard).toBeVisible();
+  await newCard.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(old).toBeFocused();
+  expect(storyReads).toEqual([2027]);
+  await old.tap();
+  await expect(activeValue(readDialog(page))).toHaveText("34");
+  await expect(collection).toHaveCount(0); // the covered portal is inert
+  await page.keyboard.press("Escape");
+  await expect(readDialog(page)).toHaveCount(0);
+  await expect(collection).toBeVisible();
+  await expect(old).toBeFocused();
+  archived = { ...archived, slides: archived.slides.map(s => s.id === "season" ? {...s, value: "35"} : s) };
+  await old.tap();
+  await expect(activeValue(readDialog(page))).toHaveText("35");
+  await page.goBack();
+  await expect(readDialog(page)).toHaveCount(0);
+  await expect(collection).toBeVisible();
+  await page.goForward();
+  await expect(activeValue(readDialog(page))).toHaveText("35");
+  await page.keyboard.press("Escape");
+  await expect(readDialog(page)).toHaveCount(0);
+  expect(storyReads).toEqual([2027,2026,2026,2026]);
+  await collection.getByRole("button",{name:"Back to You"}).tap();
+  await expect(you).toBeVisible();
+  await expect(entry).toBeFocused();
+  await you.getByRole("button",{name:"Close You"}).tap();
+  await expect(current).toBeVisible();
+  await expect(page.locator(".bl-mobile-home .bl-wrapped-ticket")).toHaveCount(1);
+});
+ 
+test("Wrapped opens the year shown on the ticket across an annual cutoff", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const cutoff = Date.parse("2027-12-31T18:30:00.000Z");
+  let now = cutoff - 60_000;
+  const edition = year => ({ ...payload, ...wrappedReleaseStatus(now, year),
+    availableYears: now < cutoff ? [2026] : [2027, 2026],
+    slides: payload.slides.map(s => s.id === "season" ? {...s, value: year === 2026 ? "34" : "42"} : s) });
+  const reads = [];
+  await page.route(route, r => {
+    if (new URL(r.request().url()).searchParams.has("availability")) {
+      return r.fulfill({ json: { ...wrappedReleaseStatus(now), availableYears: edition(2026).availableYears, availability: true } });
+    }
+    reads.push("moving");
+    return r.fulfill({ json: edition(now < cutoff ? 2026 : 2027) });
+  });
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?wrapped\/archive\/(2026|2027)(?:\?.*)?$/, r => {
+    const year = Number(new URL(r.request().url()).pathname.split("/").pop());
+    reads.push(year);
+    return r.fulfill({ json: edition(year) });
+  });
+  await page.goto(home);
+  const old = page.getByRole("button", { name: "Open Ballers Wrapped 2026" });
+  await expect(old).toBeVisible();
+  expect(reads).toEqual([]);
+  // Release the next edition server-side without refreshing the Home ticket.
+  now = cutoff;
+  await old.tap();
+  await expect(activeValue(readDialog(page))).toHaveText("34");
+  expect(reads).toEqual([2026]);
+  await page.keyboard.press("Escape");
+  await expect(readDialog(page)).toHaveCount(0);
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  const current = page.getByRole("button", { name: "Open Ballers Wrapped 2027" });
+  await expect(current).toBeVisible();
+  await current.tap();
+  await expect(activeValue(page.getByRole("dialog", { name: "Ballers Wrapped 2027" }))).toHaveText("42");
+  expect(reads).toEqual([2026, 2027]);
+});
