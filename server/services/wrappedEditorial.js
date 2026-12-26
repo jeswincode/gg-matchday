@@ -88,7 +88,7 @@ function footballFingerprint(statRows, official, pid, matchCount) {
   return {axes,edge};
 }
 
-export function buildWrappedEditorial({players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds=[],allCleanSweeps,streaks,winningRuns}) {
+export function buildWrappedEditorial({year=2026,players,period,facts,community,personal,chapters,keepsake,preview,legacyClubMatchIds=[],allCleanSweeps,streaks,winningRuns}) {
   // A zero-match recap keeps its simple existing opening/closing path.
   if (!facts.length) return null;
   const pid=personal?.playerId??null, roster=new Map(players.map(p=>[id(p),p.name]));
@@ -222,7 +222,7 @@ export function buildWrappedEditorial({players,period,facts,community,personal,c
   targets.set("identity",{chapterId:"identity",beatIndex:0});
   out.push({...identity,beats:[{style:"editorial",tone:"purple",headline:identity.title,editorial:{key:"identity",phase:"answer",kind:"season",holdMs:9000}}]});
   const sourceFace=(title)=>keepsake.find(f=>f.title===title);
-  const buildFace=(key,title,value,detail,scope="community")=>targets.has(key)?{...targets.get(key),title,value:disp(value),detail,scope,eyebrow:scope==="personal"?"YOUR 2026":"BALLERS · 2026"}:null;
+  const buildFace=(key,title,value,detail,scope="community")=>targets.has(key)?{...targets.get(key),title,value:disp(value),detail,scope,eyebrow:scope==="personal"?`YOUR ${year}`:`BALLERS · ${year}`}:null;
   const original=(key,face,title,value,detail,scope)=>targets.has(key)&&face?{...face,...targets.get(key)}:buildFace(key,title,value,detail,scope);
   const me=Boolean(personal);
   const panels=[

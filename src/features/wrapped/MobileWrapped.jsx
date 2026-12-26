@@ -5,7 +5,8 @@ import { prepareWrappedCompanion } from "../companion/wrappedCompanionBridge";
 import useWrappedRelease from "./useWrappedRelease";
 import "./mobile-wrapped.css";
 
-const historyKey = "home-wrapped-2026";
+const historyKey = "home-wrapped";
+const legacyHistoryKey = "home-wrapped-2026";
 let loadDialog;
 function preloadDialog() {
   loadDialog ??= import("./WrappedDialog.jsx").catch(error => {
@@ -15,14 +16,19 @@ function preloadDialog() {
   return loadDialog;
 }
 function stripHistory() {
-  if (window.history.state?.directory !== historyKey) return;
+  if (![historyKey, legacyHistoryKey].includes(window.history.state?.directory)) return;
   const state = { ...window.history.state };
   delete state.directory;
+  delete state.wrappedYear;
   window.history.replaceState(state, "");
 }
 
 export default function MobileWrapped({ active, scope, communityName }) {
-  const data = useWrappedRelease(active, scope);
+  const latest = useWrappedRelease(active, scope);
+  const [selectedYear, setSelectedYear] = useState(null);
+  const archived = useWrappedRelease(active && selectedYear !== null, scope, selectedYear);
+  const data = latest ? (selectedYear === null ? latest : archived) : null;
+  const years = latest?.availableYears || (latest ? [latest.year] : []);
   const opener = useRef(null);
   const ballImage = useRef(null);
   const pending = useRef(null);
@@ -87,7 +93,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
       // Prepare the actual dock actor before the dialog makes the app inert.
       const session = animated ? prepareWrappedCompanion() : null;
       if (pushHistory && window.history.state?.directory !== historyKey) {
-        window.history.pushState({ ...window.history.state, directory: historyKey }, "");
+        window.history.pushState({ ...window.history.state, directory: historyKey, wrappedYear: data.year }, "");
       }
       setDialog(() => module.default);
       setEntry({ data, intro: animated, reduced, run: { origin, session, ballImage: ballImage.current } });
@@ -122,7 +128,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
 
   const onHistory = useEffectEvent(() => {
     closing.current = false;
-    if (window.history.state?.directory === historyKey && active && data) launch(false, false);
+    if (window.history.state?.directory === historyKey && window.history.state?.wrappedYear === data?.year && active && data) launch(false, false);
     else {
       stripHistory();
       pending.current = null;
@@ -166,8 +172,17 @@ export default function MobileWrapped({ active, scope, communityName }) {
   }, []);
 
   const open = active && Boolean(data && entry && Dialog) && !(entry?.data.preview && data?.revealed && !data?.preview) && window.history.state?.directory === historyKey;
-  if (!data) return null;
+  if (!latest) return null;
+  const chooser = years.length > 1 && <label className="bl-wrapped-year-picker">
+    <span>Wrapped archive</span>
+    <select aria-label="Wrapped season" value={selectedYear ?? latest.year} disabled={opening || open}
+      onChange={event => setSelectedYear(Number(event.target.value) === latest.year ? null : Number(event.target.value))}>
+      {years.map(year => <option key={year} value={year}>{year}{year === latest.year ? " · Latest" : year > latest.year ? " · Preview" : ""}</option>)}
+    </select>
+  </label>;
+  if (!data) return <>{chooser}<p className="bl-wrapped-year-loading" role="status">Preparing season recap…</p></>;
   return <>
+    {chooser}
     {/* Decode the same lightweight skill ball before a reveal; no ball art on
         the ticket itself. The intro can draw it before the large asset loads. */}
     <img ref={ballImage} src={ALL_STARS_BALL_SMALL} alt="" hidden decoding="async" />
@@ -179,7 +194,7 @@ export default function MobileWrapped({ active, scope, communityName }) {
       <span className="bl-wrapped-ticket-copy">
         <span className="bl-wrapped-ticket-kicker"><i aria-hidden="true" /> {data.preview ? "ADMIN PREVIEW" : "SEASON RECAP"} · {data.year}</span>
         <strong>WRAPPED.</strong>
-        <small>{opening ? "Opening your season…" : message || (data.preview ? "Private · provisional stats" : "Happy New Year!")}</small>
+        <small>{opening ? "Opening your season…" : message || (data.preview ? "Private · provisional stats" : data.year === latest.year ? "Happy New Year!" : "Revisit your season")}</small>
       </span>
       <span className="bl-wrapped-ticket-scene" aria-hidden="true"><i /><b /><em /></span>
       <span className="bl-wrapped-ticket-stub" aria-hidden="true"><BallersIcon name="right" /></span>

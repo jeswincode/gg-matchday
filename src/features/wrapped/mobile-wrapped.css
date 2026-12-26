@@ -177,3 +177,15 @@
     .bl-mobile-home .bl-wrapped-ticket:active { transform: none; }
   }
 }
+
+@media (max-width: 767px) {
+  .bl-wrapped-year-picker {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin:8px 0 0; color:#d2cdd9; font-size:.75rem;
+  }
+  .bl-wrapped-year-picker select {
+    max-width:60%; padding:6px 10px; border-radius:8px; color:inherit; background:#18151f;
+    border:1px solid #a797b55c; font:inherit;
+  }
+  .bl-wrapped-year-loading { color:inherit; font-size:.75rem; }
+}

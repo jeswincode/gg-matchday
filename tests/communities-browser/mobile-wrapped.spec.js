@@ -912,3 +912,33 @@ test("match reel footer distinguishes a missed matchday from zero scoring in pla
   await expect(cinema.locator(".ss-reel-personal")).toContainText("1 out of 3 played");
   await expect(cinema.locator(".ss-reel-personal")).toContainText("0 goals · 0 assists");
 });
+
+test("Wrapped archive opens the chosen past edition and returns to the latest one", async ({ page }) => {
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const time = Date.parse("2027-12-31T18:30:00.000Z");
+  const latest = { ...payload, ...wrappedReleaseStatus(time), availableYears: [2027, 2026],
+    slides: payload.slides.map(s => ({ ...s, eyebrow: s.eyebrow.replace("2026", "2027"), value: s.id === "season" ? "42" : s.value })) };
+  const archived = { ...payload, ...wrappedReleaseStatus(time, 2026), availableYears: [2027, 2026] };
+  await page.route(route, r => r.fulfill({ json: latest }));
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?wrapped\/archive\/2026$/, r => r.fulfill({ json: archived }));
+  await page.goto(home);
+  const picker = page.getByRole("combobox", { name: "Wrapped season" });
+  const current = page.getByRole("button", { name: "Open Ballers Wrapped 2027" });
+  await expect(current).toBeVisible();
+  await expect(picker).toHaveValue("2027");
+  await picker.selectOption("2026");
+  const old = page.getByRole("button", { name: "Open Ballers Wrapped 2026" });
+  await expect(old).toBeVisible();
+  await old.tap();
+  await expect(activeValue(readDialog(page))).toHaveText("34");
+  await page.keyboard.press("Escape");
+  await expect(readDialog(page)).toHaveCount(0);
+  await picker.selectOption("2027");
+  await expect(current).toBeVisible();
+  await current.tap();
+  const currentDialog = page.getByRole("dialog", { name: "Ballers Wrapped 2027" });
+  await expect(activeValue(currentDialog)).toHaveText("42");
+  await page.keyboard.press("Escape");
+  await expect(currentDialog).toHaveCount(0);
+});

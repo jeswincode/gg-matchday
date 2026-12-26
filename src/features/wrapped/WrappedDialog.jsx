@@ -144,10 +144,10 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
       <WrappedIntro run={run} onComplete={completeIntro} />
     </> : !cinematic ? <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} /> :
       phase === "opening" ? <WrappedKeepsake key="opening" faces={cinematicData.keepsake} mode="opening" initialFace={0} reduced={reduced}
-        communityName={communityName} preview={entry.data.preview} openingReplay={openingReplay} onContinue={finishOpening} /> :
+        communityName={communityName} year={entry.data.year} preview={entry.data.preview} openingReplay={openingReplay} onContinue={finishOpening} /> :
       phase === "keepsake" ? <WrappedKeepsake key="keepsake" faces={cinematicData.keepsake} initialFace={keepsakeFace} reduced={reduced}
-        communityName={communityName} preview={entry.data.preview} arrival={arriveAtKeepsake} initialZoom={keepsakeZoom} onZoom={setKeepsakeZoom} onSelected={setKeepsakeFace} onOpen={openHighlight} /> :
-      <WrappedCinematic story={story} chapters={cinematicData.chapters} index={chapterIndex} onNext={nextChapter} onPrevious={previousChapter} onSelectChapter={selectChapter} startAtEnd={startAtEnd}
+        communityName={communityName} year={entry.data.year} preview={entry.data.preview} arrival={arriveAtKeepsake} initialZoom={keepsakeZoom} onZoom={setKeepsakeZoom} onSelected={setKeepsakeFace} onOpen={openHighlight} /> :
+      <WrappedCinematic year={entry.data.year} story={story} chapters={cinematicData.chapters} index={chapterIndex} onNext={nextChapter} onPrevious={previousChapter} onSelectChapter={selectChapter} startAtEnd={startAtEnd}
         reduced={reduced} preview={entry.data.preview} communityName={communityName} replay={replay} startBeat={replay ? replayBeat : 0} onReturn={returnToKeepsake} />}
   </section>;
 }

@@ -13,7 +13,7 @@ test("real Wrapped API authorizes scoped members, finalizes honours once at rele
   // Override the release clock inside this isolated test process only. No
   // query/header/production configuration can change the server's release.
   mock.module("../shared/wrappedRelease.js", {
-    namedExports: { ...release, wrappedReleaseStatus: () => release.wrappedReleaseStatus(instant) },
+    namedExports: { ...release, wrappedReleaseStatus: (_now, year) => release.wrappedReleaseStatus(instant, year) },
   });
   const mongo = await MongoMemoryReplSet.create({ binary: { version: "8.2.6" }, replSet: { count: 1 } });
   let server;
@@ -35,13 +35,14 @@ test("real Wrapped API authorizes scoped members, finalizes honours once at rele
   const { loadWrappedRecap } = await import("../server/routes/wrapped.js");
   const { default: Player } = await import("../server/models/Player.js");
   const { default: Match } = await import("../server/models/Match.js");
+  const { default: WrappedSnapshot } = await import("../server/models/WrappedSnapshot.js");
   const { default: Award } = await import("../server/models/Award.js");
   const { default: ClubMatch } = await import("../server/models/clubs/ClubMatch.js");
   const { inWorkspace } = await import("../server/config/workspaceModels.js");
   const { communityPlayerId } = await import("../server/services/workspaceRecords.js");
   const { defaultBrand } = await import("../packages/branding/identity.ts");
   await prepareCommunityPlatform();
-  await Promise.all([Player.init(), Match.init(), Award.init(), ClubMatch.init()]);
+  await Promise.all([Player.init(), Match.init(), Award.init(), WrappedSnapshot.init(), ClubMatch.init()]);
   const platform = communityStore();
   const alphaAccount = await platform.account("e2e-test:viewer:unlinked", { username: "wrapalpha", displayName: "Alpha Player" });
   const betaAccount = await platform.account("e2e-test:editor:unlinked", { username: "wrapbeta", displayName: "Beta Player" });
@@ -113,6 +114,7 @@ test("real Wrapped API authorizes scoped members, finalizes honours once at rele
     assert.ok(preview.community.awards.length > 0);
     assert.ok(preview.community.awards.every(award => award.provisional === true));
     assert.equal(await Award.countDocuments(), 0, "pre-release preview must never write any awards");
+    assert.equal(await WrappedSnapshot.countDocuments(), 0, "preview must never create archives");
   });
 
   instant = release.WRAPPED_RELEASE_AT;
@@ -149,4 +151,37 @@ test("real Wrapped API authorizes scoped members, finalizes honours once at rele
   assert.equal(founding.data.personal, null);
   assert.doesNotMatch(JSON.stringify(founding.data), /Alpha Player|Beta Player/);
   assert.equal(await Award.countDocuments({ year: 2026 }), 0);
+
+  await inWorkspace(alpha.id, async () => {
+    assert.equal(await WrappedSnapshot.countDocuments({ year: 2026 }), 2);
+    const snapshot = await WrappedSnapshot.findOne({ year: 2026, viewer: "season-source" }).lean();
+    assert.equal(snapshot.payload.matches.length, 6);
+    // A later correction cannot rewrite a published recap or the source used
+    // by a player who opens the same season for the first time.
+    await Match.updateOne({ _id: snapshot.payload.matches[0]._id }, { $set: { events: [] } });
+    const unseen = await loadWrappedRecap({ playerId: null, year: 2026, now: instant });
+    assert.equal(unseen.community.goals, 12);
+  });
+  instant = Date.parse("2027-12-31T18:29:59.999Z");
+  const locked = await get(path(alpha) + "/archive/2027?playerId=" + betaPlayerId, "viewer");
+  assert.equal(locked.data.revealed, false);
+  assert.equal(locked.data.community, undefined);
+  assert.equal((await get(path(alpha) + "/archive/2028", "viewer")).status, 400);
+  instant++;
+  const newYear = await get(path(alpha), "viewer");
+  assert.equal(newYear.status, 200);
+  assert.equal(newYear.data.year, 2027);
+  assert.equal(newYear.data.community.matches, 1);
+  assert.deepEqual(newYear.data.availableYears, [2027, 2026]);
+  assert.equal(newYear.data.keepsake[0].value, "2027");
+  assert.equal(newYear.data.keepsake.at(-1).value, "2028");
+  const old = await get(path(alpha) + "/archive/2026?playerId=" + betaPlayerId, "viewer");
+  assert.equal(old.status, 200);
+  assert.deepEqual(old.data.community, one.data.community);
+  assert.deepEqual(old.data.personal, one.data.personal);
+  assert.equal((await get(path(alpha) + "/archive/2026", "editor")).status, 404);
+  await inWorkspace(beta.id, async () => {
+    assert.equal(await WrappedSnapshot.countDocuments({ year: 2026 }), 2);
+    assert.equal(await WrappedSnapshot.countDocuments({ year: 2027 }), 0);
+  });
 });

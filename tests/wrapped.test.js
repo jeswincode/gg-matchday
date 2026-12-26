@@ -30,7 +30,7 @@ const match = (index, patch = {}) => ({
   ...patch,
 });
 
-test("Wrapped uses the exact server-side IST cutoff and fixed year", () => {
+test("Wrapped uses the exact server-side IST cutoff and first year", () => {
   assert.equal(WRAPPED_YEAR, 2026);
   assert.equal(cutoff, 1798741800000);
   assert.equal(new Date(cutoff).toISOString(), "2026-12-31T18:30:00.000Z");
@@ -227,7 +227,7 @@ test("only the specifically verified admin can access a non-released private pre
     assert.ok(preview.community.awards.length > 0);
     assert.ok(preview.community.awards.every(award => award.provisional === true));
     assert.ok(preview.slides.filter(slide => slide.id.startsWith("honour-")).every(slide => slide.eyebrow === "PROVISIONAL HONOURS" && slide.detail.includes("not finalized")));
-    assert.deepEqual(calls, [{ playerId: "alice", now, preview: true }]);
+    assert.deepEqual(calls, [{ playerId: "alice", now, year: 2026, preview: true }]);
     now = cutoff;
     for (const key of ["owner", "different"]) {
       const live = await (await get(key)).json();
@@ -240,4 +240,34 @@ test("only the specifically verified admin can access a non-released private pre
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test("annual release repeats at IST midnight; archived seasons remain valid", () => {
+  const next = Date.parse("2027-12-31T18:30:00.000Z");
+  assert.equal(wrappedReleaseStatus(next - 1).year, 2026);
+  assert.equal(wrappedReleaseStatus(next - 1).revealed, true);
+  assert.equal(wrappedStatusDelay(wrappedReleaseStatus(next - 10_000)), 10_000);
+  assert.equal(wrappedReleaseStatus(next).year, 2027);
+  assert.equal(wrappedReleaseStatus(next).releaseAt, next);
+  assert.equal(isWrappedRevealed(wrappedReleaseStatus(next, 2026)), true);
+  assert.equal(isWrappedRevealed(wrappedReleaseStatus(next - 1, 2027)), false);
+  assert.equal(isWrappedPreview({ ...wrappedReleaseStatus(next - 1, 2027), preview: true }), true);
+  assert.equal(isWrappedPreview({ ...wrappedReleaseStatus(next - 1, 2028), preview: true }), false);
+  const third = Date.parse("2028-12-31T18:30:00.000Z");
+  assert.equal(wrappedReleaseStatus(third).year, 2028);
+});
+
+test("future edition calculations, names, ball print and identity use the chosen season", () => {
+  const matches = [match(1), ...Array.from({ length: 6 }, (_, i) => match(i+2, {
+    date: new Date(Date.UTC(2027, 5, i+1, 12)),
+  })), match(10, { date: new Date("2027-12-31T18:30:00.000Z") })];
+  const recap = buildWrappedRecap({year: 2027, players, matches, playerId: "alice", awards: selectAwards(players, matches, { year: 2027 })});
+  assert.equal(recap.community.matches, 6);
+  assert.equal(recap.personal.goals, 6);
+  assert.equal(recap.keepsake[0].value, "2027");
+  assert.equal(recap.keepsake.at(-1).value, "2028");
+  assert.equal(recap.editorial.keepsake[0].value, "2027");
+  assert.equal(recap.editorial.keepsake.at(-1).value, "2028");
+  assert.ok(recap.community.awards.length > 0);
+  assert.doesNotMatch(JSON.stringify(recap), /2026/);
 });

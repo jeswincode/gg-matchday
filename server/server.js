@@ -2,6 +2,7 @@ import { nextSeasonMidnight } from "../shared/seasonCalendar.js";
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import app from './app.js';
+import {freezeLatestWrappedSeason} from './routes/wrapped.js';
 import {syncHistory} from './services/history.js';
 import {connectClubsDatabase,disconnectClubsDatabase} from './config/clubsDatabase.js';
 import {startClubSyncWorker} from './services/clubsSync.js';
@@ -37,7 +38,7 @@ async function startServer(){
     }
 
     const workspaces = communitiesEnabled() ? forMatchdayWorkspaces : task => task();
-    const scheduleHistory = () => workspaces(syncHistory).catch(() => console.error('Historical recognition could not be refreshed.'));
+    const scheduleHistory = () => workspaces(async () => { await syncHistory(); await freezeLatestWrappedSeason(); }).catch(() => console.error('Historical recognition could not be refreshed.'));
     void scheduleHistory();
     let historyTimer;
     const scheduleNextHistory = () => {
