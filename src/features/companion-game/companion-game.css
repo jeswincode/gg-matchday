@@ -76,6 +76,10 @@
 .gg-inferno[data-floor="true"] .gg-inferno-tile > * { opacity: 0; }
 .gg-inferno-actor { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; will-change: transform; }
 .gg-inferno-actor .gg-footballer { image-rendering: pixelated; --skill-time: 290ms; }
+/* Glow hugs every animated limb of the actual sprite, leaving the kit readable. */
+.gg-inferno-actor[data-shield] .gg-player-art {
+  filter: brightness(1.22) drop-shadow(0 0 1px #b8f4ff) drop-shadow(0 0 3px #77ddff) drop-shadow(0 0 5px #77ddffb3);
+}
 .gg-inferno-actor .gg-footballer:is([data-action="walk"], [data-action="run"]) {
   --stride: var(--inferno-stride, 380ms);
   --stride-speed: steps(6, end);

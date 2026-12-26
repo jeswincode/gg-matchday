@@ -213,3 +213,60 @@ test("Companion rides the original dock tile before running to kickoff and long 
   }).toBeLessThan(4);
   await client.detach();
 });
+
+test("falling flame, full-body shield glow and slow-motion notice render through the real game view", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/**", route => {
+    if (route.request().url().endsWith("/start")) return route.fulfill({ json: {
+      practice: true, seed: 20261225, version: INFERNO_VERSION,
+    } });
+    return route.fulfill({ json: [] });
+  });
+  const { arena, client } = await openGame(page, { width: 390, height: 844 });
+  await expect(arena.getByRole("button", { name: "TAP TO START" })).toBeVisible();
+  // Drive the actual bonus triggers in the isolated browser fixture so the
+  // visual regression is deterministic without changing the ranked engine.
+  await page.evaluate(async () => {
+    const { InfernoGame } = await import("/shared/companionGame.js");
+    const step = InfernoGame.prototype.step;
+    InfernoGame.prototype.step = function (input) {
+      const result = step.call(this, input);
+      if (this.ticks === 1) {
+        this.trigger({ type: "shield", x: 100, y: 150 }, this.balls[0]);
+        this.trigger({ type: "slow", x: 100, y: 150 }, this.balls[0]);
+        this.fires.push({ id: 101, x: 65, y: 155, vx: 0, vy: 95, warn: 0, kind: "magma", endX: 65 });
+      }
+      if (this.ticks === 180) this.damage("fire", this.player.x, 600);
+      return result;
+    };
+  });
+  await arena.getByRole("button", { name: "TAP TO START" }).tap();
+  const actor = arena.locator(".gg-inferno-actor");
+  const sprite = actor.locator(".gg-player-art");
+  await expect(actor).toHaveAttribute("data-shield", "");
+  await expect(sprite).toHaveCSS("filter", /drop-shadow.*119, 221, 255/);
+  await expect(arena.locator(".gg-inferno-notice")).toHaveText("SLOW MOTION ACTIVE");
+  // Read a flame-only region on the real canvas: orange pixels extend upward
+  // from the bright base, and there is no dark spherical center.
+  expect(await arena.locator(".gg-inferno-field").evaluate(canvas => {
+    const ctx = canvas.getContext("2d");
+    const { width, height } = canvas;
+    const pixels = ctx.getImageData(0, 0, width, Math.floor(height * .55)).data;
+    let orange = 0, hot = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b, a] = pixels.subarray(i, i + 4);
+      if (a > 220 && r > 230 && g > 80 && g < 180 && b < 100) orange++;
+      if (a > 220 && r > 240 && g > 200 && b > 100 && b < 240) hot++;
+    }
+    return orange > 30 && hot > 10;
+  })).toBe(true);
+  await expect(arena.locator(".gg-inferno-notice")).toHaveText("SHIELD ABSORBED");
+  await expect(actor).not.toHaveAttribute("data-shield", "");
+  await expect(sprite).toHaveCSS("filter", "none");
+  await expect(arena.locator(".gg-inferno-notice")).toHaveText("SLOW MOTION ACTIVE");
+  await expect(arena.locator(".gg-inferno-notice")).not.toHaveText("SLOW MOTION ACTIVE", { timeout: 10_000 });
+  await arena.getByRole("button", { name: "Pause Inferno Keep-Up" }).tap();
+  await arena.getByRole("button", { name: "RETURN TO BALLERS" }).tap();
+  await expect(arena).toHaveCount(0);
+  await client.detach();
+});

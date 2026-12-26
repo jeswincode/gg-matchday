@@ -94,7 +94,8 @@ export default function CompanionGame({ entry, look, onClose }) {
 
     function publish(force = false) {
       const liveTicks = game?.ticks ?? ticks;
-      const visibleNotice = notice && performance.now() < lastNoticeUntil ? notice : null;
+      const visibleNotice = notice && performance.now() < lastNoticeUntil ? notice :
+        game?.slow > 0 ? { text: bonusLabels.slow[0], color: bonusLabels.slow[1] } : null;
       const key = [phase, Math.floor(liveTicks / 120), game?.hearts ?? 3, visibleNotice?.text, saving,
         error, board, practice, session?.practice].join("|");
       if (!force && key === lastHud) return;
@@ -186,6 +187,8 @@ export default function CompanionGame({ entry, look, onClose }) {
         opacity: game?.invincible > 0 && phase === "playing" && Math.floor(game.invincible * 10) % 2 === 0 ? "0.55" : "1" };
       for (const [property, value] of Object.entries(styles)) if (actor.style[property] !== value) actor.style[property] = value;
       actor.style.setProperty("--inferno-stride", Math.round(stride / 15) * 15 + "ms");
+      const shieldActive = Boolean(game?.shield && (phase === "playing" || phase === "paused"));
+      if (actor.hasAttribute("data-shield") !== shieldActive) actor.toggleAttribute("data-shield", shieldActive);
       const key = facing + ":" + action + ":" + poseKey;
       if (key !== lastPose) { lastPose = key; setPose({ facing, action, key: poseKey }); }
     }
@@ -198,7 +201,8 @@ export default function CompanionGame({ entry, look, onClose }) {
           if (!reduced && phase === "playing" && "vibrate" in navigator) navigator.vibrate(9);
         }
         const label = bonusLabels[event.type];
-        if (label && event.type !== "serve") {
+        if (event.type === "slow") notice = null; // Show the activation immediately, even after a previous bonus.
+        if (label && event.type !== "serve" && event.type !== "slow") {
           notice = { text: label[0], color: label[1] };
           lastNoticeUntil = performance.now() + 1400;
           if (event.type === "hurt" && !reduced && "vibrate" in navigator) navigator.vibrate([15, 25, 15]);
