@@ -97,6 +97,10 @@ for (const theme of ["dark", "gold"]) {
     await expect(page.locator(".gg-squad[data-desktop-board]")).toBeVisible();
     await expect(page.locator(".bl-desktop-bench-preview")).toBeVisible();
     expect(await page.locator(".bl-desktop-bench-preview").evaluate(bench => [...bench.querySelectorAll("button")].every(button => button.getBoundingClientRect().right <= bench.getBoundingClientRect().right + 1))).toBe(true);
+    expect(await page.locator(".gg-squad[data-desktop-board] .gg-pitch").evaluate(pitch => {
+      const boxes = [...pitch.querySelectorAll(".gg-pitch-spot > :is(.gg-lineup-player,.gg-lineup-empty)")].map(marker => marker.getBoundingClientRect());
+      return boxes.every((box, i) => boxes.slice(i+1).every(other => box.right <= other.left + 1 || other.right <= box.left + 1 || box.bottom <= other.top + 1 || other.bottom <= box.top + 1));
+    })).toBe(true);
     await capture("07-squad");
     await formation.selectOption("4-4-2");
     await expect(formation).toHaveValue("4-4-2");

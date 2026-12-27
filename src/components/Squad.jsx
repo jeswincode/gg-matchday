@@ -61,6 +61,7 @@ export default function Squad({ embedded, players, statistics = [], onPlayer, mo
     const deskStage = desktopBoard ? {
       "--desk-board-x": ((330 + 115 * depth + (550 + 50 * depth) * slot.x / 100) / 1140 * 100) + "%",
       "--desk-board-y": ((280 + 520 * depth - 203) / 790 * 100) + "%",
+      "--desk-marker-width": Math.min(15.5, ((550 + 50 * depth) / 1140 * 100 / (slots.filter(other => other.y === slot.y).length + 1)) * .88) + "%",
     } : {};
     const card = <LineupPlayer player={player} position={slot.position} playerRating={stats?.ggRating} onPlayer={onPlayer} />;
     return view === "pitch" ? <div key={key} className="gg-pitch-spot"

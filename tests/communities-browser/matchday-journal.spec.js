@@ -169,7 +169,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
     };
   });
   expect(geometry).toEqual({ centered: true, flanked: true, performersAlongside: true, winnerBelow: true });
-  await moment.locator("h2").evaluate(heading => window.scrollTo({ top: window.scrollY + heading.getBoundingClientRect().top - 78, behavior: "instant" }));
+  await page.locator("#journal-matchday-moment").evaluate(heading => window.scrollTo({ top: window.scrollY + heading.getBoundingClientRect().top - 78, behavior: "instant" }));
   await expect(moment.locator(".bl-editorial-formation")).toBeInViewport();
   await page.screenshot({ path: info.outputPath("desktop-review", "dark-13-matchday-moment.png"), animations: "disabled" });
   const news = page.getByRole("region", { name: "Latest news" });

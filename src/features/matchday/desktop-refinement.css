@@ -244,10 +244,11 @@
   html[data-ballers-entry-theme=gold] .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch::before { filter:url("/floodlights/gold-frame.svg#gold-frame"); }
   .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot { transform:translate(var(--desk-board-x),var(--desk-board-y)); }
   .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot > :is(.gg-lineup-player,.gg-lineup-empty) {
-    width:min(15.5%,124px); min-height:37px; padding:4px; gap:2px 4px; border:1px solid var(--desktop-rim);
+    width:min(var(--desk-marker-width,9%),124px); min-height:37px; padding:4px; gap:2px 4px; border:1px solid var(--desktop-rim);
     background:#080b09d9; border-radius:4px; box-shadow:0 3px 9px #0008;
   }
-  .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot .gg-lineup-player strong { font-size:clamp(.72rem,1.85cqw,1rem); }
+  .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot .gg-lineup-empty { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2px; }
+  .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot .gg-lineup-player strong { font-size:clamp(.68rem,1.65cqw,.95rem); }
   .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot .gg-lineup-player::before { width:clamp(13px,3cqw,24px); height:clamp(13px,3cqw,24px); }
   .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot .gg-lineup-player:is(:hover,:focus-visible) { width:min(20%,145px); z-index:3; }
   .bl-desktop-bench-preview { position:absolute; top:17%; left:21%; width:12.5%; transform:translateX(-50%);
