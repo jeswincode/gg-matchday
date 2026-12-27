@@ -169,7 +169,9 @@ test("the journal centers the score, moves the latest news across, and loops wid
     };
   });
   expect(geometry).toEqual({ centered: true, flanked: true, performersAlongside: true, winnerBelow: true });
-  await moment.screenshot({ path: info.outputPath("desktop-review", "dark-13-matchday-moment.png"), animations: "disabled" });
+  await moment.locator("h2").evaluate(heading => window.scrollTo({ top: window.scrollY + heading.getBoundingClientRect().top - 78, behavior: "instant" }));
+  await expect(moment.locator(".bl-editorial-formation")).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("desktop-review", "dark-13-matchday-moment.png"), animations: "disabled" });
   const news = page.getByRole("region", { name: "Latest news" });
   await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.slice(0, 5).map(story => story.headline));
   await news.getByRole("button", { name: "Read article", exact: true }).first().click();

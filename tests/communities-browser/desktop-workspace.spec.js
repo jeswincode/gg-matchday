@@ -10,6 +10,11 @@ for (const theme of ["dark", "gold"]) {
     test.slow();
     await page.setViewportSize({ width: 1440, height: 900 });
     const capture = async name => {
+      if (name !== "02-transparent-navigation") {
+        await page.mouse.move(15, 140);
+        if (await page.locator(".bl-feature-shade").count()) await page.keyboard.press("Escape");
+        await expect(page.locator(".bl-feature-shade")).toHaveCount(0);
+      }
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: info.outputPath("desktop-review", theme + "-" + name + ".png"), animations: "disabled" });
     };
@@ -90,6 +95,8 @@ for (const theme of ["dark", "gold"]) {
     await link("Squad").click();
     const formation = page.locator(".gg-lineup-select select");
     await expect(page.locator(".gg-squad[data-desktop-board]")).toBeVisible();
+    await expect(page.locator(".bl-desktop-bench-preview")).toBeVisible();
+    expect(await page.locator(".bl-desktop-bench-preview").evaluate(bench => [...bench.querySelectorAll("button")].every(button => button.getBoundingClientRect().right <= bench.getBoundingClientRect().right + 1))).toBe(true);
     await capture("07-squad");
     await formation.selectOption("4-4-2");
     await expect(formation).toHaveValue("4-4-2");
@@ -189,3 +196,30 @@ test("the grouped honours subtitle follows the desktop breakpoint even without s
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(caption).toHaveCount(0);
 });
+
+for (const theme of ["dark", "gold"]) {
+  test(`populated desktop podium aligns real ranking controls in ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+    const rows = Array.from({ length: 12 }, (_, index) => ({
+      playerId: (790 + index).toString(16).padStart(24, "0"),
+      rank: index + 1, name: ["Alex Dias", "Sam Patel", "Taylor Fernandes", "Jordan Lee", "Cameron Reed"][index] ?? "Player " + (index + 1),
+      position: ["ST", "CM", "CB", "GK"][index % 4], ggRating: 8.71 - index * .13,
+      offensiveRating: 8.4, defensiveRating: 7.8, matches: 12, wins: 7, draws: 2, losses: 3, goals: 8, assists: 4, cleanSheets: 1,
+    }));
+    await page.route(/\/api\/(?:workspaces\/[^/]+\/)?stats\/leaderboard(?:\?.*)?$/, route => route.fulfill({ json: { leaderboard: rows, offensive: rows, defensive: rows, hasMatches: true } }));
+    await page.goto("/?e2eRole=editor&tab=rankings");
+    await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+    const ranking = page.locator(".bl-desktop-ranking").first();
+    const podium = ranking.getByRole("list", { name: "Leading players" });
+    await expect(podium.getByRole("button")).toHaveCount(3);
+    await expect(ranking.getByRole("searchbox", { name: "Find player" })).toBeInViewport();
+    const boxes = await ranking.evaluate(section => {
+      const bounds = selector => section.querySelector(selector).getBoundingClientRect();
+      return { stage:bounds(".bl-desktop-ranking-stage").right, table:bounds(".bl-desktop-ranking-data").left };
+    });
+    expect(boxes.stage).toBeLessThan(boxes.table);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path:info.outputPath("desktop-review", theme + "-14-populated-rankings.png"), animations:"disabled" });
+  });
+}
