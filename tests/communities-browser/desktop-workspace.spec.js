@@ -227,9 +227,20 @@ for (const theme of ["dark", "gold"]) {
     await expect(ranking.getByRole("searchbox", { name: "Find player" })).toBeInViewport();
     const boxes = await ranking.evaluate(section => {
       const bounds = selector => section.querySelector(selector).getBoundingClientRect();
-      return { stage:bounds(".bl-desktop-ranking-stage").right, table:bounds(".bl-desktop-ranking-data").left };
+      return { stage:bounds(".bl-desktop-ranking-stage").right, table:bounds(".bl-desktop-ranking-list").left };
     });
     expect(boxes.stage).toBeLessThan(boxes.table);
+    const geometry = await ranking.evaluate(section => {
+      const box = selector => section.querySelector(selector).getBoundingClientRect();
+      const title = document.getElementById("rankings-group-top").getBoundingClientRect();
+      const stage = box(".bl-desktop-ranking-stage");
+      const table = box(".bl-desktop-ranking-list");
+      const filters = box(".gg-ranking-filters");
+      return {titleRight: title.left > stage.left + stage.width * .8,
+        filtersLeft: filters.right <= table.left + 1,
+        visibleCols: [...section.querySelectorAll(".gg-leaderboard-table thead th")].filter(th => getComputedStyle(th).display !== "none").length};
+    });
+    expect(geometry).toEqual({titleRight:true, filtersLeft:true, visibleCols:3});
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path:info.outputPath("desktop-review", theme + "-14-populated-rankings.png"), animations:"disabled" });
   });
