@@ -57,7 +57,8 @@ export default function Squad({ embedded, players, statistics = [], onPlayer, mo
     const card = <LineupPlayer player={player} position={slot.position} playerRating={stats?.ggRating} onPlayer={onPlayer} />;
     return view === "pitch" ? <div key={key} className="gg-pitch-spot"
       data-companion-pitch-slot data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
-      style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${7 + slot.y * .86}%` }}>{card}</div> : <li key={key}>{card}</li>;
+      style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${7 + slot.y * .86}%`,
+        "--board-x": (slot.x * 0.99 + slot.y * .21 - 11) + "%" }}>{card}</div> : <li key={key}>{card}</li>;
   });
 
   return <section className="gg-squad" aria-label={embedded ? "Squad formation" : "Starting XI"} data-no-tab-swipe={polished ? "" : undefined}>

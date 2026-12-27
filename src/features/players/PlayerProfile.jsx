@@ -1,5 +1,5 @@
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
-import {useLayoutEffect, useRef, useState} from "react";
+import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {formatDate} from "../../lib/date";
 import {invalidateResources} from "../../lib/api";
 import useResource from "../../components/useResource";
@@ -65,6 +65,7 @@ export default function PlayerProfile({
   isEditor,
   editingProfile,
   profileForm,
+  desktopProfile,
   lockName,
   onProfileFormChange,
   onOpenEditor,
@@ -89,6 +90,32 @@ export default function PlayerProfile({
 }){
   const profileSection = useRef(null);
   const profileHeading = useRef(null);
+  const backgroundVideo = useRef(null);
+  useEffect(() => {
+    const video = backgroundVideo.current;
+    if (!video || !desktopProfile) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let inView = false;
+    function syncPlayback() {
+      if (inView && !document.hidden && !motion.matches) {
+        // Autoplay can be blocked. The player's poster stays visible in that case.
+        video.play().catch(() => {});
+      } else video.pause();
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncPlayback();
+    });
+    observer.observe(video);
+    motion.addEventListener("change", syncPlayback);
+    document.addEventListener("visibilitychange", syncPlayback);
+    return () => {
+      observer.disconnect();
+      motion.removeEventListener("change", syncPlayback);
+      document.removeEventListener("visibilitychange", syncPlayback);
+      video.pause();
+    };
+  }, [desktopProfile, visible, player.backgroundVideoUrl]);
   const stats = useResource("/stats/player/" + player._id, refreshKey);
   const season = stats.data?.seasons?.[0];
   const recent = stats.data?.stats?.recent || [];
@@ -161,7 +188,7 @@ export default function PlayerProfile({
 
   return (
     <section className={mobile ? "player-profile ballers-player-profile" : "player-profile"}
-      data-mobile-profile-polished={polished || undefined} ref={profileSection} data-signature-page-enter>
+      data-desktop-profile={desktopProfile || undefined} data-mobile-profile-polished={polished || undefined} ref={profileSection} data-signature-page-enter>
     
       <button
         type="button"
@@ -175,7 +202,48 @@ export default function PlayerProfile({
         ← Back to {backLabel}
       </button>
     
-      {polished ? <div className="bl-profile-lead bl-mobile-feature">
+      {desktopProfile ? <div className="bl-player-studio">
+        <div className="bl-player-set">
+          {visible && player.backgroundVideoUrl && <video className="bl-studio-video" src={player.backgroundVideoUrl} poster={player.profileImage || undefined}
+            ref={backgroundVideo} muted loop playsInline preload="metadata" aria-hidden="true" />}
+          <div className="bl-studio-portrait" data-default-portrait={!player.profileImage || undefined}>{portrait}</div>
+          {player.jerseyNumber != null && <span className="bl-studio-number" aria-label={`Shirt number ${player.jerseyNumber}`}>{player.jerseyNumber}</span>}
+        </div>
+        <div className="bl-studio-dossier">
+          <p className="eyebrow">Career / Player profile</p>
+          <h2 ref={profileHeading} tabIndex={-1}>{player.name}</h2>
+          <p className="bl-studio-role"><span>{player.position || player.preferredPositions?.join(" / ") || "Position not set"}</span>{club?.name}</p>
+          <PlayerSeasonSnapshot titleId="bl-career-season" seasons={stats.data?.seasons} ratingName={profileBrand.rating}
+            loading={stats.loading} error={stats.error} />
+          {!!recent.length && <section className="bl-studio-form">
+            <h3>Recent form (last 5)</h3>
+            {recent.slice(0, 5).map(match => <button key={match.matchId} type="button" data-result={match.result}
+              aria-label={`Open ${formatDate(match.date)} result (${match.result})`} onClick={() => onMatch(match.matchId)}>{match.result}</button>)}
+          </section>}
+          <PlayerStyles profile={stats.data?.styles} />
+          <div className="bl-studio-tools">{profileEditButton}{profileLinkMenu}</div>
+          <nav aria-label="Profile chapters">
+            {[["Overview", ".profile-info-grid"], ...(stats.data?.stats ? [["Stats & history", ".gg-profile-rating"]] : []), ["Player card", ".bl-career-attributes"], ["About", ".profile-bio"]].map(([label, selector]) =>
+              <button type="button" key={label} onClick={() => {
+                const target = profileSection.current.querySelector(selector);
+                if (target) {
+                  target.tabIndex = -1;
+                  target.focus({ preventScroll: true });
+                  target.scrollIntoView({ block: "start" });
+                }
+              }}>{label}</button>)}
+          </nav>
+        </div>
+        <div className="bl-studio-analysis">
+          <h3>Performance {stats.data?.stats?.ggRating != null && <span>{profileBrand.rating} <b>{Number(stats.data.stats.ggRating).toFixed(2)}</b></span>}</h3>
+          {attributesReady && !attributesError ? <div className="bl-studio-attributes">
+            <AttributeRadar values={attributes.attributes} overall={attributes.ovr} />
+            <dl>{Object.entries(attributes.attributes || {}).map(([key, value]) =>
+              <div key={key}><dt>{key}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
+          </div> : <p role="status">{attributesLoading ? "Calculating attributes…" : attributesError || "Player attributes unavailable."}</p>}
+          {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
+        </div>
+      </div> : polished ? <div className="bl-profile-lead bl-mobile-feature">
         <div className="bl-profile-identity">
           <BallersAvatar player={player} />
           <div>
@@ -193,7 +261,8 @@ export default function PlayerProfile({
               className="profile-hero-video"
               src={player.backgroundVideoUrl}
               poster={player.profileImage || undefined}
-              autoPlay
+              ref={backgroundVideo}
+              autoPlay={!desktopProfile}
               muted
               loop
               playsInline
@@ -572,7 +641,7 @@ export default function PlayerProfile({
           </div>
     
           {!mobile && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} />}
-          {!mobile && ratingsPanel}
+          {desktopProfile ? <div className="bl-career-attributes">{ratingsPanel}</div> : !mobile && ratingsPanel}
 
           <section className="card">
     

@@ -491,7 +491,7 @@ test("private communities use shared football workflows and isolate access and d
   await page.bringToFront();
   await page.getByRole("button", { name: "Close dialog" }).click();
   await page.getByRole("button", { name: mobile ? "Match archive" : "Open match archive", exact: true }).click();
-  await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Recent Matches", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: mobile ? "Matches" : "Match Record", exact: true })).toBeVisible();
   if (mobile) {
     await page.getByRole("navigation", { name: "Ballers mobile navigation" }).getByRole("button", { name: "Clubs", exact: true }).click();
   } else await openAccountAction(page, "Clubs");

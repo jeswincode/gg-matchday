@@ -28,6 +28,7 @@ export default function PlayersDirectory({
   ratingName,
   directory,
   onCompare,
+  onRatings,
   linkedRoster,
   polished,
 }) {
@@ -35,8 +36,16 @@ export default function PlayersDirectory({
   const [localSearch, setLocalSearch] = useState("");
   const { view, search, setView, setSearch } = directory ?? { view: localView, search: localSearch, setView: setLocalView, setSearch: setLocalSearch };
   const query = search.trim().toLowerCase();
-  const roster = mobile && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
+  const desktop = embedded && !mobile;
+  const filtered = (mobile || embedded) && query ? players.filter(player => player.name.toLowerCase().includes(query)) : players;
   const ratings = new Map(leaderboard.map(row => [String(row.playerId), row]));
+  const order = desktop && directory?.sort;
+  const roster = order ? [...filtered].sort((a, b) => {
+    const value = player => order.key === "rating" ? ratings.get(String(player._id))?.ggRating : player[order.key];
+    const left = value(a), right = value(b);
+    if (left == null || right == null) return Number(left == null) - Number(right == null);
+    return (order.descending ? -1 : 1) * (order.key === "rating" ? left - right : left.localeCompare(right));
+  }) : filtered;
   const changeView = key => key === "Compare" && onCompare ? onCompare() : setView(key);
   const addPlayerForm = (
     <form onSubmit={addPlayer}>
@@ -85,14 +94,21 @@ export default function PlayersDirectory({
         {!polished && <div className="section-heading">
           <div>
             {!mobile && <p className="eyebrow">ROSTER</p>}
-            <h2>{linkedRoster ? "Community players" : "All Players"}</h2>
+            <h2>{desktop ? "Squad" : linkedRoster ? "Community players" : "All Players"}</h2>
           </div>
-          <span className="muted">{players.length}</span>
+          <span className="muted">{desktop ? "(" + players.length + ")" : players.length}</span>
         </div>}
-        {mobile && <label className="ballers-player-search">Search players
-          <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
+        {(mobile || embedded) && <label className="ballers-player-search">{desktop ? <span className="bl-sr-only">Search players</span> : "Search players"}
+          <input type="search" placeholder={desktop ? "Search player…" : undefined} value={search} onChange={event => setSearch(event.target.value)} />
         </label>}
 
+        {desktop && directory?.onSort && <div className="bl-roster-order">
+          {[["name", "Player"], ["position", "Pos"], ["rating", "Rating"]].map(([key, label]) =>
+            <button type="button" key={key} aria-pressed={order?.key === key}
+              onClick={() => directory.onSort({ key, descending: order?.key === key ? !order.descending : key === "rating" })}>
+              {label} {order?.key === key ? order.descending ? "↓" : "↑" : "↕"}
+            </button>)}
+        </div>}
         {loadingPlayers ? (
           <div className="loading-panel">Loading players...</div>
         ) : playersError && !players.length ? <p role="alert">{playersError} <button type="button" className="secondary-button" onClick={onRetry}>Retry players</button></p>
@@ -132,6 +148,7 @@ export default function PlayersDirectory({
                 <button
                   type="button"
                   className="player-profile-row"
+                  data-player-origin={embedded && !mobile ? "roster-" + player._id : undefined}
                   key={player._id}
                   onClick={() => onOpenPlayer(player)}
                 >
@@ -154,7 +171,7 @@ export default function PlayersDirectory({
                     <span>{player.position || "Position not set"}</span>
                   </div>
 
-                  {mobile || showRatings ? <span className="ballers-directory-rating">
+                  {mobile || showRatings || embedded ? <span className="ballers-directory-rating">
                     <strong>{rating(playerRating)}</strong>
                     <small>{playerRating == null ? "Unrated" : "Rating"}</small>
                   </span> : <span className="profile-arrow" aria-hidden="true">→</span>}
@@ -163,6 +180,10 @@ export default function PlayersDirectory({
             })}
           </div>
         )}
+        {desktop && onRatings && <div className="bl-roster-links">
+          <button type="button" onClick={onRatings}>Player ratings</button>
+          <button type="button" onClick={onCompare}>Compare players</button>
+        </div>}
       </section>
     </>
   );

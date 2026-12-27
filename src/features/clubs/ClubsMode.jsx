@@ -11,6 +11,7 @@ import { api, invalidateResources } from "../../lib/api";
 import { useLiveRevision } from "../../lib/liveData";
 import ClubPlayerAnalytics from "./ClubPlayerAnalytics";
 const ClubContracts = lazy(() => import("./ClubContracts"));
+import ClubMatchday from "./ClubMatchday";
 import ClubFixtures, { ClubCrest, FixtureTeams } from "./ClubFixtures";
 import ClubBetting from "./ClubBetting";
 import ClubsPlayerDesk from "./ClubsPlayerDesk";
@@ -156,7 +157,7 @@ import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 
 export default function ClubsMode({
   onReturnToMatchday, onCommunities, onCommunitySettings, authUser, isAdmin = false, adminEntry, onOpenOwnProfile, openingOwnProfile, ownProfileError, onRecordFixture, initialPredictionFixture, transitioning, fadePage,
-  sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onPublicFixtures, onPublicResults, onPublicPlayer,
+  sharedShell, activeClubId, onClub, onCloseClub, onNavigateSection, onCalendar, onPublicFixtures, onPublicResults, onPublicPlayer,
   touchline, requestedSection, onOpenFixture, onOpenMatch, bookingView, onBookingViewChange, renderGrouped, platform,
   polishedMobile, mobileFooter, dockGestures,
 }) {
@@ -165,6 +166,7 @@ export default function ClubsMode({
   const [localPredictionFixture, setLocalPredictionFixture] = useState("");
   const [adminWorkspace, setAdminWorkspace] = useState(Boolean(adminEntry));
   const adminOnlyView = Boolean(isAdmin && (adminWorkspace || (!renderGrouped && !sharedShell && !authUser?.playerProfile)));
+  const [clubNavigation, setClubNavigation] = useState(null);
   const grouped = Boolean(renderGrouped && !adminOnlyView);
   const predictionFixture = initialPredictionFixture || localPredictionFixture;
   const [clubs, setClubs] = useState([]);
@@ -173,6 +175,7 @@ export default function ClubsMode({
   const [adminApplications, setAdminApplications] = useState([]);
   const [adminOverview, setAdminOverview] = useState(null);
   const [adminClubs, setAdminClubs] = useState([]);
+  const [directoryQuery, setDirectoryQuery] = useState("");
   const [adminClubSearch, setAdminClubSearch] = useState("");
   const [adminClubStatus, setAdminClubStatus] = useState("all");
   const [expandedAdminClubId, setExpandedAdminClubId] = useState(null);
@@ -239,6 +242,9 @@ export default function ClubsMode({
   const [commandCenter, setCommandCenter] = useState(null);
   const [receivedReviews, setReceivedReviews] = useState([]);
   const [clubDiscovery, setClubDiscovery] = useState(null);
+  const directoryClubs = grouped && !mobile && directoryQuery.trim()
+    ? clubs.filter(club => club.name.toLowerCase().includes(directoryQuery.trim().toLowerCase()) || String(club._id) === activeClubId)
+    : clubs;
   const [playerSearch, setPlayerSearch] = useState("");
   const [operationsSummary, setOperationsSummary] = useState(null);
   const [operationsQueue, setOperationsQueue] = useState({ items: [], pagination: { page: 1, pages: 1, total: 0 }, generatedAt: null });
@@ -1587,11 +1593,15 @@ export default function ClubsMode({
       {!touchline && clubFormationForm}
       <section id="clubs-official-directory" className="clubs-section clubs-hub-directory">
         <div className="clubs-section-heading"><div><p className="clubs-eyebrow">OFFICIAL CLUB DIRECTORY</p><h2>Find your next squad</h2><p>Browse approved Clubs and request to join an open squad.</p></div><span>{loading ? "Loading…" : clubs.length + " Clubs"}</span></div>
+        {grouped && !mobile && clubs.length > 0 && <label className="bl-club-search">Find club
+          <input type="search" value={directoryQuery} onChange={event => setDirectoryQuery(event.target.value)} />
+        </label>}
+        {!loading && clubs.length > 0 && !directoryClubs.length && <p role="status">No matching clubs.</p>}
         {loading ? <div className="clubs-empty">Loading the official Club directory…</div> : clubs.length === 0 ? (
           touchline ? <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here.</span>{currentPlayerId && <button type="button" className="clubs-secondary-button" onClick={() => navigatePrimaryTab("myClub")}>Open My Club</button>}</div> :
           <div className="clubs-empty clubs-hub-empty-directory"><strong>No official Clubs yet.</strong><span>Approved 4–6 player squads will appear here. You can form one while the directory grows.</span>{authUser && <button type="button" className="clubs-secondary-button" onClick={() => { setShowFormationForm(true); window.setTimeout(() => document.getElementById("clubs-formation-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }}>Form the first Club →</button>}</div>
         ) : (
-          <div className="clubs-grid clubs-hub-club-grid">{clubs.map(club => {
+          <div className="clubs-grid clubs-hub-club-grid">{directoryClubs.map(club => {
             const isMember = club.memberIds?.some(id => String(id) === currentPlayerId);
             const full = (club.memberIds?.length || 0) >= 6;
             const requested = joinRequests.some(request => String(request.clubId) === String(club._id) && String(request.playerId) === currentPlayerId && request.status === "pending");
@@ -2317,11 +2327,23 @@ export default function ClubsMode({
           ) : (
             <>
               <section className="cc-actions" aria-label="Club actions">
+                {grouped && !mobile && <h2 className="bl-locker-title">My Club</h2>}
                 <div className="cc-club">
                   <ClubCrest club={currentClub} name={currentClub.name} />
                   <div><h2>{currentClub.name}</h2>
                     <p>{myCaptainClubs.length ? "Captain" : "Squad member"} · {squadSize}/6 players</p></div>
                 </div>
+                {grouped && !mobile && <>
+                  <div className="bl-locker-links">
+                    <button type="button" onClick={event => {
+                      const field = event.currentTarget.closest(".clubs-my-club-panel").querySelector(".clubs-squad-panel");
+                      field.focus({ preventScroll: true });
+                      field.scrollIntoView({ block: "start" });
+                    }}>View squad →</button>
+                    <button type="button" onClick={() => setContractsOpen(true)}>Contracts ↗</button>
+                  </div>
+                  <div ref={setClubNavigation} className="bl-locker-navigation" />
+                </>}
                 <h3>Squad and contracts</h3>
                 <p>{commandCenter?.nextAction?.type === "renewal" ? "Renewal due. Review the squad before confirming." : "Check contract dates and renewal status."}</p>
                 <button type="button" className="cc-primary" onClick={() => setContractsOpen(true)}>Contracts</button>
@@ -2348,6 +2370,10 @@ export default function ClubsMode({
                     aria-pressed={safeFormation === value} onClick={() => setFormation(value)}>{value}</button>)}</div>
                 </details>
               </section>
+              {grouped && !mobile && <ClubMatchday club={currentClub} players={players} attributes={playerAttributes}
+                fixtures={completedClubMatches} next={nextClubMatch} clubs={clubMap}
+                onPlayer={setSelectedAnalyticsPlayerId} onFixture={onOpenFixture} onMatch={onOpenMatch}
+                onResults={onPublicResults} onBookings={() => navigatePrimaryTab("matches")} />}
               {touchline && commandCenter?.nextAction?.type !== "renewal" && clubNextAction}
               <header className="clubs-command-header">
                 <p className="clubs-eyebrow">MY CLUB / DASHBOARD</p>
@@ -2411,7 +2437,7 @@ export default function ClubsMode({
               </div>
 
               <div className="clubs-command-grid">
-                <section className="clubs-squad-panel">
+                <section className="clubs-squad-panel" tabIndex={grouped && !mobile ? -1 : undefined}>
                   <div className="clubs-squad-panel-head">
                     <div>
                       <p className="clubs-eyebrow">SQUAD VIEW</p>
@@ -2670,10 +2696,11 @@ export default function ClubsMode({
     </div>}
     <div className="clubs-screen-reader-status" aria-live="polite">{announcement}</div>
     {renderGrouped(renderPane, <div className="bl-grouped-club-tools" role="group" aria-label="Club sections">
+      {onCalendar && <button type="button" className="secondary-button" onClick={onCalendar}>Calendar</button>}
       {navigationItems.filter(item => ["market", "players", "reviews", "admin"].includes(item.key)).map(item =>
         <button key={item.key} className="secondary-button" type="button" data-primary-tab={item.key}
           onClick={() => navigatePrimaryTab(item.key)}>{item.label}</button>)}
-    </div>)}
+    </div>, mobile ? null : clubNavigation)}
     {clubTools}
   </main>;
 

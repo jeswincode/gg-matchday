@@ -5,7 +5,9 @@ import { matchPerformers, matchPlayerId } from "../../../shared/matchPerformers.
 import Modal from "../../components/Modal";
 import { matchDateKey } from "../../lib/date";
 import { date } from "../../lib/format";
+import BallersAvatar from "../ballers/BallersAvatar";
 import BallersIcon from "../ballers/BallersIcon";
+import { TeamBadge } from "../ballers/FixtureSchedule";
 import { Scoreboard } from "../matches/Scoreboard";
 import ScrollGallery from "./ScrollGallery";
 import "./matchday-editorial.css";
@@ -25,16 +27,19 @@ function ReportBody({ body }) {
   return body.split(/\n\s*\n/).map((paragraph, index) => <p key={index}>{paragraph}</p>);
 }
 
-function Leaders({ label, leaders, unit, empty, placement, icon }) {
+function Leaders({ roster, label, leaders, unit, empty, placement, icon }) {
   const count = leaders[0]?.count;
   return <dl className="bl-editorial-performer" data-placement={placement}>
     <dt><BallersIcon name={icon} />{leaders.length > 1 ? `Joint ${label.toLowerCase()}` : label}</dt>
-    <dd>{count ? <><strong>{leaders.map(player => <span key={player.id}>{player.name || "Player unavailable"}</span>)}</strong>
+    <dd>{count ? <><strong>{leaders.map(player => <span key={player.id}>
+      {roster && <BallersAvatar lazy player={roster.find(member => matchPlayerId(member) === player.id) || player} />}
+      {player.name || "Player unavailable"}
+    </span>)}</strong>
       <span>{count} {unit}{count === 1 ? "" : "s"}{leaders.length > 1 ? " each" : ""}</span></> : empty}</dd>
   </dl>;
 }
 
-export function MatchdayMoment({ match, story, players, loading, error, onRetry, onMatch }) {
+export function MatchdayMoment({ desktop, match, clubs, story, players, loading, error, onRetry, onMatch }) {
   if (!match) return <div className="bl-editorial-notice">
     <p role={error ? "alert" : "status"}>{loading ? "Loading latest result…" : error || "No matches recorded yet."}</p>
     {error && <button className="secondary-button" type="button" onClick={onRetry}>Retry loading matches</button>}
@@ -47,15 +52,16 @@ export function MatchdayMoment({ match, story, players, loading, error, onRetry,
       <div className="bl-editorial-scoreboard">
         <div className="bl-editorial-meta"><span>Full time</span><MatchDate value={match.date} /></div>
         <h3>{matchTitle(match)}</h3>
-        <Scoreboard match={match} pixel />
-        <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>
+        <Scoreboard match={match} clubs={clubs} pixel />
+        {!desktop && <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>}
       </div>
-      <Leaders label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" placement="scorer" icon="leaderboard" />
-      <Leaders label="Top assister" leaders={assisters} unit="assist" empty="No assists recorded" placement="assister" icon="players" />
+      <Leaders roster={desktop && (players || [])} label="Top scorer" leaders={scorers} unit="goal" empty="No goals recorded" placement="scorer" icon="leaderboard" />
+      <Leaders roster={desktop && (players || [])} label="Top assister" leaders={assisters} unit="assist" empty="No assists recorded" placement="assister" icon="players" />
       <dl className="bl-editorial-performer" data-placement="winner">
         <dt><BallersIcon name="trophy" />Player of the Match</dt>
         <dd>{winner ? <strong>{winner.name || "Player unavailable"}</strong> : match.votingClosed ? "No winner awarded" : "Winner pending"}</dd>
       </dl>
+      {desktop && <button type="button" className="bl-editorial-link" onClick={() => onMatch(match._id)}>Match details <BallersIcon name="right" /></button>}
     </div>
     {recap && <div className="bl-editorial-recap">
       <span className="bl-editorial-kicker">{story.generatedBy === "gemini" ? "Gemini match report" : "Match report"}</span>
@@ -110,7 +116,7 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
   </div>;
 }
 
-export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
+export function RecentMatchRail({ matches, clubsForMatch, loading, error, onRetry, onMatch }) {
   const viewport = useRef(null);
   const track = useRef(null);
   const manualUntil = useRef(0);
@@ -195,7 +201,9 @@ export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
                 <span className="bl-editorial-result-meta"><MatchDate value={match.date} /><span>FT</span></span>
                 <strong>{matchTitle(match)}</strong>
                 <span className="bl-editorial-result-score">
-                  <span>{match.teamA.label}</span><b>{match.teamA.score}–{match.teamB.score}</b><span>{match.teamB.label}</span>
+                  <span>{clubsForMatch ? <><TeamBadge name={match.teamA.label} crest={clubsForMatch(match._id)?.[0]?.logoUrl} side={0} /><span className="sr-only">{match.teamA.label}</span></> : match.teamA.label}</span>
+                  <b>{match.teamA.score}–{match.teamB.score}</b>
+                  <span>{clubsForMatch ? <><TeamBadge name={match.teamB.label} crest={clubsForMatch(match._id)?.[1]?.logoUrl} side={1} /><span className="sr-only">{match.teamB.label}</span></> : match.teamB.label}</span>
                 </span>
                 <span className="bl-editorial-result-cta">Match card</span>
               </button>

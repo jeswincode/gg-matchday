@@ -10,9 +10,9 @@ import GGOverview from './GGOverview';
 
 const formatTime=value=>value?new Date(value).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 
-export default function ChatShell({onClose}){
+export default function ChatShell({onClose,initialSection="chat"}){
  const brand=useWorkspaceBrand();
- const [status,setStatus]=useState(null),[messages,setMessages]=useState([]),[text,setText]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[section,setSection]=useState('chat'),[unread,setUnread]=useState(false),[isAdmin,setIsAdmin]=useState(false);
+ const [status,setStatus]=useState(null),[messages,setMessages]=useState([]),[text,setText]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[section,setSection]=useState(initialSection),[unread,setUnread]=useState(false),[isAdmin,setIsAdmin]=useState(false);
  const chatRevision=useLiveRevision('chat');
  const notificationsRevision=useLiveRevision('notifications');
  useEffect(()=>{

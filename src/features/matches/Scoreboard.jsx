@@ -24,8 +24,8 @@ function PixelScore({ home, away }) {
 
 export function Scoreboard({ match, clubs, pixel = false }) {
   return <div className={`mc-score${pixel ? " mc-score--pixel" : ""}`}>
-    <div>{!pixel && <TeamBadge name={match.teamA.label} crest={clubs?.[0]?.logoUrl} side={0} />}<strong>{match.teamA.label}</strong></div>
+    <div>{(!pixel || clubs) && <TeamBadge name={match.teamA.label} crest={clubs?.[0]?.logoUrl} side={0} />}<strong>{match.teamA.label}</strong></div>
     {pixel ? <PixelScore home={match.teamA.score} away={match.teamB.score} /> : <b>{match.teamA.score}<span>–</span>{match.teamB.score}</b>}
-    <div>{!pixel && <TeamBadge name={match.teamB.label} crest={clubs?.[1]?.logoUrl} side={1} />}<strong>{match.teamB.label}</strong></div>
+    <div>{(!pixel || clubs) && <TeamBadge name={match.teamB.label} crest={clubs?.[1]?.logoUrl} side={1} />}<strong>{match.teamB.label}</strong></div>
   </div>;
 }

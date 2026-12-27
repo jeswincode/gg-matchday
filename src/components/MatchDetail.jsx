@@ -12,6 +12,7 @@ import { Scoreboard } from "../features/matches/Scoreboard";
 import Modal from "./Modal";
 import MatchBallot from "../features/matches/MatchBallot";
 import BroadcastScore from "../features/ballers/BroadcastScore";
+import ReportOverview from "../features/matches/ReportOverview";
 import MobileMatchReport from "../features/matches/MobileMatchReport";
 
 function MobileResultHeader({ match, clubs, shareEnabled }) {
@@ -81,6 +82,7 @@ export default function MatchDetail({
   mobile,
   detail,
   onDetailChange,
+  desktopReport,
   story,
   polished,
   roster,
@@ -93,6 +95,8 @@ export default function MatchDetail({
   const [chosen, setChosen] = useState("");
   const heading = useRef(null);
   const recapHeading = useRef(null);
+  const ballotSection = useRef(null);
+  const commentarySection = useRef(null);
   useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
   const section = detail === "stats" ? "Stats" : detail === "lineups" ? "Lineups" : "Overview";
   const [revision, setRevision] = useState(0);
@@ -119,8 +123,13 @@ export default function MatchDetail({
   const scorerLine = side => match.participants
     .filter(participant => participant.team === side && total(participant.player, "goal") > 0)
     .map(participant => {
-      const label = `${participant.player.name} (${total(participant.player, "goal")})`;
-      return mobile
+      const minutes = desktopReport ? match.events
+          .filter(event => event.type === "goal" && pid(event.player) === pid(participant.player))
+          .map(event => event.minute) : [];
+        const label = minutes.length && minutes.every(Number.isFinite)
+          ? `${participant.player.name} · ${minutes.map(minute => minute + "′").join(", ")}`
+          : `${participant.player.name} (${total(participant.player, "goal")})`;
+      return mobile || desktopReport
         ? <button className="text-button" type="button" key={pid(participant.player)} onClick={() => onPlayer(pid(participant.player))}>{label}</button>
         : <span key={pid(participant.player)}>{label}</span>;
     });
@@ -159,7 +168,7 @@ export default function MatchDetail({
   const expandedParticipant = sortedParticipants.find(participant => pid(participant.player) === expandedRatingPlayerId);
   const visibleScore = polished && (match || initialMatch);
   const changeDetail = view => onDetailChange(view === "Overview" ? null : view.toLowerCase());
-  const detailViews = mobile && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
+  const detailViews = (mobile || desktopReport) && <div className="ballers-segments mc-view-pills" role="group" aria-label="Match detail views" data-no-tab-swipe>
     {["Overview", "Stats", "Lineups"].map(view => <button type="button" key={view} aria-pressed={section === view}
       onClick={() => changeDetail(view)}>{view}</button>)}
   </div>;
@@ -171,9 +180,9 @@ export default function MatchDetail({
         {error && <button type="button" className="secondary-button" onClick={() => setRevision(value => value + 1)}>Retry loading match</button>}
       </> : (
         <>
-          {polished ? null : mobile ? <section className="mc-scoreboard" aria-label="Final score">
+          {polished ? null : mobile || desktopReport ? <section className="mc-scoreboard" aria-label="Final score">
             <div className="mc-card-top"><p className="mc-match-date">{date(match.date)}</p><span className="mc-status">Full time</span></div>
-            <Scoreboard match={match} />
+            <Scoreboard match={match} clubs={desktopReport ? clubs : undefined} />
             <h2 className="sr-only">Scorers</h2>
             <div className="mc-scorers"><div>{scorerLine("A")}{ownGoalLine("A")}</div><div>{scorerLine("B")}{ownGoalLine("B")}</div></div>
             {shareEnabled && <ShareMatch match={match} />}
@@ -188,9 +197,15 @@ export default function MatchDetail({
           </>}
 
           {!polished && detailViews}
+          {desktopReport && section === "Overview" && <div className="bl-report-links">
+            {voting && <button type="button" className="text-button" onClick={() => ballotSection.current.focus()}>POTM voting ↓</button>}
+            <button type="button" className="text-button" onClick={() => commentarySection.current.focus()}>Commentary ↓</button>
+          </div>}
+          {desktopReport && section === "Overview" && <ReportOverview key={match._id} match={match} roster={roster}
+            voting={voting} onPlayer={onPlayer} onLineups={() => changeDetail("Lineups")} />}
           {polished ? <MobileMatchReport match={match} clubs={clubs} roster={roster} story={story} detail={detail}
             hasBallot={Boolean(voting)} onPlayer={onPlayer} currentPlayerId={isSignedIn ? currentPlayerId : null} />
-            : mobile && section === "Overview" && <MatchRecap match={match} heading={recapHeading} story={story} />}
+            : (mobile || desktopReport) && section === "Overview" && <MatchRecap match={match} heading={recapHeading} story={story} />}
           {!polished && section === "Lineups" && <MatchLineups match={match} onPlayer={onPlayer} />}
 
           {voting && mobile && <section id={polished ? "bl-result-ballot" : undefined}
@@ -202,7 +217,7 @@ export default function MatchDetail({
                 onUpdated={result => onUpdated?.(matchId, result)} />}
           </section>}
 
-          {!polished && <section className="card" hidden={mobile && section !== "Stats"}>
+          {!polished && <section className="card" hidden={(mobile || desktopReport) && section !== "Stats"}>
             <div className="section-heading">
               <div><p className="eyebrow">PERFORMANCE</p><h3>Player performances</h3></div>
               <span className="muted">Choose “Explain rating” for the saved calculation</span>
@@ -271,7 +286,7 @@ export default function MatchDetail({
             )}
           </section>}
 
-          {voting && !mobile && <section className="card">
+          {voting && !mobile && <section className="card" ref={ballotSection} tabIndex={desktopReport ? -1 : undefined} hidden={desktopReport && section !== "Overview"}>
             <p className="eyebrow">MATCH RECOGNITION</p>
             <h3>Player of the Match</h3>
             <p className="muted">One account, one final vote. Voting does not affect {brand.rating}.</p>
@@ -292,14 +307,15 @@ export default function MatchDetail({
               ))}
             </div>
             {voting.closed
-              ? <p className="gg-success">Official winner: {voting.counts.find(player => player.playerId === pid(voting.winner))?.name}</p>
+              ? desktopReport && !voting.winner ? <p className="muted">Voting closed. No winner recorded.</p>
+                : <p className="gg-success">Official winner: {voting.counts.find(player => player.playerId === pid(voting.winner))?.name}</p>
               : voting.myVote
                 ? <p className="gg-success">Your vote is recorded and cannot be changed.</p>
                 : isSignedIn && <button className="save-button" disabled={!chosen || busy} onClick={() => action(`/matches/${matchId}/votes`, { playerId: chosen })}>{busy ? "Saving…" : "Confirm final vote"}</button>}
             {isAdmin && !voting.closed && <button className="secondary-button" disabled={busy || !voting.total} onClick={() => window.confirm("Close voting permanently and award Player of the Match?") && action(`/matches/${matchId}/finalize-vote`)}>Close voting & finalize winner</button>}
           </section>}
 
-          <section className={polished ? "bl-result-section" : "card"} hidden={!polished && mobile && section !== "Overview"}>
+          <section className={polished ? "bl-result-section" : "card"} ref={commentarySection} tabIndex={desktopReport ? -1 : undefined} hidden={!polished && (mobile || desktopReport) && section !== "Overview"}>
             <p className="eyebrow">MATCH MOMENT</p>
             {moment ? <><h3>{moment.momentTitle}</h3><p>{moment.momentText}</p></> : <p className="muted">Commentary grounded in this match's recorded performances.</p>}
             <button className="secondary-button" disabled={!isSignedIn || busy || Boolean(moment)} onClick={commentary}>{busy ? "Preparing…" : "Generate AI Commentary"}</button>
@@ -318,5 +334,5 @@ export default function MatchDetail({
       <h1 id="match-detail-title" ref={heading} tabIndex={-1}>{match?.name || initialMatch?.name || "Match details"}</h1>
       {content}
     </article>
-  ) : <Modal title={match?.name || "Match details"} onClose={onClose}>{content}</Modal>;
+  ) : <Modal className={desktopReport ? "bl-report" : ""} title={match?.name || "Match details"} onClose={onClose}>{content}</Modal>;
 }

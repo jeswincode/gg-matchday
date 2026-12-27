@@ -149,7 +149,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
   const moment = page.getByRole("region", { name: "Matchday Moment", exact: true });
   await expect(moment.getByText("Joint top scorer")).toBeVisible();
   const tiedScorers = moment.locator('[data-placement="scorer"]');
-  await expect(tiedScorers.locator("strong span")).toHaveText(["Alice Forward", "Bea Winger"]);
+  await expect(tiedScorers.locator("strong > span")).toContainText(["Alice Forward", "Bea Winger"]);
   await expect(moment.getByText("1 assist", { exact: true })).toBeVisible();
   await expect(moment.locator('[data-placement="winner"]').getByText("Alice Forward", { exact: true })).toBeVisible();
   await expect(moment.getByText("Gemini match report")).toBeVisible();
@@ -159,11 +159,16 @@ test("the journal centers the score, moves the latest news across, and loops wid
     const score = rect(".bl-editorial-scoreboard");
     return {
       centered: Math.abs(center(element.getBoundingClientRect()) - center(score)) < 2,
-      flanked: rect('[data-placement="scorer"]').right < score.left && rect('[data-placement="assister"]').left > score.right,
+      flanked: rect('[data-placement="scorer"]').right <= rect('[data-placement="winner"]').left + 1 &&
+        rect('[data-placement="assister"]').left >= rect('[data-placement="winner"]').right - 1,
+      performersAlongside: ["scorer", "assister"].every(role => {
+        const side = rect('[data-placement="' + role + '"]');
+        return side.bottom > score.top && side.top < score.bottom;
+      }),
       winnerBelow: rect('[data-placement="winner"]').top >= score.bottom,
     };
   });
-  expect(geometry).toEqual({ centered: true, flanked: true, winnerBelow: true });
+  expect(geometry).toEqual({ centered: true, flanked: true, performersAlongside: true, winnerBelow: true });
   await moment.screenshot({ path: info.outputPath("matchday-moment.png"), animations: "disabled" });
   const news = page.getByRole("region", { name: "Latest news" });
   await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.slice(0, 5).map(story => story.headline));
@@ -207,7 +212,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
     const viewport = element.getBoundingClientRect();
     return [...element.querySelectorAll("li")].filter(card => card.getBoundingClientRect().right <= viewport.right).length;
   });
-  expect(cardsFitting).toBe(3);
+  expect(cardsFitting).toBe(4);
   await rail.screenshot({ path: info.outputPath("recent-results.png"), animations: "disabled" });
   await results.getByRole("button", { name: /Journal fixture 2/ }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("match") === matches[1]._id);
@@ -309,7 +314,7 @@ test("the Matchday chapters open a full-page recorder and return the saved resul
     await openFeature(page, "Discover", "Recent matches");
     await expect(page.locator("#journal-recent-results")).toBeFocused();
     await expect(page.locator("#journal-recent-results")).toBeInViewport();
-    await expect(features).not.toBeInViewport();
+    await expect(features).toBeInViewport();
     await openFeature(page, "Discover", "Matchday moment");
     await expect(page.locator("#journal-matchday-moment")).toBeFocused();
     await expect(page.locator("#journal-matchday-moment")).toBeInViewport();

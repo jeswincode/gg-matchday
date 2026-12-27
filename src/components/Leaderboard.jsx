@@ -14,6 +14,21 @@ import "./mobile-rankings.css";
 const positions = ["Attackers", "Midfielders", "Defenders", "Goalkeepers"];
 const columns = ["Rank", "Player", "Position", "MP", "W", "D", "L", "G", "A", "CS"];
 const statKeys = ["matches", "wins", "draws", "losses", "goals", "assists", "cleanSheets"];
+const sortKeys = ["rank", "name", "position", ...statKeys, "ggRating"];
+const metrics = ["Rank", "Player", "Position", "Matches played", "Wins", "Draws", "Losses", "Goals", "Assists", "Clean sheets"];
+
+function orderRows(rows, sort) {
+  if (!sort) return rows;
+  const { key, descending } = sort;
+  const value = player => key === "position" ? player.position || player.preferredPositions?.join(" / ") : player[key];
+  return [...rows].sort((a, b) => {
+    const left = value(a), right = value(b);
+    if (left == null || right == null) return Number(left == null) - Number(right == null);
+    const difference = typeof left === "string" ? left.localeCompare(right) : left - right;
+    return descending ? -difference : difference;
+  });
+}
+
 const mobileRankings = [
   { key: "overall", title: "Rankings", label: "Overall", score: "ggRating" },
   { key: "offensive", title: "Best Offensive", label: "Attack", score: "offensiveRating" },
@@ -26,11 +41,11 @@ function ratingStatus(player) {
   return "Unrated";
 }
 
-function Podium({ rows, score, onPlayer }) {
+function Podium({ rows, score, onPlayer, desktop = false }) {
   const leaders = rows.slice(0, 3).filter(row => row[score] != null && (score !== "ggRating" || row.rank));
   if (!leaders.length) return null;
-  return <ol className="bl-podium" aria-label="Leading players">
-    {leaders.map((player, index) => <li key={player.playerId}>
+  return <ol className={desktop ? "bl-rostrum" : "bl-podium"} aria-label="Leading players">
+    {leaders.map((player, index) => <li key={player.playerId} data-player-origin={desktop ? "podium-" + score + "-" + player.playerId : undefined}>
       <button type="button" onClick={() => onPlayer(player.playerId)}>
         <BallersAvatar player={player} />
         <span>{player.name}</span>
@@ -41,12 +56,12 @@ function Podium({ rows, score, onPlayer }) {
   </ol>;
 }
 
-function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating", polished }) {
+function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating", polished, desktopCategory }) {
   return <section className={polished ? "bl-ranking-list" : "ballers-rank-list"} aria-label={ratingName}>
     <ol>
       {rows.map((player, index) => {
         const rank = scoreKey === "ggRating" ? player.rank : index + 1;
-        return <li key={player.playerId} data-leader={rank === 1 || undefined} data-top-rank={polished && rank > 0 && rank <= 3 || undefined}>
+        return <li key={player.playerId} data-player-origin={desktopCategory ? desktopCategory + "-" + player.playerId : undefined} data-leader={rank === 1 || undefined} data-top-rank={polished && rank > 0 && rank <= 3 || undefined}>
         <button type="button" onClick={() => onPlayer(player.playerId)}>
           <span className="ballers-rank-number">
             <span className="sr-only">{rank ? "Rank " : "Unranked"}</span>
@@ -69,12 +84,14 @@ function MobileRankings({ rows, onPlayer, ratingName, scoreKey = "ggRating", pol
 
 export default function Leaderboard({
   onPlayer, onAwards, view, mobile, ownPlayer, refreshKey, enabled = true, embedded = false,
-  polished, visible, onCategory, onNavigate,
+  polished, visible, onCategory, onNavigate, desktopFilters, onDesktopFilters,
 }) {
   const brand = useWorkspaceBrand();
-  const [selectedPeriod, setPeriod] = useState(null);
-  const [position, setPosition] = useState("");
-  const [clasico, setClasico] = useState(false);
+  const [localFilters, setLocalFilters] = useState({});
+  const preferences = desktopFilters || localFilters;
+  const { period: selectedPeriod, position = "", clasico = false, search = "" } = preferences;
+  const updateFilter = (name, value) => (onDesktopFilters || setLocalFilters)({ ...preferences, [name]: value });
+  const setClasico = value => updateFilter("clasico", value);
   const category = mobileRankings.find(item => item.key === view) || mobileRankings[0];
   const [showUnrated, setShowUnrated] = useState(false);
   const { year, month } = useSeasonCalendar();
@@ -95,12 +112,24 @@ export default function Leaderboard({
   const rows = noMatches ? [] : data?.leaderboard || [];
   const podium = rows.filter(player => player.ggRating !== null).slice(0, 3);
   const updating = loading && Boolean(data);
-  const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll">
+  const matchingRows = search.trim() ? rows.filter(row => row.name?.toLowerCase().includes(search.trim().toLowerCase())) : rows;
+  const sort = onDesktopFilters && preferences.sort;
+  const rankingTable = <div className="gg-table-scroll gg-leaderboard-table-scroll" data-summary={onDesktopFilters && !preferences.expanded ? "" : undefined}>
     <table className="gg-table gg-leaderboard-table">
       <caption className="sr-only">Player ranking statistics</caption>
-      <thead><tr>{[...columns, brand.rating].map(label => <th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{rows.map(player => <tr key={player.playerId}>
-        <td>{player.rank || "—"}</td><td><PlayerButton player={player} onPlayer={onPlayer} /></td>
+      <thead><tr>{[...columns, brand.rating].map((label, index) => {
+        if (!onDesktopFilters) return <th key={label}>{label}</th>;
+        const key = sortKeys[index];
+        const current = (sort?.key || "rank") === key;
+        return <th key={key} scope="col" aria-sort={current ? sort?.descending ? "descending" : "ascending" : undefined}>
+          <button type="button" aria-label={"Sort by " + (metrics[index] || brand.rating)}
+            onClick={() => updateFilter("sort", { key, descending: current ? !sort?.descending : index > 2 })}>
+            {onDesktopFilters && !preferences.expanded ? key === "rank" ? "#" : key === "ggRating" ? "Rating" : label : label}{current && <span aria-hidden="true">{sort?.descending ? " ↓" : " ↑"}</span>}
+          </button>
+        </th>;
+      })}</tr></thead>
+      <tbody>{orderRows(matchingRows, sort).map(player => <tr key={player.playerId} data-player-origin={onDesktopFilters ? "overall-" + player.playerId : undefined}>
+        <td>{player.rank || "—"}</td><td>{onDesktopFilters && <BallersAvatar player={player} lazy />}<PlayerButton player={player} onPlayer={onPlayer} /></td>
         <td>{player.position || player.preferredPositions?.join(" / ") || "—"}</td>
         {statKeys.map(key => <td key={key}>{player[key]}</td>)}
         <td><strong>{rating(player.ggRating)}</strong>{player.ggRating === null && <small>{ratingStatus(player)}</small>}</td>
@@ -110,17 +139,22 @@ export default function Leaderboard({
 
   const filters = <div className={polished ? "bl-ranking-filters" : "gg-filters gg-ranking-filters"}
       role="group" aria-label="Leaderboard filters" data-companion-surface="ranking-filters">
-      <label>{polished ? "Season" : "Period"}<select value={period} onChange={event => setPeriod(event.target.value)}>
+      <label>{polished || onDesktopFilters ? "Season" : "Period"}<select value={period} onChange={event => updateFilter("period", event.target.value)}>
         <option value="all">All Time</option><option value="month">Current Month</option>
         {[...new Set([year, ...(history.data?.years || [])])].map(season => <option key={season} value={season}>
           {season === year ? (polished ? "Current" : "Current Season") : `${season} Season`}
         </option>)}
       </select></label>
-      <label>Position<select value={position} onChange={event => setPosition(event.target.value)}>
+      <label>Position<select value={position} onChange={event => updateFilter("position", event.target.value)}>
         <option value="">{mobile ? "Any position" : "Overall"}</option>
         {positions.map(label => <option key={label} value={label.toLowerCase()}>{label}</option>)}
       </select></label>
       {!polished && <label className="gg-check"><input type="checkbox" checked={clasico} onChange={event => setClasico(event.target.checked)} /> El Clásico only</label>}
+      {onDesktopFilters && view === "overall" && <label>Find player<input type="search" data-player-origin="ranking-search" value={search}
+        onChange={event => updateFilter("search", event.target.value)}
+        onKeyDown={event => { if (event.key === "Enter" && matchingRows.length === 1) onPlayer(matchingRows[0].playerId); }} /></label>}
+      {onDesktopFilters && view === "overall" && <button type="button" className="bl-table-mode" aria-pressed={!!preferences.expanded}
+        onClick={() => onDesktopFilters({ ...preferences, expanded: !preferences.expanded, sort: preferences.expanded && (statKeys.includes(sort?.key) || sort?.key === "position") ? undefined : sort })}>Full stats</button>}
       {!polished && updating && <span className="gg-ranking-pending" role="status">Updating rankings…</span>}
     </div>;
 
@@ -214,7 +248,10 @@ export default function Leaderboard({
     const leaders = noMatches ? [] : data?.[category.key];
     return <section className="bl-rank-detail" aria-label={category.title}>
       {filters}
-      {leaders?.length ? <MobileRankings rows={leaders} onPlayer={onPlayer} ratingName={category.title} scoreKey={category.score} />
+      {leaders?.length ? <div className={onDesktopFilters ? "gg-leaderboard-results" : undefined}>
+        {onDesktopFilters && <Podium rows={leaders} score={category.score} onPlayer={onPlayer} desktop />}
+        <MobileRankings rows={leaders} desktopCategory={onDesktopFilters && view} onPlayer={onPlayer} ratingName={category.title} scoreKey={category.score} />
+      </div>
         : <Status loading={loading} error={error} empty={periodEmpty} />}
     </section>;
   }
@@ -227,7 +264,9 @@ export default function Leaderboard({
     </div>}
     {filters}
 
+    {onDesktopFilters && search.trim() && <p role="status">{matchingRows.length ? `${matchingRows.length} matching ${matchingRows.length === 1 ? "player" : "players"}` : "No matching players."}</p>}
     {data ? <div className="gg-leaderboard-results" aria-busy={updating}>
+      {onDesktopFilters && !noMatches && <Podium rows={rows} score={category.score} onPlayer={onPlayer} desktop />}
       {!embedded && (podium.length > 0 ? <div className="gg-podium">
         {podium.map((player, index) => <article key={player.playerId} className={`card gg-place place-${index + 1}`}>
           <span>{["🥇", "🥈", "🥉"][index]} #{index + 1}</span>

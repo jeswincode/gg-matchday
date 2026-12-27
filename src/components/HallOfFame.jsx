@@ -1,3 +1,4 @@
+import HonoursGallery from "../features/matchday/HonoursGallery";
 import { useWorkspaceBrand } from "../features/communities/WorkspaceBrand.jsx";
 import CareerRecordTrophy from "../features/matchday/CareerRecordTrophy";
 import { HonourRow } from "../features/matchday/MobileRankingPage";
@@ -43,7 +44,8 @@ function HallArchive({ brand, data, onPlayer }) {
   </div>;
 }
 
-export default function HallOfFame({onClose,onPlayer,refreshKey,embedded=false,enabled=true,polished=false}){const brand=useWorkspaceBrand();const {data,error,loading}=useResource(enabled ? '/stats/hall-of-fame' : null,refreshKey);if (!enabled) return null;
+export default function HallOfFame({onClose,onPlayer,refreshKey,embedded=false,enabled=true,gallery=false,polished=false}){const brand=useWorkspaceBrand();const {data,error,loading}=useResource(enabled ? '/stats/hall-of-fame' : null,refreshKey);if (!enabled) return null;
+  if (gallery && data && !loading && !error) return <HonoursGallery {...gallery} brand={brand} data={data} onPlayer={onPlayer} />;
   if (polished) return data ? <HallArchive brand={brand} data={data} onPlayer={onPlayer} />
     : <Status loading={loading} error={error} empty="No records yet." />;
   const content = loading||error||!data?<Status loading={loading} error={error}/>:<><p className="muted">The players and records that shaped {brand.name}.</p><div className="gg-award-grid">{data.records.map(r=><section className="card gg-award" key={r.key}><p className="eyebrow">{({goals:'Most goals',assists:'Most assists',wins:'Most wins',cleanSheets:'Most clean sheets',ggRating:'Highest '+brand.rating})[r.key]}</p>{r.player?<><PlayerButton player={r.player} onPlayer={onPlayer}/><strong className="gg-rating">{r.key==='ggRating'?rating(r.player[r.key]):r.player[r.key]}</strong></>:<p>No record yet.</p>}</section>)}<section className="card gg-award"><p className="eyebrow">MOST PLAYER OF THE MATCH</p>{data.mostMotm?<><PlayerButton player={data.mostMotm.player} onPlayer={onPlayer}/><strong className="gg-rating">{data.mostMotm.count}</strong></>:<p>No finalized match awards yet.</p>}</section></div><section className="card"><h3>Historic seasons</h3>{data.years.map(year=><div className="gg-ranking" key={year}><strong>{year} Season</strong><span>{data.awards.filter(a=>a.year===year).length} permanent honours</span></div>)}{!data.years.length&&<p>The story begins with your first match.</p>}</section></>;return embedded ? <div className="ballers-hall-content">{content}</div> : <Modal title="Hall of Fame" onClose={onClose}>{content}</Modal>;}

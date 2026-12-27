@@ -23,7 +23,7 @@ function monthName(month){
   return new Date(2026,month-1,1).toLocaleString(undefined,{month:"long"});
 }
 
-export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onFixture,onPredictions,onRecord,onArchive,headingActions,active,fixtureEntry,onFixtureEntryUsed,polished,onResults}){
+export default function Calendar({desktopFixtures,canEdit,onOpen,onEdit,onDelete,refreshKey,mobile,onFixtures,onFixture,onPredictions,onRecord,onArchive,headingActions,active,fixtureEntry,onFixtureEntryUsed,polished,onResults}){
   const today=new Date();
   const todayKey = clubDateKey();
   const [todayYear, todayMonth, todayDay] = mobile ? todayKey.split("-").map(Number)
@@ -49,12 +49,14 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
     return () => cancelAnimationFrame(frame);
   }, [mobile, active, fixtureEntry, onFixtureEntryUsed]);
   const quickDates = useRef(null);
+  const [retry, setRetry] = useState(0);
   const {data,loading: calendarLoading,error} = useResource(
     `/stats/calendar?year=${calendarYear}&month=${calendarMonth}`,
-    refreshKey,
+    desktopFixtures ? `${refreshKey}:${retry}` : refreshKey,
   );
   const calendarMatches = Array.isArray(data?.matches) ? data.matches : [];
-  const { revision: clubRevision, fixtures: fixtureResource, teamsFor, clubsForMatch } = useMatchClubs(mobile);
+  const mobileFixtures = useMatchClubs(mobile);
+  const { revision: clubRevision, fixtures: fixtureResource, teamsFor, clubsForMatch } = desktopFixtures || mobileFixtures;
   const fixtures = fixtureResource.data;
   const upcoming = Array.isArray(fixtures) ? fixtures
     .filter(fixture => fixture.status === "accepted" && fixture.source !== "unbooked" && fixture.fixtureDate >= todayKey)
@@ -175,8 +177,9 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
         </div>
 
         {calendarLoading ? (
-          <div className="loading-panel">Loading calendar...</div>
-        ) : error ? <p role="alert">{error}</p> : (
+          <div className="loading-panel" role={desktopFixtures ? "status" : undefined}>Loading calendar...</div>
+        ) : error ? <p role="alert">{error} {desktopFixtures &&
+          <button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Retry calendar</button>}</p> : (
           <>
             <div className={mobile ? "mc-calendar-month" : undefined} style={mobile ? undefined : { display: "contents" }}>
             <div className="calendar-weekdays">
@@ -194,6 +197,7 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
                     type="button"
                     disabled={!day}
                     aria-hidden={!day || undefined}
+                    aria-label={desktopFixtures && day ? `${monthName(calendarMonth)} ${day}, ${calendarYear}${dayMatches.length ? ", " + dayMatches.length + " results" : ""}${hasFixture ? ", upcoming fixture" : ""}` : undefined}
                     aria-current={isToday?"date":undefined}
                     aria-pressed={day?selectedDay===day:undefined}
                     data-upcoming={hasFixture || undefined}
@@ -256,6 +260,11 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
           title={selectedDay ? `${monthName(calendarMonth)} ${selectedDay}` : mobile ? "Results" : "Select a date"}
         />}
 
+        {desktopFixtures && <div className="bl-day-fixtures">
+          {fixtureResource.error && <p role="alert">{fixtureResource.error}</p>}
+          {fixtureResource.loading && <p role="status">Checking fixtures…</p>}
+          {scheduled.map(item => <FixtureCard key={item._id} fixture={item} teams={teamsFor(item)} onOpen={() => onFixture(item._id)} />)}
+        </div>}
         {visibleMatches.length > 0 && polished ? <MatchResultRows matches={visibleMatches} clubsForMatch={clubsForMatch} idPrefix="mobile-calendar-result"
           onOpen={onOpen} onEdit={canEdit ? onEdit : undefined} onDelete={canEdit ? onDelete : undefined} />
         : visibleMatches.length>0?(
@@ -276,7 +285,9 @@ export default function Calendar({canEdit,onOpen,onEdit,onDelete,refreshKey,mobi
               />
             ))}
           </div>
-        ):!calendarLoading && !error && (
+        ):desktopFixtures ? !calendarLoading && !error && !fixtureResource.loading && !fixtureResource.error && !scheduled.length && <p role="status" className="muted">
+          {selectedDay ? "No results on this date." : "Choose a day to see match details."}
+        </p> : !calendarLoading && !error && (
           polished ? <p className="bl-matches-status" role="status">{selectedDay ? "No results on this date." : "No results this month."}</p>
           : <div className="empty-state">
             <span>📅</span>
