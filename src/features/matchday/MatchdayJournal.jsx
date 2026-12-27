@@ -61,7 +61,7 @@ export function JournalLightLines() {
 }
 
 export function MatchdayChrome({ route, brand, home, theme, signedIn, avatar, onAccount, onHome, playerId, onNavigate, onJump,
-  compactHome, onCommunities }) {
+  compactHome, onCommunities, canWrapped }) {
   const mobile = useBallersMobile();
   const crestPress = useCrestPress(onHome);
   if (mobile && signedIn) return <header className="bl-matchday-corners" data-mobile data-night-bar="">
@@ -82,7 +82,7 @@ export function MatchdayChrome({ route, brand, home, theme, signedIn, avatar, on
           <span>{brand.name}</span><BallersIcon name="down" />
         </button>}
       </div>
-      <MatchdayFeatureNav route={route} playerId={playerId} onNavigate={onNavigate} onJump={onJump} />
+      <MatchdayFeatureNav route={route} playerId={playerId} signedIn={Boolean(signedIn)} canWrapped={canWrapped} theme={theme} onNavigate={onNavigate} onJump={onJump} />
     </>}
     {compactHome ? (onCommunities
       ? <button className="bl-mobile-home-community" type="button" aria-label={"Switch community, current community " + brand.name}

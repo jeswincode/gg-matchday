@@ -81,7 +81,7 @@ export function GroupedRankingHighlights({ ratings, onPlayer }) {
   </ScrollGallery>;
 }
 
-export default function GroupedJournal({ navigationTarget, title, tab, brand, theme, tools, sections = [], onNavigate, polished, onBack, backLabel, children }) {
+export default function GroupedJournal({ navigationTarget, title, tab, brand, theme, tools, sections = [], onNavigate, activeSection, polished, onBack, backLabel, children }) {
   const mobile = useBallersMobile();
   const journal = useRef(null);
   useJournalReveal(journal);
@@ -102,7 +102,7 @@ export default function GroupedJournal({ navigationTarget, title, tab, brand, th
         {sections.map(({ key, label }) => {
           const destination = { tab, section: key };
           const shortLabel = !polished && tab === "rankings" && ({ offensive: "Offensive", defensive: "Defensive", votes: "POTM" })[key];
-          return <a key={key} aria-label={shortLabel ? label : undefined} href={matchdayUrl(destination).href} onClick={event => {
+          return <a key={key} aria-current={!mobile && activeSection === key ? "location" : undefined} aria-label={shortLabel ? label : undefined} href={matchdayUrl(destination).href} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
             event.preventDefault();
             onNavigate(destination);

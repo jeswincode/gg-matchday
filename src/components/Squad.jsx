@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { formations, lineupPositions, selectSquad } from "../lib/formations";
 import { rating } from "../lib/format";
 import { pitchNote } from "../features/companion/companionGuide";
@@ -31,10 +31,11 @@ function PitchMarker({ player, position, onPlayer }) {
   </button>;
 }
 
-export default function Squad({ embedded, players, statistics = [], onPlayer, mobile, ownPlayer, ownBallersId, polished }) {
+export default function Squad({ embedded, players, statistics = [], onPlayer, mobile, ownPlayer, ownBallersId, polished, desktopBoard = false }) {
   const [formation, setFormation] = useState("4-3-3");
   const [view, setView] = useState("pitch");
   const formationId = useId();
+  const benchRef = useRef(null);
   const { starting, bench, slots } = useMemo(() => selectSquad(mobile
     ? players.map(player => ({ ...player, preferredPositions: lineupPositions(player) })) : players,
   statistics, formation), [mobile, players, statistics, formation]);
@@ -54,14 +55,22 @@ export default function Squad({ embedded, players, statistics = [], onPlayer, mo
       style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${6 + slot.y * .86}%` }}>
       <PitchMarker player={player} position={slot.position} onPlayer={onPlayer} />
     </div>;
+    // The desktop stage uses its own fixed artwork coordinates. The mobile
+    // pitch continues to use the original formation percentages.
+    const depth = .04 + .9 * slot.y / 100;
+    const deskStage = desktopBoard ? {
+      "--desk-board-x": ((330 + 115 * depth + (550 + 50 * depth) * slot.x / 100) / 1140 * 100) + "%",
+      "--desk-board-y": ((280 + 520 * depth - 203) / 790 * 100) + "%",
+      "--desk-marker-width": Math.min(15.5, ((550 + 50 * depth) / 1140 * 100 / (slots.filter(other => other.y === slot.y).length + 1)) * .88) + "%",
+    } : {};
     const card = <LineupPlayer player={player} position={slot.position} playerRating={stats?.ggRating} onPlayer={onPlayer} />;
     return view === "pitch" ? <div key={key} className="gg-pitch-spot"
       data-companion-pitch-slot data-companion-player={player?._id} data-companion-note={player && pitchNote(player, stats, topGoals, slot.position)}
       style={{ "--spot-x": `${slot.x}%`, "--spot-y": `${7 + slot.y * .86}%`,
-        "--board-x": (slot.x * 0.99 + slot.y * .21 - 11) + "%" }}>{card}</div> : <li key={key}>{card}</li>;
+        "--board-x": (slot.x * 0.99 + slot.y * .21 - 11) + "%", ...deskStage }}>{card}</div> : <li key={key}>{card}</li>;
   });
 
-  return <section className="gg-squad" aria-label={embedded ? "Squad formation" : "Starting XI"} data-no-tab-swipe={polished ? "" : undefined}>
+  return <section className="gg-squad" data-desktop-board={desktopBoard || undefined} aria-label={embedded ? "Squad formation" : "Starting XI"} data-no-tab-swipe={polished ? "" : undefined}>
     {mobileChapter && <p className="bl-squad-filled-count">{starting.length}/{slots.length} positions filled</p>}
     {mobile && representative && <button type="button" className="ballers-lineup-person" onClick={() => onPlayer(representative._id)}>
       <BallersAvatar player={representative} />
@@ -97,12 +106,17 @@ export default function Squad({ embedded, players, statistics = [], onPlayer, mo
       {view === "pitch" ? <div className={mobile ? "ballers-pitch" : "gg-pitch"} data-companion-pitch={formation} role="group" aria-label={`${formation} football formation`}>
         <div className={mobile ? "ballers-pitch-lines" : "gg-pitch-lines"} aria-hidden="true"><span /><span /><span /></div>
         {lineup}
+        {desktopBoard && <aside className="bl-desktop-bench-preview" aria-label="Substitute preview">
+          <strong>Bench <span>{bench.length}</span></strong>
+          {bench.slice(0, 5).map(player => <button type="button" key={player._id} onClick={() => onPlayer(player._id)}><BallersAvatar player={player} /> <span>{player.name}</span></button>)}
+          <button type="button" className="bl-desktop-bench-all" onClick={() => { benchRef.current?.focus({ preventScroll: true }); benchRef.current?.scrollIntoView({ block: "start" }); }}>View bench ↓</button>
+        </aside>}
       </div> : <ul className="gg-lineup-list" aria-label={`${formation} player lineup`}>{lineup}</ul>}
       {mobile && <details className="ballers-lineup-help">
         <summary>ⓘ How it works</summary>
         <p>The pitch uses saved player positions. Choose a formation to see who fits each spot, or tap a player to open their profile.</p>
       </details>}
-      <aside className="gg-lineup-bench" aria-label="Bench">
+      <aside className="gg-lineup-bench" aria-label="Bench" ref={desktopBoard ? benchRef : undefined} tabIndex={desktopBoard ? -1 : undefined}>
         <h3>Bench <small>{bench.length}</small></h3>
         {bench.length ? <ul className="gg-bench" aria-label="Substitute seats" role="list">
           {bench.map(player => <li key={player._id} className="gg-bench-seat">

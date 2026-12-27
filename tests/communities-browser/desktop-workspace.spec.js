@@ -6,20 +6,34 @@ test.beforeEach(async ({ page, isMobile }) => {
 });
 
 for (const theme of ["dark", "gold"]) {
-  test(`desktop ${theme} • navigate from Calendar to a report and return to search`, async ({ page }) => {
+  test(`desktop ${theme} • navigate from Calendar to a report and return to search`, async ({ page }, info) => {
     test.slow();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const capture = async name => {
+      if (name !== "02-transparent-navigation") {
+        await page.mouse.move(15, 140);
+        if (await page.locator(".bl-feature-shade").count()) await page.keyboard.press("Escape");
+        await expect(page.locator(".bl-feature-shade")).toHaveCount(0);
+      }
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: info.outputPath("desktop-review", theme + "-" + name + ".png"), animations: "disabled" });
+    };
     await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
     await page.goto("/?e2eRole=editor&tab=home");
     await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
     const nav = page.getByRole("navigation", { name: "Matchday features" });
     const link = name => nav.getByRole("link", { name, exact: true });
     await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", theme);
+    await expect(link("Matchday")).toBeVisible();
+    await capture("01-discover");
     await link("Discover").press("ArrowDown");
     await expect(link("Matchday news")).toBeFocused();
+    await capture("02-transparent-navigation");
     await page.keyboard.press("Escape");
     await page.getByRole("navigation", { name: "Matchday shortcuts" }).getByRole("button", { name: "Calendar" }).press("Enter");
-    await expect(link("Discover")).toHaveAttribute("aria-current", "page");
+    await expect(link("Matchday")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".calendar-grid")).toBeVisible();
+    await capture("03-calendar");
     await page.getByRole("button", { name: "Next month" }).click();
     await page.getByRole("button", { name: "Previous month" }).click();
     await page.locator(".mc-tabs").getByText("Results", { exact: true }).click();
@@ -39,6 +53,8 @@ for (const theme of ["dark", "gold"]) {
     const match = page.locator(".mc-result-list .gg-match-open").first();
     await match.click();
     const report = page.locator(".bl-report");
+    await expect(report).toBeVisible();
+    await capture("04-match-report");
     const side = report.locator(".bl-report-sides button").last();
     await side.click();
     await expect(side).toHaveAttribute("aria-pressed", "true");
@@ -56,6 +72,10 @@ for (const theme of ["dark", "gold"]) {
 
     await link("Rankings").click();
     const search = page.getByRole("searchbox", { name: "Find player" });
+    await expect(page.locator(".bl-desktop-ranking").first()).toBeVisible();
+    await expect(search).toBeInViewport();
+    await expect(page.locator(".gg-leaderboard-table .gg-player-link").first()).toBeVisible();
+    await capture("05-rankings");
     await search.fill("No player by this name");
     await expect(page.getByText("No matching players.", { exact: true }).first()).toBeVisible();
     await search.fill("Player One");
@@ -64,6 +84,8 @@ for (const theme of ["dark", "gold"]) {
     await goals.click();
     await expect(goals.locator("..")).toHaveAttribute("aria-sort", "descending");
     await page.locator(".gg-leaderboard-table .gg-player-link").first().click();
+    await expect(page.locator(".player-profile")).toBeVisible();
+    await capture("06-career");
     await page.locator(".player-profile .back-button").click();
     await expect(search).toHaveValue("Player One");
     await expect(goals.locator("..")).toHaveAttribute("aria-sort", "descending");
@@ -72,11 +94,26 @@ for (const theme of ["dark", "gold"]) {
     await expect(nav).toBeInViewport();
     await link("Squad").click();
     const formation = page.locator(".gg-lineup-select select");
+    await expect(page.locator(".gg-squad[data-desktop-board]")).toBeVisible();
+    await expect(page.locator(".bl-desktop-bench-preview")).toBeVisible();
+    expect(await page.locator(".bl-desktop-bench-preview").evaluate(bench => [...bench.querySelectorAll("button")].every(button => button.getBoundingClientRect().right <= bench.getBoundingClientRect().right + 1))).toBe(true);
+    expect(await page.locator(".gg-squad[data-desktop-board] .gg-pitch").evaluate(pitch => {
+      const boxes = [...pitch.querySelectorAll(".gg-pitch-spot > :is(.gg-lineup-player,.gg-lineup-empty)")].map(marker => marker.getBoundingClientRect());
+      return boxes.every((box, i) => boxes.slice(i+1).every(other => box.right <= other.left + 1 || other.right <= box.left + 1 || box.bottom <= other.top + 1 || other.bottom <= box.top + 1));
+    })).toBe(true);
+    await capture("07-squad");
     await formation.selectOption("4-4-2");
     await expect(formation).toHaveValue("4-4-2");
     const sort = page.locator(".bl-roster-order").getByRole("button", { name: /Rating/ });
     await sort.click();
     await expect(sort).toHaveAttribute("aria-pressed", "true");
+    await link("Hall of Fame").click();
+    await expect(page.getByRole("region", { name: "Career records" })).toBeVisible();
+    await capture("08-hall-of-fame");
+    await link("Club").click();
+    await expect(page.locator(".bl-grouped-intro h1")).toBeInViewport();
+    await expect(page.locator(".bl-locker-title")).toBeVisible();
+    await capture("09-my-club");
   });
 }
 
@@ -99,6 +136,7 @@ test("desktop navigation floats over the journal and supports keyboard and dismi
   await expect(links).toHaveCSS("border-top-width", "0px");
   await expect(links).toHaveCSS("box-shadow", "none");
   await expect(page.locator(".bl-feature-shade")).toBeVisible();
+  await expect(page.locator(".bl-feature-shade")).toHaveCSS("backdrop-filter", "blur(4px)");
   await rankings.press("ArrowDown");
   await expect(links.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("ArrowUp");
@@ -124,7 +162,8 @@ test("selected career trophy survives a profile visit and restores its control",
   await expect(featured.getByRole("button")).toBeFocused();
 });
 
-test("locker room links to the field and the comparison supports swapping and adding players", async ({ page }) => {
+test("locker room links to the field and the comparison supports swapping and adding players", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   test.slow();
   await page.goto("/?e2eRole=editor&tab=clubs");
   await page.locator(".bl-locker-links").getByRole("button", { name: /View squad/ }).click();
@@ -145,6 +184,7 @@ test("locker room links to the field and the comparison supports swapping and ad
   await dialog.getByRole("combobox").nth(2).selectOption({ index: 3 });
   await dialog.getByRole("button", { name: "Update comparison" }).click();
   await expect(dialog.locator(".compare-player-strip .compare-player-card")).toHaveCount(3);
+  await page.screenshot({ path: info.outputPath("desktop-review", "dark-10-compare.png"), animations: "disabled" });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
@@ -160,3 +200,30 @@ test("the grouped honours subtitle follows the desktop breakpoint even without s
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(caption).toHaveCount(0);
 });
+
+for (const theme of ["dark", "gold"]) {
+  test(`populated desktop podium aligns real ranking controls in ${theme}`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme", value), theme);
+    const rows = Array.from({ length: 12 }, (_, index) => ({
+      playerId: (790 + index).toString(16).padStart(24, "0"),
+      rank: index + 1, name: ["Alex Dias", "Sam Patel", "Taylor Fernandes", "Jordan Lee", "Cameron Reed"][index] ?? "Player " + (index + 1),
+      position: ["ST", "CM", "CB", "GK"][index % 4], ggRating: 8.71 - index * .13,
+      offensiveRating: 8.4, defensiveRating: 7.8, matches: 12, wins: 7, draws: 2, losses: 3, goals: 8, assists: 4, cleanSheets: 1,
+    }));
+    await page.route(/\/api\/(?:workspaces\/[^/]+\/)?stats\/leaderboard(?:\?.*)?$/, route => route.fulfill({ json: { leaderboard: rows, offensive: rows, defensive: rows, hasMatches: true } }));
+    await page.goto("/?e2eRole=editor&tab=rankings");
+    await expect(page.locator(".bl-launch")).toHaveCount(0, { timeout: 20_000 });
+    const ranking = page.locator(".bl-desktop-ranking").first();
+    const podium = ranking.getByRole("list", { name: "Leading players" });
+    await expect(podium.getByRole("button")).toHaveCount(3);
+    await expect(ranking.getByRole("searchbox", { name: "Find player" })).toBeInViewport();
+    const boxes = await ranking.evaluate(section => {
+      const bounds = selector => section.querySelector(selector).getBoundingClientRect();
+      return { stage:bounds(".bl-desktop-ranking-stage").right, table:bounds(".bl-desktop-ranking-data").left };
+    });
+    expect(boxes.stage).toBeLessThan(boxes.table);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path:info.outputPath("desktop-review", theme + "-14-populated-rankings.png"), animations:"disabled" });
+  });
+}
