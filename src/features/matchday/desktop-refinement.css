@@ -913,3 +913,99 @@
     @keyframes bl-desktop-header-scroll-fade { from { opacity:0; } to { opacity:1; } }
   }
 }
+
+/* Secondary desktop workspaces use the same floodlit entry-room palette;
+   they stay practical, with readable rows and stable, scoped controls. */
+@media (min-width:768px) {
+  html[data-ballers] body:has(.bl-matchday-shell) .gg-modal:is(.mc-account-menu,.mc-account-sheet,:has(.gg-chat)) {
+    background:
+      radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--bl-accent) 10%,transparent),transparent 55%),
+      var(--bl-bg);
+    border-color:var(--bl-line); border-radius:8px; box-shadow:0 26px 90px #0009;
+  }
+  html[data-ballers] body:has(.bl-matchday-shell) .gg-modal:is(.mc-account-menu,.mc-account-sheet,:has(.gg-chat)) .gg-modal-head {
+    background:none; border-bottom:1px solid var(--bl-line);
+  }
+  html[data-ballers] body:has(.bl-matchday-shell) .gg-modal:is(.mc-account-menu,.mc-account-sheet,:has(.gg-chat)) .gg-modal-head h2 {
+    font:800 clamp(1.9rem,3.4vw,3rem)/1 var(--bl-display); text-transform:uppercase;
+  }
+  html[data-ballers] body:has(.bl-matchday-shell) .gg-modal:has(.gg-chat) {
+    width:min(900px,92vw); max-width:none;
+  }
+  html[data-ballers] .gg-modal .gg-chat-tabs {
+    border:0; border-bottom:1px solid var(--bl-line); border-radius:0; background:transparent; padding:3px 0;
+  }
+  html[data-ballers] .gg-modal .gg-chat-tabs button {
+    background:none; border:0; border-bottom:2px solid transparent; border-radius:0; box-shadow:none;
+    color:var(--bl-ink);
+  }
+  html[data-ballers] .gg-modal .gg-chat-tabs button[aria-selected=true] {
+    border-bottom-color:var(--bl-signal); color:var(--bl-signal); box-shadow:0 5px 10px -8px var(--bl-signal);
+    background:transparent;
+  }
+  html[data-ballers] .gg-modal .gg-chat :is(.gg-chat-intro,.gg-notifications-heading,.gg-notification-card,.gg-chat-message) {
+    background:transparent; border:0; border-bottom:1px solid var(--bl-line); border-radius:0; box-shadow:none;
+  }
+  html[data-ballers] .gg-modal .gg-chat .gg-notification-card.unread {
+    border-left:2px solid var(--bl-signal);
+  }
+  html[data-ballers] .gg-modal .gg-chat-composer {
+    background:transparent; border:0; border-top:1px solid var(--bl-line); padding:12px 0 0;
+  }
+  html[data-ballers] .gg-modal .gg-chat-composer textarea {
+    border:1px solid var(--bl-line); background:transparent; border-radius:5px;
+  }
+  html[data-ballers] .gg-modal.mc-account-sheet .mc-account-actions button {
+    background:transparent; border:0; border-bottom:1px solid var(--bl-line); color:var(--bl-ink);
+  }
+  html[data-ballers] .gg-modal.mc-account-sheet .mc-account-actions button:is(:hover,:focus-visible) {
+    color:var(--bl-signal); border-bottom-color:var(--bl-signal);
+  }
+  html[data-ballers] .gg-modal.mc-account-sheet .gg-theme {
+    border-color:var(--bl-line); background:transparent;
+  }
+
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) {
+    width:min(94%,1560px); margin-inline:auto; color:var(--bl-ink);
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) .admin-sidebar {
+    border:0; border-right:1px solid var(--bl-line); border-radius:0; background:transparent; box-shadow:none;
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) .admin-hero {
+    isolation:isolate; border:0; border-bottom:1px solid var(--bl-line); border-radius:0; box-shadow:none;
+    background:linear-gradient(90deg,var(--bl-bg) 15%,color-mix(in srgb,var(--bl-bg) 90%,transparent) 62%,color-mix(in srgb,var(--bl-bg) 50%,transparent)),
+      var(--night-tunnel) right center/auto 160% no-repeat;
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) .admin-hero h2 {
+    font:800 clamp(2rem,3.7vw,4.2rem)/1 var(--bl-display); text-transform:uppercase;
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) :is(.admin-sidebar-back,.admin-nav-item) {
+    background:none; border:0; border-radius:4px; color:var(--bl-ink); box-shadow:none;
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) .admin-nav-item--active {
+    color:var(--bl-signal); border-left:2px solid var(--bl-signal); background:var(--desktop-light);
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) .admin-kpi {
+    background:transparent; border:0; border-block:1px solid var(--bl-line); border-radius:0; box-shadow:none;
+  }
+  #root .bl-matchday-shell .admin-workspace:not(.admin-workspace--phone) .admin-kpi strong {
+    font-family:var(--bl-score); color:var(--bl-signal);
+  }
+
+  #root .bl-matchday-shell .bl-grouped-clubs :is(.clubs-command-header,.clubs-section-heading,.clubs-wallet-card,.clubs-command-balance) {
+    background:transparent; border:0; border-bottom:1px solid var(--bl-line); border-radius:0; box-shadow:none;
+  }
+  #root .bl-matchday-shell .bl-grouped-clubs :is(.clubs-command-header,.clubs-section-heading) h2 {
+    font:800 clamp(1.75rem,2.8vw,3rem)/1 var(--bl-display);
+  }
+  #root .bl-matchday-shell .bl-grouped-clubs :is(.clubs-wallet-card,.clubs-balance-card,.clubs-hub-stat) {
+    background:linear-gradient(110deg,var(--desktop-light),transparent 65%); border:0; border-bottom:1px solid var(--bl-line);
+    border-radius:0; box-shadow:none;
+  }
+  #root .bl-matchday-shell .bl-grouped-clubs :is(.clubs-secondary-button,.clubs-return-button) {
+    background:transparent; border-color:var(--bl-line);
+  }
+  #root .bl-matchday-shell .bl-grouped-clubs :is(.clubs-secondary-button,.clubs-return-button):is(:hover,:focus-visible) {
+    border-color:var(--bl-signal); color:var(--bl-signal);
+  }
+}

@@ -59,6 +59,10 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       const target = page.locator(`#${tab}-${section}`);
       await expect(target).toBeFocused();
       await expect(target).toBeInViewport();
+      if (!mobile && ((tab === "clubs" && ["playerDesk","betting","bookings","overview"].includes(section)) ||
+        (tab === "players" && section === "ratings") || (tab === "rankings" && ["offensive","defensive","votes"].includes(section)))) {
+        await page.screenshot({path:info.outputPath("desktop-review",tab+"-"+section+".png"),animations:"disabled"});
+      }
     }
     await openWorkspace(menu, tab);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
