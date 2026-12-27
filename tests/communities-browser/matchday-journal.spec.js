@@ -195,6 +195,13 @@ test("the journal centers the score, moves the latest news across, and loops wid
   await news.locator(".bl-editorial-news-scene").evaluate(element => {
     const pin = element.firstElementChild;
     const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);
+    window.scrollTo({top:Math.max(0,top-2),behavior:"instant"});
+  });
+  await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeLessThan(5);
+  await page.screenshot({ path: info.outputPath("desktop-review", "dark-16-news-initial.png"), animations: "disabled" });
+  await news.locator(".bl-editorial-news-scene").evaluate(element => {
+    const pin = element.firstElementChild;
+    const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);
     window.scrollTo({ top: top + (element.offsetHeight - pin.offsetHeight) / 2, behavior: "instant" });
   });
   await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
