@@ -112,6 +112,7 @@ test("desktop navigation floats over the journal and supports keyboard and dismi
 
 test("selected career trophy survives a profile visit and restores its control", async ({ page }) => {
   await page.goto("/?e2eRole=editor&tab=rankings&section=honours");
+  await expect(page.getByText("Ballers Hall of Honours", { exact: true })).toBeVisible();
   const records = page.getByRole("region", { name: "Career records" });
   const wins = records.getByRole("button", { name: /Most wins/ });
   await wins.click();
@@ -128,6 +129,8 @@ test("locker room links to the field and the comparison supports swapping and ad
   await page.goto("/?e2eRole=editor&tab=clubs");
   await page.locator(".bl-locker-links").getByRole("button", { name: /View squad/ }).click();
   await expect(page.locator(".clubs-squad-panel")).toBeFocused();
+  await page.getByRole("group", { name: "Club sections" }).getByRole("button", { name: "Calendar", exact: true }).click();
+  await expect(page.locator(".calendar-grid")).toBeVisible();
   await page.goto("/?e2eRole=editor&tab=players&action=compare");
   const slots = page.locator(".compare-selector-grid select");
   await slots.nth(0).selectOption({ index: 1 });
@@ -144,4 +147,16 @@ test("locker room links to the field and the comparison supports swapping and ad
   await expect(dialog.locator(".compare-player-strip .compare-player-card")).toHaveCount(3);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+});
+
+test("the grouped honours subtitle follows the desktop breakpoint even without sign-in", async ({ page }) => {
+  await page.setViewportSize({ width: 767, height: 800 });
+  await page.goto("/tests/communities-browser/fixtures/grouped-honours.html");
+  const caption = page.getByText("Ballers Hall of Honours", { exact: true });
+  await expect(page.getByRole("heading", { level: 1, name: "Hall of Fame" })).toBeVisible();
+  await expect(caption).toHaveCount(0);
+  await page.setViewportSize({ width: 768, height: 800 });
+  await expect(caption).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(caption).toHaveCount(0);
 });
