@@ -129,7 +129,7 @@ export default function Leaderboard({
         </th>;
       })}</tr></thead>
       <tbody>{orderRows(matchingRows, sort).map(player => <tr key={player.playerId} data-player-origin={onDesktopFilters ? "overall-" + player.playerId : undefined}>
-        <td>{player.rank || "—"}</td><td>{onDesktopFilters && <BallersAvatar player={player} lazy />}<PlayerButton player={player} onPlayer={onPlayer} /></td>
+        <td>{player.rank || "—"}</td><td>{onDesktopFilters && <BallersAvatar player={player} lazy />}<PlayerButton player={onDesktopFilters ? { ...player, profileImage: undefined } : player} onPlayer={onPlayer} /></td>
         <td>{player.position || player.preferredPositions?.join(" / ") || "—"}</td>
         {statKeys.map(key => <td key={key}>{player[key]}</td>)}
         <td><strong>{rating(player.ggRating)}</strong>{player.ggRating === null && <small>{ratingStatus(player)}</small>}</td>
