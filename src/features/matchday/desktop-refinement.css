@@ -145,9 +145,10 @@
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > span:not(.ballers-player-avatar) { grid-row:3; max-width:100%; }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > strong { grid-row:4; font:800 clamp(.95rem,3.9cqw,1.55rem)/1.05 var(--bl-score); }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum .ballers-player-avatar {
-    grid-row:1; position:static; inset:auto; translate:none; width:clamp(42px,12cqw,86px);
+    grid-row:1; position:relative; inset:auto; translate:none; width:clamp(42px,12cqw,86px); overflow:hidden;
     height:auto; aspect-ratio:1; margin-bottom:4px; background:var(--bl-bg); border:2px solid var(--bl-accent);
   }
+  .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum .ballers-player-avatar > img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .bl-desktop-ranking-data { display:grid; align-content:start; gap:10px; }
   .bl-matchday-shell .bl-desktop-ranking-data .gg-ranking-filters {
     display:flex; flex-wrap:wrap; gap:8px 12px; padding:0 0 10px; margin:0;

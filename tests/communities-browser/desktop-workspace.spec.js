@@ -209,6 +209,7 @@ for (const theme of ["dark", "gold"]) {
       playerId: (790 + index).toString(16).padStart(24, "0"),
       rank: index + 1, name: ["Alex Dias", "Sam Patel", "Taylor Fernandes", "Jordan Lee", "Cameron Reed"][index] ?? "Player " + (index + 1),
       position: ["ST", "CM", "CB", "GK"][index % 4], ggRating: 8.71 - index * .13,
+      profileImage: "/ballers-mark.png",
       offensiveRating: 8.4, defensiveRating: 7.8, matches: 12, wins: 7, draws: 2, losses: 3, goals: 8, assists: 4, cleanSheets: 1,
     }));
     await page.route(/\/api\/(?:workspaces\/[^/]+\/)?stats\/leaderboard(?:\?.*)?$/, route => route.fulfill({ json: { leaderboard: rows, offensive: rows, defensive: rows, hasMatches: true } }));
@@ -217,6 +218,12 @@ for (const theme of ["dark", "gold"]) {
     const ranking = page.locator(".bl-desktop-ranking").first();
     const podium = ranking.getByRole("list", { name: "Leading players" });
     await expect(podium.getByRole("button")).toHaveCount(3);
+    await expect(podium.locator(".ballers-player-avatar img[data-loaded]")).toHaveCount(3);
+    await expect(ranking.locator(".gg-leaderboard-table tbody tr").first().locator("td:nth-child(2) img")).toHaveCount(1);
+    expect(await podium.locator(".ballers-player-avatar").evaluateAll(avatars => avatars.every(avatar => {
+      const frame=avatar.getBoundingClientRect(), image=avatar.querySelector("img").getBoundingClientRect();
+      return image.left >= frame.left - 1 && image.top >= frame.top - 1 && image.right <= frame.right + 1 && image.bottom <= frame.bottom + 1;
+    }))).toBe(true);
     await expect(ranking.getByRole("searchbox", { name: "Find player" })).toBeInViewport();
     const boxes = await ranking.evaluate(section => {
       const bounds = selector => section.querySelector(selector).getBoundingClientRect();
