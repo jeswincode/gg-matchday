@@ -274,6 +274,17 @@ for (const theme of ["dark", "gold"]) {
     const pitch=page.locator(".gg-squad[data-desktop-board] .gg-pitch");
     await expect(pitch.locator(".gg-pitch-spot > button")).toHaveCount(11);
     await expect(pitch.locator(".bl-desktop-bench-preview")).toBeVisible();
+    const selected = page.locator(".gg-squad[data-desktop-board] .gg-lineup-view button[aria-pressed=true]");
+    const activePalette = await selected.evaluate(button => {
+      const computed = getComputedStyle(button);
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--bl-accent)";
+      button.append(probe);
+      const accent = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {actual:computed.backgroundColor,accent};
+    });
+    expect(activePalette.actual).toBe(activePalette.accent);
     await page.evaluate(()=>document.fonts.ready);
     await page.screenshot({path:info.outputPath("desktop-review",theme+"-15-populated-squad.png"),animations:"disabled"});
     for(const width of [1440,1280,1024,768]){

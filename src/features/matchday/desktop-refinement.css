@@ -839,3 +839,77 @@
 @media (min-width:768px) and (prefers-reduced-motion:reduce) {
   .bl-matchday-shell .gg-squad[data-desktop-board] .gg-pitch-spot { transition:none; }
 }
+
+/* Final desktop finish: the two palettes share the same control geometry,
+   without inherited purple selections in gold or decorative content overlap. */
+@media (min-width:768px) {
+  #root .bl-matchday-shell .gg-squad[data-desktop-board] .gg-lineup-view {
+    padding:0; border:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  #root .bl-matchday-shell .gg-squad[data-desktop-board] .gg-lineup-view button {
+    min-height:40px; padding:7px 24px; border-radius:7px;
+    box-shadow:none; border:1px solid var(--desktop-rim); color:var(--bl-ink); background:transparent;
+  }
+  #root .bl-matchday-shell .gg-squad[data-desktop-board] .gg-lineup-view button[aria-pressed=true] {
+    color:var(--bl-on-accent); background:var(--bl-accent); border-color:var(--bl-accent);
+    box-shadow:0 3px 15px var(--desktop-light);
+  }
+  #root .bl-matchday-shell .gg-squad[data-desktop-board] .gg-lineup-view button[aria-pressed=false]:is(:hover,:focus-visible) {
+    border-color:var(--bl-signal); background:var(--desktop-light);
+  }
+  .bl-matchday-shell .bl-grouped-journal .ballers-directory-rating strong,
+  .bl-matchday-shell .bl-trophy-catalogue button strong,
+  .bl-matchday-shell .bl-club-matchday td:last-child {
+    color:var(--bl-signal); font-variant-numeric:tabular-nums;
+  }
+  .bl-matchday-shell .bl-grouped-journal .ballers-roster-directory .player-list {
+    scrollbar-width:thin; scrollbar-color:var(--bl-accent) transparent;
+    scroll-padding-bottom:56px;
+  }
+  .bl-matchday-shell .bl-grouped-journal .bl-roster-links button,
+  .bl-matchday-shell .bl-grouped-journal .bl-honours-links button {
+    color:var(--bl-ink);
+  }
+  .bl-matchday-shell .bl-grouped-journal .bl-roster-links button:is(:hover,:focus-visible),
+  .bl-matchday-shell .bl-grouped-journal .bl-honours-links button:is(:hover,:focus-visible) {
+    color:var(--bl-signal);
+  }
+  /* Keep the entire trapezoidal pitch visible inside the report column,
+     including its right touchline and the lower frame. */
+  .gg-modal.bl-report .bl-report-overview .bl-report-board {
+    background-size:181% 140%; background-position:40% 70%;
+    padding:8% 5% 5%;
+  }
+  .gg-modal.bl-report .bl-report-overview .bl-report-board > div {
+    min-width:0;
+  }
+  .gg-modal.bl-report .bl-report-overview .bl-report-board button {
+    flex:0 1 auto; min-width:0; max-width:min(100%,130px);
+    text-align:center; line-height:1.12;
+  }
+  .bl-matchday-shell .bl-player-studio .bl-studio-dossier nav {
+    border:0; border-bottom:1px solid var(--desktop-rim);
+  }
+  .bl-matchday-shell .bl-player-studio .bl-studio-dossier nav button {
+    box-shadow:none; border-radius:0; background:transparent; color:var(--bl-ink);
+    border-bottom:2px solid transparent; min-height:44px;
+  }
+  .bl-matchday-shell .bl-player-studio .bl-studio-dossier nav button:is(:hover,:focus-visible) {
+    color:var(--bl-signal); border-bottom-color:var(--bl-signal);
+  }
+  .bl-matchday-shell .bl-player-studio .bl-studio-dossier nav button:first-child { background:transparent; }
+}
+@media (min-width:768px) and (prefers-reduced-motion:no-preference) {
+  @supports (animation-timeline:scroll()) {
+    .bl-matchday-shell:has(.bl-touchline) .bl-matchday-corners::before {
+      background:linear-gradient(180deg,#060509 0 78%,transparent);
+      animation:bl-desktop-header-scroll-fade linear both;
+      animation-timeline:scroll(root block);
+      animation-range:0px 100px;
+    }
+    html[data-ballers-entry-theme=gold] .bl-matchday-shell:has(.bl-touchline) .bl-matchday-corners::before {
+      background:linear-gradient(180deg,#090806 0 78%,transparent);
+    }
+    @keyframes bl-desktop-header-scroll-fade { from { opacity:0; } to { opacity:1; } }
+  }
+}
