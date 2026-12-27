@@ -1,17 +1,24 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 import BallersIcon from "../ballers/BallersIcon";
+import Modal from "../../components/Modal";
+import useCommunityWorldRelease from "../home/useCommunityWorldRelease";
 import { clubSections, rankingsSections, squadSections } from "./groupedSections";
 
 const hoverQuery = "(any-hover: hover) and (min-width: 691px)";
 const account = { tab: "home", panel: "account" };
 const sectionLinks = (tab, sections) => sections.map(({ key, label }) => [label, { tab, section: key }]);
-const groups = [
+const baseGroups = [
   { name: "Discover", destination: { tab: "home" }, entries: [
     ["Matchday news", "#journal-matchday-news"],
     ["Recent matches", "#journal-recent-results"],
     ["Matchday moment", "#journal-matchday-moment"],
     ["About", "#journal-about"],
+  ] },
+  { name: "Matchday", destination: { tab: "matches", section: "results" }, entries: [
+    ["Results", { tab: "matches", section: "results" }], ["Fixtures", { tab: "matches", section: "fixtures" }],
+    ["Calendar", { tab: "matches", section: "calendar" }], ["El Clásico", { tab: "matches", section: "clasico" }],
+    ["POTM voting", { tab: "matches", section: "votes" }],
   ] },
   { name: "Rankings", destination: { tab: "rankings" }, entries: [
     ...sectionLinks("rankings", rankingsSections),
@@ -33,16 +40,27 @@ function FeatureLink({ label, target, className, current, onFollow, onPointerEnt
   }}>{label}</a>;
 }
 
-export default function MatchdayFeatureNav({ route, playerId, onNavigate, onJump }) {
+export default function MatchdayFeatureNav({ route, playerId, signedIn, canWrapped, theme, onNavigate, onJump }) {
   const [open, setOpen] = useState(null);
   const menu = useRef(null);
   const leave = useRef(0);
   const triggers = useRef([]);
   const panelId = useId();
   const career = careerRoute(playerId);
-  const active = !route ? null : route.panel === "account" || (playerId && route.player === playerId) ? "Career"
+  const worldRevealed = useCommunityWorldRelease(Boolean(signedIn));
+  const [worldOpen, setWorldOpen] = useState(false);
+  const groups = baseGroups.flatMap(group => {
+    if (group.name !== "Career") return [group];
+    const careerGroup = signedIn ? { ...group, destination: career, entries: [
+      ["My player profile", career],
+      ...(canWrapped ? [["My Wrapped", { tab: "home", panel: "wrapped-archive" }]] : []),
+      ["Account", account], ["Settings", { tab: "home", panel: "settings" }],
+    ] } : group;
+    return [...(signedIn && worldRevealed ? [{ name: "World", world: true }] : []), careerGroup];
+  });
+  const active = !route ? null : ["account", "settings", "wrapped-archive"].includes(route.panel) || (playerId && route.player === playerId) ? "Career"
     : route.tab === "rankings" && route.section === "honours" ? "Hall of Fame"
-    : route.tab === "matches" ? "Discover"
+    : route.tab === "matches" ? "Matchday"
     : groups.find(group => group.destination?.tab === route.tab)?.name;
 
   function show(index) {
@@ -101,8 +119,9 @@ export default function MatchdayFeatureNav({ route, playerId, onNavigate, onJump
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
       }}>
       <div className="bl-feature-rail">
-        {groups.map(({ name, entries, destination }, index) => <div className="bl-feature-group" key={name}>
-          {entries ? <>
+        {groups.map(({ name, entries, destination, world }, index) => <div className="bl-feature-group" key={name}>
+          {world ? <button type="button" className="bl-feature-trigger bl-desktop-world-trigger" aria-haspopup="dialog"
+            aria-expanded={worldOpen} onPointerEnter={close} onClick={() => { close(); setWorldOpen(true); }}>World</button> : entries ? <>
             <div className="bl-feature-heading" onPointerEnter={event => {
               if (event.pointerType === "mouse" && matchMedia(hoverQuery).matches) show(index);
             }} onKeyDown={event => {
@@ -141,5 +160,11 @@ export default function MatchdayFeatureNav({ route, playerId, onNavigate, onJump
         </div>)}
       </div>
     </nav>
+    {signedIn && worldRevealed && worldOpen && <Modal title="Community World" showBrand={false} className="bl-desktop-world-preview" onClose={() => setWorldOpen(false)}>
+      <div className="bl-desktop-world-coming">
+        <img src={"/floodlights/arcade-world-" + (theme === "gold" ? "gold" : "dark") + ".webp"} alt="" />
+        <div><p className="eyebrow">Community World</p><h2>Coming soon</h2><p>The Community World is still being built.</p></div>
+      </div>
+    </Modal>}
   </>;
 }

@@ -169,7 +169,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
     };
   });
   expect(geometry).toEqual({ centered: true, flanked: true, performersAlongside: true, winnerBelow: true });
-  await moment.screenshot({ path: info.outputPath("matchday-moment.png"), animations: "disabled" });
+  await moment.screenshot({ path: info.outputPath("desktop-review", "dark-13-matchday-moment.png"), animations: "disabled" });
   const news = page.getByRole("region", { name: "Latest news" });
   await expect(news.getByRole("heading", { level: 3 })).toHaveText(stories.slice(0, 5).map(story => story.headline));
   await news.getByRole("button", { name: "Read article", exact: true }).first().click();
@@ -187,7 +187,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
   await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeGreaterThan(200);
   const pinTop = await news.locator(".bl-editorial-news-pin").evaluate(element => element.getBoundingClientRect().top);
   expect(pinTop).toBeGreaterThan(0);
-  await gallery.screenshot({ path: info.outputPath("latest-news.png"), animations: "disabled" });
+  await gallery.screenshot({ path: info.outputPath("desktop-review", "dark-11-latest-news.png"), animations: "disabled" });
   const results = page.getByRole("region", { name: "Recent results" });
   await expect(results.getByRole("button", { name: /Journal fixture/ })).toHaveCount(5);
   await expect(results.getByRole("button", { name: /Journal fixture 6/ })).toHaveCount(0);
@@ -213,7 +213,7 @@ test("the journal centers the score, moves the latest news across, and loops wid
     return [...element.querySelectorAll("li")].filter(card => card.getBoundingClientRect().right <= viewport.right).length;
   });
   expect(cardsFitting).toBe(4);
-  await rail.screenshot({ path: info.outputPath("recent-results.png"), animations: "disabled" });
+  await rail.screenshot({ path: info.outputPath("desktop-review", "dark-12-recent-results.png"), animations: "disabled" });
   await results.getByRole("button", { name: /Journal fixture 2/ }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("match") === matches[1]._id);
   await expect(page.getByText("Journal fixture 2", { exact: true }).last()).toBeVisible();

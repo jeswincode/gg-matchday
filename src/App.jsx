@@ -2569,8 +2569,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       onPublicPlayer={showPlayer} onOpenFixture={openFixture} onOpenMatch={openMatchDetail}
       touchline={ballersMobile || groupedClub} requestedSection={(platform || ballersMobile) && productMode === "clubs" ? route.section : undefined} bookingView={clubFixtureView} onBookingViewChange={setClubFixtureView}
       fadePage={action => action()}
-      renderGrouped={groupedClub ? (renderSection, clubTools, navigationTarget) => <GroupedJournal navigationTarget={navigationTarget} title="Clubs" tab="clubs" brand={brand}
-        theme={theme} sections={clubSections} tools={!ballersMobile && clubTools} onNavigate={openFeature}>
+      renderGrouped={groupedClub ? (renderSection, clubTools, navigationTarget) => <GroupedJournal navigationTarget={ballersMobile ? navigationTarget : undefined} title="Clubs" tab="clubs" brand={brand}
+        theme={theme} sections={clubSections} activeSection={!ballersMobile ? route.section : undefined} tools={!ballersMobile && clubTools} onNavigate={openFeature}>
         <GroupedChapters tab="clubs" sections={clubSections} renderSection={key => {
           if (!linkedPlayerId && ["myClub", "playerDesk", "betting"].includes(key)) return <div className="bl-grouped-account">
             <p>Link a player profile to use this Club feature.</p>
@@ -2870,7 +2870,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const MatchDetail = useIdlePage(mobileHome && !route.panel && latestMatch != null, loadMatchDetail, DeferredDetail);
 
   const featureChrome = platform && (!route.match || ballersMobile) && <MatchdayChrome route={adminOpen ? null : route} brand={brand} home={journal} theme={theme}
-    compactHome={mobileHome} onCommunities={onCommunities}
+    compactHome={mobileHome} onCommunities={onCommunities} canWrapped={!ballersMobile && Boolean(wrappedScope)}
     signedIn={authUser ? authUser.displayName || authUser.email || "U" : null} avatar={authUser?.photoURL}
     onAccount={openPublicAccount} onHome={openJournal} playerId={linkedPlayerId}
     onNavigate={openFeature} onJump={jumpToHome} />;
@@ -2931,7 +2931,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       onVote={ballersMobile ? openBallot : openMatchDetail} onFixture={openFixture} />;
   const squadChapters = polishedMobileYou ? mobileSquadSections : squadSections;
   const groupedContent = groupedRankings && !mobileRanking && !polishedVotes ? <GroupedJournal key="rankings" title="Rankings" tab="rankings" brand={brand} theme={theme}
-    sections={rankingsSections} onNavigate={openFeature} tools={!ballersMobile &&
+    sections={rankingsSections} activeSection={!ballersMobile ? (route.section === "results" ? "overall" : route.section) : undefined} onNavigate={openFeature} tools={!ballersMobile &&
       <div className="bl-honours-links">
         <button type="button" onClick={() => openFeature({ tab: "rankings", section: "honours" })}>Hall of Fame</button>
         <button type="button" onClick={() => openFeature({ tab: "rankings", section: "awards" })}>Awards</button>
@@ -2950,7 +2950,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         ownPlayer={linkedPlayerId} refreshKey={refreshKey} />
     </>} />
   </GroupedJournal> : groupedSquad && (polishedMobileYou || route.section !== "squad") ? <GroupedJournal key="squad" title="Squad" tab="players" brand={brand} theme={theme}
-    sections={squadChapters} onNavigate={openFeature} polished={Boolean(rankingFeatureTitle)}
+    sections={squadChapters} activeSection={!ballersMobile ? (route.section === "results" ? "roster" : route.section) : undefined} onNavigate={openFeature} polished={Boolean(rankingFeatureTitle)}
     backLabel={rankingFeatureBack} onBack={() => leaveDetail({ tab: "rankings" })}>
     <GroupedChapters tab="players" sections={squadChapters} renderSection={key => {
       if (key === "comparison") return <PlayerComparisons guided players={rosterPlayers} playersLoading={loadingPlayers} playersError={playersError} />;
@@ -2965,7 +2965,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     }} />
   </GroupedJournal> : route.tab === "rankings" && focusedFeature && !rankingFeatureTitle ? <GroupedJournal key={route.section} title={focusedFeature.title}
     tab={route.section} brand={brand} theme={theme} tools={!ballersMobile && route.section === "honours" &&
-      <div className="bl-honours-links"><button type="button" onClick={() => openFeature({ tab: "rankings", section: "awards" })}>Season awards →</button></div>}>
+      <div className="bl-honours-links"><button type="button" onClick={() => openFeature({ tab: "rankings", section: "awards" })}>Season awards →</button>{wrappedScope && <button type="button" onClick={() => go({ ...route, panel: "wrapped-archive" }, { returnable: true })}>Wrapped collection →</button>}</div>}>
     <div className="bl-grouped-honours" data-journal-reveal="">{focusedFeature.content}</div>
   </GroupedJournal> : null;
 

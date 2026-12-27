@@ -244,6 +244,31 @@ export default function Leaderboard({
     </section>;
   }
 
+  // Desktop journal: the artwork, filters and data have independent layout
+  // regions. The phone branch above is intentionally unchanged.
+  if (onDesktopFilters) {
+    const overall = category.key === "overall";
+    const leaders = overall ? rows : noMatches ? [] : data?.[category.key] || [];
+    const stage = !noMatches && leaders.slice(0, 3).some(row => row[category.score] != null && (!overall || row.rank));
+    const expanded = overall && !!preferences.expanded;
+    return <section className="bl-desktop-ranking" aria-label={category.title}
+      data-desktop-ranked={stage && !expanded || undefined} data-expanded={expanded || undefined}>
+      {stage && !expanded && <div className="bl-desktop-ranking-stage">
+        <Podium rows={leaders} score={category.score} onPlayer={onPlayer} desktop />
+      </div>}
+      <div className="bl-desktop-ranking-data">
+        {filters}
+        {overall && search.trim() && <p role="status">{matchingRows.length ? `${matchingRows.length} matching ${matchingRows.length === 1 ? "player" : "players"}` : "No matching players."}</p>}
+        <div className="bl-desktop-ranking-list" aria-busy={updating}>
+          {data && !noMatches ? overall ? rankingTable : leaders.length
+            ? <MobileRankings rows={leaders} desktopCategory={view} onPlayer={onPlayer} ratingName={category.title} scoreKey={category.score} />
+            : <Status empty={periodEmpty} /> : <Status loading={loading} error={error} empty={periodEmpty} />}
+        </div>
+        {overall && <details className="bl-desktop-rating-explanation"><summary>How {brand.rating} works</summary>{ratingExplanation}</details>}
+      </div>
+    </section>;
+  }
+
   if (!mobile && !["overall", undefined].includes(view)) {
     const leaders = noMatches ? [] : data?.[category.key];
     return <section className="bl-rank-detail" aria-label={category.title}>

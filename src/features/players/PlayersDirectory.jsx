@@ -85,7 +85,7 @@ export default function PlayersDirectory({
       </details> : <section className="card" data-companion-surface="add-player">{addPlayerForm}</section>)}
 
       {!showRatings && <div className={mobile ? "ballers-lineup-screen" : undefined} hidden={mobile && view !== "Starting XI"}>
-        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} polished={polished} />
+        <Squad players={players} statistics={leaderboard} onPlayer={onPlayer} mobile={mobile} ownPlayer={ownPlayer} polished={polished} desktopBoard={desktop} />
       </div>}
 
       {mobile && !onCompare && <div hidden={view !== "Compare"}><PlayerComparisons players={players} playersLoading={loadingPlayers} playersError={playersError} /></div>}
