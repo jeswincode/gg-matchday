@@ -101,6 +101,7 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   }
   await page.getByRole("button", { name: "Hall of Fame", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Historic seasons" })).toBeVisible();
+  await expect(page.getByText("Ballers Hall of Honours", { exact: true })).toHaveCount(0);
   await page.getByText("Season awards", { exact: true }).click();
   const currentHonours = page.getByRole("region", { name: "Current honours" });
   await expect(currentHonours.getByText("Player of the Month", { exact: true })).toBeVisible();
@@ -119,7 +120,9 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await deepLink("tab=clubs&section=myClub");
   await expect(page).toHaveURL(url => url.searchParams.get("section") === "myClub");
   await deepLink("tab=clubs&section=overview");
-  await expect(page.getByRole("group", { name: "Club sections" }).getByRole("button", { name: "Market", exact: true })).toBeVisible();
+  const clubTools = page.getByRole("group", { name: "Club sections" });
+  await expect(clubTools.getByRole("button", { name: "Market", exact: true })).toBeVisible();
+  await expect(clubTools.getByRole("button", { name: "Calendar", exact: true })).toHaveCount(0);
   await deepLink("tab=players&player=65a000000000000000000001");
   await expect(page.getByRole("heading", { name: "E2E Player One", level: 2, exact: true })).toBeVisible();
   await expect(dock).toHaveCount(0);

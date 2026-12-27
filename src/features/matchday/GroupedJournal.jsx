@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useRef } from "react";
 import BallersAppFooter from "../ballers/BallersAppFooter";
 import BallersIcon from "../ballers/BallersIcon";
+import useBallersMobile from "../ballers/useBallersMobile";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 import { Chapter, JournalLightLines } from "./MatchdayJournal";
 import useJournalReveal from "./useJournalReveal";
@@ -81,6 +82,7 @@ export function GroupedRankingHighlights({ ratings, onPlayer }) {
 }
 
 export default function GroupedJournal({ navigationTarget, title, tab, brand, theme, tools, sections = [], onNavigate, polished, onBack, backLabel, children }) {
+  const mobile = useBallersMobile();
   const journal = useRef(null);
   useJournalReveal(journal);
 
@@ -93,7 +95,7 @@ export default function GroupedJournal({ navigationTarget, title, tab, brand, th
       </button>}
       {!polished && <p>{brand.name}</p>}
       <h1 id={`${tab}-group-top`} tabIndex={-1}>{title}</h1>
-      {tab === "honours" && <span className="bl-gallery-caption">Ballers Hall of Honours</span>}
+      {!mobile && tab === "honours" && <span className="bl-gallery-caption">Ballers Hall of Honours</span>}
       {polished && <p>{brand.name}</p>}
       {placeNavigation(<>
       {!!sections.length && <nav className="bl-grouped-index" aria-label={`${title} section links`} data-no-tab-swipe={polished ? "" : undefined}>
