@@ -433,6 +433,19 @@
     --desktop-gap:clamp(20px,2.4vw,40px);
   }
   .bl-matchday-shell .bl-grouped-journal > .bl-journal-light-field { opacity:.42; }
+  /* Layout containers may shrink at laptop widths; don't let intrinsic
+     table/child min-content widen a grouped workspace. */
+  .bl-matchday-shell .bl-grouped-journal :is(.bl-grouped-intro,.bl-grouped-index,.bl-chapter-body,.bl-grouped-chapter-content,.bl-desktop-ranking-data,.bl-desktop-ranking-list) {
+    min-width:0; max-width:100%;
+  }
+  .bl-matchday-shell .bl-grouped-journal[data-grouped-page=players] > .bl-grouped-intro .bl-grouped-index {
+    min-width:0; flex:1 1 0;
+  }
+  #root .bl-grouped-clubs .clubs-my-club-panel:has(.bl-locker-title) > * { min-width:0; }
+  #root .bl-grouped-clubs .clubs-my-club-panel > .cc-actions:has(.bl-locker-title) { min-width:0; grid-template-columns:minmax(0,1fr) minmax(0,auto); }
+  #root .bl-grouped-clubs .cc-actions .bl-locker-title { overflow-wrap:anywhere; }
+  .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum { min-width:0; max-width:100%; }
+  .bl-matchday-shell .bl-grouped-journal .gg-squad[data-desktop-board] .gg-lineup-content { min-width:0; max-width:100%; }
   .bl-matchday-shell .bl-grouped-journal > .bl-grouped-intro > h1 {
     font-size:clamp(3.7rem,6.2vw,6.5rem);
     color:var(--bl-ink); text-shadow:none;
@@ -530,8 +543,9 @@
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum li:first-child button {
     position:relative; height:100%; padding:4px 3px; gap:3px;
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    font:800 clamp(1rem,3.6cqw,1.9rem)/1.07 var(--bl-display);
+    font:800 clamp(.9rem,min(2.7cqw,2.4svh),1.36rem)/1.07 var(--bl-display);
   }
+  .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum li:first-child button { font-size:clamp(1.2rem,3.55cqw,1.9rem); }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > b { order:0; flex:0 0 auto; font-size:1.08em; }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > span:not(.ballers-player-avatar) {
     order:1; flex:0 0 auto; line-height:1.07; white-space:normal; overflow-wrap:anywhere;
@@ -539,8 +553,9 @@
     max-height:2.14em;
   }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > strong {
-    order:2; flex:0 0 auto; font-size:clamp(1rem,3.45cqw,1.75rem);
+    order:2; flex:0 0 auto; font-size:clamp(.9rem,min(2.7cqw,2.4svh),1.36rem);
   }
+  .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum li:first-child button > strong { font-size:clamp(1rem,3.45cqw,1.75rem); }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum .ballers-player-avatar {
     position:absolute; inset:auto auto calc(100% + 3px) 50%; translate:-50% 0;
     width:clamp(70px,14.1cqw,122px); aspect-ratio:1; margin:0; border-width:3px;
@@ -605,6 +620,7 @@
     max-width:29%; font-size:clamp(1.05rem,3.65cqw,2rem);
     white-space:normal; line-height:1.05; overflow-wrap:anywhere;
   }
+  .bl-matchday-shell .bl-trophy-display > strong { top:62%; font-size:clamp(1rem,3.5cqw,1.9rem); }
   .bl-matchday-shell .bl-trophy-catalogue button { min-height:clamp(58px,7.2svh,76px); }
   .bl-matchday-shell .bl-trophy-picker { border-top:0; }
   #root .bl-grouped-clubs .clubs-my-club-panel:has(.bl-locker-title) {

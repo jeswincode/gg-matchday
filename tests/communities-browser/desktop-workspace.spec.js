@@ -241,15 +241,18 @@ for (const theme of ["dark", "gold"]) {
         visibleCols: [...section.querySelectorAll(".gg-leaderboard-table thead th")].filter(th => getComputedStyle(th).display !== "none").length};
     });
     expect(geometry).toEqual({titleRight:true, filtersLeft:true, visibleCols:3});
+    // Capture the actual composition even if a visual geometry check fails.
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path:info.outputPath("desktop-review", theme + "-14-populated-rankings.png"), animations:"disabled" });
     // Each podium label must be vertically visible, including two-word names.
-    expect(await podium.locator("li button").evaluateAll(buttons => buttons.every(button => {
+    const labelGeometry = await podium.locator("li button").evaluateAll(buttons => buttons.map(button => {
       const name = button.querySelector("span:not(.ballers-player-avatar)");
       const b = button.getBoundingClientRect(), n = name.getBoundingClientRect();
       const score = button.querySelector("strong").getBoundingClientRect();
-      return n.height >= parseFloat(getComputedStyle(name).lineHeight) - 1 &&
-        n.top >= b.top - 1 && n.bottom <= score.top + 1 && score.bottom <= b.bottom + 1;
-    }))).toBe(true);
-    await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path:info.outputPath("desktop-review", theme + "-14-populated-rankings.png"), animations:"disabled" });
+      return { name:name.textContent, fits:n.height >= parseFloat(getComputedStyle(name).lineHeight) - 1 &&
+        n.top >= b.top - 1 && n.bottom <= score.top + 1 && score.bottom <= b.bottom + 1,
+        nameHeight:n.height, lineHeight:parseFloat(getComputedStyle(name).lineHeight), top:n.top-b.top, gap:score.top-n.bottom, scoreBottom:score.bottom-b.bottom };
+    }));
+    expect(labelGeometry.filter(label => !label.fits), "podium label bounds").toEqual([]);
   });
 }

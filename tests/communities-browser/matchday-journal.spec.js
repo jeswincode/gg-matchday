@@ -79,7 +79,18 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     }
     if (mobile && tab === "players") await expect(workspace.locator("#ballers-app")).toHaveCount(0);
     else await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
-    await expect.poll(() => workspace.evaluate(element => element.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath("desktop-review", tab + "-workspace.png"), animations: "disabled" });
+    await expect.poll(() => workspace.evaluate(element => {
+      const overflow = element.scrollWidth - window.innerWidth;
+      if (overflow > 1) {
+        const visible = [...element.querySelectorAll("*")].filter(node => {
+          const box = node.getBoundingClientRect();
+          return box.right > window.innerWidth + 1 && box.width > 0 && getComputedStyle(node).position !== "fixed";
+        }).slice(0, 8).map(node => [node.tagName, String(node.className).slice(0, 90), Math.round(node.getBoundingClientRect().right)]);
+        return {overflow, visible};
+      }
+      return {overflow:0,visible:[]};
+    }), tab + " must not overflow the viewport").toEqual({overflow:0,visible:[]});
     if (!mobile) await expectSharedBackdrop(workspace);
     await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
   }
