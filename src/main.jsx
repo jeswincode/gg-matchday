@@ -54,3 +54,4 @@ import "./features/matchday/desktop.css";
 import "./features/matchday/stadium.css";
 import "./features/matchday/rooms.css";
 import "./features/matchday/broadcast.css";
+import "./features/matchday/studios.css";

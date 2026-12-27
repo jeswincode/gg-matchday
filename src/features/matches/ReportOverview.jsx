@@ -21,12 +21,12 @@ export default function ReportOverview({ match, roster, voting, onPlayer, onLine
           <span>{Number.isFinite(event.minute) ? event.minute + "′" : "—"}</span>
           {player ? <button type="button" onClick={() => onPlayer(player.id)}>{player.name} ({player.team})</button>
             : <span>{event.player?.name || "Player unavailable"}</span>}
-          <small>{event.type === "goal" ? "Goal" : "Assist"}</small>
+          <small>{event.type === "goal" ? "Goal" : "Assist"} {player?.rating != null && <b>{rating(player.rating)}</b>}</small>
         </li>;
       })}</ol> : <p>No goals or assists recorded.</p>}
     </section>
     <section>
-      <header><h3>Lineup</h3><button type="button" onClick={onLineups}>View lineups →</button></header>
+      <header><h3>Lineup ({match["team" + side].label})</h3><button type="button" onClick={onLineups}>View lineups →</button></header>
       <div className="bl-report-board" aria-label="Illustrative shape using recorded participants" role="group">
         {[...rows].reverse().map((line, index) => <div key={index}>{line.map(player =>
           <button type="button" key={player.id} title={player.name} onClick={() => onPlayer(player.id)}>
@@ -40,10 +40,11 @@ export default function ReportOverview({ match, roster, voting, onPlayer, onLine
     {voting && <section className="bl-report-winner">
       <h3>Player of the Match</h3>
       {winner ? <button type="button" onClick={() => onPlayer(winner.id)}>
-        <BallersAvatar player={{ name: winner.name, profileImage: winner.image }} />
+        <span className="bl-winner-stage">{winner.image && <BallersAvatar player={{ name: winner.name, profileImage: winner.image }} />}</span>
         <strong>{winner.name}</strong>
         {winner.rating != null && <span>★ {rating(winner.rating)}</span>}
-        <small>{winner.goals} goals · {winner.assists} assists</small>
+        <small>{winner.goals} goals</small><small>{winner.assists} assists</small>
+        <span className="bl-open-winner">View player →</span>
       </button> : <p>{voting.closed ? "No winner recorded" : "Voting open"}</p>}
     </section>}
   </div>;

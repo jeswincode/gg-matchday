@@ -34,10 +34,10 @@ export default function ArchiveDays({ dates, value, onChange, onCalendar, childr
           : <span key={key} style={style}>{day}</span>;
       })}
     </div>
+    {children}
     <footer>
       <button type="button" className="text-button" onClick={onCalendar}>Full calendar →</button>
       {value && <button type="button" className="text-button" onClick={() => onChange("")}>Clear date</button>}
     </footer>
-    {children}
   </aside>;
 }

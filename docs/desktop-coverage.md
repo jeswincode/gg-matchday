@@ -1,10 +1,12 @@
 # Ballers desktop review
 
-The baseline is [main at b0709ca](https://github.com/jeswincode/gg-matchday/commit/b0709ca8cdc878158aa9cf34b5f415f185f4afc8), including the annual Wrapped archive. The review branch is **codex/ballers-desktop-stadium**. All player, match, message and account examples in the captures come from isolated local fixtures. Some screenshots intentionally include sparse, empty or failing responses. They are outside the production bundle.
+The original capture baseline is [main at b0709ca](https://github.com/jeswincode/gg-matchday/commit/b0709ca8cdc878158aa9cf34b5f415f185f4afc8), including the annual Wrapped archive. The integrated base is [main at 54d84c7](https://github.com/jeswincode/gg-matchday/commit/54d84c7511a194a091a66d00aa60e523899053e0), including the All-Stars theme changes. The review branch is **codex/ballers-desktop-stadium**. All player, match, message and account examples in the captures come from isolated local fixtures. Some screenshots intentionally include sparse, empty or failing responses. They are outside the production bundle.
 
 [Dark walkthrough](desktop-review/dark.webm) covers the floating navigation, Discover scroll and match report tabs. [Gold walkthrough](desktop-review/gold.webm) covers Rankings, Hall of Fame and formation selection. [Jump to the screenshot index](#desktop-captures).
 
 ## Reference comparison
+
+The locker room, tunnel, stadium wings, winner pedestal and comparison illustrations use artwork regions from the supplied designs. The illustrated kits are decorative. Ratings, player portraits where available, and club crests use the community data. The match and comparison dialogs retain their focus traps and close controls. No mock Premium offer, fixture creation or fictional statistics were added.
 
 The supplied PNGs guide the composition and lighting. The interactive layout places live data over text-free WebP scenery adapted from the supplied artwork. These are browser renders with fixture data. Reconstructed artwork, fallback initials, variable name lengths, available history and the current user’s permissions differ from the illustrative references. The review does not certify pixel identity.
 
@@ -14,9 +16,9 @@ The supplied PNGs guide the composition and lighting. The interactive layout pla
 | 02 | [Squad](desktop-review/dark-players.webp) projects the existing slots onto the board. Bench and roster scroll independently. The formation selector, list, position and rating sort, player profiles and comparison links remain interactive. |
 | 04 | [Gallery](desktop-review/dark-honours.webp) has a selectable centrepiece and career records. History uses the seasons available in the community. |
 | 05, 07 and 14 | [News](desktop-review/dark-news.webp), [results](desktop-review/dark-results.webp) and [Moment](desktop-review/dark-moment.webp) use the ticket layout and the floodlit score stage from 07. News opens an article and linked match when available. |
-| 06 | [My Club](desktop-review/dark-clubs.webp) pairs the locker room and contracts with the role-specific budget, squad status and fixture actions. |
-| 08 and 09 | [Overview](desktop-review/dark-overview.webp) reuses the mobile formation helper to illustrate the recorded players. The game stores team assignments without a historical formation. [Archive](desktop-review/dark-matches.webp) marks loaded result dates. Full calendar opens the existing schedule. |
-| 10 and 11 | [Career](desktop-review/dark-profile.webp) uses the actual profile media, snapshot and ratings. [Two-player results](desktop-review/dark-comparison-result.webp) place the comparison table between the players. Three-player results keep three columns. |
+| 06 | [My Club](desktop-review/dark-clubs.webp) places navigation under the shirt lockers and crest. Player analytics, next fixture, recent results and the squad jump use the current club. Contracts, invitations and management stay role-specific. |
+| 08 and 09 | [Overview](desktop-review/dark-overview.webp) reuses the mobile formation helper to illustrate the recorded players. The game stores team assignments without a historical formation. [Archive](desktop-review/dark-matches.webp) marks loaded result dates and previews a selected result alongside the floodlit ticket. Full calendar opens the existing schedule. |
+| 10 and 11 | [Career](desktop-review/dark-profile.webp) uses the actual profile media, snapshot and ratings. [Two-player results](desktop-review/dark-comparison-result.webp) place the comparison table between the players. The same dialog supports swapping players and adding a third player. Three-player results keep three columns. |
 | 12 and 13 | [Opening](desktop-review/dark-home.webp) and [floating text links](desktop-review/dark-hover.webp) retain the existing identity. Discover, Rankings, Hall of Fame, Squad, Club and Career remain the six top-level destinations. Match archive and Calendar are available from Discover. |
 
 ## Reading the checklist
@@ -65,9 +67,9 @@ Rows group related controls by their entry point. Names include URL parameters, 
 
 ## Local verification
 
-- Clean dependency install with npm ci, lint, build, bundle check and 429 unit and integration tests passed. The build retains Vite's large chunk advisory. JavaScript measured 392.8 KiB gzip across 30 chunks.
+- Clean dependency install with npm ci, lint, build, bundle check and 430 unit and integration tests passed. The build retains Vite's large chunk advisory. JavaScript measured 395.2 KiB gzip across 30 chunks.
 - Chromium coverage includes desktop workspace, community, journal and season release. Desktop scenarios exercise both themes, the date grid and select, report team switching, return focus, formation selection, roster ordering and expanded ranking columns. The pull request tracks the full browser suites.
-- The 390px comparison covered nine routes in each theme against the previous branch build. Seventeen PNGs were byte-identical. The remaining Dark Club capture showed a different Companion position.
+- Paired mobile captures against 54d84c7 cover 15 destinations at 390px plus five at 320px and 767px in both themes. The 50 pairs matched in visible controls, text and pixels after waiting for the data. Moving Companion sprites were hidden during image capture. Companion and Wrapped interactions are tested separately.
 - Playwright inspected Discover, Rankings, Squad, Club, Matches, Calendar, editor scoring and Career at 768, 820, 1024, 1280, 1366, 1440, 1920 and 2560 pixels in both themes. The 1280 viewport was 600 pixels tall. Home was also checked at 320, 390, 767 and 768. Geometry probes cover document width, selected panels and pitch boundaries.
 - Local browser exercises included editor save, viewer access, profile return, empty search, a failed calendar request and retry, and opening all 11 admin destinations. These checks use Chromium with test identities. Real authentication providers, external delivery, production data, every destructive or role-dependent action, screen readers, physical touch devices and other rendering engines remain unverified.
 

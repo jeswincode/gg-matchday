@@ -122,3 +122,26 @@ test("selected career trophy survives a profile visit and restores its control",
   await expect(wins).toHaveAttribute("aria-pressed", "true");
   await expect(featured.getByRole("button")).toBeFocused();
 });
+
+test("locker room links to the field and the comparison supports swapping and adding players", async ({ page }) => {
+  test.slow();
+  await page.goto("/?e2eRole=editor&tab=clubs");
+  await page.locator(".bl-locker-links").getByRole("button", { name: /View squad/ }).click();
+  await expect(page.locator(".clubs-squad-panel")).toBeFocused();
+  await page.goto("/?e2eRole=editor&tab=players&action=compare");
+  const slots = page.locator(".compare-selector-grid select");
+  await slots.nth(0).selectOption({ index: 1 });
+  await slots.nth(1).selectOption({ index: 2 });
+  const first = await slots.first().inputValue();
+  const second = await slots.nth(1).inputValue();
+  await page.getByRole("button", { name: "Compare 2 players" }).click();
+  const dialog = page.getByRole("dialog", { name: "Player Comparison" });
+  await dialog.getByRole("button", { name: "Swap players" }).press("Enter");
+  await expect(dialog.getByRole("combobox").first()).toHaveValue(second);
+  await expect(dialog.getByRole("combobox").nth(1)).toHaveValue(first);
+  await dialog.getByRole("combobox").nth(2).selectOption({ index: 3 });
+  await dialog.getByRole("button", { name: "Update comparison" }).click();
+  await expect(dialog.locator(".compare-player-strip .compare-player-card")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

@@ -7,6 +7,7 @@ import { matchDateKey } from "../../lib/date";
 import { date } from "../../lib/format";
 import BallersAvatar from "../ballers/BallersAvatar";
 import BallersIcon from "../ballers/BallersIcon";
+import { TeamBadge } from "../ballers/FixtureSchedule";
 import { Scoreboard } from "../matches/Scoreboard";
 import ScrollGallery from "./ScrollGallery";
 import "./matchday-editorial.css";
@@ -115,7 +116,7 @@ export function MatchdayNews({ stories, loading, error, onRetry, onMatch, compac
   </div>;
 }
 
-export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
+export function RecentMatchRail({ matches, clubsForMatch, loading, error, onRetry, onMatch }) {
   const viewport = useRef(null);
   const track = useRef(null);
   const manualUntil = useRef(0);
@@ -200,7 +201,9 @@ export function RecentMatchRail({ matches, loading, error, onRetry, onMatch }) {
                 <span className="bl-editorial-result-meta"><MatchDate value={match.date} /><span>FT</span></span>
                 <strong>{matchTitle(match)}</strong>
                 <span className="bl-editorial-result-score">
-                  <span>{match.teamA.label}</span><b>{match.teamA.score}–{match.teamB.score}</b><span>{match.teamB.label}</span>
+                  <span>{clubsForMatch ? <><TeamBadge name={match.teamA.label} crest={clubsForMatch(match._id)?.[0]?.logoUrl} side={0} /><span className="sr-only">{match.teamA.label}</span></> : match.teamA.label}</span>
+                  <b>{match.teamA.score}–{match.teamB.score}</b>
+                  <span>{clubsForMatch ? <><TeamBadge name={match.teamB.label} crest={clubsForMatch(match._id)?.[1]?.logoUrl} side={1} /><span className="sr-only">{match.teamB.label}</span></> : match.teamB.label}</span>
                 </span>
                 <span className="bl-editorial-result-cta">Match card</span>
               </button>

@@ -11,6 +11,7 @@ import { api, invalidateResources } from "../../lib/api";
 import { useLiveRevision } from "../../lib/liveData";
 import ClubPlayerAnalytics from "./ClubPlayerAnalytics";
 const ClubContracts = lazy(() => import("./ClubContracts"));
+import ClubMatchday from "./ClubMatchday";
 import ClubFixtures, { ClubCrest, FixtureTeams } from "./ClubFixtures";
 import ClubBetting from "./ClubBetting";
 import ClubsPlayerDesk from "./ClubsPlayerDesk";
@@ -165,6 +166,7 @@ export default function ClubsMode({
   const [localPredictionFixture, setLocalPredictionFixture] = useState("");
   const [adminWorkspace, setAdminWorkspace] = useState(Boolean(adminEntry));
   const adminOnlyView = Boolean(isAdmin && (adminWorkspace || (!renderGrouped && !sharedShell && !authUser?.playerProfile)));
+  const [clubNavigation, setClubNavigation] = useState(null);
   const grouped = Boolean(renderGrouped && !adminOnlyView);
   const predictionFixture = initialPredictionFixture || localPredictionFixture;
   const [clubs, setClubs] = useState([]);
@@ -2325,11 +2327,23 @@ export default function ClubsMode({
           ) : (
             <>
               <section className="cc-actions" aria-label="Club actions">
+                {grouped && !mobile && <h2 className="bl-locker-title">My Club</h2>}
                 <div className="cc-club">
                   <ClubCrest club={currentClub} name={currentClub.name} />
                   <div><h2>{currentClub.name}</h2>
                     <p>{myCaptainClubs.length ? "Captain" : "Squad member"} · {squadSize}/6 players</p></div>
                 </div>
+                {grouped && !mobile && <>
+                  <div className="bl-locker-links">
+                    <button type="button" onClick={event => {
+                      const field = event.currentTarget.closest(".clubs-my-club-panel").querySelector(".clubs-squad-panel");
+                      field.focus({ preventScroll: true });
+                      field.scrollIntoView({ block: "start" });
+                    }}>View squad →</button>
+                    <button type="button" onClick={() => setContractsOpen(true)}>Contracts ↗</button>
+                  </div>
+                  <div ref={setClubNavigation} className="bl-locker-navigation" />
+                </>}
                 <h3>Squad and contracts</h3>
                 <p>{commandCenter?.nextAction?.type === "renewal" ? "Renewal due. Review the squad before confirming." : "Check contract dates and renewal status."}</p>
                 <button type="button" className="cc-primary" onClick={() => setContractsOpen(true)}>Contracts</button>
@@ -2356,6 +2370,10 @@ export default function ClubsMode({
                     aria-pressed={safeFormation === value} onClick={() => setFormation(value)}>{value}</button>)}</div>
                 </details>
               </section>
+              {grouped && !mobile && <ClubMatchday club={currentClub} players={players} attributes={playerAttributes}
+                fixtures={completedClubMatches} next={nextClubMatch} clubs={clubMap}
+                onPlayer={setSelectedAnalyticsPlayerId} onFixture={onOpenFixture} onMatch={onOpenMatch}
+                onResults={onPublicResults} onBookings={() => navigatePrimaryTab("matches")} />}
               {touchline && commandCenter?.nextAction?.type !== "renewal" && clubNextAction}
               <header className="clubs-command-header">
                 <p className="clubs-eyebrow">MY CLUB / DASHBOARD</p>
@@ -2419,7 +2437,7 @@ export default function ClubsMode({
               </div>
 
               <div className="clubs-command-grid">
-                <section className="clubs-squad-panel">
+                <section className="clubs-squad-panel" tabIndex={grouped && !mobile ? -1 : undefined}>
                   <div className="clubs-squad-panel-head">
                     <div>
                       <p className="clubs-eyebrow">SQUAD VIEW</p>
@@ -2682,7 +2700,7 @@ export default function ClubsMode({
       {navigationItems.filter(item => ["market", "players", "reviews", "admin"].includes(item.key)).map(item =>
         <button key={item.key} className="secondary-button" type="button" data-primary-tab={item.key}
           onClick={() => navigatePrimaryTab(item.key)}>{item.label}</button>)}
-    </div>)}
+    </div>, mobile ? null : clubNavigation)}
     {clubTools}
   </main>;
 

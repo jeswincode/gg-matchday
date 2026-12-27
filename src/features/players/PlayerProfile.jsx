@@ -188,7 +188,7 @@ export default function PlayerProfile({
 
   return (
     <section className={mobile ? "player-profile ballers-player-profile" : "player-profile"}
-      data-mobile-profile-polished={polished || undefined} ref={profileSection} data-signature-page-enter>
+      data-desktop-profile={desktopProfile || undefined} data-mobile-profile-polished={polished || undefined} ref={profileSection} data-signature-page-enter>
     
       <button
         type="button"
@@ -202,7 +202,48 @@ export default function PlayerProfile({
         ← Back to {backLabel}
       </button>
     
-      {polished ? <div className="bl-profile-lead bl-mobile-feature">
+      {desktopProfile ? <div className="bl-player-studio">
+        <div className="bl-player-set">
+          {visible && player.backgroundVideoUrl && <video className="bl-studio-video" src={player.backgroundVideoUrl} poster={player.profileImage || undefined}
+            ref={backgroundVideo} muted loop playsInline preload="metadata" aria-hidden="true" />}
+          <div className="bl-studio-portrait" data-default-portrait={!player.profileImage || undefined}>{portrait}</div>
+          {player.jerseyNumber != null && <span className="bl-studio-number" aria-label={`Shirt number ${player.jerseyNumber}`}>{player.jerseyNumber}</span>}
+        </div>
+        <div className="bl-studio-dossier">
+          <p className="eyebrow">Career / Player profile</p>
+          <h2 ref={profileHeading} tabIndex={-1}>{player.name}</h2>
+          <p className="bl-studio-role"><span>{player.position || player.preferredPositions?.join(" / ") || "Position not set"}</span>{club?.name}</p>
+          <PlayerSeasonSnapshot titleId="bl-career-season" seasons={stats.data?.seasons} ratingName={profileBrand.rating}
+            loading={stats.loading} error={stats.error} />
+          {!!recent.length && <section className="bl-studio-form">
+            <h3>Recent form (last 5)</h3>
+            {recent.slice(0, 5).map(match => <button key={match.matchId} type="button" data-result={match.result}
+              aria-label={`Open ${formatDate(match.date)} result (${match.result})`} onClick={() => onMatch(match.matchId)}>{match.result}</button>)}
+          </section>}
+          <PlayerStyles profile={stats.data?.styles} />
+          <div className="bl-studio-tools">{profileEditButton}{profileLinkMenu}</div>
+          <nav aria-label="Profile chapters">
+            {[["Overview", ".profile-info-grid"], ...(stats.data?.stats ? [["Stats & history", ".gg-profile-rating"]] : []), ["Player card", ".bl-career-attributes"], ["About", ".profile-bio"]].map(([label, selector]) =>
+              <button type="button" key={label} onClick={() => {
+                const target = profileSection.current.querySelector(selector);
+                if (target) {
+                  target.tabIndex = -1;
+                  target.focus({ preventScroll: true });
+                  target.scrollIntoView({ block: "start" });
+                }
+              }}>{label}</button>)}
+          </nav>
+        </div>
+        <div className="bl-studio-analysis">
+          <h3>Performance {stats.data?.stats?.ggRating != null && <span>{profileBrand.rating} <b>{Number(stats.data.stats.ggRating).toFixed(2)}</b></span>}</h3>
+          {attributesReady && !attributesError ? <div className="bl-studio-attributes">
+            <AttributeRadar values={attributes.attributes} overall={attributes.ovr} />
+            <dl>{Object.entries(attributes.attributes || {}).map(([key, value]) =>
+              <div key={key}><dt>{key}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
+          </div> : <p role="status">{attributesLoading ? "Calculating attributes…" : attributesError || "Player attributes unavailable."}</p>}
+          {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
+        </div>
+      </div> : polished ? <div className="bl-profile-lead bl-mobile-feature">
         <div className="bl-profile-identity">
           <BallersAvatar player={player} />
           <div>
@@ -273,11 +314,6 @@ export default function PlayerProfile({
         </div>
       </>}
     
-      {desktopProfile && <div className="bl-career-summary">
-        <PlayerSeasonSnapshot titleId="bl-career-season" seasons={stats.data?.seasons} ratingName={profileBrand.rating}
-          loading={stats.loading} error={stats.error} />
-        {profileLinkMenu}
-      </div>}
       {mobile && !polished && <section className="mc-panel mc-player-season" aria-label="Season numbers and recent form">
         {season && <><h3>{season.year} season</h3><dl>
           <div><dt>Matches</dt><dd>{season.matches}</dd></div><div><dt>Goals</dt><dd>{season.goals}</dd></div>

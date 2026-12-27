@@ -6,7 +6,7 @@ import { createAccountSync, fetchMatchdayAccount } from "./lib/accountSync";
 import { subscribeToProfileUpdates } from './lib/profileLive';
 import { refreshLiveTopics, subscribeToAccountUpdates, useLiveRevision } from './lib/liveData';
 import { Scoreboard } from './features/matches/Scoreboard';
-import { matchDateKey } from './lib/date';
+import { matchDateKey, formatDate } from './lib/date';
 import SwipePager from "./components/SwipePager";
 import { useTabHistory } from "./lib/tabHistory";
 import { playerOrigin, restorePlayerOrigin } from "./features/matchday/desktopPlayerReturn";
@@ -2569,7 +2569,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
       onPublicPlayer={showPlayer} onOpenFixture={openFixture} onOpenMatch={openMatchDetail}
       touchline={ballersMobile || groupedClub} requestedSection={(platform || ballersMobile) && productMode === "clubs" ? route.section : undefined} bookingView={clubFixtureView} onBookingViewChange={setClubFixtureView}
       fadePage={action => action()}
-      renderGrouped={groupedClub ? (renderSection, clubTools) => <GroupedJournal title="Clubs" tab="clubs" brand={brand}
+      renderGrouped={groupedClub ? (renderSection, clubTools, navigationTarget) => <GroupedJournal navigationTarget={navigationTarget} title="Clubs" tab="clubs" brand={brand}
         theme={theme} sections={clubSections} tools={!ballersMobile && clubTools} onNavigate={openFeature}>
         <GroupedChapters tab="clubs" sections={clubSections} renderSection={key => {
           if (!linkedPlayerId && ["myClub", "playerDesk", "betting"].includes(key)) return <div className="bl-grouped-account">
@@ -2710,10 +2710,27 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
             </div>
             {desktopArchive && !route.action && !!archiveDates.length && <ArchiveDays dates={archiveDates}
               value={selectedDate} onChange={setArchiveDate} onCalendar={() => browseMatches("calendar", { club: route.club, season: route.season })}>
-              {visibleFixtures[0] && <><h3>Next confirmed fixture</h3>
-                <FixtureCard fixture={visibleFixtures[0]} teams={fixtureData.teamsFor(visibleFixtures[0])}
-                  onOpen={() => openFixture(visibleFixtures[0]._id)} /></>}
+              {visibleMatches.length > 0 && <section className="bl-date-result">
+                <h3>{selectedDate ? "Selected match" : "Latest match"}</h3>
+                <button type="button" onClick={() => openMatchDetail(visibleMatches[0]._id)}>
+                  <Scoreboard match={visibleMatches[0]} clubs={fixtureData.clubsForMatch(visibleMatches[0]._id) || []} />
+                  <time>{formatDate(visibleMatches[0].date)}</time>
+                  <strong>View match →</strong>
+                </button>
+              </section>}
             </ArchiveDays>}
+            {desktopArchive && !route.action && (visibleMatches.length > 0 || (visibleFixtures.length > 0 && !selectedDate && !searchTerm && !route.season)) && (
+              <div className="bl-feature-ticket">
+                {visibleFixtures.length && !selectedDate && !searchTerm && !route.season
+                  ? <FixtureCard fixture={visibleFixtures[0]} teams={fixtureData.teamsFor(visibleFixtures[0])}
+                    onOpen={() => openFixture(visibleFixtures[0]._id)} />
+                  : visibleMatches.length > 0 && <button type="button" onClick={() => openMatchDetail(visibleMatches[0]._id)}>
+                    <span>{selectedDate || searchTerm || route.season ? "Selected result" : "Latest result"} · {formatDate(visibleMatches[0].date)}</span>
+                    <Scoreboard pixel match={visibleMatches[0]} clubs={fixtureData.clubsForMatch(visibleMatches[0]._id) || []} />
+                    <strong>View match →</strong>
+                  </button>}
+              </div>
+            )}
             {archiveError && <p className="global-message" role="alert">{archiveError}</p>}
             <div className="mc-result-list">
               {visibleMatches.map(match => <MatchHistoryCard key={match._id} match={match} canEdit={isEditor}
@@ -3048,7 +3065,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
           onMatch={openMatchDetail} onArchive={browseResults} onCalendar={() => browseMatches("calendar")}
           moment={{ match: latestMatch, clubs: latestMatch && !ballersMobile ? fixtureData.clubsForMatch(latestMatch._id) || [] : undefined, players, loading: loadingMatches, error: archiveError, onRetry: retryMatches,
             story: latestMatch && news.find(story => matchPlayerId(story.match) === latestMatch._id) }}
-          results={{ matches, loading: loadingMatches, error: archiveError, onRetry: retryMatches }}
+          results={{ matches, loading: loadingMatches, error: archiveError, onRetry: retryMatches,
+            clubsForMatch: ballersMobile ? undefined : fixtureData.clubsForMatch }}
           news={{ stories: news, loading: newsLoading, error: newsError,
             onRetry: () => { setNewsLoading(true); setNewsRetry(value => value + 1); setNewsError(""); } }}
           community={<div className="bl-editorial-community" data-journal-reveal="">

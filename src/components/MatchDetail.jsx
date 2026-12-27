@@ -123,7 +123,12 @@ export default function MatchDetail({
   const scorerLine = side => match.participants
     .filter(participant => participant.team === side && total(participant.player, "goal") > 0)
     .map(participant => {
-      const label = `${participant.player.name} (${total(participant.player, "goal")})`;
+      const minutes = desktopReport ? match.events
+          .filter(event => event.type === "goal" && pid(event.player) === pid(participant.player))
+          .map(event => event.minute) : [];
+        const label = minutes.length && minutes.every(Number.isFinite)
+          ? `${participant.player.name} · ${minutes.map(minute => minute + "′").join(", ")}`
+          : `${participant.player.name} (${total(participant.player, "goal")})`;
       return mobile || desktopReport
         ? <button className="text-button" type="button" key={pid(participant.player)} onClick={() => onPlayer(pid(participant.player))}>{label}</button>
         : <span key={pid(participant.player)}>{label}</span>;

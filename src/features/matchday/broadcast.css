@@ -132,8 +132,8 @@
   }
   #root .bl-grouped-clubs .clubs-my-club-panel > * { min-width:0; grid-column:1/-1; }
   #root .bl-grouped-clubs .clubs-my-club-panel > .cc-actions {
-    grid-area:1 / 1 / span 3; grid-template-columns:repeat(2,minmax(0,1fr));
-    padding:clamp(235px,24vw,422px) 0 0; align-content:end; border:0;
+    grid-area:1 / 1; grid-template-columns:repeat(2,minmax(0,1fr));
+    padding:clamp(235px,26vw,422px) 0 0; align-content:end; border:0;
     background:linear-gradient(transparent 65%,var(--bl-bg)) center top / 100% clamp(265px,28vw,464px) no-repeat,
       var(--night-kit) center top / 100% clamp(265px,28vw,464px) no-repeat;
   }
@@ -143,39 +143,9 @@
   #root .bl-grouped-clubs .cc-actions > :is(h3,p) { grid-column:1; }
   #root .bl-grouped-clubs .cc-actions > .cc-primary { grid-area:2 / 2 / span 2; padding-inline:18px; }
   #root .bl-grouped-clubs .cc-actions > details:is([open],:last-child:nth-child(odd)) { grid-column:1/-1; }
-  #root .bl-grouped-clubs .cc-actions ~ :is(.clubs-command-header,.clubs-myclub-overview-grid,.clubs-myclub-quick-actions) {
-    grid-column:2; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; width:100%; background:none; border:none; padding-inline:0;
-  }
-  #root .bl-grouped-clubs .cc-actions ~ .clubs-command-header { grid-template-columns:minmax(0,1fr); }
-  #root .bl-grouped-clubs .clubs-command-balance { grid-template-columns:minmax(0,1fr); background:none; padding:4px; border:0; }
-  #root .bl-grouped-clubs .clubs-command-balance > * { grid-column:1; grid-row:auto; }
   #root .bl-grouped-clubs .clubs-myclub-overview-stat { background:transparent; border-radius:0; border:0; border-top:1px solid var(--rim); padding:12px 0; }
   #root .bl-grouped-clubs .clubs-myclub-quick-actions { flex-direction:column; align-items:start; }
   #root .bl-grouped-clubs .clubs-myclub-quick-action-buttons { flex-wrap:wrap; }
-  .bl-matchday-shell .player-profile:has(.bl-career-summary) {
-    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:14px 3%;
-  }
-  .bl-matchday-shell .player-profile > * { min-width:0; }
-  .bl-matchday-shell .player-profile > .back-button { grid-column:1/-1; justify-self:start; }
-  .bl-matchday-shell .player-profile > div:has(> .profile-info-grid) { grid-column:1/-1; }
-  .bl-matchday-shell .player-profile .profile-hero-media {
-    grid-template-columns:auto minmax(0,1fr); align-content:center; border:0; padding:22px; min-height:clamp(260px,24vw,392px); background:none;
-  }
-  .bl-matchday-shell .player-profile .profile-hero-backdrop:not(:has(video,img)) {
-    background:var(--night-tunnel) left center / 72% 100% no-repeat;
-    mask-image:linear-gradient(90deg,black 34%,transparent 76%);
-  }
-  .bl-matchday-shell .player-profile .profile-hero-shade { background:linear-gradient(transparent,#05040ad4); }
-  .bl-matchday-shell .player-profile .profile-hero-media .profile-photo-wrap { align-self:end; width:clamp(100px,12vw,180px); height:auto; aspect-ratio:1; }
-  .bl-matchday-shell .player-profile .profile-photo-wrap :is(img,.profile-photo-fallback) {
-    border-radius:50%; border:3px solid var(--bl-accent); box-shadow:0 0 32px var(--desk-light); width:100%; height:100%; font-size:3rem;
-  }
-  .bl-matchday-shell .player-profile .profile-heading { text-shadow:0 2px 5px black; }
-  .bl-matchday-shell .player-profile .profile-heading h2 { font-size:clamp(3.15rem,5.25vw,6rem); text-transform:uppercase; overflow-wrap:anywhere; }
-  .bl-matchday-shell .player-profile .profile-hero-media > button { grid-column:2; justify-self:start; }
-  .bl-matchday-shell .player-profile .bl-career-summary { grid-template-columns:minmax(0,1fr); background:none; border-block:1px solid var(--rim); padding:20px 0; }
-  .bl-matchday-shell .bl-career-summary dd { font-size:clamp(1.8rem,3.25vw,3.65rem); }
-  .bl-matchday-shell .player-profile :is(.profile-info-item,.gg-profile-rating,.bl-career-attributes .card) { background:transparent; border:0; border-radius:0; border-bottom:1px solid var(--rim); }
   html[data-ballers] .gg-modal.bl-analytics-comparison { width:min(95vw,1480px); border:none; border-radius:0; background:var(--bl-bg); }
   .bl-analytics-comparison .compare-player-strip {
     background:linear-gradient(90deg,#050307ac,transparent,#050307ac),var(--night-kit) center 44% / cover;
@@ -196,10 +166,7 @@
 @media (min-width:768px) and (max-width:1110px) {
   #root .bl-grouped-clubs .clubs-my-club-panel:has(> .cc-actions) { grid-template-columns:1fr 1fr; }
   #root .bl-grouped-clubs .cc-actions > details { grid-column:1/-1; }
-  #root .bl-grouped-clubs .cc-actions ~ .clubs-myclub-overview-grid { grid-template-columns:minmax(0,1fr); }
-  .bl-matchday-shell .player-profile .profile-hero-media { padding:12px; }
-  .bl-matchday-shell .player-profile .profile-hero-media .profile-photo-wrap { width:78px; }
-  .bl-matchday-shell .bl-career-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+
 }
 @media (min-width:768px) {
   .bl-analytics-comparison .bl-duel {
