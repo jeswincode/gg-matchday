@@ -421,10 +421,10 @@
    remain live HTML. No shared palette, loading, or phone rules are changed. */
 @media (min-width: 1100px) {
   html[data-ballers-entry-theme] .bl-matchday-shell:has(.bl-grouped-journal) {
-    background:#060509;
+    background:radial-gradient(ellipse 70% 65% at 22% 8%,#100a19 0%,transparent 78%) top / 100% 770px no-repeat #060509;
   }
   html[data-ballers-entry-theme=gold] .bl-matchday-shell:has(.bl-grouped-journal) {
-    background:#090806;
+    background:radial-gradient(ellipse 70% 65% at 22% 8%,#16110a 0%,transparent 78%) top / 100% 770px no-repeat #090806;
   }
   .bl-matchday-shell .bl-grouped-journal {
     --desktop-width:min(calc(100% - 6vw),1600px);
@@ -459,7 +459,7 @@
     --ranking-left:57%;
   }
   .bl-matchday-shell .bl-grouped-journal[data-grouped-page=rankings]:has([data-chapter=overall] .bl-desktop-ranking[data-desktop-ranked]) > .bl-grouped-intro {
-    box-sizing:border-box; padding:10px 0 8px calc(var(--ranking-left) + var(--desktop-gap)/2);
+    box-sizing:border-box; padding:10px 0 8px calc(53.5% + var(--desktop-gap)/2);
     height:var(--ranking-mast); min-height:var(--ranking-mast); width:var(--desktop-width);
     display:flex; flex-direction:column; align-items:stretch; justify-content:start; gap:3px;
   }
@@ -528,16 +528,18 @@
   }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum li button,
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum li:first-child button {
-    position:relative; height:100%; padding:3px; gap:5px;
-    font:800 clamp(1.15rem,4.1cqw,2.45rem)/1 var(--bl-display);
+    position:relative; height:100%; padding:4px 3px; gap:3px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font:800 clamp(1rem,3.6cqw,1.9rem)/1.07 var(--bl-display);
   }
-  .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > b { grid-row:1; font-size:1.12em; }
+  .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > b { order:0; flex:0 0 auto; font-size:1.08em; }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > span:not(.ballers-player-avatar) {
-    grid-row:2; line-height:1; white-space:normal; overflow-wrap:anywhere; display:-webkit-box;
-    -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    order:1; flex:0 0 auto; line-height:1.07; white-space:normal; overflow-wrap:anywhere;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    max-height:2.14em;
   }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum button > strong {
-    grid-row:3; font-size:clamp(1.2rem,3.9cqw,2rem);
+    order:2; flex:0 0 auto; font-size:clamp(1rem,3.45cqw,1.75rem);
   }
   .bl-matchday-shell .bl-desktop-ranking-stage .bl-rostrum .ballers-player-avatar {
     position:absolute; inset:auto auto calc(100% + 3px) 50%; translate:-50% 0;
@@ -548,7 +550,7 @@
     display:none;
   }
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] {
-    border:none; max-height:min(56svh,550px); overflow-y:auto; scrollbar-width:thin;
+    border:none; max-height:calc(10 * clamp(39px,4.65svh,47px) + 39px); overflow-y:auto; scrollbar-width:thin;
   }
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] .gg-leaderboard-table {
     table-layout:fixed; border-collapse:collapse;
@@ -556,14 +558,14 @@
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] th:first-child { width:11%; }
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] th:last-child { width:24%; }
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] :is(th,td) {
-    padding:5px 7px; background:transparent;
+    padding:3px 7px; background:transparent;
   }
-  .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] td { height:clamp(42px,5svh,52px); }
+  .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] td { height:clamp(39px,4.65svh,47px); }
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] td .gg-player-link {
     font-size:clamp(1.15rem,1.6vw,1.65rem); font-weight:800; line-height:1.05;
   }
   .bl-matchday-shell .bl-desktop-ranking-list .gg-leaderboard-table-scroll[data-summary] td .ballers-player-avatar {
-    width:clamp(30px,3vw,44px); height:auto; aspect-ratio:1; border-radius:50%;
+    width:clamp(28px,2.4vw,36px); height:auto; aspect-ratio:1; border-radius:50%;
   }
   .bl-matchday-shell .bl-desktop-ranking-data .gg-ranking-filters {
     padding-top:12px; order:2; border-top:1px solid var(--desktop-rim);
@@ -594,8 +596,14 @@
   /* Hall: the trophy stage and the record catalogue form a single exhibition.
      Keep the real names and records editable, but use the full approved art. */
   .bl-matchday-shell .bl-honours-gallery { grid-template-columns:minmax(0,1.62fr) minmax(0,1fr); }
+  .bl-matchday-shell .bl-trophy-stage { aspect-ratio:1050/740; max-height:calc(100svh - 300px); }
   .bl-matchday-shell .bl-trophy-stage::before {
+    background-size:151% 100%;
     mask-image:linear-gradient(90deg,#000 92%,transparent),linear-gradient(0deg,transparent,#000 5%);
+  }
+  .bl-matchday-shell .bl-trophy-display > button {
+    max-width:29%; font-size:clamp(1.05rem,3.65cqw,2rem);
+    white-space:normal; line-height:1.05; overflow-wrap:anywhere;
   }
   .bl-matchday-shell .bl-trophy-catalogue button { min-height:clamp(58px,7.2svh,76px); }
   .bl-matchday-shell .bl-trophy-picker { border-top:0; }
@@ -613,6 +621,12 @@
   /* Do not allow the previous desktop scroll-gallery transform to crop the
      editorial headline off the page. Keep browsing and action links in flow. */
   .bl-matchday-shell .bl-matchday-journal .bl-touchline { position:relative; top:auto; }
+  /* Transparent header surface, with a soft edge behind the sticky text.
+     Prevents scrolled content from displaying through the active controls. */
+  .bl-matchday-shell:has(.bl-touchline) .bl-matchday-corners::before {
+    display:block; background:linear-gradient(180deg, #060509f2 55%, #060509df 88%, transparent);
+    backdrop-filter:blur(3px); pointer-events:none;
+  }
   .bl-matchday-shell .bl-matchday-journal .bl-editorial-stories { width:100%; }
   .bl-matchday-shell .bl-matchday-journal .bl-editorial-stories li:first-child {
     width:100%; min-width:0; min-height:clamp(310px,48svh,510px);
@@ -639,6 +653,6 @@
     width:calc(100% - 42cqi); padding:10px 14px;
   }
   .bl-matchday-shell .bl-matchday-journal [data-scroll-gallery] .bl-editorial-stories li:not(:first-child) p {
-    left:calc(100% - 40cqi); width:38cqi; display:-webkit-box;
+    left:calc(100% + 2cqi); width:38cqi; display:-webkit-box;
   }
 }
