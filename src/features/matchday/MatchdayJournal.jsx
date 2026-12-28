@@ -105,7 +105,7 @@ export function Chapter({ id, name, headingId = "journal-" + id, children }) {
   </section>;
 }
 
-export default function MatchdayJournal({ brand, theme, moment, news, results, community, jump,
+export default function MatchdayJournal({ brand, theme, moment, news, results, community, destinations, jump,
   organizer, onRecord, onCompare, onHome, onMatch, onArchive, onCalendar, onSquad, mobile, kickoff }) {
   const journal = useRef(null);
   useJournalReveal(journal);
@@ -143,6 +143,7 @@ export default function MatchdayJournal({ brand, theme, moment, news, results, c
         <button className="bl-journal-action" type="button" onClick={onCompare}>Compare players <BallersIcon name="right" /></button>
       </div>}
     </Chapter>
+    {!mobile && destinations}
     <Chapter id="matchday-news" name="Latest news">
       <MatchdayNews {...news} onMatch={onMatch} />
     </Chapter>

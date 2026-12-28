@@ -59,6 +59,10 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
       const target = page.locator(`#${tab}-${section}`);
       await expect(target).toBeFocused();
       await expect(target).toBeInViewport();
+      if (!mobile && ((tab === "clubs" && ["playerDesk","betting","bookings","overview"].includes(section)) ||
+        (tab === "players" && section === "ratings") || (tab === "rankings" && ["offensive","defensive","votes"].includes(section)))) {
+        await page.screenshot({path:info.outputPath("desktop-review",tab+"-"+section+".png"),animations:"disabled"});
+      }
     }
     await openWorkspace(menu, tab);
     await expect(page).toHaveURL(url => url.searchParams.get("tab") === tab && !url.searchParams.has("section"));
@@ -79,7 +83,18 @@ test("feature navigation scrolls to ordered chapters while preserving the worksp
     }
     if (mobile && tab === "players") await expect(workspace.locator("#ballers-app")).toHaveCount(0);
     else await expect(workspace.locator("#ballers-app .bl-app-footer-wordmark")).toBeAttached();
-    await expect.poll(() => workspace.evaluate(element => element.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath("desktop-review", tab + "-workspace.png"), animations: "disabled" });
+    await expect.poll(() => workspace.evaluate(element => {
+      const overflow = element.scrollWidth - window.innerWidth;
+      if (overflow > 1) {
+        const visible = [...element.querySelectorAll("*")].filter(node => {
+          const box = node.getBoundingClientRect();
+          return box.right > window.innerWidth + 1 && box.width > 0 && getComputedStyle(node).position !== "fixed";
+        }).slice(0, 8).map(node => [node.tagName, String(node.className).slice(0, 90), Math.round(node.getBoundingClientRect().right)]);
+        return {overflow, visible};
+      }
+      return {overflow:0,visible:[]};
+    }), tab + " must not overflow the viewport").toEqual({overflow:0,visible:[]});
     if (!mobile) await expectSharedBackdrop(workspace);
     await page.screenshot({ path: info.outputPath(`${tab}-workspace.png`), animations: "disabled" });
   }
@@ -181,6 +196,13 @@ test("the journal centers the score, moves the latest news across, and loops wid
   await expect(article).toHaveCount(0);
   const gallery = news.locator(".bl-editorial-news-viewport");
   await expect(news.locator(".bl-editorial-news-pin")).toHaveCSS("position", "sticky");
+  await news.locator(".bl-editorial-news-scene").evaluate(element => {
+    const pin = element.firstElementChild;
+    const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);
+    window.scrollTo({top:Math.max(0,top-2),behavior:"instant"});
+  });
+  await expect.poll(() => gallery.evaluate(element => element.scrollLeft)).toBeLessThan(5);
+  await page.screenshot({ path: info.outputPath("desktop-review", "dark-16-news-initial.png"), animations: "disabled" });
   await news.locator(".bl-editorial-news-scene").evaluate(element => {
     const pin = element.firstElementChild;
     const top = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(pin).top);

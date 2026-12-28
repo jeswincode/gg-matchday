@@ -181,6 +181,8 @@ test("locker room links to the field and the comparison supports swapping and ad
   await dialog.getByRole("button", { name: "Swap players" }).press("Enter");
   await expect(dialog.getByRole("combobox").first()).toHaveValue(second);
   await expect(dialog.getByRole("combobox").nth(1)).toHaveValue(first);
+  await expect(dialog.locator(".bl-duel")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("desktop-review", "dark-10-two-player-compare.png"), animations: "disabled" });
   await dialog.getByRole("combobox").nth(2).selectOption({ index: 3 });
   await dialog.getByRole("button", { name: "Update comparison" }).click();
   await expect(dialog.locator(".compare-player-strip .compare-player-card")).toHaveCount(3);
@@ -227,10 +229,74 @@ for (const theme of ["dark", "gold"]) {
     await expect(ranking.getByRole("searchbox", { name: "Find player" })).toBeInViewport();
     const boxes = await ranking.evaluate(section => {
       const bounds = selector => section.querySelector(selector).getBoundingClientRect();
-      return { stage:bounds(".bl-desktop-ranking-stage").right, table:bounds(".bl-desktop-ranking-data").left };
+      return { stage:bounds(".bl-desktop-ranking-stage").right, table:bounds(".bl-desktop-ranking-list").left };
     });
     expect(boxes.stage).toBeLessThan(boxes.table);
+    const geometry = await ranking.evaluate(section => {
+      const box = selector => section.querySelector(selector).getBoundingClientRect();
+      const title = document.getElementById("rankings-group-top").getBoundingClientRect();
+      const stage = box(".bl-desktop-ranking-stage");
+      const table = box(".bl-desktop-ranking-list");
+      const filters = box(".gg-ranking-filters");
+      return {titleRight: title.left > stage.left + stage.width * .8,
+        filtersLeft: filters.right <= table.left + 1,
+        visibleCols: [...section.querySelectorAll(".gg-leaderboard-table thead th")].filter(th => getComputedStyle(th).display !== "none").length};
+    });
+    expect(geometry).toEqual({titleRight:true, filtersLeft:true, visibleCols:3});
+    // Capture the actual composition even if a visual geometry check fails.
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path:info.outputPath("desktop-review", theme + "-14-populated-rankings.png"), animations:"disabled" });
+    // Each podium label must be vertically visible, including two-word names.
+    const labelGeometry = await podium.locator("li button").evaluateAll(buttons => buttons.map(button => {
+      const name = button.querySelector("span:not(.ballers-player-avatar)");
+      const b = button.getBoundingClientRect(), n = name.getBoundingClientRect();
+      const score = button.querySelector("strong").getBoundingClientRect();
+      return { name:name.textContent, fits:n.height >= parseFloat(getComputedStyle(name).lineHeight) - 1 &&
+        n.top >= b.top - 1 && n.bottom <= score.top + 1 && score.bottom <= b.bottom + 1,
+        nameHeight:n.height, lineHeight:parseFloat(getComputedStyle(name).lineHeight), top:n.top-b.top, gap:score.top-n.bottom, scoreBottom:score.bottom-b.bottom };
+    }));
+    expect(labelGeometry.filter(label => !label.fits), "podium label bounds").toEqual([]);
+  });
+}
+
+for (const theme of ["dark", "gold"]) {
+  test(`desktop ${theme} formation anchors stay inside a populated pitch`, async ({ page }, info) => {
+    await page.setViewportSize({width:1440,height:900});
+    await page.addInitScript(value => localStorage.setItem("gg-ballers-theme",value),theme);
+    const names=["P. Ortega","M. Ito","R. Keller","D. Varga","F. Mendonça","E. Ruiz","J. Bianchi","K. Sato","A. Díaz","M. Gómez","L. Park","L. Romero","N. Silva","W. Salas","R. Costa","A. Wright","D. Marin","K. Okafor"];
+    const positions=["GK","RB","CB","CB","LB","CM","CDM","CM","LW","ST","RW","GK","CB","LB","CM","RM","ST","LW"];
+    const players=names.map((name,index)=>({_id:(910+index).toString(16).padStart(24,"0"),name,position:positions[index],preferredPositions:[positions[index]],rosterMember:true}));
+    const rows=players.map((player,index)=>({playerId:player._id,name:player.name,position:player.position,rank:index+1,ggRating:8.2-index*.07,matches:10,goals:3,assists:2,offensiveRating:7.8,defensiveRating:7.4}));
+    await page.route(/\/api\/(?:workspaces\/[^/]+\/)?players(?:\?.*)?$/, route=>route.request().method()==="GET" ? route.fulfill({json:players}) : route.continue());
+    await page.route(/\/api\/(?:workspaces\/[^/]+\/)?stats\/leaderboard(?:\?.*)?$/, route=>route.fulfill({json:{leaderboard:rows,offensive:rows,defensive:rows,hasMatches:true}}));
+    await page.goto("/?e2eRole=editor&tab=players");
+    await expect(page.locator(".bl-launch")).toHaveCount(0,{timeout:20_000});
+    const pitch=page.locator(".gg-squad[data-desktop-board] .gg-pitch");
+    await expect(pitch.locator(".gg-pitch-spot > button")).toHaveCount(11);
+    await expect(pitch.locator(".bl-desktop-bench-preview")).toBeVisible();
+    const selected = page.locator(".gg-squad[data-desktop-board] .gg-lineup-view button[aria-pressed=true]");
+    const activePalette = await selected.evaluate(button => {
+      const computed = getComputedStyle(button);
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--bl-accent)";
+      button.append(probe);
+      const accent = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {actual:computed.backgroundColor,accent};
+    });
+    expect(activePalette.actual).toBe(activePalette.accent);
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:info.outputPath("desktop-review",theme+"-15-populated-squad.png"),animations:"disabled"});
+    for(const width of [1440,1280,1024,768]){
+      await page.setViewportSize({width,height:800});
+      const bounds=await pitch.evaluate(node=>{
+        const p=node.getBoundingClientRect();
+        const cards=[...node.querySelectorAll(".gg-pitch-spot > button")].map(button=>button.getBoundingClientRect());
+        return {contained:cards.every(card=>card.left>=p.left-1&&card.right<=p.right+1&&card.top>=p.top-1&&card.bottom<=p.bottom+1),
+          workspace:document.querySelector(".bl-grouped-journal").scrollWidth-innerWidth};
+      });
+      expect(bounds.contained,`pitch markers inside board at ${width}px`).toBe(true);
+      expect(bounds.workspace,`no workspace overflow at ${width}px`).toBeLessThanOrEqual(1);
+    }
   });
 }

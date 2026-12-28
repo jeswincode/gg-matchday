@@ -258,8 +258,8 @@ export default function Leaderboard({
       </div>}
       <div className="bl-desktop-ranking-data">
         {filters}
-        {overall && search.trim() && <p role="status">{matchingRows.length ? `${matchingRows.length} matching ${matchingRows.length === 1 ? "player" : "players"}` : "No matching players."}</p>}
         <div className="bl-desktop-ranking-list" aria-busy={updating}>
+          {overall && search.trim() && <p role="status">{matchingRows.length ? `${matchingRows.length} matching ${matchingRows.length === 1 ? "player" : "players"}` : "No matching players."}</p>}
           {data && !noMatches ? overall ? rankingTable : leaders.length
             ? <MobileRankings rows={leaders} desktopCategory={view} onPlayer={onPlayer} ratingName={category.title} scoreKey={category.score} />
             : <Status empty={periodEmpty} /> : <Status loading={loading} error={error} empty={periodEmpty} />}

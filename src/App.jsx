@@ -1,4 +1,5 @@
 import MobileWrapped from "./features/wrapped/MobileWrapped";
+import DesktopDestinations from "./features/matchday/DesktopDestinations";
 import {lazy, useMemo, Suspense, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore} from 'react';
 import {API_URL, api, authenticatedFetch, invalidate, invalidateResources, matchdayApiBase} from './lib/api';
 import { useWorkspaceBrand } from './features/communities/WorkspaceBrand.jsx';
@@ -3086,8 +3087,9 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
               </section>}
             </div>
             {homeAnalytics}
-            {!ballersMobile && wrappedScope && !route.panel && <MobileWrapped key={wrappedScope} active={matchdayActive} scope={wrappedScope} communityName={brand.name} />}
           </div>}
+          destinations={!ballersMobile && wrappedScope && <DesktopDestinations key={wrappedScope} active={matchdayActive && !route.panel} scope={wrappedScope}
+            communityName={brand.name} theme={theme} onArchive={() => go({ ...route, panel: "wrapped-archive" }, { returnable: true })} />}
         /> : platform ? <MatchdayPane tab={ballersMobile ? activeTab : desktopPane} render={renderPane} /> :
       <SwipePager id="matchday-pager" tabs={ballersMobile ? TAB_ORDER : DESKTOP_TABS}
         active={ballersMobile ? activeTab : desktopPane} onNavigate={ballersMobile ? navigateMatchdayTab : navigateDesktopTab}
@@ -3283,7 +3285,8 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
         {message && <p role="status">{message}</p>}
         {ownProfileError && <p role="alert">{ownProfileError}</p>}
       </Modal>}
-      {!polishedMobileYou && !modal && showPanel && route.panel === "wrapped-archive" && <Modal title="Wrapped collection" onClose={backToYou} showBrand={false}>
+      {!polishedMobileYou && !modal && showPanel && route.panel === "wrapped-archive" && <Modal title="Wrapped collection" onClose={backToYou} showBrand={false}
+        className={!ballersMobile ? "bl-desktop-wrapped-collection" : undefined}>
         {wrappedScope ? <MobileWrapped key={wrappedScope} active scope={wrappedScope} communityName={brand.name} archive />
           : <button type="button" onClick={signInForAction}>Sign in to view your season recaps</button>}
       </Modal>}
