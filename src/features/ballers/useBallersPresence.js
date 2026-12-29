@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_URL, authenticatedFetch } from "../../lib/api";
+import { createRequestAbortScope } from "../../lib/requestAbortScope.js";
 
 const endpoint = API_URL + "/presence";
 
@@ -13,7 +14,7 @@ export default function useBallersPresence(enabled, accountKey) {
     async function refresh() {
       if (document.hidden || pending || lifetime.signal.aborted) return;
       pending = true;
-      const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(8000)]);
+      const { signal, dispose } = createRequestAbortScope(lifetime.signal, 8000);
       try {
         const response = accountKey
           ? await authenticatedFetch(endpoint, { method: "POST", signal })
@@ -30,6 +31,7 @@ export default function useBallersPresence(enabled, accountKey) {
       } catch {
         if (!lifetime.signal.aborted) setPresence(null);
       } finally {
+        dispose();
         pending = false;
       }
     }

@@ -10,6 +10,8 @@ if (process.env.NODE_ENV === 'production' && process.env.VITE_E2E_TEST_AUTH_SECR
 export default defineConfig({
   plugins: [react()],
   build: {
+    // Keep current baseline targets and include Chrome 106 on older Android.
+    target: ["chrome106", "edge111", "firefox114", "safari16.4", "ios16.4"],
     rolldownOptions: {
       output: {
         // Firebase is stable across most Ballers releases. Keep its SDK in a

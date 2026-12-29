@@ -1,6 +1,7 @@
 import { useSeasonCalendar } from "../../lib/useSeasonCalendar.js";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
+import { createRequestAbortScope } from "../../lib/requestAbortScope.js";
 import { upcomingFixtures } from "../clubs/clubPresentation";
 
 export function useBallersScenePaint(key) {
@@ -27,10 +28,14 @@ export function useBallersPreview(enabled) {
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const read = path => api(path, {
-      publicRead: true,
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8500)]),
-    });
+    const read = async path => {
+      const { signal, dispose } = createRequestAbortScope(controller.signal, 8500);
+      try {
+        return await api(path, { publicRead: true, signal });
+      } finally {
+        dispose();
+      }
+    };
     function receive(name, path, map) {
       function update(result) {
         if (!controller.signal.aborted) setPreview(current => ({ ...current, [name]: result }));
