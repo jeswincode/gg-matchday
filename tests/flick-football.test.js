@@ -36,3 +36,25 @@ test("unique pairing records ignore invite ordering and rank by win difference",
   assert.equal(resultIncrement({mode:"solo",participants:["b"],status:"complete",practice:true,state:{winner:0}}),null);
   assert.deepEqual(sortFlickRows([{key:"a",diff:5,rate:.7,wins:10},{key:"b",diff:7,rate:.6,wins:12},{key:"c",diff:5,rate:.9,wins:6}]).map(r=>r.key),["b","c","a"]);
 });
+
+test("a clean ball-to-teammate pass keeps possession and enables another shot, interceptions and misses do not",()=>{
+  const state=newFlickMatch();
+  state.pieces=state.pieces.map((p,i)=>({...p,x:[160,160,250,40,40,40][i],y:[350,220,380,70,150,230][i]}));
+  state.ball={x:160,y:310};
+  const shot={disc:0,x:0,y:-.6};
+  const pass=advanceFlick(state,shot);
+  assert.equal(pass.event.passTo,1);
+  assert.equal(pass.state.turn,0);
+  assert.equal(pass.state.turns,1);
+  assert.deepEqual(pass.state.scores,[0,0]);
+  assert.equal(validShot({disc:1,x:0,y:-.5},pass.state),true);
+  assert.deepEqual(simulateFlick(state,shot,true).passTo,1);
+  assert.equal(advanceFlick(state,{disc:0,x:1,y:0}).state.turn,1);
+  assert.equal(advanceFlick(pass.state,null).state.turn,1);
+  const blocked=structuredClone(state);
+  blocked.pieces[3]={...blocked.pieces[3],x:160,y:265};
+  assert.equal(advanceFlick(blocked,shot).event.passTo,null);
+  assert.equal(advanceFlick(blocked,shot).state.turn,1);
+  const mirrored={...state,turn:1,pieces:state.pieces.map(p=>({...p,id:(p.id+3)%6,team:1-p.team,x:FLICK_WIDTH-p.x,y:FLICK_HEIGHT-p.y})).sort((a,b)=>a.id-b.id),ball:{x:160,y:190}};
+  assert.equal(advanceFlick(mirrored,{disc:3,x:0,y:.6}).state.turn,1);
+});

@@ -97,3 +97,54 @@ test("Flick 1v1 lobby receives a challenge and opens the opponent's own end of t
   await expect(game.getByRole("button",{name:"SOLO ›"})).toBeVisible();
   await client.detach();
 });
+
+test("Flick practice pass keeps the same player's shot control and rankings are empty",async({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const state=newFlickMatch();
+  state.pieces=state.pieces.map((p,i)=>({...p,x:[160,160,250,40,40,40][i],y:[350,220,380,70,150,230][i]}));
+  state.ball={x:160,y:310};
+  let current,shots=0;
+  const snapshot=()=>({...current,serverNow:Date.now()});
+  await page.route("**/api/**",r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith("/flick/solo")){
+      current={id:"practice-pass",mode:"solo",status:"active",practice:true,names:["You","CPU"],side:0,state,events:[],seq:0,readyAt:Date.now()-100,deadline:Date.now()+15_000,saved:false};
+      return r.fulfill({json:snapshot()});
+    }
+    if(path.endsWith("/shot")){
+      const body=r.request().postDataJSON();
+      expect(body.seq).toBe(shots);expect(validShot(body.shot,current.state)).toBe(true);
+      const result=advanceFlick(current.state,body.shot);shots++;
+      if(shots===1){expect(result.event.passTo).toBe(1);expect(result.state.turn).toBe(0);}
+      current={...current,state:result.state,seq:shots,readyAt:Date.now()-10,deadline:Date.now()+15_000,events:[{...result.event,seq:shots,duration:result.duration}]};
+      return r.fulfill({json:snapshot()});
+    }
+    if(path.endsWith("/flick/match/practice-pass"))return r.fulfill({json:snapshot()});
+    if(path.endsWith("/leave"))return r.fulfill({json:{...snapshot(),status:"cancelled"}});
+    if(path.endsWith("/flick/leaderboard"))return r.fulfill({json:{own:null,entries:[],rankingEnabled:false}});
+    return r.fulfill({json:[]});
+  });
+  const {chooser,client}=await openArcade(page);
+  await chooser.getByRole("button",{name:/FLICK FOOTBALL/}).click();
+  const game=page.getByRole("dialog",{name:"Flick Football"});
+  await expect(game.getByText("TESTING MODE · SCORES NOT SAVED")).toBeVisible();
+  await game.getByRole("button",{name:"COMMUNITY LEADERBOARD"}).click();
+  await expect(game.getByText("Rankings paused for testing.")).toBeVisible();
+  await game.getByRole("button",{name:"BACK TO GAME ›"}).click();
+  await game.getByRole("button",{name:"SOLO ›"}).click();
+  async function flick(id,delta){
+    await expect(game.getByText("Pull back to aim. Release to strike.")).toBeVisible();
+    const p=await game.locator('[data-disc="'+id+'"]').boundingBox(),x=Math.round(p.x+p.width/2),y=Math.round(p.y+p.height/2);
+    await client.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+    await client.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y+delta}]});
+    await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  }
+  await flick(0,55);
+  await expect.poll(()=>shots).toBe(1);
+  await expect(game.getByText("PASS COMPLETE")).toBeVisible();
+  await flick(1,45);
+  await expect.poll(()=>shots).toBe(2);
+  await game.getByRole("button",{name:"LEAVE MATCH"}).click();
+  await expect(game.getByRole("button",{name:"SOLO ›"})).toBeVisible();
+  await client.detach();
+});
