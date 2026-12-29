@@ -166,6 +166,13 @@ jobs:
         run: npm run test:inferno-ui -- --workers=1
         env:
           CI: true
+      - name: Keep rendered Flick Football browser screenshots
+        if: matrix.project == 'chromium-mobile' && matrix.shard == '4/4' && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flick-football-captures
+          path: test-results/**/flick-*.png
+          if-no-files-found: warn
 
   community-e2e:
     runs-on: ubuntu-latest

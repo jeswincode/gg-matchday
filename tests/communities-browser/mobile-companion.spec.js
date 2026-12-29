@@ -169,6 +169,7 @@ test("Companion follows page ledges but stays fixed on the dock and opens all fo
     await expect(character).toHaveAttribute("aria-expanded", "false");
     await expect(stage.locator(".gg-companion-touch-menu")).toHaveCount(0);
     await expect(stage.locator(".gg-companion-speech")).toBeHidden();
+    await page.getByRole("dialog", { name: "Companion games" }).getByRole("button", { name: /INFERNO KEEP-UP/ }).click();
     const arena = page.getByRole("dialog", { name: "Inferno Keep-Up" });
     await expect(arena).toBeVisible();
     await expect(arena.getByRole("button", { name: "TAP TO START" })).toBeVisible();

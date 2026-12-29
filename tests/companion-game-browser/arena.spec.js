@@ -30,6 +30,7 @@ async function openGame(page, size, gold = false, dockIndex = null) {
   await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(icon.x + icon.width / 2), y: Math.round(icon.y + icon.height / 2) }] });
   await expect(actor.locator("..")).toHaveAttribute("data-menu-direction", "games");
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.getByRole("dialog", { name: "Companion games" }).getByRole("button", { name: /INFERNO KEEP-UP/ }).click();
   const arena = page.getByRole("dialog", { name: "Inferno Keep-Up" });
   await expect(arena).toBeVisible();
   await expect(arena.locator(".gg-inferno-tile")).toHaveCount(5);
