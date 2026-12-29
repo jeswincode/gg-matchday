@@ -13,6 +13,7 @@ import ClubMatch from './models/clubs/ClubMatch.js';
 import {ensureCreditBank} from './services/clubCreditBetting.js';
 import {communitiesEnabled, prepareCommunityPlatform} from './services/communityPlatform.js';
 import {forMatchdayWorkspaces} from './services/workspaceAccounts.js';
+import {startFlickPracticeReset} from './services/flickPracticeReset.js';
 import {startCommunityRetentionWorker} from './services/communityRetention.js';
 
 async function startServer(){
@@ -23,6 +24,7 @@ async function startServer(){
     await mongoose.connect(process.env.MONGODB_URI);
     await migrateV4ProfileLinks(mongoose.connection);
     await prepareCommunityPlatform();
+    const flickResetTimer = await startFlickPracticeReset(mongoose.connection.db);
     console.log('MongoDB connected');
 
     try {
@@ -61,6 +63,7 @@ async function startServer(){
       console.log(`GG Matchday shutting down (${signal})`);
       closeLiveData();
       clearInterval(retentionTimer);
+      clearInterval(flickResetTimer);
       clearTimeout(historyTimer);
       server.close(async()=>{
         await Promise.allSettled([

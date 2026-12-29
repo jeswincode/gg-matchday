@@ -2,6 +2,7 @@ import FlickStanding from "../models/FlickStanding.js";
 import User from "../models/User.js";
 import Player from "../models/Player.js";
 import { isPracticeGameAccount } from "./gameScores.js";
+import { FLICK_RANKING_ENABLED } from "../../shared/flickFootball.js";
 import { publicGameName } from "./companionCompetition.js";
 
 export function pairKey(mode, participants) {
@@ -14,7 +15,13 @@ export function resultIncrement(match) {
   const winIndex = match.mode === "solo" ? match.state.winner : players.indexOf(match.participants[match.state.winner]);
   return { id, players, index: winIndex };
 }
+// Tests exercise the future ranked path in an isolated database only. Production
+// cannot enable ranking through a request, account, or environment variable.
+export function flickRankingEnabled() {
+  return FLICK_RANKING_ENABLED || (process.env.NODE_ENV === "test" && process.env.FLICK_TEST_RANKING_ENABLED === "true");
+}
 export async function recordFlick(match, model = FlickStanding) {
+  if (!flickRankingEnabled()) return false;
   const result = resultIncrement(match);
   if (!result) return false;
   const users = await User.find({ _id: { $in: result.players } }).select("email").lean();
@@ -46,6 +53,7 @@ export function sortFlickRows(rows) {
   return rows.sort((a,b) => b.diff - a.diff || b.rate - a.rate || b.wins - a.wins || a.key.localeCompare(b.key));
 }
 export async function flickLeaderboard(mode, userId, opponentId) {
+  if (!flickRankingEnabled()) return { entries: [], own: null, rankingEnabled: false };
   const records = await FlickStanding.find({ mode }).lean();
   const names = await gameNames([...new Set(records.flatMap(r => r.players))]);
   const matchKey = mode === "solo" ? pairKey(mode, [userId]).id : opponentId ? pairKey(mode, [userId, opponentId]).id : null;
@@ -58,6 +66,6 @@ export async function flickLeaderboard(mode, userId, opponentId) {
   }));
   const own = rows.find(r => r.isYou);
   const ownIndex = own?.record.players.indexOf(String(userId));
-  return { entries: rows.slice(0,50).map((r,i) => ({ rank:i+1, name:r.name, wins:r.wins, losses:r.losses, isYou:r.isYou })),
+  return { rankingEnabled: true, entries: rows.slice(0,50).map((r,i) => ({ rank:i+1, name:r.name, wins:r.wins, losses:r.losses, isYou:r.isYou })),
     own: own ? { wins:own.record.wins[ownIndex], losses:own.record.wins[1-ownIndex], rank:rows.indexOf(own)+1 } : null };
 }

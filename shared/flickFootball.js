@@ -1,6 +1,8 @@
 // Shared, deterministic tabletop simulation. The server is the only authority
 // for completed matches; clients use this same solver for shot animation.
 export const FLICK_WIDTH = 320, FLICK_HEIGHT = 500, DISC_RADIUS = 19, BALL_RADIUS = 8;
+export const FLICK_RANKING_ENABLED = false; // Enable only after explicit playtest approval.
+export const FLICK_RULES_VERSION = 2;
 export const TARGET_GOALS = 3, SHOT_MS = 15_000, MAX_TURNS = 60;
 const GOAL_HALF = 53, MAX_SPEED = 430, STEP = 1 / 120, MAX_STEPS = 720;
 const round = n => Math.round(n * 1000) / 1000;
@@ -34,6 +36,7 @@ function collide(a, b) {
   if (rel >= 0) return;
   const j = -1.83 * rel / sum;
   a.vx -= j * nx * ia; a.vy -= j * ny * ia; b.vx += j * nx * ib; b.vy += j * ny * ib;
+  return j > .1;
 }
 function wall(body) {
   if (body.x < body.r) { body.x = body.r; body.vx = Math.abs(body.vx) * .83; }
@@ -48,7 +51,7 @@ export function simulateFlick(state, shot, capture = false) {
   bodies.push(ball);
   const p = bodies.find(b => b.id === shot.disc);
   p.vx = shot.x * MAX_SPEED; p.vy = shot.y * MAX_SPEED;
-  let goal = null, steps = 0;
+  let goal = null, steps = 0, kicked = false, intercepted = false, passTo = null;
   const frames = [];
   const snapshot = () => ({ pieces: bodies.slice(0, 6).map(b => ({ id: b.id, team: b.team, number: b.number, x: round(b.x), y: round(b.y) })), ball: { x: round(ball.x), y: round(ball.y) } });
   for (; steps < MAX_STEPS; steps++) {
@@ -63,7 +66,14 @@ export function simulateFlick(state, shot, capture = false) {
         if (b.x < b.r || b.x > FLICK_WIDTH - b.r) wall(b);
       } else wall(b);
     }
-    for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) collide(bodies[i], bodies[j]);
+    for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j], hit = collide(a, b);
+      if (!hit || (a !== ball && b !== ball)) continue;
+      const disc = a === ball ? b : a;
+      if (disc.team !== state.turn) { intercepted = true; passTo = null; }
+      else if (disc.id === shot.disc) kicked = true;
+      else if (kicked && !intercepted) passTo = disc.id;
+    }
     for (const b of bodies) {
       const v = Math.hypot(b.vx, b.vy), next = Math.max(0, v - (b === ball ? 108 : 150) * STEP);
       const factor = v > 0 ? next / v : 0;
@@ -75,11 +85,11 @@ export function simulateFlick(state, shot, capture = false) {
   if (goal == null) for (const b of bodies) wall(b);
   const end = snapshot();
   if (capture) frames.push(end);
-  return { ...end, goal, frames, duration: Math.min(6000, Math.round((steps + 1) * STEP * 1000)) };
+  return { ...end, goal, passTo: goal === null && !intercepted ? passTo : null, frames, duration: Math.min(6000, Math.round((steps + 1) * STEP * 1000)) };
 }
 export function advanceFlick(state, shot) {
   if (state.winner !== null) throw new Error("Match finished");
-  const result = shot ? simulateFlick(state, shot) : { pieces: state.pieces, ball: state.ball, goal: null, duration: 0 };
+  const result = shot ? simulateFlick(state, shot) : { pieces: state.pieces, ball: state.ball, goal: null, passTo: null, duration: 0 };
   const scores = [...state.scores]; if (result.goal !== null) scores[result.goal]++;
   const turns = state.turns + 1;
   const winner = result.goal !== null && (scores[result.goal] >= TARGET_GOALS || state.golden) ? result.goal :
@@ -87,8 +97,8 @@ export function advanceFlick(state, shot) {
   const golden = state.golden || turns >= MAX_TURNS && scores[0] === scores[1];
   return { state: { ...(result.goal !== null && winner === null ? kickoff(state.formations) : { pieces: result.pieces, ball: result.ball }),
     formations: state.formations, scores, turns, winner, golden, lastGoal: result.goal,
-    turn: result.goal === null ? 1 - state.turn : 1 - result.goal }, duration: result.duration,
-    event: { before: { pieces: state.pieces, ball: state.ball, turn: state.turn }, shot, goal: result.goal } };
+    turn: result.goal === null ? (result.passTo !== null ? state.turn : 1 - state.turn) : 1 - result.goal }, duration: result.duration,
+    event: { before: { pieces: state.pieces, ball: state.ball, turn: state.turn }, shot, goal: result.goal, passTo: result.passTo } };
 }
 export function cpuFlick(state) {
   // Evaluate plausible strikes toward the ball and goal, including angled
@@ -101,7 +111,7 @@ export function cpuFlick(state) {
         const shot = { disc: p.id, x: Math.cos(angle + offset) * power, y: Math.sin(angle + offset) * power };
         const out = simulateFlick(state, shot);
         const attack = state.turn === 1 ? out.ball.y - state.ball.y : state.ball.y - out.ball.y;
-        const value = out.goal === state.turn ? 1e5 : out.goal === 1 - state.turn ? -1e5 : attack - .12 * Math.abs(out.ball.x - 160) - .025 * Math.hypot(out.ball.x-p.x, out.ball.y-p.y);
+        const value = out.goal === state.turn ? 1e5 : out.goal === 1 - state.turn ? -1e5 : attack + (out.passTo !== null ? 35 : 0) - .12 * Math.abs(out.ball.x - 160) - .025 * Math.hypot(out.ball.x-p.x, out.ball.y-p.y);
         if (value > bestValue) { bestValue = value; best = shot; }
       }
     }

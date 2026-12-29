@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
-import { FLICK_WIDTH as W, FLICK_HEIGHT as H, DISC_RADIUS, BALL_RADIUS, kickoff, simulateFlick } from "../../../shared/flickFootball.js";
+import { FLICK_WIDTH as W, FLICK_HEIGHT as H, DISC_RADIUS, BALL_RADIUS, FLICK_RANKING_ENABLED, kickoff, simulateFlick } from "../../../shared/flickFootball.js";
 import { isGoldArena } from "./arenaTransition";
 import { useArcadeLease } from "./useArcadeLease";
 import "./flick-football.css";
@@ -106,9 +106,9 @@ export default function FlickFootball({onClose}) {
         const f=result.frames[Math.min(result.frames.length-1,Math.floor(q*result.frames.length))];
         if(f)setPosition(f);
         if(q<1){animationRef.current=requestAnimationFrame(frame);return;}
-        if(ev.goal!==null){setNotice("GOAL!");goalTimer.current=setTimeout(()=>{if(alive.current){setPosition(m.state);setAnimating(false);}},500);}else{setPosition(m.state);setAnimating(false);}
+        if(ev.goal!==null){setNotice("GOAL!");goalTimer.current=setTimeout(()=>{if(alive.current){setPosition(m.state);setAnimating(false);}},500);}else{if(ev.passTo!=null)setNotice("PASS COMPLETE");setPosition(m.state);setAnimating(false);}
       };animationRef.current=requestAnimationFrame(frame);
-    }else{setPosition(m.state||initial);setAnimating(false);setNotice(ev?.goal!=null?"GOAL!":"");}
+    }else{setPosition(m.state||initial);setAnimating(false);setNotice(ev?.goal!=null?"GOAL!":ev?.passTo!=null?"PASS COMPLETE":"");}
   },[]);
   const poll=useEffectEvent(async()=>{
     if(busyRef.current||pollingRef.current||!alive.current)return;
@@ -147,6 +147,7 @@ export default function FlickFootball({onClose}) {
   const displayNotice=notice&&match&&actualTime<match.readyAt+700?notice:"";
   const scorePending=animating&&!notice?current?.lastGoal:null;
   const resultScore=(current?.scores?.[side]??0)-(scorePending===side?1:0), opponentScore=(current?.scores?.[1-side]??0)-(scorePending===1-side?1:0);
+  const showPractice=match?.practice||standing?.rankingEnabled===false;
   const title=match?.status==="complete"?(current.winner===null?"DRAW":current.winner===side?"YOU WIN":"MATCH COMPLETE"):"MATCH COMPLETE";
   const nextMatch=()=>{matchRef.current=null;setMatch(null);setStanding(null);setPosition(initial);if(match?.mode==="duel"){void action("/invite",{opponent:match.opponentId,formation});}else void action("/solo",{formation});};
   return createPortal(<div ref={root} className="gg-flick" data-gold={isGoldArena()} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Flick Football">
@@ -159,7 +160,8 @@ export default function FlickFootball({onClose}) {
       <div className="gg-flick-stadium"><i className="gg-flick-light left" aria-hidden="true"/><i className="gg-flick-light right" aria-hidden="true"/><Board position={position} side={side} canShoot={canShoot} aim={aim} onAim={setAim} onShot={shot=>void action("/match/"+match.id+"/shot",{seq:match.seq,shot})}/></div>
       <div className="gg-flick-turn">{displayNotice||(!match?"YOUR TURN":animating?"BALL IN PLAY":current?.turn===side?"YOUR TURN":match.mode==="solo"?"CPU TURN":"OPPONENT TURN")}<small>{canShoot?"Pull back to aim. Release to strike.":" "}</small><div className="gg-flick-power"><i style={{width:Math.round(Math.hypot(aim?.x||0,aim?.y||0)*100)+"%"}}/></div></div>
     </div>
-    {screen==="intro"&&<section className="gg-flick-overlay gg-flick-center"><h1>FLICK FOOTBALL</h1><p>Drag a disc back, aim and release.<br/>First to 3 goals wins.</p>
+    {screen==="intro"&&<section className="gg-flick-overlay gg-flick-center"><h1>FLICK FOOTBALL</h1><p>Drag a disc back, aim and release.<br/>Pass to a teammate to keep your turn.<br/>First to 3 goals wins.</p>
+      {!FLICK_RANKING_ENABLED&&<small className="gg-flick-kicker">TESTING MODE · SCORES NOT SAVED</small>}
       <label className="gg-flick-formation">FORMATION <select value={formation} onChange={e=>setFormation(e.target.value)}>{label.map(n=><option key={n} value={n.toLowerCase()}>{n}</option>)}</select></label>
       <div className="gg-flick-actions"><button disabled={busy} onClick={()=>void action("/solo",{formation})}>SOLO ›</button><button onClick={()=>{setScreen("lobby");setError("");}}>1V1 ›</button></div>
       <button className="gg-flick-secondary" onClick={()=>setScreen("board")}>COMMUNITY LEADERBOARD</button>
@@ -180,15 +182,15 @@ export default function FlickFootball({onClose}) {
     {screen==="game"&&match?.status==="cancelled"&&<section className="gg-flick-overlay gg-flick-center"><h1>MATCH ENDED</h1><p>No ranked result recorded.</p><button onClick={()=>setScreen("intro")}>BACK TO GAMES</button></section>}
     {isResult&&<section className="gg-flick-overlay gg-flick-results">
       <span className="gg-flick-kicker">{screen==="board"?"FLICK FOOTBALL":title}</span>
-      <span className="gg-flick-muted">{screen==="board"?"YOUR RECORD":`FINAL SCORE · ${resultScore} : ${opponentScore}`}</span>
-      <strong className="gg-flick-record">{record(standing?.own?.wins,standing?.own?.losses)}</strong>
+      <span className="gg-flick-muted">{screen==="board"?"YOUR RECORD":showPractice?"FINAL SCORE":`FINAL SCORE · ${resultScore} : ${opponentScore}`}</span>
+      <strong className="gg-flick-record">{screen!=="board"&&showPractice?`${resultScore} : ${opponentScore}`:record(standing?.own?.wins,standing?.own?.losses)}</strong>
       {standing?.own&&<><span className="gg-flick-kicker">{standing.own.wins-standing.own.losses>=0?"+":""}{standing.own.wins-standing.own.losses} WIN DIFFERENCE</span><span className="gg-flick-rank">COMMUNITY RANK #{standing.own.rank}</span></>}
-      {match?.practice&&<p>Practice match · not ranked</p>}
+      {(match?.practice||standing?.rankingEnabled===false)&&<p>Testing mode · no scores saved</p>}
       {match?.status==="complete"&&!match.practice&&current?.winner!==null&&!match.saved&&<p>Verifying result…</p>}
       <h2>COMMUNITY LEADERBOARD</h2><div className="gg-flick-tabs">{["solo","duel"].map(m=><button key={m} aria-pressed={boardMode===m} onClick={()=>{setStanding(null);setBoardMode(m);}}>{m==="solo"?"SOLO":"1V1"}</button>)}</div>
       <div className="gg-flick-rank-list" role="table" aria-label={boardMode==="solo"?"Solo standings":"1v1 standings"}><div className="gg-flick-row head" role="row"><span role="columnheader">RANK</span><span role="columnheader">{boardMode==="solo"?"PLAYER":"MATCHUP"}</span><span role="columnheader">W–L</span></div>
         {standing?.entries?.map((r,i)=><div key={i} className="gg-flick-row" data-current={r.isYou||undefined} role="row"><span role="cell">{String(r.rank).padStart(2,"0")}</span><span role="cell">{r.name}</span><span role="cell">{record(r.wins,r.losses)}</span></div>)}
-        {standing&&!standing.entries.length&&<p>No completed ranked matches yet.</p>}
+        {standing&&!standing.entries.length&&<p>{standing.rankingEnabled===false?"Rankings paused for testing.":"No completed ranked matches yet."}</p>}
       </div>
       {screen==="board"?<button onClick={()=>setScreen(match?"game":"intro")}>BACK TO GAME ›</button>:<button disabled={busy||(!match.practice&&current?.winner!==null&&!match.saved)} onClick={nextMatch}>{match.mode==="duel"?"REMATCH ›":"PLAY AGAIN ›"}</button>}
       <button className="gg-flick-secondary" onClick={close}>RETURN TO BALLERS</button>

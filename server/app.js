@@ -1,3 +1,4 @@
+import { flickPracticeStatus } from "./services/flickPracticeReset.js";
 import { randomUUID } from "node:crypto";
 import editorialRoutes from "./routes/editorial.js";
 import "dotenv/config";
@@ -168,6 +169,7 @@ app.get("/api/health", async (req, res) => {
     revision: process.env.RENDER_GIT_COMMIT || undefined,
     database: coreConnected ? "connected" : "disconnected",
     clubsDatabase: clubsConnected ? "connected" : "disconnected",
+    flickFootball: flickPracticeStatus(),
     ...(communitiesEnabled() ? { communities: true } : {}),
   });
 });

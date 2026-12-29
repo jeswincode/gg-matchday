@@ -5,16 +5,16 @@ import FlickMatch from "../models/FlickMatch.js";
 import User from "../models/User.js";
 import { memberRosterIds } from "../services/workspaceAccounts.js";
 import { isPracticeGameAccount } from "../services/gameScores.js";
-import { gameNames, recordFlick, flickLeaderboard } from "../services/flickStandings.js";
-import { newFlickMatch, validShot, advanceFlick, cpuFlick, SHOT_MS } from "../../shared/flickFootball.js";
+import { gameNames, recordFlick, flickLeaderboard, flickRankingEnabled } from "../services/flickStandings.js";
+import { newFlickMatch, validShot, advanceFlick, cpuFlick, SHOT_MS, FLICK_RULES_VERSION } from "../../shared/flickFootball.js";
 
 const router = express.Router(), TTL = 45 * 60_000, INVITE_MS = 90_000;
 const actor = req => String(req.user._id);
 const formation = value => ["balanced","defensive","attacking"].includes(value) ? value : "balanced";
-const active = () => ({ expiresAt: { $gt: new Date() } });
+const active = () => ({ rulesVersion: FLICK_RULES_VERSION, expiresAt: { $gt: new Date() } });
 const filterFor = (req, id) => ({ _id: id, participants: actor(req), ...active() });
 const fail = (res, status, message) => res.status(status).json({ message });
-const publicMatch = (m, id) => ({ id:m._id, mode:m.mode, status:m.status, practice:m.practice,
+const publicMatch = (m, id) => ({ id:m._id, mode:m.mode, status:m.status, practice:!flickRankingEnabled() || m.practice,
   names:m.names, side:m.participants.indexOf(id), opponentId:m.mode === "duel" ? m.participants.find(p => p !== id) : null,
   state:m.state, events:m.events, seq:m.seq, readyAt:m.readyAt, deadline:m.deadline, pausedAt:m.pausedAt, serverNow:Date.now(), saved:m.saved });
 async function availableUsers() {
@@ -22,7 +22,7 @@ async function availableUsers() {
   return (await User.find({ playerProfile: { $ne: null } }).select("_id playerProfile").lean()).filter(u => roster.has(String(u.playerProfile)));
 }
 async function finish(m) {
-  if (m.status !== "complete" || m.saved || m.practice || m.state.winner == null) return m;
+  if (!flickRankingEnabled() || m.status !== "complete" || m.saved || m.practice || m.state.winner == null) return m;
   if (await recordFlick(m)) {
     await FlickMatch.updateOne({ _id:m._id, status:"complete" }, { $set:{saved:true} });
     return { ...m, saved:true };
@@ -74,7 +74,7 @@ router.post("/solo", async(req,res)=>{
   if (existing) return res.json(publicMatch(existing,id));
   const now=Date.now(), names=await gameNames([id]);
   const match=await FlickMatch.create({_id:randomUUID(),participants:[id],names:[names.get(id)?.name||"You","CPU"],
-    mode:"solo",practice:isPracticeGameAccount(req.user),status:"active",state:newFlickMatch([formation(req.body?.formation),"balanced"]),
+    mode:"solo",rulesVersion:FLICK_RULES_VERSION,practice:!flickRankingEnabled()||isPracticeGameAccount(req.user),status:"active",state:newFlickMatch([formation(req.body?.formation),"balanced"]),
     events:[],readyAt:now,deadline:now+SHOT_MS,createdAt:new Date(now),expiresAt:new Date(now+TTL)});
   res.status(201).json(publicMatch(match,id));
 });
@@ -89,7 +89,7 @@ router.post("/invite",async(req,res)=>{
   const open=await FlickMatch.findOne({mode:"duel",participants:{$all:[id,other]},...active(),$or:[{status:"active"},{status:"invited",deadline:{$gt:Date.now()}}]}).lean();
   if(open) return res.json(publicMatch(open,id));
   const now=Date.now(),match=await FlickMatch.create({_id:randomUUID(),participants:[id,other],names:[names.get(id)?.name||"You",names.get(other).name],
-    mode:"duel",practice:isPracticeGameAccount(req.user)||names.get(other).practice,status:"invited",
+    mode:"duel",rulesVersion:FLICK_RULES_VERSION,practice:!flickRankingEnabled()||isPracticeGameAccount(req.user)||names.get(other).practice,status:"invited",
     state:newFlickMatch([formation(req.body?.formation),"balanced"]),events:[],readyAt:now,deadline:now+INVITE_MS,createdAt:new Date(now),expiresAt:new Date(now+TTL)});
   res.status(201).json(publicMatch(match,id));
 });
