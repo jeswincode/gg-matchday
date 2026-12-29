@@ -1,7 +1,8 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CompanionPlayer from "./CompanionPlayer";
 import CompanionGame from "../companion-game/CompanionGame";
+import ArcadeChooser from "../companion-game/ArcadeChooser";
 import { captureGameEntry } from "../companion-game/arenaTransition";
 import CompanionDesktopMenu from "./CompanionDesktopMenu.jsx";
 import CompanionTouchMenu from "./CompanionTouchMenu.jsx";
@@ -10,6 +11,7 @@ import { ALL_STARS_BALL_DOM_FILTER, ALL_STARS_BALL_SMALL } from "./allStarsBall"
 import { useWorkspaceBrand } from "../communities/WorkspaceBrand.jsx";
 import { useCompanionGuide } from "./useCompanionGuide";
 
+const FlickFootball = lazy(() => import("../companion-game/FlickFootball"));
 const arenaHistoryKey = "companion-inferno";
 
 export default function CompanionStage({ account, look, celebration, legacy, mobile, guide, onVote, onFixture, inFlow }) {
@@ -28,6 +30,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   const menu = useRef(null);
   const [menuMode, setMenuMode] = useState(null);
   const [gameEntry, setGameEntry] = useState(null);
+  const [selectedGame, setSelectedGame] = useState(null);
   const gameReturnDock = useRef(null);
   const gameActive = gameEntry !== null;
   const open = menuMode !== null;
@@ -50,6 +53,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         if (window.history.state?.directory !== arenaHistoryKey) {
           window.history.pushState({ ...window.history.state, directory: arenaHistoryKey }, "");
         }
+        setSelectedGame(null);
         setGameEntry(entry);
       }
     }
@@ -120,12 +124,17 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
         : <CompanionTouchMenu layout={menuMode} />)}
     </div>
   );
-  const game = gameEntry && <CompanionGame entry={gameEntry} look={look} onClose={contact => {
+  function closeArcade(contact = gameEntry?.contact) {
     gameReturnDock.current = contact;
     setGameEntry(null);
-    // Browser Back has already consumed the entry. Explicit exits still own it.
+    setSelectedGame(null);
     if (window.history.state?.directory === arenaHistoryKey) window.history.back();
-  }} />;
+  }
+  const game = gameEntry && (selectedGame === "inferno"
+    ? <CompanionGame entry={gameEntry} look={look} onClose={closeArcade} />
+    : selectedGame === "flick"
+      ? <Suspense fallback={<ArcadeChooser onSelect={setSelectedGame} onClose={() => closeArcade()} />}><FlickFootball onClose={() => closeArcade()} /></Suspense>
+      : <ArcadeChooser onSelect={setSelectedGame} onClose={() => closeArcade()} />);
   return sharedDock ? <>
     <div className="gg-companion-host" ref={origin}><div className="gg-companion-origin" ref={viewport} /></div>
     {createPortal(content, host)}

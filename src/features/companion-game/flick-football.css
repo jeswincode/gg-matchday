@@ -1,0 +1,60 @@
+.gg-flick,.gg-arcade-picker{position:fixed;inset:0;z-index:1600;isolation:isolate;color:#f7f4ff;--flick-light:#d29cff;--flick-muted:#a7a2b4;font-family:"Ballers Body",system-ui,sans-serif;outline:none;overscroll-behavior:contain;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#0b0911}
+.gg-flick[data-gold=true],.gg-arcade-picker[data-gold=true]{--flick-light:#e4ba78;--flick-muted:#c9bca5;color:#fff5e0}
+.gg-flick *,.gg-arcade-picker *{box-sizing:border-box}
+.gg-flick button,.gg-arcade-picker button{background:transparent;border:0;min-height:44px;color:var(--flick-light);font:800 20px/1 "Ballers Display","Arial Narrow",sans-serif;cursor:pointer;touch-action:manipulation}
+.gg-flick button:disabled,.gg-arcade-picker button:disabled{opacity:.45}
+.gg-flick button:focus-visible,.gg-arcade-picker button:focus-visible{outline:2px solid var(--flick-light);outline-offset:4px}
+.gg-arcade-picker{background:radial-gradient(ellipse at 50% 55%,#20172be6,#08070be8),repeating-linear-gradient(0deg,#100e17 0 44px,#09070d 44px 46px);backdrop-filter:blur(8px);display:grid;place-items:center;padding:24px}
+.gg-arcade-picker-inner{width:min(100%,350px);text-align:center}
+.gg-flick-kicker{font:650 11px "Space Grotesk",system-ui,sans-serif;letter-spacing:.13em;color:var(--flick-light)}
+.gg-arcade-picker h1,.gg-flick h1,.gg-flick h2{font:800 28px/1.05 "Ballers Display","Arial Narrow",sans-serif;margin:8px 0}
+.gg-arcade-picker-inner>button:not(.gg-arcade-cancel){width:100%;display:grid;grid-template-columns:38px 1fr 16px;text-align:left;align-items:center;gap:12px;padding:16px 10px;border-bottom:1px solid #ffffff26;color:inherit}
+.gg-arcade-picker strong{font:800 21px/1.2 "Ballers Display","Arial Narrow",sans-serif}
+.gg-arcade-picker small,.gg-flick small{display:block;font:500 12px/1.5 "Ballers Body",system-ui,sans-serif;color:var(--flick-muted)}
+.gg-arcade-icon{color:var(--flick-light);font-size:26px}
+.gg-arcade-picker .gg-arcade-cancel,.gg-flick .gg-flick-secondary{display:block;margin:14px auto 0;font:650 11px/1.3 "Ballers Body",system-ui,sans-serif;letter-spacing:.08em;color:var(--flick-muted)}
+.gg-flick{touch-action:pan-y;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.gg-flick-scenery{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#09080ee8,#100e1ad9 38%,#08070de8),url("/floodlights/voxel-floodlit-pitch-dark.webp") center/cover no-repeat,repeating-linear-gradient(0deg,#10101b 0 38px,#05050b 38px 40px)}
+.gg-flick[data-gold=true] .gg-flick-scenery{background-image:linear-gradient(180deg,#100d09e8,#17130bd9 38%,#090805e8),url("/floodlights/voxel-floodlit-pitch-gold.webp")}
+.gg-flick-hud{height:36px;display:grid;grid-template-columns:36px 1fr 36px;align-items:center;text-align:center;flex-shrink:0;z-index:4}
+.gg-flick-hud strong{font:800 clamp(18px,5vw,24px)/1 "Ballers Display","Arial Narrow",sans-serif}
+.gg-flick-hud button{color:inherit;font-size:26px}
+.gg-flick-shell{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;align-items:center;width:min(100%,500px);margin:auto;transition:filter .3s,opacity .3s}
+.gg-flick-shell[data-dim=true]{filter:blur(2px);opacity:.32;pointer-events:none}
+.gg-flick-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;width:100%;max-width:360px;text-align:center;font-variant-numeric:tabular-nums}
+.gg-flick-team{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}
+.gg-flick-team.team-0{color:#d29cff}.gg-flick-team.team-1{color:#f0c77c}
+.gg-flick-score strong{font:750 clamp(23px,7vw,33px)/1.1 "Space Grotesk",system-ui,sans-serif}
+.gg-flick-score small{grid-column:1/-1;font-size:10px;letter-spacing:.14em}
+.gg-flick-stadium{flex:1;min-height:0;position:relative;width:100%;display:grid;place-items:center;isolation:isolate}
+.gg-flick-board{height:100%;width:100%;min-height:0;max-height:100%;display:block;touch-action:none;overflow:visible;filter:drop-shadow(0 10px 8px #000c);font-family:"Ballers Display",system-ui,sans-serif}
+.gg-flick-light{position:absolute;top:2%;width:34px;height:19px;background:repeating-linear-gradient(90deg,var(--flick-light) 0 7px,#513954 7px 9px);box-shadow:0 0 16px 4px color-mix(in srgb,var(--flick-light) 50%,transparent);border:3px solid #41384c;z-index:-1;transform:rotate(-10deg);opacity:.8}
+.gg-flick-light.left{left:7px}.gg-flick-light.right{right:7px;transform:rotate(10deg)}
+.gg-flick-turn{text-align:center;min-height:62px;font:800 18px/1.15 "Ballers Display","Arial Narrow",sans-serif;color:var(--flick-light);width:100%;padding:4px 0}
+.gg-flick-turn small{margin-top:4px}
+.gg-flick-power{height:5px;background:#292432;border-radius:3px;overflow:hidden;width:min(75%,250px);margin:7px auto}
+.gg-flick-power i{display:block;height:100%;background:linear-gradient(90deg,#8e56cc,var(--flick-light));border-radius:3px}
+.gg-flick-overlay{position:absolute;z-index:3;inset:50px 0 0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse,#08070cb0 12%,#08070c34 80%)}
+.gg-flick-center{justify-content:center}.gg-flick-overlay p{font-size:13px;color:var(--flick-muted);line-height:1.5;margin:12px 0 18px}
+.gg-flick-actions{display:flex;gap:32px;margin:10px 0}
+.gg-flick-formation{display:flex;gap:9px;align-items:center;color:var(--flick-muted);font-size:11px}
+.gg-flick select,.gg-flick input{font:inherit;background:#100f196b;color:inherit;border:1px solid #ffffff29;padding:9px;border-radius:4px}
+.gg-flick input{width:min(100%,350px);font-size:14px;user-select:text;-webkit-user-select:text}
+.gg-flick-lobby{justify-content:flex-start;padding-top:clamp(22px,8vh,80px)}
+.gg-flick-list{width:min(100%,350px);margin-top:12px;overflow:auto;min-height:0}
+.gg-flick-lobby-row{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;min-height:50px;border-bottom:1px solid #ffffff16;padding:5px 0}
+.gg-flick-lobby-row button{font-size:15px}.gg-flick-lobby-row small{font-size:10px}
+.gg-flick-results{margin:0 auto;justify-content:flex-start;padding:clamp(20px,5dvh,60px) 24px;inset:44px 0 0;background:radial-gradient(ellipse,#08070cdd 20%,#08070caa 65%,#08070c55)}
+.gg-flick-muted{font-size:11px;color:var(--flick-muted);margin:16px 0 0;letter-spacing:.08em}
+.gg-flick-record{font:500 clamp(54px,14vw,78px)/1.1 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.05em;margin:5px 0 7px;font-variant-numeric:tabular-nums}
+.gg-flick-rank{font-size:12px;color:#c5f86a;margin-top:10px}
+.gg-flick-results h2{margin:clamp(20px,5vh,38px) 0 6px;font-size:25px}
+.gg-flick-tabs{display:flex;gap:19px;margin:0 0 10px}.gg-flick-tabs button{font:500 12px "Space Grotesk",sans-serif;min-height:34px;color:var(--flick-muted)}
+.gg-flick-tabs button[aria-pressed=true]{color:var(--flick-light);border-bottom:2px solid var(--flick-light)}
+.gg-flick-rank-list{width:min(100%,350px);max-height:35dvh;overflow-y:auto;margin:0 auto 15px;flex-shrink:0}
+.gg-flick-row{display:grid;grid-template-columns:43px minmax(0,1fr) 68px;align-items:center;gap:5px;border-bottom:1px solid #ffffff16;min-height:43px;padding:6px 3px;text-align:left;font:500 14px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.gg-flick-row span:last-child{text-align:right}.gg-flick-row span:nth-child(2){overflow-wrap:anywhere}
+.gg-flick-row.head{font-size:10px;color:var(--flick-muted);min-height:28px}.gg-flick-row[data-current]{background:#a879dc13;color:var(--flick-light)}
+.gg-flick-leave{position:absolute;right:10px;bottom:4px;font:500 9px "Ballers Body",sans-serif!important;color:var(--flick-muted)!important;min-height:24px!important}
+.gg-flick-error{position:absolute;z-index:7;bottom:20px;left:10px;right:10px;background:#201624f0;border:1px solid #b989a5;padding:10px;font-size:12px;text-align:center}.gg-flick-error button{font-size:12px;min-height:30px;margin-left:8px}
+@media(prefers-reduced-motion:reduce){.gg-flick-shell{transition:none}}

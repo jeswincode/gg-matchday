@@ -1,4 +1,5 @@
 import express from "express";
+import flickFootball from "./flickFootball.js";
 import { randomUUID } from "node:crypto";
 import { requireAuth } from "../middleware/auth.js";
 import { workspaceId } from "../config/workspaceModels.js";
@@ -12,6 +13,7 @@ import { INFERNO_GAME_ID, rankedSeed, publicGameName, rankRows, RUN_TTL, validat
 
 const router = express.Router();
 router.use(requireAuth, (_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
+router.use("/flick", flickFootball);
 const boardLimit = 50;
 const gameId = INFERNO_GAME_ID;
 
