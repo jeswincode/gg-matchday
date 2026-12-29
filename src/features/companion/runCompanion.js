@@ -239,7 +239,7 @@ export default function runCompanion(stage, token, bubble, rails, options) {
     const room = measure();
     const controls = room.tabs;
     const current = !travel && (controls.find(surface => surface.element === actor.surface) || attachedPlatform(room, actor.surface));
-    const closest = current || controls.toSorted((a, b) =>
+    const closest = current || controls.slice().sort((a, b) =>
       Math.abs(room.vertical ? targetFor(a, room).y - actor.y : targetFor(a, room).x - actor.x) -
       Math.abs(room.vertical ? targetFor(b, room).y - actor.y : targetFor(b, room).x - actor.x))[0] || room.perch;
     if (!closest) return;

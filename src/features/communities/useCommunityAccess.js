@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { communityPages, communityRequest } from "./communityApi";
 import { auth } from "../../firebase";
 import { createEntrySessionRecovery } from "./entrySession";
+import { createRequestAbortScope } from "../../lib/requestAbortScope.js";
 
 const wakeWindow = 68_000;
 const ordinaryWindow = 12_000;
@@ -15,9 +16,7 @@ function transient(error) {
 // One deadline per stage, including token acquisition, backoff and all directory pages.
 async function readStage(read, parent, duration, startup) {
   parent.throwIfAborted();
-  const controller = new AbortController();
-  const signal = AbortSignal.any([parent, controller.signal]);
-  const timeout = window.setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), duration);
+  const { signal, dispose } = createRequestAbortScope(parent, duration);
   let delay;
   const aborted = new Promise((_, reject) => {
     signal.addEventListener("abort", () => reject(signal.reason), { once: true });
@@ -33,7 +32,7 @@ async function readStage(read, parent, duration, startup) {
       }
     }
   } finally {
-    window.clearTimeout(timeout);
+    dispose();
     window.clearTimeout(delay);
   }
 }

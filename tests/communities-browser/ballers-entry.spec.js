@@ -17,6 +17,26 @@ async function readyProfile(page) {
   });
 }
 
+test("older Chrome without AbortSignal.any can open Ballers and reach the community picker", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    delete AbortSignal.any;
+    delete Array.prototype.toSorted;
+  });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  // Verify the public preview and signed-in startup in the same browser.
+  await page.goto(landing);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Floodlit pitch and public scoreboard" })
+    .getByText("E2E Rating Explanation Match")).toBeVisible();
+  await readyProfile(page);
+  await page.goto(picker);
+  await expect(page.getByRole("heading", { name: "Choose your community" })).toBeVisible();
+  await expect(page.locator(".bl-launch")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("the public landing and entry load independently of database health and artwork", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   let release;
