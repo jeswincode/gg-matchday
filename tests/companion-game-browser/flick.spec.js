@@ -98,7 +98,7 @@ test("Flick 1v1 lobby receives a challenge and opens the opponent's own end of t
   await client.detach();
 });
 
-test("Flick practice pass locks receiving coin, fixes board geometry and rankings are empty",async({page})=>{
+test("Flick practice pass locks receiving coin, fixes board geometry and rankings are empty",async({page},info)=>{
   await page.emulateMedia({reducedMotion:"no-preference"});
   const state=newFlickMatch();
   state.pieces=state.pieces.map((p,i)=>({...p,x:[160,160,250,40,40,40][i],y:[350,220,380,70,150,230][i]}));
@@ -148,6 +148,7 @@ test("Flick practice pass locks receiving coin, fixes board geometry and ranking
   await expect(game.locator('[data-disc="1"]')).toHaveAttribute("data-receiver","true");
   await expect(game.getByText("Flick the highlighted coin.")).toBeVisible();
   await checkBoard();
+  await page.screenshot({path:info.outputPath("flick-pass-receiver.png")});
   await flick(0,45);
   await page.waitForTimeout(200);
   expect(shots).toBe(1);

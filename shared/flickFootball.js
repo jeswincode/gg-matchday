@@ -60,11 +60,11 @@ function receivingStance(receiver, ball, pieces, team) {
   for (const offset of [0, .25, -.25, .5, -.5, .75, -.75, 1, -1, 1.5, -1.5, 2, -2, Math.PI]) {
     const delta = wrap(preferred + offset - start);
     for (const arc of [delta, delta > 0 ? delta-2*Math.PI : delta+2*Math.PI]) {
-      const points = Array.from({length: 10}, (_,i) => {
-        const t=(i+1)/10, angle=start+arc*t, r=startRadius+(radius-startRadius)*t;
+      const points = Array.from({length: 40}, (_,i) => {
+        const t=(i+1)/40, angle=start+arc*t, r=startRadius+(radius-startRadius)*t;
         return {x:ball.x+Math.cos(angle)*r,y:ball.y+Math.sin(angle)*r};
       });
-      if (points.every(p=>legal(p.x,p.y))) return points;
+      if (points.every(p=>legal(p.x,p.y))) return points.filter((_,i)=>(i+1)%4===0);
     }
   }
   return [];

@@ -51,7 +51,7 @@ function Board({position,side,activeDisc,canShoot,aim,onAim,onShot}) {
     const p=point(e),{piece,origin}=drag.current;
     let x=(origin.x-p.x)/85,y=(origin.y-p.y)/85;const n=Math.hypot(x,y);if(n>1){x/=n;y/=n;}
     drag.current=null;onAim(null);if(svg.current.hasPointerCapture(e.pointerId))svg.current.releasePointerCapture(e.pointerId);
-    if(canShoot&&Math.hypot(x,y)>=.035) onShot({disc:piece.id,x,y});
+    if(canShoot&&(activeDisc==null||piece.id===activeDisc)&&Math.hypot(x,y)>=.035) onShot({disc:piece.id,x,y});
   }
   const a=aim?oriented(aim.piece):null, direction=aim?(side===1?-1:1):1;
   const ball=oriented(position.ball);
