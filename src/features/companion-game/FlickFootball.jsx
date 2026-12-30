@@ -13,7 +13,17 @@ const read=(path)=>api(ENDPOINT+path,{cache:"no-store"});
 const post=(path,body={})=>api(ENDPOINT+path,{method:"POST",body});
 const record=(wins=0,losses=0)=>wins+"–"+losses;
 
-function Board({position,side,canShoot,aim,onAim,onShot}) {
+function TeamCrest({team,name}) {
+  return <span className={"gg-flick-team team-"+team}>
+    <svg className="gg-flick-crest" viewBox="0 0 32 40" aria-hidden="true">
+      <path d="M5 5 9 9 16 3 23 9 27 5 26 12H6Z" fill="currentColor"/>
+      <path d="M3 13 16 15 29 13V25Q27 33 16 38 5 33 3 25Z" fill="#100b17" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/>
+      <path d="M8 19 12 21 16 18 20 21 24 19 23 27 16 32 9 27Z" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+    </svg><span>{name}</span>
+  </span>;
+}
+
+function Board({position,side,activeDisc,canShoot,aim,onAim,onShot}) {
   const svg=useRef(null), drag=useRef(null);
   const oriented=(p)=>side===1?{x:W-p.x,y:H-p.y}:p;
   const point=(e)=>{
@@ -25,7 +35,7 @@ function Board({position,side,canShoot,aim,onAim,onShot}) {
   };
   function start(e) {
     if(!canShoot || !e.isPrimary) return;
-    const p=point(e), piece=position.pieces.find(d=>d.team===side&&Math.hypot(d.x-p.x,d.y-p.y)<DISC_RADIUS+6);
+    const p=point(e), piece=position.pieces.find(d=>d.team===side&&(activeDisc==null||d.id===activeDisc)&&Math.hypot(d.x-p.x,d.y-p.y)<DISC_RADIUS+6);
     if(!piece) return;
     e.preventDefault();svg.current.setPointerCapture(e.pointerId);
     drag.current={piece,origin:p,pointer:e.pointerId};onAim({piece,x:0,y:0});
@@ -45,7 +55,7 @@ function Board({position,side,canShoot,aim,onAim,onShot}) {
   }
   const a=aim?oriented(aim.piece):null, direction=aim?(side===1?-1:1):1;
   const ball=oriented(position.ball);
-  return <svg className="gg-flick-board" ref={svg} viewBox="-13 -17 346 534" role="img" aria-label="Tabletop football pitch" onPointerDown={start} onPointerMove={move} onPointerUp={release}
+  return <svg className="gg-flick-board" ref={svg} viewBox="-15 -21 350 542" role="img" aria-label="Tabletop football pitch" onPointerDown={start} onPointerMove={move} onPointerUp={release}
     onPointerCancel={()=>{drag.current=null;onAim(null);}} onLostPointerCapture={()=>{drag.current=null;onAim(null);}}>
     <defs>
       <linearGradient id="flick-rim" x2="0" y2="1"><stop stopColor="#53435f"/><stop offset=".45" stopColor="#1b1428"/><stop offset="1" stopColor="#0d0a13"/></linearGradient>
@@ -55,8 +65,13 @@ function Board({position,side,canShoot,aim,onAim,onShot}) {
       <pattern id="flick-net" width="9" height="7" patternUnits="userSpaceOnUse"><path d="M0 0H9V7" fill="none" stroke="#b8c0b8" strokeWidth=".7" opacity=".6"/></pattern>
       <pattern id="flick-turf" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M1 1h1" stroke="#b9e6b8" opacity=".13" strokeWidth=".5"/></pattern>
     </defs>
-    <rect x="-10" y="-10" width="340" height="520" rx="10" fill="url(#flick-rim)" stroke="#77638b" strokeWidth="2"/>
-    <rect x="-6" y="-6" width="332" height="512" rx="7" fill="#0b0c10" stroke="var(--flick-light)" strokeWidth="1.7"/>
+    <path d="M1 -13H319L334 2V498L319 513H1L-14 498V2Z" fill="#09070e" stroke="#15101c" strokeWidth="3" transform="translate(0 4)"/>
+    <path d="M1 -13H319L334 2V498L319 513H1L-14 498V2Z" fill="url(#flick-rim)" stroke="#766382" strokeWidth="2" strokeLinejoin="round"/>
+    <path d="M3 -8H317L328 3V497L317 508H3L-8 497V3Z" fill="#100e15" stroke="#a48bba" strokeOpacity=".5" strokeWidth="1.4" strokeLinejoin="round"/>
+    <g stroke="var(--flick-light)" strokeWidth="2.5" strokeLinecap="round" fill="none">
+      <path d="M-11 2 1 -10H22M298 -10H319L331 2M331 498 319 510H298M22 510H1L-11 498M-11 82V126M331 82V126M-11 374V418M331 374V418" />
+      <path d="M-11 2 1 -10H22M298 -10H319L331 2M331 498 319 510H298M22 510H1L-11 498M-11 82V126M331 82V126M-11 374V418M331 374V418" strokeWidth="5" opacity=".22"/>
+    </g>
     <rect width={W} height={H} rx="4" fill="url(#flick-grass)"/>
     {Array.from({length:10},(_,i)=><rect key={i} x="0" y={i*50} width={W} height="50" fill={i%2?"#ffffff05":"#0000000b"}/>)}
     <rect width={W} height={H} fill="url(#flick-turf)"/>
@@ -66,11 +81,11 @@ function Board({position,side,canShoot,aim,onAim,onShot}) {
       <circle cx="160" cy="250" r="47"/>
     </g>
     <g fill="#c6d2bd" opacity=".75"><circle cx="160" cy="250" r="2"/><circle cx="160" cy="58" r="2"/><circle cx="160" cy="442" r="2"/></g>
-    {[0,H].map((y,i)=><g key={y}><rect x="107" y={i?y:y-14} width="106" height="14" rx="1" fill="url(#flick-net)" stroke="#c5ccd2" strokeWidth="1.3"/><path d={`M107 ${y}H213`} stroke="#e0dfd7" strokeWidth="2.7"/><circle cx="107" cy={y} r="2.8" fill="#eee"/><circle cx="213" cy={y} r="2.8" fill="#eee"/></g>)}
+    {[0,H].map((y,i)=><g key={y}><rect x="107" y={i?y:y-17} width="106" height="17" rx="1" fill="url(#flick-net)" stroke="#c5ccd2" strokeWidth="1.5"/><path d={`M107 ${y}H213`} stroke="#e0dfd7" strokeWidth="2.7"/><circle cx="107" cy={y} r="2.8" fill="#eee"/><circle cx="213" cy={y} r="2.8" fill="#eee"/></g>)}
     {a&&<line x1={a.x} y1={a.y} x2={a.x+aim.x*direction*200} y2={a.y+aim.y*direction*200} stroke="#f2d7ff" strokeWidth="1.8" strokeDasharray="4 5" opacity=".9"/>}
-    {position.pieces.map(d=>{const o=oriented(d),selected=aim?.piece.id===d.id; return <g key={d.id} transform={`translate(${o.x} ${o.y})`} className="gg-flick-disc" data-disc={d.id} data-team={d.team}>
+    {position.pieces.map(d=>{const o=oriented(d),selected=aim?.piece.id===d.id,receiving=d.id===activeDisc; return <g key={d.id} transform={`translate(${o.x} ${o.y})`} className="gg-flick-disc" data-disc={d.id} data-team={d.team} data-receiver={receiving||undefined}>
       <ellipse cx="2" cy="4" rx={DISC_RADIUS+1} ry={DISC_RADIUS} fill="#0008"/>
-      {selected&&<circle r={DISC_RADIUS+5} stroke="#d9b8ff" fill="none" strokeDasharray="2 4" strokeWidth="2"/>}
+      {(selected||receiving)&&<circle r={DISC_RADIUS+5} stroke={d.team?"#ffe5a2":"#d9b8ff"} fill="none" strokeDasharray={selected?"2 4":undefined} strokeWidth="2"/>}
       <circle r={DISC_RADIUS} fill={d.team?"url(#flick-gold)":"url(#flick-purple)"} stroke={d.team?"#ffe5a2":"#e4b5ff"} strokeWidth="1.6"/>
       <circle r={DISC_RADIUS-4} fill="none" stroke={d.team?"#9b6b24":"#5c2b8d"} strokeWidth="1"/>
       <text dominantBaseline="central" textAnchor="middle" fontWeight="850" fontSize="17" fill={d.team?"#412709":"#fff"}>{d.number}</text>
@@ -144,6 +159,7 @@ export default function FlickFootball({onClose}) {
   const side=match?.side===1?1:0;
   const canShoot=screen==="game"&&match?.status==="active"&&!match.pausedAt&&match.state.turn===side&&!busy&&!animating&&actualTime>=match.readyAt&&actualTime<=match.deadline;
   const current=match?.state;
+  const activeDisc=animating?null:current?.activeDisc??null;
   const displayNotice=notice&&match&&actualTime<match.readyAt+700?notice:"";
   const scorePending=animating&&!notice?current?.lastGoal:null;
   const resultScore=(current?.scores?.[side]??0)-(scorePending===side?1:0), opponentScore=(current?.scores?.[1-side]??0)-(scorePending===1-side?1:0);
@@ -152,15 +168,17 @@ export default function FlickFootball({onClose}) {
   const nextMatch=()=>{matchRef.current=null;setMatch(null);setStanding(null);setPosition(initial);if(match?.mode==="duel"){void action("/invite",{opponent:match.opponentId,formation});}else void action("/solo",{formation});};
   return createPortal(<div ref={root} className="gg-flick" data-gold={isGoldArena()} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Flick Football">
     <div className="gg-flick-scenery" aria-hidden="true"/>
-    <header className="gg-flick-hud"><button aria-label="Return to Ballers" onClick={close}>‹</button><strong>FLICK FOOTBALL</strong>{screen==="game"&&match?.status==="active"&&match.mode==="solo" ?
-      <button aria-label="Pause Flick Football" disabled={!canShoot} onClick={()=>void action("/match/"+match.id+"/pause")}>Ⅱ</button> :
+    <header className="gg-flick-hud"><button aria-label="Return to Ballers" onClick={close}>‹</button><strong>FLICK FOOTBALL</strong>{screen==="game"&&match?.status==="active" ?
+      match.mode==="solo"?
+      <button aria-label="Pause Flick Football" disabled={!canShoot} onClick={()=>void action("/match/"+match.id+"/pause")}><span className="gg-flick-clock">00:{String(Math.min(15,remaining)).padStart(2,"0")}</span></button>:
+      <span className="gg-flick-clock">00:{String(Math.min(15,remaining)).padStart(2,"0")}</span> :
       <button disabled={match?.status==="active"||match?.status==="invited"} aria-label="Leaderboard" onClick={()=>{setBoardMode(match?.mode||"solo");setScreen("board");}}>≡</button>}</header>
     <div className="gg-flick-shell" data-dim={screen!=="game"||(!animating&&match?.status!=="active")||Boolean(match?.pausedAt)||isResult}>
-      <div className="gg-flick-score"><span className={"gg-flick-team team-"+side}>{match?.names?.[side]||"YOU"}</span><strong>{resultScore} : {opponentScore}</strong><span className={"gg-flick-team team-"+(1-side)}>{match?.names?.[1-side]||"CPU"}</span><small>{current?.golden?"GOLDEN GOAL":"FIRST TO 3"}{match?.status==="active"?" · "+Math.min(15,remaining)+"s":""}</small></div>
-      <div className="gg-flick-stadium"><i className="gg-flick-light left" aria-hidden="true"/><i className="gg-flick-light right" aria-hidden="true"/><Board position={position} side={side} canShoot={canShoot} aim={aim} onAim={setAim} onShot={shot=>void action("/match/"+match.id+"/shot",{seq:match.seq,shot})}/></div>
-      <div className="gg-flick-turn">{displayNotice||(!match?"YOUR TURN":animating?"BALL IN PLAY":current?.turn===side?"YOUR TURN":match.mode==="solo"?"CPU TURN":"OPPONENT TURN")}<small>{canShoot?"Pull back to aim. Release to strike.":" "}</small><div className="gg-flick-power"><i style={{width:Math.round(Math.hypot(aim?.x||0,aim?.y||0)*100)+"%"}}/></div></div>
+      <div className="gg-flick-score"><TeamCrest team={side} name={match?.names?.[side]||"YOU"}/><strong>{resultScore} : {opponentScore}</strong><TeamCrest team={1-side} name={match?.names?.[1-side]||"CPU"}/><small>{current?.golden?"GOLDEN GOAL":"FIRST TO 3"}</small></div>
+      <div className="gg-flick-stadium"><i className="gg-flick-light left" aria-hidden="true"/><i className="gg-flick-light right" aria-hidden="true"/><Board position={position} side={side} activeDisc={activeDisc} canShoot={canShoot} aim={aim} onAim={setAim} onShot={shot=>void action("/match/"+match.id+"/shot",{seq:match.seq,shot})}/></div>
+      <div className="gg-flick-turn">{displayNotice||(!match?"YOUR TURN":animating?"BALL IN PLAY":current?.turn===side?"YOUR TURN":match.mode==="solo"?"CPU TURN":"OPPONENT TURN")}<small>{canShoot?(activeDisc!=null?"Flick the highlighted coin.":"Pull back to aim. Release to strike."):" "}</small><div className="gg-flick-power"><i style={{width:Math.round(Math.hypot(aim?.x||0,aim?.y||0)*100)+"%"}}/></div></div>
     </div>
-    {screen==="intro"&&<section className="gg-flick-overlay gg-flick-center"><h1>FLICK FOOTBALL</h1><p>Drag a disc back, aim and release.<br/>Pass to a teammate to keep your turn.<br/>First to 3 goals wins.</p>
+    {screen==="intro"&&<section className="gg-flick-overlay gg-flick-center"><h1>FLICK FOOTBALL</h1><p>Drag a disc back, aim and release.<br/>Pass to a teammate, then flick that coin.<br/>First to 3 goals wins.</p>
       {!FLICK_RANKING_ENABLED&&<small className="gg-flick-kicker">TESTING MODE · SCORES NOT SAVED</small>}
       <label className="gg-flick-formation">FORMATION <select value={formation} onChange={e=>setFormation(e.target.value)}>{label.map(n=><option key={n} value={n.toLowerCase()}>{n}</option>)}</select></label>
       <div className="gg-flick-actions"><button disabled={busy} onClick={()=>void action("/solo",{formation})}>SOLO ›</button><button onClick={()=>{setScreen("lobby");setError("");}}>1V1 ›</button></div>
