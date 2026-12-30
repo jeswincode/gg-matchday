@@ -48,7 +48,10 @@ async function tick(m) {
   }
   if (m.status === "complete") return finish(m);
   if (m.status !== "active" || m.pausedAt || Date.now() < m.readyAt) return m;
-  if (m.mode === "solo" && m.state.turn === 1) return progress(m, cpuFlick(m.state));
+  if (m.mode === "solo" && m.state.turn === 1) {
+    if (Date.now() < m.readyAt + 750) return m;
+    return progress(m, cpuFlick(m.state));
+  }
   if (Date.now() > m.deadline) return progress(m);
   return m;
 }

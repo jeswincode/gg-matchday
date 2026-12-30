@@ -98,8 +98,8 @@ test("Flick 1v1 lobby receives a challenge and opens the opponent's own end of t
   await client.detach();
 });
 
-test("Flick practice pass keeps the same player's shot control and rankings are empty",async({page})=>{
-  await page.emulateMedia({reducedMotion:"reduce"});
+test("Flick practice pass locks receiving coin, fixes board geometry and rankings are empty",async({page},info)=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
   const state=newFlickMatch();
   state.pieces=state.pieces.map((p,i)=>({...p,x:[160,160,250,40,40,40][i],y:[350,220,380,70,150,230][i]}));
   state.ball={x:160,y:310};
@@ -133,16 +133,27 @@ test("Flick practice pass keeps the same player's shot control and rankings are 
   await game.getByRole("button",{name:"BACK TO GAME ›"}).click();
   await game.getByRole("button",{name:"SOLO ›"}).click();
   async function flick(id,delta){
-    await expect(game.getByText("Pull back to aim. Release to strike.")).toBeVisible();
+    await expect(game.getByText(/Pull back to aim|Flick the highlighted coin/)).toBeVisible();
     const p=await game.locator('[data-disc="'+id+'"]').boundingBox(),x=Math.round(p.x+p.width/2),y=Math.round(p.y+p.height/2);
     await client.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
     await client.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y+delta}]});
     await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
   }
+  const board=game.locator(".gg-flick-board");
+  const rectBefore=await board.boundingBox();
+  const checkBoard=async()=>{ const next=await board.boundingBox();for(const axis of ["x","y","width","height"])expect(Math.abs(next[axis]-rectBefore[axis])).toBeLessThan(.55); };
   await flick(0,55);
   await expect.poll(()=>shots).toBe(1);
-  await expect(game.getByText("PASS COMPLETE")).toBeVisible();
+  await checkBoard();
+  await expect(game.locator('[data-disc="1"]')).toHaveAttribute("data-receiver","true");
+  await expect(game.getByText("Flick the highlighted coin.")).toBeVisible();
+  await checkBoard();
+  await page.screenshot({path:info.outputPath("flick-pass-receiver.png")});
+  await flick(0,45);
+  await page.waitForTimeout(200);
+  expect(shots).toBe(1);
   await flick(1,45);
+  await checkBoard();
   await expect.poll(()=>shots).toBe(2);
   await game.getByRole("button",{name:"LEAVE MATCH"}).click();
   await expect(game.getByRole("button",{name:"SOLO ›"})).toBeVisible();

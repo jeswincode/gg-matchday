@@ -52,15 +52,21 @@ test("Flick: authorized 1v1, server verified results, idempotence, private stand
   const passed=await call(alpha,"match/"+id+"/shot","viewer",{seq:joined.data.seq,shot:{disc:0,x:0,y:-.6}});
   assert.equal(passed.status,200);
   assert.equal(passed.data.state.turn,0);
+  assert.equal(passed.data.state.activeDisc,1);
   assert.equal(passed.data.events.at(-1).passTo,1);
   assert.equal(passed.data.deadline-passed.data.readyAt,15_000);
   assert.equal((await call(alpha,"match/"+id,"editor")).data.state.turn,0);
   assert.equal((await call(alpha,"match/"+id+"/shot","editor",{seq:passed.data.seq,shot:{disc:3,x:0,y:1}})).status,409);
+  // The server, not just the UI, locks the receiving disc for both players.
+  await inWorkspace(alpha.id,()=>FlickMatch.updateOne({_id:id},{$set:{readyAt:Date.now()-10,deadline:Date.now()+15_000}}));
+  assert.equal((await call(alpha,"match/"+id+"/shot","viewer",{seq:passed.data.seq,shot:{disc:0,x:0,y:-1}})).status,400);
+  const follow=await call(alpha,"match/"+id+"/shot","viewer",{seq:passed.data.seq,shot:{disc:1,x:0,y:-.5}});
+  assert.equal(follow.status,200);
   // Set up a late-match situation on the isolated fixture; only the actual
   // legal shot accepted by the API may decide the result.
   const state=newFlickMatch();state.scores=[2,0];state.ball={x:160,y:52};state.pieces[0]={...state.pieces[0],x:160,y:90};
   await inWorkspace(alpha.id,()=>FlickMatch.updateOne({_id:id},{$set:{state,readyAt:Date.now()-10,deadline:Date.now()+15_000}}));
-  const shot={seq:passed.data.seq,shot:{disc:0,x:0,y:-1}};
+  const shot={seq:follow.data.seq,shot:{disc:0,x:0,y:-1}};
   const attempts=await Promise.all([call(alpha,"match/"+id+"/shot","viewer",shot),call(alpha,"match/"+id+"/shot","viewer",shot)]);
   assert.ok(attempts.some(r=>r.status===200&&r.data.state.winner===0));
   const finished=await call(alpha,"match/"+id,"editor");assert.equal(finished.data.status,"complete");assert.equal(finished.data.saved,true);
