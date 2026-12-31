@@ -88,6 +88,27 @@ export default function CommunityPicker({ communities, onEnter, onAdd, onFooter,
   }), [communities, count, leading]);
   const track = useRef(null);
   const renderArc = useRef(null);
+
+  // Older mobile Chrome measures 100vh with its address bar collapsed.
+  // Fit the actual viewport when dynamic viewport units are unavailable.
+  useLayoutEffect(() => {
+    if (!mobile || CSS.supports("height", "100dvh")) return;
+    const page = track.current?.closest(".bl-community-page");
+    if (!page) return;
+    const viewport = window.visualViewport;
+    function fit() {
+      if (viewport && viewport.scale !== 1) return;
+      page.style.setProperty("--bl-legacy-picker-height", (viewport?.height || window.innerHeight) + "px");
+    }
+    fit();
+    window.addEventListener("resize", fit);
+    viewport?.addEventListener("resize", fit);
+    return () => {
+      window.removeEventListener("resize", fit);
+      viewport?.removeEventListener("resize", fit);
+      page.style.removeProperty("--bl-legacy-picker-height");
+    };
+  }, [mobile]);
   const [restored] = useState(() => mobile && window.history.state?.pickerCard);
   const initial = Math.max(leading, slots.findIndex(slot => slot.key === restored));
   const arc = useCommunityArc({ enabled: mobile, active, initial, count, track, renderArc });
