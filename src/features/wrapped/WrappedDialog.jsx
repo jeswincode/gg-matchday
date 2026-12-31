@@ -5,7 +5,7 @@ import WrappedIntro from "./WrappedIntro";
 import WrappedRecap from "./WrappedRecap";
 import WrappedKeepsake from "./WrappedKeepsake";
 import WrappedCinematic from "./WrappedCinematic";
-import WrappedShareCard from "./WrappedShareCard";
+import WrappedShareCard from "./WrappedShareCard.jsx";
 import { markWrappedSeen } from "./wrappedSeen";
 import { isCinematicWrapped, isEditorialWrapped } from "./wrappedCinematicData";
 import "./wrapped-dialog.css";

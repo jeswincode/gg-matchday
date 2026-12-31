@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
 import { wrappedReleaseStatus, wrappedReleaseAt } from "../shared/wrappedRelease.js";
 import { hasSeenWrapped, markWrappedSeen, wrappedSeenKey } from "../src/features/wrapped/wrappedSeen.js";
-import { wrappedShareModel } from "../src/features/wrapped/wrappedShareCard.js";
+import { wrappedShareModel } from "../src/features/wrapped/wrappedSharePoster.js";
 const scope=JSON.stringify(["community-a","account-a","player-a"]);
 const released=year=>wrappedReleaseStatus(wrappedReleaseAt(year),year);
 const storage=()=>{
@@ -58,4 +59,33 @@ test("card selects exact viewer and community season stats, preserves zero, miss
   const neutral=wrappedShareModel({year:2026,community:{matches:0,players:0},personal:null},"Test Community");
   assert.equal(neutral.linked,false);assert.deepEqual(neutral.own,[]);assert.deepEqual(neutral.honours,[]);
   assert.deepEqual(neutral.community.map(row=>row.value),["0","—","—","0"]);
+});
+
+// Vite tries .js before .jsx for extensionless imports. Simulate the
+// case-folded filename lookup used by Windows, independently of our host FS.
+test("Wrapped share component and poster helper resolve unambiguously on case-insensitive filesystems",()=>{
+  const directory=new URL("../src/features/wrapped/",import.meta.url);
+  const files=readdirSync(directory);
+  const sourceFiles=files.filter(name=>/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(name));
+  const stems=sourceFiles.map(name=>name.slice(0,name.lastIndexOf(".")).toLowerCase());
+  assert.equal(new Set(stems).size,stems.length,"Wrapped modules must have distinct case-folded basenames");
+  const resolveFolded=specifier=>{
+    const name=specifier.slice(2);
+    const variants=/\.[a-z]+$/i.test(name)?[name]:["",".mjs",".js",".mts",".ts",".jsx",".tsx",".json"].map(ext=>name+ext);
+    for(const candidate of variants){
+      const found=files.find(file=>file.toLowerCase()===candidate.toLowerCase());
+      if(found)return found;
+    }
+    return null;
+  };
+  const dialog=readFileSync(new URL("WrappedDialog.jsx",directory),"utf8");
+  const card=readFileSync(new URL("WrappedShareCard.jsx",directory),"utf8");
+  const dialogImport=dialog.match(/import WrappedShareCard from "([^"]+)";/)?.[1];
+  const posterImport=card.match(/import \{ drawWrappedShareCard, wrappedShareModel \} from "([^"]+)";/)?.[1];
+  assert.equal(dialogImport,"./WrappedShareCard.jsx");
+  assert.equal(posterImport,"./wrappedSharePoster.js");
+  assert.equal(resolveFolded(dialogImport),"WrappedShareCard.jsx");
+  assert.equal(resolveFolded(posterImport),"wrappedSharePoster.js");
+  // Even an extensionless consumer can no longer resolve to the wrong module.
+  assert.equal(resolveFolded("./WrappedShareCard"),"WrappedShareCard.jsx");
 });
