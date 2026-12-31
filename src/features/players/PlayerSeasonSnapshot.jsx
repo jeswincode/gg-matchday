@@ -2,16 +2,15 @@ import { useRef, useState } from "react";
 import { rating } from "../../lib/format";
 import BallersIcon from "../ballers/BallersIcon";
 
-function SeasonNumbers({ season, ratingName }) {
+function SeasonNumbers({ season, ratingName, dossier }) {
   return <dl>
-    <div><dt>{ratingName}</dt><dd>{rating(season?.ggRating)}</dd></div>
-    <div><dt>Appearances</dt><dd>{season?.matches ?? "—"}</dd></div>
-    <div><dt>Goals</dt><dd>{season?.goals ?? "—"}</dd></div>
-    <div><dt>Assists</dt><dd>{season?.assists ?? "—"}</dd></div>
+    {[[ratingName, rating(season?.ggRating), "leaderboard"], ["Appearances", season?.matches ?? "—", "calendar"],
+      ["Goals", season?.goals ?? "—", "football"], ["Assists", season?.assists ?? "—", "boot"]].map(([label, value, icon]) =>
+      <div key={icon}>{dossier && <BallersIcon name={icon} />}<dt>{label}</dt><dd>{value}</dd></div>)}
   </dl>;
 }
 
-export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loading, error, sectionLabel }) {
+export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loading, error, sectionLabel, dossier = false }) {
   const strip = useRef(null);
   const [index, setIndex] = useState(0);
   const count = seasons?.length || 0;
@@ -24,10 +23,12 @@ export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loa
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
 
-  return <section className="bl-profile-season" aria-labelledby={titleId}>
+  return <section className={"bl-profile-season" + (dossier ? " bl-dossier-panel bl-dossier-season" : "")} aria-labelledby={titleId}>
     <div className="bl-season-heading">
       {sectionLabel && <span className="bl-season-section-label">{sectionLabel}</span>}
-      <h3 id={titleId} aria-live="polite">{season ? season.year + " season" : "Season stats"}</h3>
+      {dossier ? <div><p className="eyebrow">{season ? season.year + " season" : "Season record"}</p>
+        <h3 id={titleId} aria-label={season ? season.year + " season" : undefined} aria-live="polite">Season snapshot</h3></div> :
+        <h3 id={titleId} aria-live="polite">{season ? season.year + " season" : "Season stats"}</h3>}
       {count > 1 && <div className="bl-season-controls" data-no-tab-swipe>
         <button type="button" disabled={!current} aria-label="Previous season summary" onClick={() => move(-1)}>
           <BallersIcon name="left" />
@@ -45,8 +46,9 @@ export default function PlayerSeasonSnapshot({ titleId, seasons, ratingName, loa
         if (currentTarget.clientWidth) setIndex(Math.round(currentTarget.scrollLeft / currentTarget.clientWidth));
       }}>
       {seasons.map(item => <div key={item.year} role="group" aria-label={String(item.year)}>
-        <SeasonNumbers season={item} ratingName={ratingName} />
+        <SeasonNumbers season={item} ratingName={ratingName} dossier={dossier} />
       </div>)}
-    </div> : <SeasonNumbers season={season} ratingName={ratingName} />}
+    </div> : <SeasonNumbers season={season} ratingName={ratingName} dossier={dossier} />}
   </section>;
 }
+

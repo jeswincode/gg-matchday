@@ -11,6 +11,8 @@ import MobileSegments from "../ballers/MobileSegments";
 import PlayerSeasonSnapshot from "./PlayerSeasonSnapshot";
 import AdminPreferredPositions from "../../components/AdminPreferredPositions";
 import "./player-workspace.css";
+import "./mobile-profile-dossier.css";
+import { DossierAttributes } from "./MobileProfileDossier";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 
 function AttributeRadar({ values, overall }) {
@@ -141,7 +143,19 @@ export default function PlayerProfile({
     const frame = requestAnimationFrame(focusHeading);
     return () => { cancelAnimationFrame(frame); waiting?.disconnect(); };
   }, [mobile, profileFocusRequest, visible]);
-  const [profileView, setProfileView] = useState("Overview");
+  const dossier = mobile && polished && !desktopProfile;
+  const profileViews = ["Overview", "Stats & history", "About"];
+  const [profileView, setProfileView] = useState(() => {
+    const previous = window.history.state?.ggProfileView;
+    return dossier && previous?.player === String(player._id) && profileViews.includes(previous.view) ? previous.view : "Overview";
+  });
+  function selectProfileView(view) {
+    setProfileView(view);
+    if (dossier) {
+      // Browser Back from a match should return to the tab it was opened from.
+      window.history.replaceState({ ...window.history.state, ggProfileView: { player: String(player._id), view } }, "");
+    }
+  }
   const [attributesRevision,setAttributesRevision]=useState(0);
   const attributesPath = "/players/" + player._id + "/attributes";
   const {data: attributes, loading: attributesLoading, error: attributesError} =
@@ -188,7 +202,7 @@ export default function PlayerProfile({
 
   return (
     <section className={mobile ? "player-profile ballers-player-profile" : "player-profile"}
-      data-desktop-profile={desktopProfile || undefined} data-mobile-profile-polished={polished || undefined} ref={profileSection} data-signature-page-enter>
+      data-desktop-profile={desktopProfile || undefined} data-mobile-profile-polished={polished || undefined} data-mobile-profile-dossier={dossier || undefined} ref={profileSection} data-signature-page-enter>
     
       <button
         type="button"
@@ -242,6 +256,18 @@ export default function PlayerProfile({
               <div key={key}><dt>{key}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
           </div> : <p role="status">{attributesLoading ? "Calculating attributes…" : attributesError || "Player attributes unavailable."}</p>}
           {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
+        </div>
+      </div> : dossier ? <div className="bl-profile-lead bl-dossier-lead">
+        <div className="bl-profile-identity bl-dossier-identity">
+          <BallersAvatar player={player} />
+          <div className="bl-dossier-person">
+            <p className="eyebrow">Player{club?.name ? " / " + club.name : ""}</p>
+            <h2 ref={profileHeading} tabIndex={-1}>{player.name}</h2>
+            <p>{[player.position || player.preferredPositions?.join(" / ") || "Position not set", club?.name].filter(Boolean).join(" · ")}</p>
+          </div>
+          <div className="bl-dossier-ovr" aria-label={"Overall rating " + (attributesReady && !attributesError ? attributes.ovr ?? "unrated" : "unavailable")}>
+            <strong>{attributesReady && !attributesError ? attributes.ovr ?? "—" : "—"}</strong><small>OVR</small>
+          </div>
         </div>
       </div> : polished ? <div className="bl-profile-lead bl-mobile-feature">
         <div className="bl-profile-identity">
@@ -305,13 +331,15 @@ export default function PlayerProfile({
 
       {polished && <>
         <MobileSegments className="bl-profile-categories" label="Player profile views"
-          value={profileView} onChange={setProfileView} options={["Overview", "Stats & history", "About"].map(view => [view, view])} />
-        {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
-        <div className="bl-profile-actions">
-          <PlayerStyles profile={stats.data?.styles} />
-          {profileEditButton}
-          {profileLinkMenu}
-        </div>
+          value={profileView} onChange={selectProfileView} options={profileViews.map(view => [view, view])} />
+        {!dossier && <>
+          {stats.data && <RecentPlayerMatches matches={stats.data.matches} onMatch={onMatch} />}
+          <div className="bl-profile-actions">
+            <PlayerStyles profile={stats.data?.styles} />
+            {profileEditButton}
+            {profileLinkMenu}
+          </div>
+        </>}
       </>}
     
       {mobile && !polished && <section className="mc-panel mc-player-season" aria-label="Season numbers and recent form">
@@ -330,8 +358,16 @@ export default function PlayerProfile({
         {["Overview", "Stats & history", "About"].map(view => <button key={view} type="button" aria-pressed={profileView === view}
           onClick={() => setProfileView(view)}>{view}</button>)}
       </div>}
-      {mobile && profileView === "Overview" && ratingsPanel}
-      {mobile && profileView === "Stats & history" && <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} mobile />}
+      {mobile && profileView === "Overview" && (dossier ? <div className="bl-dossier-content">
+        <PlayerSeasonSnapshot titleId="bl-profile-season-title" seasons={stats.data?.seasons} ratingName={profileBrand.rating}
+          loading={stats.loading} error={stats.error} dossier />
+        {stats.data?.styles && <section className="bl-dossier-panel bl-dossier-styles"><h3>Playing style</h3><PlayerStyles profile={stats.data.styles} /></section>}
+        <DossierAttributes attributes={attributes} loading={attributesLoading} error={attributesError} onRefresh={loadAttributes}/>
+        {attributesReady && !attributesError && <PlayerCard player={player} attributes={attributes} onShare={shareCard} />}
+      </div> : ratingsPanel)}
+      {mobile && profileView === "Stats & history" && (dossier ?
+        <div className="bl-dossier-content"><ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} mobile dossier refreshKey={refreshKey}/></div> :
+        <ProfileInsights playerId={player._id} onMatch={onMatch} resource={stats} mobile />)}
 
       {visible && editingProfile && isEditor && (
         <Modal title="Edit player profile" onClose={onCloseEditor} className="gg-player-edit-modal">
@@ -584,7 +620,35 @@ export default function PlayerProfile({
     
         </Modal>
       )}
-        <div hidden={mobile && profileView !== "About"}>
+        {dossier ? profileView === "About" && <div className="bl-dossier-content bl-dossier-about">
+          <section className="bl-dossier-panel">
+            <div className="bl-dossier-heading"><div><p className="eyebrow">Player information</p><h3>The player</h3></div></div>
+            <div className="bl-dossier-facts">
+              <ProfileInfoItem label="Position" value={player.position || "—"}/>
+              <ProfileInfoItem label="Current club" value={club?.name || "—"}/>
+              <ProfileInfoItem label="Height" value={player.height ? player.height + " cm" : "—"}/>
+              <ProfileInfoItem label="Weight" value={player.weight ? player.weight + " kg" : "—"}/>
+              <ProfileInfoItem label="Preferred Foot" value={player.preferredFoot || "—"}/>
+              <ProfileInfoItem label="Jersey" value={player.jerseyNumber ?? "—"}/>
+              <ProfileInfoItem label="Date of Birth" value={formatDate(player.dateOfBirth)}/>
+            </div>
+          </section>
+          <section className="bl-dossier-panel profile-bio">
+            <div className="bl-dossier-heading"><div><p className="eyebrow">Profile</p><h3>Biography</h3></div></div>
+            <p>{player.bio || "No player bio added yet."}</p>
+          </section>
+          <section className="bl-dossier-panel bl-dossier-editorial">
+            <div className="bl-dossier-editorial-art" aria-hidden="true"/>
+            <div className="bl-dossier-editorial-copy"><p className="eyebrow">AI editorial</p><h3>Player Review</h3>
+              {playerReview ? <div className="ai-review"><p>{playerReview.review}</p></div> : <p>Generate a review from the player's statistics.</p>}
+              <button type="button" className="secondary-button" disabled={playerReviewLoading} onClick={() => onLoadPlayerReview(player._id)}>
+                {playerReviewLoading ? "Writing..." : "Generate Review"}
+              </button>
+            </div>
+          </section>
+          <div className="bl-dossier-actions bl-profile-actions">{profileEditButton}{profileLinkMenu}</div>
+          {isEditor && <button type="button" className="danger-button" onClick={() => onDeletePlayer(player._id)}>Delete Player</button>}
+        </div> : <div hidden={mobile && profileView !== "About"}>
           <div className="profile-info-grid">
     
             <ProfileInfoItem
@@ -724,8 +788,9 @@ export default function PlayerProfile({
             </button>
           )}
 
-        </div>
+        </div>}
     
     </section>
   );
 }
+

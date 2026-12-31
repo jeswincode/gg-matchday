@@ -5,6 +5,7 @@ import { Status, StatGrid } from "../../components/common";
 import { rating, date } from "../../lib/format";
 import { awardName } from "../../lib/awards";
 import BallersIcon from "../ballers/BallersIcon";
+import { DossierPerformance, DossierMatchHistory } from "./MobileProfileDossier";
 
 function sortedMatches(matches = []) {
   return [...matches].sort((a, b) =>
@@ -91,7 +92,8 @@ function PlayerStats({ playerId, stats, matches, onMatch, mobile }) {
   </>;
 }
 
-export default function ProfileInsights({ resource, playerId, onMatch, mobile }) {
+export default function ProfileInsights({ resource, playerId, onMatch, mobile, dossier = false, refreshKey }) {
+  const brand = useWorkspaceBrand();
   const { data, loading, error } = resource;
   if (loading || error) return <Status loading={loading} error={error} />;
   if (!data?.stats) return <Status empty="Player statistics are unavailable." />;
@@ -107,8 +109,10 @@ export default function ProfileInsights({ resource, playerId, onMatch, mobile })
     </section>
   );
   return <>
+    {dossier && <><DossierPerformance seasons={data.seasons} ratingName={brand.rating} />
+      <DossierMatchHistory playerId={playerId} matches={matches} total={data.stats.matches} refreshKey={refreshKey} onMatch={onMatch}/></>}
     <PlayerStats playerId={playerId} stats={data.stats} matches={matches} onMatch={onMatch} mobile={mobile} />
-    {mobile && matchHistory}
+    {mobile && !dossier && matchHistory}
     <section className="card">
       <h3>Career milestones</h3>
       <div className="gg-two-column">{data.milestones.map(milestone => <div key={milestone.key}>
@@ -146,3 +150,4 @@ export default function ProfileInsights({ resource, playerId, onMatch, mobile })
     {!mobile && matchHistory}
   </>;
 }
+

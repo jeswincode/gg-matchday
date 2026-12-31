@@ -108,24 +108,39 @@ for (const width of [320, 390]) {
       await expect(stats.getByText(width === 320 ? "—" : "8.61", { exact: true })).toHaveCount(width === 320 ? 2 : 1);
       await expect(stats.getByText(width === 320 ? "0" : "6", { exact: true })).toBeVisible();
       const recent = profile(page).getByRole("button", { name: /Sunday league/ });
-      await expect(recent).toBeVisible();
+      await expect(recent).toHaveCount(0);
+      await expect(profile(page).getByRole("heading", { name: "Attributes & OVR" })).toBeVisible();
       const categories = profile(page).getByRole("group", { name: "Player profile views" });
       await expect(categories.getByRole("button")).toHaveText(["Overview", "Stats & history", "About"]);
       await expect(categories.getByRole("button", { name: "Overview", exact: true })).toHaveAttribute("aria-pressed", "true");
       const lead = await profile(page).locator(".bl-profile-lead").boundingBox();
       const tabs = await categories.boundingBox();
       expect(tabs.y).toBeGreaterThanOrEqual(lead.y + lead.height);
-      expect(tabs.y + tabs.height).toBeLessThan((await recent.boundingBox()).y);
+      expect(tabs.y + tabs.height).toBeLessThanOrEqual((await stats.boundingBox()).y);
       await expect(categories).toBeInViewport();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       if (width === 390) await page.screenshot({ path: info.outputPath("player-profile-" + theme + ".png"), animations: "disabled", scale: "css" });
 
-      await recent.click();
+      await categories.getByRole("button", { name: "About", exact: true }).click();
+      await expect(profile(page).getByRole("heading", { name: "The player" })).toBeVisible();
+      await expect(profile(page).getByRole("heading", { name: "Biography" })).toBeVisible();
+      await expect(profile(page).getByRole("heading", { name: "Attributes & OVR" })).toHaveCount(0);
+      await expect(recent).toHaveCount(0);
+      await categories.getByRole("button", { name: "Stats & history", exact: true }).click();
+      const history = profile(page).getByRole("region", { name: "Match history" });
+      await expect(history).toBeVisible();
+      await expect(profile(page).getByRole("heading", { name: "The player" })).toHaveCount(0);
+      await expect(history.getByRole("button", { name: /Sunday league/ })).toBeVisible();
+      await history.getByRole("group", { name: "Match history filter" }).getByRole("button", { name: "Clubs" }).click();
+      await expect(history.getByText("No matches in this filter.")).toBeVisible();
+      await history.getByRole("group", { name: "Match history filter" }).getByRole("button", { name: "All matches" }).click();
+      await history.getByRole("button", { name: /Sunday league/ }).click();
       await expect(page).toHaveURL(new RegExp("match=" + match._id));
       await expect(page.getByRole("region", { name: "Final score" })).toBeVisible();
       await page.getByRole("button", { name: "← Back", exact: true }).click();
       await expect(profile(page).getByRole("button", { name: /Back to Rankings/ })).toBeVisible();
+      await expect(profile(page).getByRole("button", { name: "Stats & history", exact: true })).toHaveAttribute("aria-pressed", "true");
       await profile(page).getByRole("button", { name: /Back to Rankings/ }).click();
       await expect(rankings(page).getByRole("button", { name: "Overall", exact: true })).toHaveAttribute("aria-pressed", "true");
       await expect(dock(page).getByRole("button", { name: "Rankings", exact: true })).toHaveAttribute("aria-current", "page");
@@ -296,4 +311,57 @@ test("player performance keeps full-height themed charts and range controls", as
   expect(await dialog.evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
   await dialog.getByRole("button",{name:"Close dialog"}).click();
   await expect(dialog).toHaveCount(0);
+});
+
+
+test("Dossier requests older matches on demand and keeps profile tabs independent", async ({ page }) => {
+  await setup(page, 390, "dark");
+  const rows = await seed(page);
+  const player = rows[0];
+  const history = Array.from({ length: 24 }, (_, index) => ({
+    ...match, _id: id(900 + index), name: index === 23 ? "Older club fixture" : "League match " + index,
+    date: new Date(Date.UTC(Number(season), 11, 24 - index)).toISOString(),
+    classification: { clubMatch: index === 23, clasico: false },
+    participants: [{ player: player.playerId, team: "A" }],
+  }));
+  let fullReads = 0;
+  await page.route(new RegExp("/api/(?:workspaces/[^/]+/)?stats/player/" + player.playerId + "(?:\\?.*)?$"), route => {
+    const full = new URL(route.request().url()).searchParams.get("historyLimit") === "all";
+    if (full) fullReads++;
+    return route.fulfill({ json: {
+      player: { _id: player.playerId, name: player.name, position: player.position },
+      stats: { ...player, matches: history.length, wins: 24, draws: 0, losses: 0, cleanSheetRate: 0 },
+      matches: full ? history : history.slice(0, 20), awards: [], milestones: [], achievements: [], clasico: { matches: 0 },
+      seasons: [{ ...player, year: Number(season), matches: 24 }, { ...player, year: Number(season) - 1, ggRating: 6.5 }],
+    } });
+  });
+  await page.route(new RegExp("/api/(?:workspaces/[^/]+/)?players/" + player.playerId + "/attributes(?:\\?.*)?$"), route => route.fulfill({ json: {
+    ovr: 60, matchesPlayed: 24, sampleStage: "established", attributes: { pace: null, shooting: 55, passing: 41, dribbling: 70, defending: 77, physical: null },
+    evidence: { matchesAnalyzed: 24 },
+  } }));
+  await page.goto(pageUrl({ tab: "players", player: player.playerId }));
+  const dossier = profile(page);
+  const tabs = dossier.getByRole("group", { name: "Player profile views" });
+  await expect(dossier.locator(".bl-dossier-ovr strong")).toHaveText("60");
+  await expect(dossier.locator(".bl-dossier-bar").first().locator("strong")).toHaveText("—");
+  await expect(dossier.getByRole("heading", { name: "Match history" })).toHaveCount(0);
+  expect(fullReads).toBe(0);
+  await tabs.getByRole("button", { name: "Stats & history" }).click();
+  const list = dossier.getByRole("region", { name: "Match history" });
+  await expect(list.locator(".bl-dossier-match")).toHaveCount(4);
+  expect(fullReads).toBe(0);
+  await dossier.getByLabel("Performance season").selectOption(String(Number(season) - 1));
+  await expect(dossier.getByRole("heading", { name: (Number(season) - 1) + " season" })).toBeVisible();
+  await list.getByRole("button", { name: "Clubs", exact: true }).click();
+  await expect(list.getByRole("button", { name: /Older club fixture/ })).toBeVisible();
+  await expect.poll(() => fullReads).toBeGreaterThan(0);
+  await list.getByRole("button", { name: "All matches" }).click();
+  await list.getByRole("button", { name: "View all" }).click();
+  await expect(list.locator(".bl-dossier-match")).toHaveCount(24);
+  await list.getByRole("button", { name: "Show less", exact: true }).first().click();
+  await expect(list.locator(".bl-dossier-match")).toHaveCount(4);
+  await tabs.getByRole("button", { name: "About" }).click();
+  await expect(dossier.getByRole("heading", { name: "The player" })).toBeVisible();
+  await expect(dossier.getByRole("heading", { name: "Match history" })).toHaveCount(0);
+  await expect(dossier.getByRole("button", { name: "Delete Player" })).toHaveCount(0);
 });
