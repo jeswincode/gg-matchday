@@ -7,6 +7,7 @@ import {connectClubsDatabase,disconnectClubsDatabase} from './config/clubsDataba
 import {startClubSyncWorker} from './services/clubsSync.js';
 import {startClubsMaintenanceWorker} from './services/clubsMaintenance.js';
 import {startStatisticsMaintenanceWorker} from './services/persistedStatistics.js';
+import {closeWorldRooms} from "./routes/communityWorld.js";
 import {closeLiveData} from './services/liveData.js';
 import {migrateV4ProfileLinks} from './services/profileLinks.js';
 import ClubMatch from './models/clubs/ClubMatch.js';
@@ -62,6 +63,7 @@ async function startServer(){
     const shutdown=async(signal)=>{
       console.log(`GG Matchday shutting down (${signal})`);
       closeLiveData();
+      closeWorldRooms();
       clearInterval(retentionTimer);
       clearInterval(flickResetTimer);
       clearTimeout(historyTimer);

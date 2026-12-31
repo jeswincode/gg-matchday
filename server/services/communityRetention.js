@@ -36,6 +36,7 @@ async function pruneExpiredScopedRecords(db, collection, now) {
 export const pruneExpiredChat = (db, now = new Date()) => pruneExpiredScopedRecords(db, "chatmessages", now);
 // TTL normally removes the sessions automatically. Keep the same scoped
 // fallback as chat for deployments where automatic index creation is disabled.
+export const pruneExpiredWorldSessions = (db, now = new Date()) => pruneExpiredScopedRecords(db, "world_room_sessions", now);
 export const pruneExpiredGameRuns = (db, now = new Date()) => pruneExpiredScopedRecords(db, "game_run_sessions", now);
 
 export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
@@ -54,6 +55,7 @@ export function startCommunityRetentionWorker(intervalMs = 15 * 60_000) {
         });
       }
       try {
+        if (process.env.BALLERS_EARTH || process.env.BALLERS_EARTH_REVIEWERS) await pruneExpiredWorldSessions(mongoose.connection.db);
         const removed = await pruneExpiredGameRuns(mongoose.connection.db);
         if (removed) console.log("Expired game verification sessions removed.", { removed });
       } catch (error) {
