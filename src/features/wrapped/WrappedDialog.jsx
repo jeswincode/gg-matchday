@@ -5,6 +5,8 @@ import WrappedIntro from "./WrappedIntro";
 import WrappedRecap from "./WrappedRecap";
 import WrappedKeepsake from "./WrappedKeepsake";
 import WrappedCinematic from "./WrappedCinematic";
+import WrappedShareCard from "./WrappedShareCard";
+import { markWrappedSeen } from "./wrappedSeen";
 import { isCinematicWrapped, isEditorialWrapped } from "./wrappedCinematicData";
 import "./wrapped-dialog.css";
 
@@ -20,11 +22,12 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
   const cinematic = editorial || isCinematicWrapped(entry.data);
   const cinematicData = editorial ? entry.data.editorial : entry.data;
   const story = editorial ? {model:cinematicData.model,community:entry.data.community,personal:entry.data.personal} : undefined;
-  const [phase, setPhase] = useState(entry.intro ? "intro" : cinematic ? "opening" : "story");
+  const returning = cinematic && Boolean(entry.returning);
+  const [phase, setPhase] = useState(entry.intro ? "intro" : returning ? "keepsake" : cinematic ? "opening" : "story");
   const [chapterIndex, setChapterIndex] = useState(0);
   const [startAtEnd, setStartAtEnd] = useState(false);
-  const [keepsakeZoom, setKeepsakeZoom] = useState(0);
-  const [keepsakeFace, setKeepsakeFace] = useState(19);
+  const [keepsakeZoom, setKeepsakeZoom] = useState(returning ? 1 : 0);
+  const [keepsakeFace, setKeepsakeFace] = useState(returning ? 0 : 19);
   const [replay, setReplay] = useState(false);
   const [replayBeat, setReplayBeat] = useState(0);
   const [openingReplay, setOpeningReplay] = useState(false);
@@ -34,14 +37,27 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
   function completeIntro() {
     lease.current?.release();
     lease.current = null;
-    setPhase(cinematic ? "opening" : "story");
+    setPhase(returning ? "keepsake" : cinematic ? "opening" : "story");
   }
 
   function finishOpening() {
     if (openingReplay) { setOpeningReplay(false);setArriveAtKeepsake(true);setPhase("keepsake"); }
     else { setReplay(false);setChapterIndex(0);setStartAtEnd(false);setPhase("story"); }
   }
+  function finalViewed() {
+    markWrappedSeen(entry.scope, entry.data);
+  }
+  function replayFull() {
+    setOpeningReplay(false);setReplay(false);setChapterIndex(0);setReplayBeat(0);setStartAtEnd(false);setArriveAtKeepsake(false);setPhase("opening");
+  }
+  function showShareCard() {
+    if (!entry.data.preview && entry.data.revealed) setPhase("share");
+  }
+  function closeShareCard() {
+    setStartAtEnd(true);setPhase("story");
+  }
   function finishStory() {
+    finalViewed();
     setReplay(false);setKeepsakeFace(19);setKeepsakeZoom(0);setArriveAtKeepsake(true);setPhase("keepsake");
   }
   function nextChapter() {
@@ -68,7 +84,7 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
     if (index >= 0) { setStartAtEnd(false);setChapterIndex(index);setReplayBeat(face.beatIndex ?? 0);setReplay(true);setPhase("story"); }
   }
 
-  const dismiss = useEffectEvent(onClose);
+  const dismiss = useEffectEvent(() => { if (phase === "share") closeShareCard(); else onClose(); });
   const finish = useEffectEvent(completeIntro);
   useLayoutEffect(() => {
     const root = document.getElementById("root");
@@ -141,19 +157,19 @@ function StoryDialog({ entry, communityName, onClose, restoreFocus }) {
   return <section className="bl-wrapped-overlay" data-phase={phase} data-no-tab-swipe role="dialog" aria-modal="true"
     aria-label={`Ballers Wrapped ${entry.data.year}`} ref={dialog} tabIndex={-1}>
     {phase !== "intro" && <header className="bl-wrapped-dialog-head">
-      <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={onClose} aria-label="Close Ballers Wrapped"><BallersIcon name="close" /></button>
+      <button ref={closeButton} type="button" className="bl-wrapped-close" onClick={phase === "share" ? closeShareCard : onClose} aria-label={phase === "share" ? "Back to highlight" : "Close Ballers Wrapped"}><BallersIcon name="close" /></button>
       <strong>BALLERS<span>.</span> <small>{entry.data.preview ? "PREVIEW" : "WRAPPED"}</small></strong>
     </header>}
     {phase === "intro" ? <>
       <button type="button" className="bl-wrapped-intro-access" onClick={completeIntro}>Skip reveal</button>
       <WrappedIntro run={run} onComplete={completeIntro} />
-    </> : !cinematic ? <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} /> :
+    </> : phase === "share" ? <WrappedShareCard data={entry.data} communityName={communityName} onBack={closeShareCard} /> : !cinematic ? <WrappedRecap data={entry.data} communityName={communityName} reduced={reduced} /> :
       phase === "opening" ? <WrappedKeepsake key="opening" faces={cinematicData.keepsake} mode="opening" initialFace={0} reduced={reduced}
         communityName={communityName} year={entry.data.year} preview={entry.data.preview} openingReplay={openingReplay} onContinue={finishOpening} /> :
       phase === "keepsake" ? <WrappedKeepsake key="keepsake" faces={cinematicData.keepsake} initialFace={keepsakeFace} reduced={reduced}
-        communityName={communityName} year={entry.data.year} preview={entry.data.preview} arrival={arriveAtKeepsake} initialZoom={keepsakeZoom} onZoom={setKeepsakeZoom} onSelected={setKeepsakeFace} onOpen={openHighlight} /> :
+        communityName={communityName} year={entry.data.year} preview={entry.data.preview} arrival={arriveAtKeepsake} initialZoom={keepsakeZoom} onZoom={setKeepsakeZoom} onSelected={setKeepsakeFace} onOpen={openHighlight} onReplayFull={replayFull} /> :
       <WrappedCinematic year={entry.data.year} story={story} chapters={cinematicData.chapters} index={chapterIndex} onNext={nextChapter} onPrevious={previousChapter} onSelectChapter={selectChapter} startAtEnd={startAtEnd}
-        reduced={reduced} preview={entry.data.preview} communityName={communityName} replay={replay} startBeat={replay ? replayBeat : 0} onReturn={returnToKeepsake} />}
+        reduced={reduced} preview={entry.data.preview} communityName={communityName} replay={replay} startBeat={replay ? replayBeat : 0} onReturn={returnToKeepsake} onFinalViewed={finalViewed} onShare={!entry.data.preview && entry.data.revealed ? showShareCard : undefined} />}
   </section>;
 }
 

@@ -110,3 +110,9 @@ html[data-ballers-entry-theme="gold"] .bl-keepsake-print h2 { color:#705023; }
 html[data-ballers-entry-theme="gold"] .bl-keepsake-eyebrow { color:#6e502a; }
 html[data-ballers-entry-theme="gold"] .bl-keepsake-print-title { color:#493315; }
 html[data-ballers-entry-theme="gold"] :is(.bl-keepsake-edition,.bl-keepsake-detail) { color:#534026; }
+
+.bl-wrapped-overlay .bl-keepsake-replay-full {
+  display:block; width:max-content; max-width:100%; margin:8px auto 0;
+  pointer-events:auto; color:var(--wrap-ink); background:#11101bea;
+  border:1px solid var(--wrap-edge); border-radius:24px; padding:7px 15px;
+}

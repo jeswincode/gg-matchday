@@ -1,0 +1,17 @@
+.bl-wrapped-share-screen {
+  position:absolute; inset:calc(max(10px,env(safe-area-inset-top)) + 58px) 0 0;
+  display:flex; flex-direction:column; align-items:center; gap:12px;
+  padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  overflow:auto; text-align:center;
+  background:radial-gradient(ellipse at center,var(--wrap-panel),#0a090d 74%);
+}
+.bl-wrapped-share-screen header { flex:none; }
+.bl-wrapped-share-screen header p { color:var(--wrap-accent); font-weight:800; font-size:.72rem; letter-spacing:.1em; margin:0; }
+.bl-wrapped-share-screen h2 { margin:2px 0; font:800 clamp(1.65rem,7vw,2.5rem)/1 "Ballers Display",sans-serif; text-transform:uppercase; }
+.bl-wrapped-share-screen header span { color:var(--wrap-muted); font-size:.78rem; }
+.bl-wrapped-share-art { min-height:160px; flex:1 0 160px; width:100%; display:flex;align-items:center;justify-content:center; }
+.bl-wrapped-share-art img { display:block; object-fit:contain; max-width:min(100%,440px); max-height:100%; height:100%; width:auto; aspect-ratio:4/5; border:1px solid var(--wrap-edge); border-radius:9px; }
+.bl-wrapped-share-actions { flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,400px); }
+.bl-wrapped-share-actions button:last-child { grid-column:1/-1;background:none;box-shadow:none;border-color:transparent;color:var(--wrap-muted); }
+.bl-wrapped-overlay .bl-wrapped-share-primary {background:var(--wrap-action);color:var(--wrap-on-accent);border-color:var(--wrap-action);}
+.bl-wrapped-share-status { flex:none;margin:0; }

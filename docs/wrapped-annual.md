@@ -28,8 +28,33 @@ Home's Wrapped ticket stays in its existing location and shows only the latest
 released edition, preserving the first edition's private admin preview. You
 (profile) has a Wrapped collection button that opens a separate swipeable
 showcase of released season covers, newest first, with no year selector.
-Tap a cover to replay that exact season. Verified admin metadata may show a
+Tap a cover to revisit that exact season. Verified admin metadata may show a
 separate private preview cover, never mixed with published editions. Every
 edition uses the same intro, story and physical-ball navigation with correctly
 scoped dates and next-season label. The frontend follows the server clock and
 pins the year printed on the tapped cover through midnight rollover.
+
+## Viewing and sharing
+
+A completed released edition is remembered on the current browser/device
+using only a boolean marker keyed to community, signed-in account, linked
+player and edition year. No recap, card image, or statistics are retained
+in storage. An interrupted first viewing starts the highlights again. The
+closing beat marks the first visit complete. Admin previews and unreleased
+years never create the marker. Each subsequent open still requests fresh
+edition-scoped data from the server and plays the normal Companion reveal
+(unless motion is reduced), then opens the physical ball at surface zoom.
+A visible replay action starts the full story, and all existing individual
+panel navigation remains available. A fresh device or cleared browser
+storage will play the first-view experience again.
+
+The final highlight of a published cinematic recap opens a local 4:5 editorial portrait
+share-card preview. The PNG is created from a small whitelist of the
+viewer's own season totals and anonymized community aggregates; no account
+IDs, other players' names, private preview awards, match records or URL
+tokens are exported. File sharing is attempted only from a direct user
+tap and only with native file-share support; a Save PNG fallback works
+without that API. The feature requires no server write or external upload.
+The design is the approved Floodlight Editorial poster, adapted in both
+Floodlights and Club Gold with a text-free background and freshly rendered
+type/statistics from the selected edition.

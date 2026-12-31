@@ -312,7 +312,7 @@ function Beat({ beat, chapter, reduced, story, replay, communityName, preview, y
 
 // A chapter owns its own timeline, keyed by chapter ID from the controlled
 // parent. Time spent in another tab does not silently consume story beats.
-function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd, story, communityName, year }) {
+function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapter, reduced, preview, replay, onReturn, startBeat, startAtEnd, story, communityName, year, onFinalViewed, onShare }) {
   const count = chapters.length;
   const beats = chapter.beats?.length ? chapter.beats : [{ headline: chapter.title, style: "tease" }];
   const [beatIndex, setBeatIndex] = useState(() => startAtEnd ? beats.length - 1 : Math.max(0, Math.min(beats.length - 1, Number.isInteger(startBeat) ? startBeat : 0)));
@@ -323,6 +323,11 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   const evidence = Boolean(beat.groups?.length || beat.editorial?.interactive);
   const atLastBeat = beatIndex === beats.length - 1;
   const complete = finished || (evidence && atLastBeat);
+  const finalBeat = index === count - 1 && atLastBeat;
+  const finishViewing = useEffectEvent(() => onFinalViewed?.());
+  // Only a published story that actually reaches the closing beat is seen.
+  // Opening, closing early, a preview and chapter replays do not mark it.
+  useEffect(() => { if (finalBeat && !preview && !replay) finishViewing(); }, [finalBeat, preview, replay]);
   const stage = useRef(null);
   const viewport = useRef(null);
   useLayoutEffect(() => { if (viewport.current) viewport.current.scrollTop = 0; }, [chapter.id, beatIndex, restart]);
@@ -407,6 +412,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
     <div className="bl-cinema-viewport" ref={viewport} tabIndex={evidence ? 0 : undefined} aria-label={evidence ? "Scrollable highlight details" : undefined}>
       <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live={evidence ? "off" : "polite"} aria-atomic={!evidence}>
         <Beat beat={beat} chapter={chapter} reduced={reduced} story={story} replay={replay} communityName={communityName} preview={preview} year={year} />
+        {finalBeat && !preview && onShare && <button type="button" className="bl-cinema-share-season" aria-label="Share this season card" onClick={onShare}>Share season card <span aria-hidden="true">↗︎</span></button>}
       </div>
     </div>
     <div className="bl-cinema-bottom">
@@ -431,9 +437,9 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
   </section>;
 }
 
-export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false, story, communityName, year=2026 }) {
+export default function WrappedCinematic({ chapters, index, onNext, onPrevious, onSelectChapter, reduced = false, preview = false, replay = false, onReturn, startBeat = 0, startAtEnd = false, story, communityName, year=2026, onFinalViewed, onShare }) {
   const chapter = chapters?.[index];
   if (!chapter) return null;
   return <Timeline key={`${chapter.id}-${index}-${startBeat}-${startAtEnd}`} chapter={chapter} index={index} chapters={chapters} onNext={onNext} onPrevious={onPrevious} onSelectChapter={onSelectChapter}
-    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} story={story} communityName={communityName} year={year} />;
+    reduced={reduced} preview={preview} replay={replay} onReturn={onReturn} startBeat={startBeat} startAtEnd={startAtEnd} story={story} communityName={communityName} year={year} onFinalViewed={onFinalViewed} onShare={onShare} />;
 }

@@ -1107,3 +1107,76 @@ test("Club Gold recolors the original Companion ball, fusion, zoomed globe and s
   await expect(dialog).toHaveCount(0);
   await expect(ordinary).toHaveCSS("filter",/hue-rotate\(135deg\)/);
 });
+
+test("first viewing remains intact, finishing unlocks the direct ball and season-card export", async ({ page }) => {
+  test.slow();
+  await setup(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const recap={...cinematicPayload,community:{...cinematicPayload.community,recordedAssists:123},
+    personal:{...cinematicPayload.personal,matches:9,wins:6,draws:0,losses:3,assists:4,potm:1,cleanSheets:2,ggRating:7.36,
+      archetype:{title:"The Game Breaker"},awards:[{title:"Golden Boot"}]}};
+  await page.route(route, intercepted=>intercepted.fulfill({json:recap}));
+  await page.goto(home);
+  const opener=page.getByRole("button",{name:"Open Ballers Wrapped "+WRAPPED_YEAR});
+  const dialog=readDialog(page);
+  const cinema=dialog.locator(".bl-wrapped-cinematic");
+  await opener.tap();
+  await expect(dialog).toHaveAttribute("data-phase","opening");
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  await expect(dialog.getByRole("button",{name:"Share this season card"})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // An interrupted first view remains uncompleted, even after refresh.
+  await page.reload();
+  await opener.tap();
+  await expect(dialog).toHaveAttribute("data-phase","opening");
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  await cinema.locator(".bl-cinema-chapters button").last().click();
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  await dialog.getByRole("button",{name:"Share this season card"}).click();
+  await expect(dialog).toHaveAttribute("data-phase","share");
+  await expect(dialog.locator(".bl-wrapped-share-art img")).toBeVisible();
+  await expect(dialog.locator(".bl-wrapped-share-art img")).toHaveAttribute("alt",/Goals 7/);
+  expect(await dialog.locator(".bl-wrapped-share-art img").evaluate(img=>[img.naturalWidth,img.naturalHeight])).toEqual([1080,1350]);
+  const downloadPromise=page.waitForEvent("download");
+  await dialog.getByRole("button",{name:"Save PNG"}).click();
+  const downloaded=await downloadPromise;
+  expect(downloaded.suggestedFilename()).toBe("ballers-wrapped-2026.png");
+  // Exercise native share with the exported file, not a URL/share link.
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,"canShare",{configurable:true,value:()=>true});
+    Object.defineProperty(navigator,"share",{configurable:true,value:async ({files})=>{
+      window.sharedCard={name:files[0].name,type:files[0].type,size:files[0].size};
+    }});
+  });
+  await dialog.getByRole("button",{name:"Share card",exact:false}).click();
+  expect(await page.evaluate(()=>window.sharedCard)).toMatchObject({name:"ballers-wrapped-2026.png",type:"image/png"});
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveAttribute("data-phase","story");
+  await expect(cinema).toHaveAttribute("data-chapter-id","identity");
+  await expect(cinema).toHaveAttribute("data-beat-index","1");
+  // Reopening from the very same ticket after completing the final beat.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await opener.tap();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+  await expect(dialog.locator(".bl-keepsake-stage")).toHaveAttribute("data-zoom","1.000");
+  await expect(dialog.locator(".bl-keepsake-face[data-active]")).toHaveAttribute("data-face-index","0");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.locator(".bl-keepsake-face[data-active]")).toHaveAttribute("data-face-index","1");
+  const ballBox=await dialog.locator(".bl-keepsake-stage").boundingBox();
+  await page.touchscreen.tap(ballBox.x+ballBox.width/2,ballBox.y+ballBox.height/2);
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  await dialog.getByRole("button",{name:"Return to ball"}).click();
+  await expect(dialog.locator(".bl-keepsake-stage")).toHaveAttribute("data-zoom","1.000");
+  await dialog.getByRole("button",{name:/Replay full highlights/}).click();
+  await expect(dialog).toHaveAttribute("data-phase","opening");
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema).toHaveAttribute("data-chapter-id","community");
+  await page.keyboard.press("Escape");
+  await opener.tap();
+  await expect(dialog).toHaveAttribute("data-phase","keepsake");
+});

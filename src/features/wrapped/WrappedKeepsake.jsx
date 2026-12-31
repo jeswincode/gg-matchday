@@ -28,7 +28,7 @@ function FacePrint({ face, communityName, opening, year }) {
 }
 
 export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summary", reduced, communityName, preview, year=2026,
-  onOpen, onContinue, onSelected, openingReplay = false, arrival = false, initialZoom = 0, onZoom }) {
+  onOpen, onContinue, onSelected, openingReplay = false, arrival = false, initialZoom = 0, onZoom, onReplayFull }) {
   const opening = mode === "opening";
   const [index, setIndex] = useState(initialFace);
   const [dragging, setDragging] = useState(false);
@@ -345,6 +345,7 @@ export default function WrappedKeepsake({ faces, initialFace = 0, mode = "summar
       <div className="bl-keepsake-footer">
         <p aria-live="polite">{selected.title} · {selected.value}</p>
         <span>Tap a highlight to relive it</span><span className="bl-keepsake-zoom-hint">Drag the surface · Pinch inward to zoom out</span>
+        {onReplayFull && <button type="button" className="bl-keepsake-replay-full" disabled={busy} onClick={onReplayFull}>↶ Replay full highlights</button>}
         <div className="bl-keepsake-controls" aria-label="Keepsake controls">
           <button type="button" aria-label="Previous keepsake highlight" disabled={busy} onClick={()=>move(-1)}><BallersIcon name="left"/></button>
           <button type="button" aria-label={"Open "+selected.title} disabled={busy} onClick={()=>enter(index)}>Open highlight</button>
