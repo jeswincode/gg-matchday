@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isGoldBallTheme, ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
-import { drawWrappedShareCard, wrappedShareModel } from "./wrappedShareCard";
+import { drawWrappedShareCard, wrappedShareModel } from "./wrappedSharePoster.js";
 import "./wrapped-share-card.css";
 
 function loadImage(src) {
