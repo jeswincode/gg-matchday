@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 const seededName = "E2E Rating Explanation Match";
 const recordUrl = "/?tab=matches&action=record";
@@ -341,7 +342,7 @@ test("mobile dock preserves the chosen ladder, roster, calendar date and result 
   test.skip(!isPhone(info), "This checks the mobile dock.");
   const results = await (await request.get("http://127.0.0.1:5000/api/matches")).json();
   const match = results.find(item => item.name === seededName);
-  const day = Number(match.date.slice(8, 10));
+  const day = Number(clubDateKey(match.date).slice(8, 10));
   await page.goto("/?tab=players&e2eRole=guest");
   const dock = page.getByRole("navigation", { name: "Main navigation" });
   const search = page.getByRole("searchbox", { name: "Search players" });
