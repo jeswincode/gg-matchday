@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 const origin = "http://127.0.0.1:5000";
 const api = origin + "/api";
@@ -73,7 +74,7 @@ test("clubs form, book and settle an official Matchday result inside their commu
     proposalVersion: contracts.proposalVersion, retainedPlayerIds: contracts.club.memberIds,
   }, 409);
   expect(await call("GET", renewalPath, home.captain)).toEqual(contracts);
-  const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const day = offset => clubDateKey(Date.now() + offset * 86_400_000);
   const fixture = await call("POST", clubs + "/matches", home.captain, {
     clubAId: home.club._id, clubBId: away.club._id, fixtureDate: day(2),
   }, 201);
@@ -84,7 +85,7 @@ test("clubs form, book and settle an official Matchday result inside their commu
     await page.goto("/?" + new URLSearchParams({ community: id, tab: "calendar",
       e2eRole: owner["X-E2E-Test-Role"], e2ePlayerId: owner["X-E2E-Test-Player-Id"] }));
     const fixtureDay = new Date(day(2) + "T12:00:00Z");
-    if (fixtureDay.getUTCMonth() !== new Date().getUTCMonth()) await page.getByRole("button", { name: "Next month" }).click();
+    if (day(2).slice(0, 7) !== day(0).slice(0, 7)) await page.getByRole("button", { name: "Next month" }).click();
     const matchDates = page.getByRole("group", { name: "Quick calendar dates" });
     await matchDates.getByRole("button", { name: new RegExp(" " + fixtureDay.getUTCDate() + "$") }).click();
     await expect(page.getByText("No Club fixtures on this date.")).toBeVisible();
