@@ -541,9 +541,11 @@ html[data-ballers-entry-theme="gold"] .bl-cinema-background[data-scene="duo"] .b
 .bl-wrapped-cinematic[data-replay] .bl-cinema-controls .bl-cinema-next {justify-self:end;min-width:0;max-width:100%;overflow-wrap:anywhere}
 
 .bl-wrapped-overlay .bl-cinema-share-season {
-  display:flex; align-items:center; justify-content:center; gap:12px;
-  width:max-content; max-width:100%; margin:14px auto 3px;
-  color:var(--wrap-on-accent); background:var(--wrap-action);
-  border:1px solid var(--wrap-action); border-radius:24px;
+  display:flex; align-items:center; justify-content:center;
+  width:max-content; min-width:112px; max-width:100%; min-height:44px; margin:14px auto 3px;
+  color:var(--wrap-accent); background:transparent;
+  border:1px solid var(--wrap-edge); border-radius:24px; box-shadow:none;
+  text-shadow:0 1px 4px #090710;
 }
-.bl-wrapped-overlay .bl-cinema-share-season:active { background:var(--wrap-accent); color:var(--wrap-on-accent); }
+.bl-wrapped-overlay .bl-cinema-share-season:active { background:transparent; color:var(--wrap-ink); border-color:var(--wrap-accent); }
+.bl-wrapped-overlay .bl-cinema-share-season:focus-visible { outline:2px solid var(--wrap-accent); outline-offset:2px; }

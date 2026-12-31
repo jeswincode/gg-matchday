@@ -412,7 +412,7 @@ function Timeline({ chapter, index, chapters, onNext, onPrevious, onSelectChapte
     <div className="bl-cinema-viewport" ref={viewport} tabIndex={evidence ? 0 : undefined} aria-label={evidence ? "Scrollable highlight details" : undefined}>
       <div className="bl-cinema-reveal" key={`${chapter.id}-${beatIndex}-${restart}`} aria-live={evidence ? "off" : "polite"} aria-atomic={!evidence}>
         <Beat beat={beat} chapter={chapter} reduced={reduced} story={story} replay={replay} communityName={communityName} preview={preview} year={year} />
-        {finalBeat && !preview && onShare && <button type="button" className="bl-cinema-share-season" aria-label="Share this season card" onClick={onShare}>Share season card <span aria-hidden="true">↗︎</span></button>}
+        {finalBeat && !preview && onShare && <button type="button" className="bl-cinema-share-season" aria-label="Share card" onClick={onShare}>Share card</button>}
       </div>
     </div>
     <div className="bl-cinema-bottom">

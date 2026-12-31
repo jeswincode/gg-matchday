@@ -96,7 +96,7 @@ test("Wrapped fails closed, then opens the server's season and supports swipe, k
   await expect(dialog.locator(".bl-wrapped-floating-progress")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const close = await dialog.getByRole("button", { name: "Close Ballers Wrapped" }).boundingBox();
   expect(close.x).toBeLessThan(box.width / 2);
-  await expect(dialog.getByRole("button", { name: "Share this season card" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Share card", exact: true })).toHaveCount(0);
   const header = dialog.locator(".bl-wrapped-dialog-head");
   await expect(header).toHaveCSS("background-image", "none");
   await expect(header).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -274,7 +274,7 @@ test("server-authorized private preview is labelled, has no export action and re
   const dialog = readDialog(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".bl-wrapped-dialog-head")).toContainText("PREVIEW");
-  await expect(dialog.getByRole("button", { name: "Share this season card" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Share card", exact: true })).toHaveCount(0);
   response = wrappedReleaseStatus(WRAPPED_RELEASE_AT - 59000);
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await expect(dialog).toHaveCount(0);
@@ -458,7 +458,7 @@ test("cinematic Wrapped lands on 2026, plays real beat reveals, finishes at anti
   expect([0,1,12,18,19].map(String)).toContain(selected);
   // There is no header backing or download reintroduced by the new flow.
   await expect(dialog.locator(".bl-wrapped-dialog-head")).toHaveCSS("background-image","none");
-  await expect(dialog.getByRole("button",{name:"Share this season card"})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Share card",exact:true})).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -1124,7 +1124,7 @@ test("first viewing remains intact, finishing unlocks the direct ball and season
   await expect(dialog).toHaveAttribute("data-phase","opening");
   await page.keyboard.press("ArrowRight");
   await expect(cinema).toHaveAttribute("data-chapter-id","community");
-  await expect(dialog.getByRole("button",{name:"Share this season card"})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Share card",exact:true})).toHaveCount(0);
   await page.keyboard.press("Escape");
   // An interrupted first view remains uncompleted, even after refresh.
   await page.reload();
@@ -1135,7 +1135,13 @@ test("first viewing remains intact, finishing unlocks the direct ball and season
   await cinema.locator(".bl-cinema-chapters button").last().click();
   await page.keyboard.press("ArrowRight");
   await expect(cinema).toHaveAttribute("data-beat-index","1");
-  await dialog.getByRole("button",{name:"Share this season card"}).click();
+  const shareCTA=cinema.getByRole("button",{name:"Share card",exact:true});
+  await expect(shareCTA).toHaveText("Share card");
+  await expect(shareCTA).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(shareCTA).toHaveCSS("background-image","none");
+  await expect(shareCTA).toHaveCSS("box-shadow","none");
+  expect((await shareCTA.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await shareCTA.click();
   await expect(dialog).toHaveAttribute("data-phase","share");
   await expect(dialog.locator(".bl-wrapped-share-art img")).toBeVisible();
   await expect(dialog.locator(".bl-wrapped-share-art img")).toHaveAttribute("alt",/Goals 7/);
