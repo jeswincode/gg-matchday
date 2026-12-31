@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 process.env.NODE_ENV = "test";
 process.env.E2E_TEST_AUTH_SECRET ||= "gg-matchday-e2e-only-secret";
@@ -166,7 +167,8 @@ await Promise.all([
 ]);
 
 const ratingExplanationMatch = await Match.create({
-  date: new Date(),
+  // Real date-only match records use a canonical UTC day, not the runner instant.
+  date: new Date(clubDateKey() + "T12:00:00Z"),
   name: "E2E Rating Explanation Match",
   teamA: { label: "E2E Rating Side A", score: 1 },
   teamB: { label: "E2E Rating Side B", score: 0 },
