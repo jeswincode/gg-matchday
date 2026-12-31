@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 const viewer = "65a000000000000000000002";
 const id = value => value.toString(16).padStart(24, "0");
-const year = new Date().getUTCFullYear();
+const year = Number(clubDateKey().slice(0, 4));
 const past = year - 1;
 const members = ["Sam Patel", "Alex Dias", "Taylor Fernandes", "Jordan Lee", "Cameron Reed",
   "Amelia Costa", "Devon Carter", "Leah Shah", "Maya Thomas", "Rafael Santiago", "Noah Campbell",
