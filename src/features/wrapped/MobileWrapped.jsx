@@ -4,6 +4,7 @@ import { HighlightRail } from "../ballers/MobileUI";
 import { validWrappedYear, wrappedReleaseAt } from "../../../shared/wrappedRelease";
 import { ALL_STARS_BALL_SMALL } from "../companion/allStarsBall";
 import { prepareWrappedCompanion } from "../companion/wrappedCompanionBridge";
+import { hasSeenWrapped } from "./wrappedSeen";
 import useWrappedRelease, { validWrappedRecap, wrappedPath } from "./useWrappedRelease";
 import { api } from "../../lib/api";
 import "./mobile-wrapped.css";
@@ -121,7 +122,7 @@ export default function MobileWrapped({ active, scope, communityName, archive = 
         window.history.pushState({ ...window.history.state, directory: historyKey, wrappedYear: recap.year }, "");
       }
       setDialog(() => module.default);
-      setEntry({ data: recap, intro: animated, reduced, run: { origin, session, ballImage: ballImage.current } });
+      setEntry({ data: recap, scope, returning: hasSeenWrapped(scope, recap), intro: animated, reduced, run: { origin, session, ballImage: ballImage.current } });
     } catch {
       if (pending.current === request) {
         setMessage("Couldn't open Wrapped. Tap to try again.");
@@ -215,7 +216,7 @@ export default function MobileWrapped({ active, scope, communityName, archive = 
       <span className="bl-wrap-edition-kicker">{preview ? "PRIVATE · ADMIN PREVIEW" : "BALLERS · SEASON RECAP"}</span>
       <strong>{year}<span>.</span></strong>
       <span className="bl-wrap-edition-wordmark">WRAPPED.</span>
-      <span className="bl-wrap-edition-footer">{openingYear === year ? "Opening your season…" : preview ? "Preview season" : "Replay your season"}<BallersIcon name="right" /></span>
+      <span className="bl-wrap-edition-footer">{openingYear === year ? "Opening your season…" : preview ? "Preview season" : "Revisit your season"}<BallersIcon name="right" /></span>
     </button>;
     return <div className="bl-wrapped-archive" ref={collection}>
       <img ref={ballImage} src={ALL_STARS_BALL_SMALL} alt="" hidden decoding="async" />
