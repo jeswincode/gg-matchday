@@ -5,6 +5,7 @@ import { InputError } from '../contracts/identity.ts';
 import type { CommunityBrand } from '../branding/identity.ts';
 import { foundingBrand } from '../branding/identity.ts';
 import { foundingCommunityId } from '../../shared/foundingCommunity.js';
+import { earthSlot, earthRegion, foundingKingdom, FOUNDING_SLOT, EARTH_MIN_MEMBERS, TERRITORIES_PER_REGION, EARTH_CAPACITY } from '../../shared/earthTerritories.js';
 
 export type Account = { _id: string; firebaseUid: string; globalPlayerId: string; lifetimePassGrantedAt?: Date };
 type Profile = { _id: string; customizedName?: true; seededPlayerId?: string } & ProfilePatch;
@@ -17,6 +18,7 @@ type Community = {
   writeVersion?: number;
   cleanupStartedAt?: Date;
   workspaceLeases?: Record<string, Date>;
+  earthKingdom?: { slot: number; version: number; foundedAt: Date };
 };
 type CreationReceipt = { _id: string; originalName: string; communityId?: string };
 type Member = {
@@ -70,6 +72,7 @@ export class CommunityStore {
       db.collection<Account>('accounts').createIndex({ firebaseUid: 1 }, { unique: true }),
       db.collection<Account>('accounts').createIndex({ globalPlayerId: 1 }, { unique: true }),
       db.collection<CreationReceipt>('communityCreationRequests').createIndex({ communityId: 1 }),
+      db.collection<Community>('communities').createIndex({ 'earthKingdom.slot': 1 }, { unique: true, partialFilterExpression: { 'earthKingdom.slot': { $type: 'number' } } }),
       db.collection<Profile>('globalPlayers').createIndex({ username: 1 }, { unique: true, partialFilterExpression: { username: { $type: 'string' } } }),
       ...Array.from(this.locations.values()).flatMap(({ db: tenantDb }) => [
         tenantDb.collection<Member>('memberships').createIndex({ communityId: 1, accountId: 1 }, { unique: true }),
@@ -341,6 +344,118 @@ export class CommunityStore {
       catch (error) { if (error instanceof AccessError) return null; throw error; }
     }));
     return { items: entries.filter(Boolean), next: ids.length > 25 ? ids[24] : null };
+  }
+
+  // Earth addresses live in the same authoritative community record. A unique
+  // slot index prevents overlapping kingdoms across API instances; cleanup
+  // hides a retiring community immediately and frees its address only when
+  // the existing retention transaction deletes the community itself.
+  async worldKingdom(communityId: string) {
+    if (communityId === foundingCommunityId) return foundingKingdom;
+    const { community } = await this.locate(communityId);
+    return community.earthKingdom ? earthSlot(community.earthKingdom.slot) : null;
+  }
+
+  async kingdomStatus(account: Account, communityId: string) {
+    // The founding route is already authenticated by the legacy workspace gate.
+    if (communityId === foundingCommunityId) return { home: { ...foundingKingdom, id: foundingCommunityId, name: foundingBrand.name }, canFound: false, eligible: true };
+    const current = await this.openCommunity(account, communityId);
+    const kingdom = await this.worldKingdom(communityId);
+    if (kingdom) return { home: { ...kingdom, id: current.id, name: current.brand.name }, canFound: false, eligible: true };
+    const { location } = await this.locate(communityId);
+    const members = await location.db.collection<Member>('memberships')
+      .find({ communityId }, { projection: { accountId: 1 } }).limit(EARTH_MIN_MEMBERS).toArray();
+    const eligible = members.length >= EARTH_MIN_MEMBERS;
+    return {
+      home: null, eligible, canFound: eligible && managers.includes(current.role),
+      minimumMembers: EARTH_MIN_MEMBERS,
+    };
+  }
+
+  async foundKingdom(account: Account, communityId: string, slot: number) {
+    const site = earthSlot(slot);
+    if (!site || slot === FOUNDING_SLOT || communityId === foundingCommunityId) throw new InputError('Choose an available territory.');
+    try {
+      return await this.within(account, communityId, managers, async (db, session) => {
+        const communities = this.control.db.collection<Community>('communities');
+        const community = await communities.findOne({ _id: communityId, cleanupStartedAt: { $exists: false } }, { session });
+        if (!community) throw new AccessError();
+        if (community.earthKingdom) return earthSlot(community.earthKingdom.slot);
+        const members = await db.collection<Member>('memberships').find({ communityId }, {
+          session, projection: { accountId: 1 },
+        }).limit(EARTH_MIN_MEMBERS).toArray();
+        // Membership rows are created only by community creation, approved
+        // join requests or redeemed invitations, never by pending requests.
+        if (new Set(members.map(member => member.accountId)).size < EARTH_MIN_MEMBERS)
+          throw new InputError('At least two approved community members are needed to found a kingdom.');
+        const occupied = await communities.findOne({ 'earthKingdom.slot': slot }, { session, projection: { _id: 1 } });
+        if (occupied) throw new RequestConflict();
+        const assigned = await communities.updateOne({ _id: communityId, earthKingdom: { $exists: false }, cleanupStartedAt: { $exists: false } }, {
+          $set: { earthKingdom: { slot, version: site.version, foundedAt: new Date() } },
+        }, { session });
+        if (!assigned.modifiedCount) throw new RequestConflict();
+        return site;
+      }, true);
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+      // A simultaneous claim for the same site must lose, while retries of a
+      // successful claim are idempotent and return the original address.
+      const current = await this.worldKingdom(communityId);
+      if (current) return current;
+      throw new RequestConflict();
+    }
+  }
+
+  async kingdomAtlas(account: Account, communityId: string, region?: number) {
+    const status = await this.kingdomStatus(account, communityId);
+    const communities = this.control.db.collection<Community>('communities');
+    const allocated = { 'earthKingdom.slot': { $gte: 1, $lt: EARTH_CAPACITY }, cleanupStartedAt: { $exists: false } };
+    const groups = await communities.aggregate<{ _id: number; count: number; firstSlot: number }>([
+      { $match: allocated },
+      { $group: { _id: { $floor: { $divide: ['$earthKingdom.slot', TERRITORIES_PER_REGION] } }, count: { $sum: 1 }, firstSlot: { $min: '$earthKingdom.slot' } } },
+    ]).toArray();
+    const counts = new Map(groups.map(group => [group._id, group.count]));
+    counts.set(0, (counts.get(0) ?? 0) + 1);
+    const sample = new Map(groups.map(group => [group._id, group.firstSlot]));
+    sample.set(0, FOUNDING_SLOT);
+    const regions = [...counts].map(([index, count]) => ({
+      ...earthRegion(index), count,
+      markerTerrain: count === 1 ? earthSlot(sample.get(index)!)?.terrain : undefined,
+    }));
+    if (region === undefined) return { ...status, regions, kingdoms: [], reservedSlots: [] };
+    if (!earthRegion(region)) throw new InputError('Choose a valid region.');
+    const start = region * TERRITORIES_PER_REGION;
+    // No community identifiers, names or membership data for outsiders:
+    // the natural map shows a real occupied kingdom without exposing a private workspace.
+    const rows = await communities.find({
+      ...allocated, 'earthKingdom.slot': { $gte: Math.max(1, start), $lt: start + TERRITORIES_PER_REGION },
+    }, { projection: { _id: 1, earthKingdom: 1 } }).limit(TERRITORIES_PER_REGION).toArray();
+    const kingdoms = await Promise.all(rows.map(async row => {
+      const site = earthSlot(row.earthKingdom!.slot);
+      try {
+        const member = await this.openCommunity(account, row._id);
+        return { ...site, id: member.id, name: member.brand.name, accessible: true };
+      } catch (error) {
+        if (!(error instanceof AccessError)) throw error;
+        return { ...site, accessible: false };
+      }
+    }));
+    if (region === 0 && communityId === foundingCommunityId) {
+      kingdoms.push({ ...foundingKingdom, id: foundingCommunityId, name: foundingBrand.name, accessible: true });
+    } else if (region === 0) {
+      try {
+        const member = await this.openCommunity(account, foundingCommunityId);
+        kingdoms.push({ ...foundingKingdom, id: member.id, name: member.brand.name, accessible: true });
+      } catch (error) {
+        if (!(error instanceof AccessError)) throw error;
+        kingdoms.push({ ...foundingKingdom, accessible: false } as typeof kingdoms[number]);
+      }
+    }
+    const retiring = await communities.find({
+      cleanupStartedAt: { $exists: true },
+      'earthKingdom.slot': { $gte: start, $lt: start + TERRITORIES_PER_REGION },
+    }, { projection: { earthKingdom: 1 } }).limit(TERRITORIES_PER_REGION).toArray();
+    return { ...status, regions, kingdoms, reservedSlots: retiring.map(row => row.earthKingdom!.slot) };
   }
 
   async within<T>(account: Account, communityId: string, roles: Member['role'][] | null,

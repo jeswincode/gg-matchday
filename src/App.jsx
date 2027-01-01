@@ -1,3 +1,4 @@
+import { useEarthEntrance } from "./features/earth/entrance";
 import MobileWrapped from "./features/wrapped/MobileWrapped";
 import DesktopDestinations from "./features/matchday/DesktopDestinations";
 import {lazy, useMemo, Suspense, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore} from 'react';
@@ -69,6 +70,7 @@ const DeferredDetail = lazy(loadMatchDetail);
 const TouchlineHome = lazy(() => import("./features/home/TouchlineHome"));
 const MatchBallotDialog = lazy(() => import('./features/matches/MatchBallot').then(module => ({ default: module.MatchBallotDialog })));
 const Awards = lazy(() => import('./components/Awards'));
+const Earth = lazy(()=>import("./features/earth/Earth"));
 const HallOfFame = lazy(() => import('./components/HallOfFame'));
 const loadInbox = () => import("./features/matchday/MobileInbox");
 const DeferredInbox = lazy(loadInbox);
@@ -317,7 +319,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     // A newer tap can supersede a detail before the outgoing frame has been captured.
     // Do not leave a Back entry for a page the user never saw.
     const interrupted = ballersMobile && document.documentElement.dataset.ballersMotion && routeHref.current !== window.location.href;
-    window.history[replace || interrupted || window.history.state?.directory ? "replaceState" : "pushState"](state, "", url);
+    window.history[replace || interrupted || (window.history.state?.directory && window.history.state.directory !== "ballers-earth") ? "replaceState" : "pushState"](state, "", url);
     applyRoute(readMatchdayRoute(url), false, dockPosition, jump, primary);
   }
 
@@ -877,6 +879,7 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
   const showFixture = Boolean(route.fixture && route.section === "fixtures" && (!ballersMobile || !showBallot));
   const showPanel = Boolean(route.panel && (!ballersMobile || (!showBallot && !showFixture)));
   // ActiveWorkspace remounts App on a community or account change. Keep drafts in memory only.
+  const earth = useEarthEntrance(accountId);
   const inboxCommunity = brand.founding ? "founding" : new URLSearchParams(window.location.search).get("community");
   const wrappedScope = platform && accountId ? JSON.stringify([inboxCommunity, accountId, linkedPlayerId || ""]) : "";
   const inboxMemory = useMemo(() => new Map([["account", accountId], ["role", backendUser?.role], ["community", inboxCommunity]]), [accountId, backendUser?.role, inboxCommunity]);
@@ -3157,6 +3160,20 @@ function App({ onCommunities, onGuestSignIn, onSignOut, onCommunitySettings, ide
     data-mobile-matchday-home={mobileHome || undefined}
     data-companion-view={route.action || (route.tab === "matches" && !route.match && ["calendar", "fixtures"].includes(route.section)
       ? route.section : undefined)}>
+    {earth.open && <Suspense fallback={<p role="status">Opening Ballers Earth…</p>}>
+      <Earth key={accountId} brand={brand} theme={theme} resume={earth.resume} remember={earth.remember} playerId={linkedPlayerId}
+        notices={news} matches={matches} fixtures={pendingFixtures} fixtureData={fixtureData}
+        loading={loadingMatches} error={archiveError} revision={refreshKey}
+        onNavigate={(type,id)=>{
+          earth.hide();
+          if(type==="fixture") openFixture(id);
+          if(type==="match") openMatchDetail(id);
+          if(type==="hall") go({tab:"rankings",section:"honours"},{returnable:true});
+          if(type==="clubs") go({tab:"clubs"},{returnable:true});
+          if(type==="players") go({tab:"players"},{returnable:true});
+          if(type==="manage" && isAdmin) onCommunitySettings?.();
+        }} manage={Boolean(isAdmin && onCommunitySettings)} />
+    </Suspense>}
     {inbox && <Suspense fallback={<p role="status">Opening {inbox}…</p>}>
       {accountId ? <WorkspacePage component={MobileInbox} key={accountId + backendUser.role} session={inboxMemory} panel={route.panel} isAdmin={isAdmin}
         from={window.history.state?.ggBack === navigationId && window.history.state?.ggFrom}

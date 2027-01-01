@@ -1,3 +1,4 @@
+import { requestEarth } from "../earth/entrance";
 import { useState } from "react";
 import Modal from "../../components/Modal";
 import BallersIcon from "../ballers/BallersIcon";
@@ -36,7 +37,7 @@ export default function DesktopDestinations({ active, scope, communityName, them
           <h3>COMMUNITY WORLD</h3>
           <p>A new place to explore together. The world is still being built.</p>
           <button type="button" className="bl-destination-link" aria-haspopup="dialog" aria-expanded={worldOpen}
-            onClick={() => setWorldOpen(true)}>Open Community World <BallersIcon name="right" /></button>
+            onClick={() => requestEarth(()=>setWorldOpen(true))}>Open Community World <BallersIcon name="right" /></button>
         </div>
       </section> : <section className="bl-desktop-sealed-portal" aria-label="Sealed New Year gift">
         <div aria-hidden="true" className="bl-desktop-sealed-stage">
