@@ -438,12 +438,19 @@ router.post("/room/:sessionId/action", async (req, res) => {
       return action === "street" || action === "enter"
         ? res.status(400).json({ message: "Unknown destination." })
         : restricted(res);
+    let roomCount = 0, roomIndex = -1;
     if (!publicWorldZone(zone)) {
       const club = clubs.find((c) => String(c._id) === clubhouseIdFor(zone));
       const roster = await linkedSquad(club);
       if (!roster.some((p) => String(p._id) === row.playerId)) return restricted(res);
+      roomCount = roster.length;
+      roomIndex = roster.findIndex(p=>String(p._id)===row.playerId);
     }
-    patch = zonePatch(zone, now, isStreet(zone) ? arrival(zone, clubs, row.zone, req.kingdom) : undefined);
+    const targetMap = mapFor(zone, roomCount, req.kingdom);
+    const privateReturn = row.zone.startsWith("room:") && zone.startsWith("club:")
+      ? targetMap.objects.find(o=>o.id==="room:"+roomIndex)?.door
+      : null;
+    patch = zonePatch(zone, now, isStreet(zone) ? arrival(zone, clubs, row.zone, req.kingdom) : privateReturn || targetMap.spawn);
   } else {
     let targetAvailable = false;
     if (!row.zone.startsWith("room:") && action === "wave" && validWorldSession(req.body?.target)) {

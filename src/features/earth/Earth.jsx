@@ -29,8 +29,8 @@ function buildItems(map, clubs, roster, hall, player, brand) {
       };
     }
     if (o.kind === "door") {
-      const p = roster[Number(o.id.slice(5))];
-      return { ...o, label: p.mine ? "My room" : "Private", locked: !p.mine };
+      const p = roster?.[Number(o.id.slice(5))];
+      return { ...o, label: p?.mine ? "My room" : "Private", locked: !p?.mine };
     }
     if (o.kind === "hq") return { ...o, label: brand.name + " HQ" };
     if (o.kind === "case")

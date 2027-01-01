@@ -886,3 +886,24 @@
 .be-atlas-v2 .be-kingdom-marker[data-compact="true"] span {opacity:0;pointer-events:none}
 .be-atlas-v2 .be-kingdom-marker[data-compact="true"]:is(:hover,:focus-visible) span {opacity:1}
 .be-atlas-v2 .be-kingdom-marker[data-compact="true"]::before {background:var(--accent);box-shadow:0 0 0 2px #171624,0 0 12px var(--accent)}
+
+.be-interior-label {
+  transform: translate(-50%, -50%);
+  color: #f5e7db;
+  background: #211b26e8;
+  border: 1px solid #8b6a7e;
+  border-radius: 2px;
+  font-size: 6.5px;
+  line-height: 1.15;
+  padding: 1px 2px;
+  max-width: 66px;
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.be-interior-label[data-locked="true"] { color: #aaa0b7; border-color: #625668; }
+.be-interior-earned { border-color: #d6ad6d; color: #f2d29a; }
+
+.be-interior-trophy { transform: translate(-50%, -100%); color:#ffe19c; filter:drop-shadow(0 0 2px #f4b952); }
+.be-interior-trophy svg { display:block; width:100%; height:auto; fill:#c9953d44; }

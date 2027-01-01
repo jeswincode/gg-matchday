@@ -112,16 +112,19 @@ for (const gold of [false, true])
     ]) {
       await visit(name);
       await zone(id);
+      await expect(world.locator("canvas[data-interior="+(id==="arena"?"arcade":id)+"]")).toBeVisible();
       await shot(id);
       await button(/^Leave /).click();
       await zone("world");
     }
     await visit(/My Club Regression/);
     await zone(/^club:/);
-    await expect(world.locator("[data-prop=door] canvas").first()).toBeVisible();
+    await expect(world.locator("canvas[data-interior=clubhouse]")).toBeVisible();
+    await expect(world.locator("[data-prop=door]").first()).toBeVisible();
     await shot("club");
     await visit("My room");
     await zone(/^room:/);
+    await expect(world.locator("canvas[data-interior=private]")).toBeVisible();
     await shot("private");
     await page.keyboard.press("Escape");
     await zone(/^club:/);

@@ -1,5 +1,6 @@
 import { riverfrontMap } from "./riverfront.js";
 import { generatedKingdomMap } from "./generatedKingdom.js";
+import { interiorMap } from "./earthInterior.js";
 // Integer foot positions. Each solid is anchored at the centre of its front row.
 // Drawing offsets and zoom never enter the navigation or authorization model.
 export const citySpawn = { x: 26, y: 31 };
@@ -24,6 +25,7 @@ export const bridge = (x, y) => (x >= 42 && x <= 46 && y >= 32) || (x >= 9 && x 
 export function mapFor(zone, rooms = 0, kingdom = null) {
   if (kingdom && !kingdom.founding && isStreet(zone)) return generatedKingdomMap(zone, kingdom, facilities, pageOf(zone));
   if (zone === "world") return riverfrontMap(citySpawn, facilities);
+  if (kingdom && !isStreet(zone)) { const interior = interiorMap(zone, rooms, kingdom.founding ? "river" : kingdom.terrain); if (interior) return interior; }
   const city = isStreet(zone);
   const field = zone === "stadium" || zone === "training";
   const width = city ? 55 : field ? 35 : 27;

@@ -9,6 +9,9 @@ import { kingdomGround } from "./kingdomGround";
 import KingdomProp from "./KingdomProp";
 import { loadKingdomKit, makeDepthIndex, generatedTarget, avatarOcclusion } from "./kingdomArt";
 import { kingdomPoint, kingdomTile, KINGDOM_PPM, KINGDOM_TILE_Y } from "../../../shared/generatedKingdom";
+import InteriorStage from "./InteriorStage";
+import { interiorKey, loadInteriorKit, interiorOcclusion, interiorTarget } from "./interiorArt";
+import { interiorPoint, interiorTile } from "../../../shared/earthInterior";
 import { project as roomPoint, unproject as roomTile, ground } from "./paint";
 import { paintProp } from "./props";
 import { point, routeTo } from "../../../shared/earthMap";
@@ -98,16 +101,17 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
     stage = useRef(),
     stick = useRef();
   const river = map.riverfront;
-  const project = useMemo(() => river ? streetPoint : map.generated ? (x,y) => kingdomPoint(x,y,map.elevation(x,y)) : map.city ? cityPoint : roomPoint,[map,river]);
-  const unproject = map.generated ? kingdomTile : river ? streetTile : map.city ? cityTile : roomTile;
+  const project = useMemo(() => river ? streetPoint : map.generated ? (x,y) => kingdomPoint(x,y,map.elevation(x,y)) : map.interior ? (x,y)=>interiorPoint(map,x,y) : map.city ? cityPoint : roomPoint,[map,river]);
+  const unproject = useMemo(()=>map.generated ? kingdomTile : river ? streetTile : map.interior ? (u,v)=>interiorTile(map,u,v) : map.city ? cityTile : roomTile,[map,river]);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const locator = useRef();
-  const [kit, setKit] = useState(null);
+  const [loadedKit, setKit] = useState(null);
+  const kit=map.interior&&loadedKit?.key!==interiorKey(map)?null:loadedKit;
   useLayoutEffect(() => {
     let live = true;
-    if (map.city)
-      (river ? loadRiverfront() : map.generated ? loadKingdomKit(map.terrain) : loadKit(gold))
+    if (map.city||map.interior)
+      (river ? loadRiverfront() : map.generated ? loadKingdomKit(map.terrain) : map.interior ? loadInteriorKit(map) : loadKit(gold))
         .then((value) => {
           if (live) setKit(value);
         })
@@ -139,7 +143,7 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
   }, [zoom]);
 
   useLayoutEffect(() => {
-    if (map.city && !kit) return;
+    if ((map.city||map.interior) && !kit) return;
     const view = viewport.current,
       plane = stage.current,
       pad = stick.current;
@@ -175,6 +179,7 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
       const w = view.clientWidth,
         h = view.clientHeight;
       if (river) return { w, h, base: Math.max(w / shot.width, h / shot.height) };
+      if (map.interior) return {w,h,base:Math.max(w<640?1.05:1.0,Math.min(2.1,w/(kit.width*kit.scale+20),(h-70)/(kit.height*kit.scale+20)))};
       if (map.generated) return { w,h,base:Math.max(w<640?1.03:.85,Math.min(1.8,w/(map.width*KINGDOM_PPM+110),h/(map.height*KINGDOM_TILE_Y+220))) };
       const fit = map.city
         ? Math.min(w / 794, h / 452)
@@ -264,7 +269,7 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
       const pin = pins.get(e.pointerId);
       if (!pin) return;
       if (
-        (river || map.generated) &&
+        (river || map.generated || map.interior) &&
         e.type === "pointermove" &&
         pins.size === 1 &&
         !pinch &&
@@ -288,6 +293,9 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
           const { item, to } = streetTarget(kit, items, map, u, v);
           if (item && near === item) interact();
           else walk(to, item);
+        } else if(map.interior){
+          const {item,to}=interiorTarget(map,items,u,v);
+          if(item&&near===item)interact();else walk(to,item);
         } else if(map.generated){
           const {item,to}=generatedTarget(kit,depthIndex,map,u,v,items);
           if(item&&near===item)interact();
@@ -373,7 +381,17 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
         if (svg.dataset.action !== action) svg.dataset.action = action;
         if (svg.dataset.facing !== facing) svg.dataset.facing = facing;
         a.node.style.transform = "translate(" + x + "px," + y + "px)";
-        a.node.style.zIndex = map.generated ? 20000+Math.round(a.y*100)+(mine?1:0) : Math.round(river ? y * 10 : a.y * 100) + 1 + (mine ? 1 : 0);
+        a.node.style.zIndex = (map.generated||map.interior) ? 20000+Math.round(a.y*100)+(mine?1:0) : Math.round(river ? y * 10 : a.y * 100) + 1 + (mine ? 1 : 0);
+        if(map.interior){
+          const key=Math.round(x)+":"+Math.round(y);
+          if(a.maskKey!==key){
+            a.maskKey=key;const mask=interiorOcclusion(kit,map,x,y,a.x,a.y,a.mask);
+            a.mask=mask;svg.style.webkitMaskImage=mask.mask;svg.style.maskImage=mask.mask;
+            a.node.querySelector("span").hidden=mask.covered;
+            a.node.dataset.covered=String(mask.covered);
+          }
+          if(mine){locator.current.hidden=!a.mask?.covered;if(a.mask?.covered)locator.current.style.transform="translate("+x+"px,"+(y-23)+"px)";}
+        }
         if(map.generated){
           const key=Math.round(x)+":"+Math.round(y);
           if(a.maskKey!==key){
@@ -430,6 +448,16 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
             halfY,
             shot.height - halfY,
           );
+        } else if(map.interior){
+          const wanted=size.base*zoomRef.current;
+          scale=scale===undefined?wanted:scale+(wanted-scale)*ease;
+          const hx=size.w/(2*scale),hy=size.h/(2*scale);
+          const cx=kit.left+kit.width*kit.scale/2,cy=kit.top+kit.height*kit.scale/2;
+          const tx=pan?.x??x,ty=pan?.y??(y-55);
+          const minX=Math.min(cx,kit.left+hx-20),maxX=Math.max(cx,kit.left+kit.width*kit.scale-hx+20);
+          const minY=Math.min(cy,kit.top+hy-40),maxY=Math.max(cy,kit.top+kit.height*kit.scale-hy+40);
+          camX=clamp(pan||camX===undefined?tx:camX+(tx-camX)*ease,minX,maxX);
+          camY=clamp(pan||camY===undefined?ty:camY+(ty-camY)*ease,minY,maxY);
         } else if(map.generated){
           const wanted=size.base*zoomRef.current;
           scale=scale===undefined?wanted:scale+(wanted-scale)*ease;
@@ -467,7 +495,7 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
         ox = Math.round(size.w / 2 - camX * scale);
         oy = Math.round(size.h / 2 - camY * scale);
         plane.style.transform = "translate(" + ox + "px," + oy + "px) scale(" + scale + ")";
-        if (!map.generated && (manual || !prev || !a.checked)) {
+        if (!map.generated && !map.interior && (manual || !prev || !a.checked)) {
           a.checked = true;
           props.forEach((node, i) => {
             const o = items[i];
@@ -514,9 +542,10 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
       >
         <div className="be-plane" data-riverfront={map.city} data-locked={!!river} ref={stage}>
           {river && kit && <RiverfrontStage kit={kit} items={items} />}
-          {(river||map.generated) && <i className="be-tracker" ref={locator} hidden />}
-          {!river && (!map.city || kit) && <Floor map={map} kit={kit} gold={gold} />}
-          {!river &&
+          {(river||map.generated||map.interior) && <i className="be-tracker" ref={locator} hidden />}
+          {map.interior && kit && <InteriorStage map={map} kit={kit} items={items}/>}
+          {!river && !map.interior && (!map.city || kit) && <Floor map={map} kit={kit} gold={gold} />}
+          {!river && !map.interior &&
             (!map.city || kit) &&
             items.map((o, i) => map.generated ? <KingdomProp key={i} item={o} kit={kit} gold={gold}/> : (
               <Prop
@@ -546,7 +575,7 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
           ))}
         </div>
       </div>
-      {map.city && !kit && (
+      {(map.city||map.interior) && !kit && (
         <div className="be-loading" role="status">
           {failed ? (
             <button
@@ -555,10 +584,10 @@ export default function Scene({ map, items, gold, snapshot, send, onUse, onNear,
                 setRetry((v) => v + 1);
               }}
             >
-              Retry loading Riverfront
+              Retry loading artwork
             </button>
           ) : (
-            "Loading Riverfront…"
+            "Loading artwork…"
           )}
         </div>
       )}
