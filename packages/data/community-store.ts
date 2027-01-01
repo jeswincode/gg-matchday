@@ -410,13 +410,18 @@ export class CommunityStore {
     const status = await this.kingdomStatus(account, communityId);
     const communities = this.control.db.collection<Community>('communities');
     const allocated = { 'earthKingdom.slot': { $gte: 1, $lt: EARTH_CAPACITY }, cleanupStartedAt: { $exists: false } };
-    const groups = await communities.aggregate<{ _id: number; count: number }>([
+    const groups = await communities.aggregate<{ _id: number; count: number; firstSlot: number }>([
       { $match: allocated },
-      { $group: { _id: { $floor: { $divide: ['$earthKingdom.slot', TERRITORIES_PER_REGION] } }, count: { $sum: 1 } } },
+      { $group: { _id: { $floor: { $divide: ['$earthKingdom.slot', TERRITORIES_PER_REGION] } }, count: { $sum: 1 }, firstSlot: { $min: '$earthKingdom.slot' } } },
     ]).toArray();
     const counts = new Map(groups.map(group => [group._id, group.count]));
     counts.set(0, (counts.get(0) ?? 0) + 1);
-    const regions = [...counts].map(([index, count]) => ({ ...earthRegion(index), count }));
+    const sample = new Map(groups.map(group => [group._id, group.firstSlot]));
+    sample.set(0, FOUNDING_SLOT);
+    const regions = [...counts].map(([index, count]) => ({
+      ...earthRegion(index), count,
+      markerTerrain: count === 1 ? earthSlot(sample.get(index)!)?.terrain : undefined,
+    }));
     if (region === undefined) return { ...status, regions, kingdoms: [], reservedSlots: [] };
     if (!earthRegion(region)) throw new InputError('Choose a valid region.');
     const start = region * TERRITORIES_PER_REGION;

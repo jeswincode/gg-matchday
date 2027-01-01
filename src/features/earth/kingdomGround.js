@@ -1,88 +1,72 @@
-import { cityPoint } from "./riverfront";
-import { random } from "./paint";
-import { tree, boat } from "./scenery";
-import { sprite } from "./sprites";
+import { KINGDOM_PPM, KINGDOM_TILE_Y, kingdomPoint } from "../../../shared/generatedKingdom";
+import { paintAsset, ART_SCALE } from "./kingdomArt";
+import { boat } from "./scenery";
 
-const palettes={
-  river:["#466344","#76834e","#766674","#b19a85"],
-  coast:["#586c42","#96935d","#9b8770","#c7b09a"],
-  hills:["#415339","#6c7451","#706b70","#a6a0a0"],
-  forest:["#263e2c","#58734a","#675f5b","#b09a78"],
-  plains:["#656b40","#9ca05c","#79747a","#bcb1a1"],
-};
-function polygon(c,pts,color){
-  c.fillStyle=color;c.beginPath();c.moveTo(...pts[0]);for(const p of pts.slice(1))c.lineTo(...p);c.closePath();c.fill();
+// Reuse the original Blender materials, projected at their authored scale.
+// This floor and every prop use the same orthographic coordinates as movement.
+function pattern(c,kit,name){
+  const asset=kit.assets[name];const [sx,sy]=asset.rect,[ox,oy]=asset.origin;
+  const sourceWidth=Math.round(manifestMetres()*4);
+  const sourceHeight=Math.round(manifestMetres()*4*Math.sin(25*Math.PI/180));
+  const tile=document.createElement("canvas");tile.width=Math.round(4*KINGDOM_PPM);tile.height=Math.round(4*KINGDOM_TILE_Y);
+  const t=tile.getContext("2d");
+  // The exported road/meadow/water top surfaces are exactly four metres.
+  // Crop the planar top only (do not tile the vertical cut edges).
+  t.drawImage(kit.color,Math.round(sx+ox-sourceWidth/2),Math.round(sy+oy-sourceHeight/2),sourceWidth,sourceHeight,0,0,tile.width,tile.height);
+  return c.createPattern(tile,"repeat");
 }
-function tile(c,x,y,color){
-  polygon(c,[cityPoint(x-.5,y-.5),cityPoint(x+.5,y-.5),cityPoint(x+.5,y+.5),cityPoint(x-.5,y+.5)],color);
-}
-export function kingdomGround(c,map,kit,gold){
-  const rnd=random(map.seed);
-  const [grass,light,paving,stone]=palettes[map.terrain]||palettes.plains;
-  const sky=c.createLinearGradient(0,-300,0,76);
-  sky.addColorStop(0,"#332548");sky.addColorStop(.67,"#815a7c");sky.addColorStop(1,"#efb190");
-  c.fillStyle=sky;c.fillRect(-300,-400,1500,500);
-  // Terrain silhouette: each geography changes the skyline, not just flags.
-  for(let j=0;j<3;j++){
-    const pts=[[-300,80]];
-    for(let x=-300;x<=1080;x+=6){
-      const h=(map.terrain==="hills"?60:22)+j*13+Math.sin(x/(66+j*26)+j)*21+Math.sin(x/31+j)*8+rnd()*4;
-      pts.push([x,52-h]);
-    }
-    pts.push([1080,110],[-300,110]);polygon(c,pts,["#745671","#4e435b","#34443b"][j]);
-  }
-  c.fillStyle=grass;c.fillRect(-300,65,1500,640);
-  for(let i=0;i<28000;i++){
-    const x=rnd()*1500-300,y=65+rnd()*630;
-    c.fillStyle=i%3===0?light:"#11291e36";c.fillRect(x,y,1+rnd()*2,1.1);
-  }
-  // Render the real navigable grid: no artwork can suggest crossing water or
-  // stepping through a rock that the authoritative server forbids.
+const manifestMetres=()=>KINGDOM_PPM/ART_SCALE;
+export function kingdomGround(c,map,kit){
+  const meadow=pattern(c,kit,"meadow"),road=pattern(c,kit,"road"),water=pattern(c,kit,"water");
+  const width=map.width*KINGDOM_PPM,height=map.height*KINGDOM_TILE_Y;
+  // A natural backdrop from the matching terrain pack, never a painted city.
+  c.fillStyle="#25392f";c.fillRect(-250,-340,width+500,height+650);
+  const skyCrop=410;
+  c.drawImage(kit.base,0,0,kit.base.width,skyCrop,-250,-280,width+500,330);
+  c.drawImage(kit.cover,0,0,kit.cover.width,skyCrop,-250,-280,width+500,330);
+  c.fillStyle=meadow;c.fillRect(-250,0,width+500,height+400);
   for(let y=0;y<map.height;y++)for(let x=0;x<map.width;x++){
-    const surface=map.surface(x,y);
-    const [u,v]=cityPoint(x,y);
-    if(surface==="grass"){
-      tile(c,x,y,grass);
-      for(let j=0;j<18;j++){
-        c.fillStyle=j%3===0?light:"#172d2938";c.fillRect(u-6+rnd()*12,v-4+rnd()*8,1+rnd()*1.5,1);
-      }
-    }else if(surface==="water"){
-      tile(c,x,y,["#263c61","#293f67","#23365a"][Math.floor(rnd()*3)]);
-      c.fillStyle=rnd()>.84?"#aa9c9f87":"#6179a240";c.fillRect(u-5+rnd()*7,v-3+rnd()*6,1+rnd()*7,.8);
-    }else if(surface==="rock"){
-      tile(c,x,y,"#716579");polygon(c,[[u-7,v],[u+7,v],[u+6,v-6-rnd()*5],[u-6,v-10-rnd()*5]],"#95818a");
-    }else{
-      tile(c,x,y,surface==="deck"?"#9c7862":paving);
-      for(let j=0;j<3;j++){
-        c.fillStyle=stone+"85";c.fillRect(u-6+(j%2)*3,v-4+j*3.1,11,.65);
-      }
+    const surface=map.surface(x,y), [u,v]=kingdomPoint(x-.5,y-.5);
+    c.fillStyle=surface==="water"||surface==="deck"?water:surface==="paving"?road:surface==="rock"?"#827484":meadow;
+    c.fillRect(u,v,KINGDOM_PPM+.3,KINGDOM_TILE_Y+.3);
+    if(surface==="paving"){
+      c.fillStyle="#d0b59a77";
+      if(x>0&&map.surface(x-1,y)==="grass")c.fillRect(u,v,1.4,KINGDOM_TILE_Y);
+      if(y>0&&map.surface(x,y-1)==="grass")c.fillRect(u,v,KINGDOM_PPM,1.4);
+    }
+    if(surface==="rock"){
+      c.fillStyle="#a0949c55";c.fillRect(u+2,v+1,KINGDOM_PPM-4,1.5);
     }
   }
-  // A continuous paved promenade rings the real waterfront. Only river
-  // kingdoms have a crossing; coastal kingdoms terminate at the shore.
+  // The urban area ends at the real shoreline. Quay modules shade the edge
+  // while the server's water tiles remain impassable.
   if(map.terrain==="river"||map.terrain==="coast"){
-    const edge=map.terrain==="river"?35:34;
-    for(let x=1;x<54;x++){
-      const [u,v]=cityPoint(x,edge);
-      c.fillStyle=stone;c.fillRect(u-6,v,13,2);
+    c.fillStyle=water;c.fillRect(-250,43*KINGDOM_TILE_Y,width+500,350);
+    boat(c,width*.38,44*KINGDOM_TILE_Y+38,.75);
+    boat(c,width*.71,44*KINGDOM_TILE_Y+65,.66);
+    for(let x=2;x<map.width-1;x+=4){
+      const [u,v]=kingdomPoint(x,42.5);paintAsset(c,kit,"quay",u,v,ART_SCALE);
     }
-    if(map.terrain==="river")for(const x of [12,43]){
-      const [u,v]=cityPoint(x,39);sprite(c,kit,"bridge",u,v,"",54,gold);
-    }
-    const [u,v]=cityPoint(35,38);boat(c,u,v,.66);
   }
   const fountain=map.objects.find(o=>o.kind==="fountain");
   if(fountain){
-    const [u,v]=cityPoint(fountain.x,fountain.y-1);
+    const [u,v]=kingdomPoint(fountain.origin.x,fountain.origin.y);
     for(let i=0;i<4;i++){
-      c.strokeStyle=i%2?stone:"#4c3f4a";c.lineWidth=1.5;
-      c.beginPath();c.ellipse(u,v,44+i*5,20+i*2.3,0,0,Math.PI*2);c.stroke();
+      c.strokeStyle=i%2?"#c3ae92":"#786a62";c.lineWidth=1.6;
+      c.beginPath();c.ellipse(u,v,55+i*5,25+i*2.5,0,0,Math.PI*2);c.stroke();
     }
   }
-  // Greenery beyond the traversable district creates an expandable horizon.
-  for(const side of [-1,1])for(let j=0;j<(map.terrain==="forest"?30:16);j++){
-    const x=370+side*(430+rnd()*78),y=60+j*20+rnd()*14;
-    tree(c,x,y,35+rnd()*28,Math.floor(rnd()*9));
+  // Real background assets extend the town beyond the first walkable block.
+  // These instances are outside the navigable map; they are not phantom doors.
+  for(let x=-5;x<map.width+6;x+=5){
+    const [u,v]=kingdomPoint(x,.4);
+    if((x+5)%10===0)paintAsset(c,kit,map.terrain==="coast"?"palm":map.terrain==="forest"||map.terrain==="hills"?"fir":"broadleaf",u,v,ART_SCALE);
+    else paintAsset(c,kit,kit.assets["rowhouse-east"]?"rowhouse-"+(x%2?"east":"west"):"rowhouse",u,v,ART_SCALE*.95);
   }
-  if(map.terrain==="forest")for(let i=0;i<40;i++)tree(c,rnd()*950-85,55+rnd()*8,30+rnd()*22,i%9);
+  for(let j=0;j<9;j++){
+    for(const side of [-1,1]){
+      const [u,v]=kingdomPoint(side<0?-2:map.width+2,j*6+4);
+      paintAsset(c,kit,map.terrain==="coast"?"palm":map.terrain==="forest"||map.terrain==="hills"?"fir":"broadleaf",u,v,ART_SCALE*1.1);
+    }
+  }
 }

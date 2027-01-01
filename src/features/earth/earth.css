@@ -881,3 +881,8 @@
     clamp(calc(-100% + 50vh),calc(-1 * var(--focus-y) + var(--pan-y,0px)),-50vh);
 }
 .be-atlas-v2[data-regional="true"] .be-globe button {padding-bottom:clamp(22px,5vmin,46px)}
+.be-plane[data-locked="false"][data-riverfront="true"] .be-avatar svg {mask-size:100% 100%;-webkit-mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-repeat:no-repeat}
+.be-atlas-v2 .be-mirror-region {transform:scaleX(-1)}
+.be-atlas-v2 .be-kingdom-marker[data-compact="true"] span {opacity:0;pointer-events:none}
+.be-atlas-v2 .be-kingdom-marker[data-compact="true"]:is(:hover,:focus-visible) span {opacity:1}
+.be-atlas-v2 .be-kingdom-marker[data-compact="true"]::before {background:var(--accent);box-shadow:0 0 0 2px #171624,0 0 12px var(--accent)}

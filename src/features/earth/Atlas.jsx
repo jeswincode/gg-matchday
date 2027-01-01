@@ -3,70 +3,66 @@ import { foundingCommunityId } from "../../../shared/foundingCommunity";
 import { allEarthRegions, earthRegion, regionSlots, FOUNDING_SLOT } from "../../../shared/earthTerritories";
 import { matchdayApiBase } from "../../lib/api";
 import BallersIcon from "../ballers/BallersIcon";
-import { loadKit, sprite } from "./sprites";
-import { tree, lamppost } from "./scenery";
+import settlementManifest from "./kingdomSettlementManifest.json";
 import { worldRequest } from "./worldTransport";
 
-const motifs = {
-  river: ["stadium","hq","lounge","hall","north","south"],
-  coast: ["stadium","lounge","north","hq","arena","south"],
-  hills: ["hall","stadium","hq","south","north","training"],
-  forest: ["hq","stadium","north","training","lounge","south"],
-  plains: ["stadium","hall","arena","hq","north","south"],
-};
-function settlement(c, kit, x, y, terrain, size, gold, seed=0) {
-  c.save();
-  c.translate(x,y);
-  c.scale(size,size);
-  const variant=motifs[terrain]||motifs.plains;
-  c.fillStyle="#1a1b2e44";
-  c.beginPath();c.ellipse(0,5,98,32,0,0,Math.PI*2);c.fill();
-  c.fillStyle=terrain==="hills"?"#867d6b":terrain==="coast"?"#b39b76":"#7b8050";
-  c.beginPath();c.ellipse(0,0,93,30,0,0,Math.PI*2);c.fill();
-  const shift=seed%2?1:-1;
-  for(let i=0;i<10;i++){
-    const a=i/10*Math.PI*2;
-    tree(c,Math.cos(a)*83,Math.sin(a)*23-4,11+(i%3)*4,i%5);
+let miniature;
+function loadMiniature(){
+  if(!miniature){
+    const img=new Image();img.src="/earth/kits/settlements.webp";
+    miniature=img.decode().then(()=>img).catch(error=>{miniature=null;throw error;});
   }
-  // Back row first, and distinct motifs/layouts by terrain.
-  const points=[[-42,-11,95],[34,-10,68],[-63,8,55],[4,12,62],[59,11,55],[28,26,48]];
-  points.forEach(([u,v,w],i)=>sprite(c,kit,variant[i],u*shift,v,"",w,gold));
-  sprite(c,kit,"fountain",0,31,"",24,gold);
-  lamppost(c,-33,30,.5,gold,true);
-  if(terrain==="river"||terrain==="coast")sprite(c,kit,"bridge",48*shift,30,"",61);
-  c.restore();
+  return miniature;
 }
-function Land({ regional, markers, gold, preview, newSlot }) {
+function drawSettlement(c,img,t,size){
+  const key=(t.markerTerrain||t.terrain||"river")+":"+((t.seed??t.slot??t.index??0)%2);
+  const [sx,sy,w,h]=settlementManifest[key]||settlementManifest["river:0"];
+  const x=t.x*c.canvas.width/100,y=t.y*c.canvas.height/100;
+  const height=size*h/w;
+  c.drawImage(img,sx,sy,w,h,x-size/2,y-height*.72,size,height);
+}
+function Land({regional,markers,preview,newSlot,region}){
   const ref=useRef();
   useLayoutEffect(()=>{
-    const canvas=ref.current;
-    const c=canvas.getContext("2d");
-    let active=true, frame;
+    const canvas=ref.current,c=canvas.getContext("2d");
+    let active=true,frame;
     c.clearRect(0,0,canvas.width,canvas.height);
-    loadKit(gold).then(kit=>{
+    const terrain=earthRegion(region)?.terrain;
+    // Natural canopy is a separate registered layer; only occupied footprint
+    // pixels are cleared, revealing the underlying actual terrain.
+    const overlay=regional&&region>0?new Image():null;
+    if(overlay)overlay.src="/earth/kits/"+terrain+"-cover.webp";
+    Promise.all([loadMiniature(),overlay?overlay.decode().then(()=>overlay).catch(()=>null):null]).then(([img,cover])=>{
       if(!active)return;
       const animate=regional&&newSlot!==null&&markers.some(t=>t.slot===newSlot)&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
       const start=performance.now();
       function paint(now){
         if(!active)return;
         c.clearRect(0,0,canvas.width,canvas.height);
+        const size=regional?(markers.length<=4?168:markers.length<=14?128:85):(markers.length<=4?156:markers.length<=16?100:62);
+        if(cover){
+          c.save();
+          if(region%2===1){c.translate(canvas.width,0);c.scale(-1,1);}
+          c.drawImage(cover,0,0,canvas.width,canvas.height);c.restore();
+          c.globalCompositeOperation="destination-out";
+          for(const t of markers){
+            const x=t.x*canvas.width/100,y=t.y*canvas.height/100;
+            c.beginPath();c.ellipse(x,y,size*.42,size*.16,0,0,Math.PI*2);c.fill();
+          }
+          c.globalCompositeOperation="source-over";
+        }
         const progress=animate?Math.min(1,(now-start)/650):1;
         for(const t of markers){
-          const size=regional?(markers.length===1?.95:.56):(markers.length===1?1.05:.64);
           const scale=t.slot===newSlot?size*(.08+.92*(1-(1-progress)**3)):size;
-          settlement(c,kit,t.x*canvas.width/100,t.y*canvas.height/100,t.terrain,scale,gold,t.seed||t.slot||t.index);
+          drawSettlement(c,img,t,scale);
         }
-        if(preview){
-          c.globalAlpha=.58;
-          settlement(c,kit,preview.x*canvas.width/100,preview.y*canvas.height/100,preview.terrain,.75,gold,preview.seed);
-          c.globalAlpha=1;
-        }
+        if(preview){c.globalAlpha=.62;drawSettlement(c,img,preview,size);c.globalAlpha=1;}
         if(progress<1)frame=requestAnimationFrame(paint);
       }
       paint(start);
-    });
+    }).catch(()=>{});
     return()=>{active=false;cancelAnimationFrame(frame);};
-  },[regional,markers,gold,preview,newSlot]);
+  },[regional,markers,preview,newSlot,region]);
   return <canvas ref={ref} width={1672} height={941} aria-hidden="true"/>;
 }
 function nearest(list,x,y,maxDistance=9) {
@@ -74,7 +70,7 @@ function nearest(list,x,y,maxDistance=9) {
     .filter(t=>t.dist<=maxDistance).sort((a,b)=>a.dist-b.dist)[0]||null;
 }
 const currentCommunity=brand=>brand.founding?foundingCommunityId:new URLSearchParams(location.search).get("community");
-export default function Atlas({brand,gold,regional,setRegional,enter}){
+export default function Atlas({brand,regional,setRegional,enter}){
   const current=currentCommunity(brand);
   const [data,setData]=useState(null);
   const [status,setStatus]=useState("");
@@ -177,9 +173,9 @@ export default function Atlas({brand,gold,regional,setRegional,enter}){
     <div className="be-globe" key={String(regional)} data-zoom={!!zoom}
       style={{"--focus-x":focus.x+"%","--focus-y":focus.y+"%","--pan-x":pan.x+"px","--pan-y":pan.y+"px",transformOrigin:(zoom||focus).x+"% "+(zoom||focus).y+"%"}}
       onClick={chooseMap} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}>
-      <img src={regional?"/earth/atlas/crown-bay.webp":"/earth/atlas/nature.webp"} alt={regional?activeRegion.name+" natural landscape":"Ballers Earth planet"}/>
-      <Land regional={regional} markers={markers} gold={gold} newSlot={newSlot} preview={beginning&&regional?selected:null}/>
-      {markers.filter(t=>!regional||t.accessible).map(t=><button key={t.slot??t.region} className="be-kingdom-marker"
+      <img className={regional&&effectiveRegion>0&&effectiveRegion%2===1?"be-mirror-region":undefined} src={regional?(effectiveRegion===0?"/earth/atlas/crown-bay.webp":"/earth/kits/"+activeRegion.terrain+"-base.webp"):"/earth/atlas/nature.webp"} alt={regional?activeRegion.name+" natural landscape":"Ballers Earth planet"}/>
+      <Land regional={regional} region={effectiveRegion} markers={markers} newSlot={newSlot} preview={beginning&&regional?selected:null}/>
+      {markers.filter(t=>!regional||t.accessible).map(t=><button key={t.slot??t.region} className="be-kingdom-marker" data-compact={markers.length>8&&t.id!==current&&t.region!==home?.region} aria-label={t.name+(t.count>1?" ("+t.count+" kingdoms)":"")}
         style={{left:t.x+"%",top:t.y+"%"}} onClick={()=>select(t)}>
         <span><BallersIcon name="football"/>{t.name}{!regional&&t.count>1?" · "+t.count:""}<BallersIcon name="right"/></span>
       </button>)}

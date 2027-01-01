@@ -1,4 +1,5 @@
-import { regionAnchors, territoryAnchors } from "./earthGeography.js";
+import { regionAnchors } from "./earthGeography.js";
+import { earthRegionSites } from "./earthRegionSites.js";
 
 export const EARTH_REGIONS = 64;
 export const TERRITORIES_PER_REGION = 64;
@@ -23,10 +24,11 @@ export function earthSlot(slot) {
   if (!Number.isInteger(slot) || slot < 0 || slot >= EARTH_CAPACITY) return null;
   const region = Math.floor(slot / TERRITORIES_PER_REGION);
   const local = slot % TERRITORIES_PER_REGION;
-  const anchor = territoryAnchors[local];
-  const biome = region === 0 ? anchor.terrain : regionAnchors[region].terrain;
+  const artTerrain = region === 0 ? "crown" : regionAnchors[region].terrain;
+  const anchor = earthRegionSites[artTerrain][local];
+  const biome = anchor.terrain;
   return {
-    slot, region, local, x: anchor.x, y: anchor.y, terrain: biome,
+    slot, region, local, x: region>0&&region%2===1?100-anchor.x:anchor.x, y: anchor.y, terrain: biome,
     terrainName: terrainNames[biome],
     // No user identifier enters the seed. Stable addresses produce stable scenery.
     seed: Math.imul(slot + 1, 2654435761) >>> 0,
