@@ -856,7 +856,11 @@ test("editorial Wrapped preserves original titles and honours while making commu
   await expect(cinema.locator(".ss-impact-total")).toHaveText(["6","30","30","6"]);
   await expect(cinema.locator(".ss-impact-own")).toHaveText(["6 you played","0 you scored","0 you created","0 you helped keep"]);
   expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
-  await page.keyboard.press("ArrowRight");await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(cinema.locator(".ss-finale-reveal .ss-headline")).toHaveText("The Ever-Present");
+  await expect(cinema.locator(".ss-finale-reveal")).toContainText("You played every one of your community's 6 matches.");
+  expect(await cinema.evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+  await page.keyboard.press("ArrowRight");
   await expect(dialog).toHaveAttribute("data-phase","keepsake");
   await expect(dialog.locator(".bl-keepsake-face")).toHaveCount(recap.editorial.keepsake.length);
   // Reopen a clean-sweep face on the real summary ball.
