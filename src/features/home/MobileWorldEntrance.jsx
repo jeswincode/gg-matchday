@@ -1,3 +1,4 @@
+import { requestEarth } from "../earth/entrance";
 import { useLayoutEffect, useRef, useState } from "react";
 import Modal from "../../components/Modal";
 import useCommunityWorldRelease from "./useCommunityWorldRelease";
@@ -94,7 +95,7 @@ export default function MobileWorldEntrance({ active, theme, momentsRegion }) {
   return <>
     <button ref={opener} type="button" className="bl-world-entrance" data-world-revealed
       aria-label="Open Community World"
-      aria-haspopup="dialog" aria-expanded={open} onClick={show}>
+      aria-haspopup="dialog" aria-expanded={open} onClick={()=>requestEarth(show)}>
       <img className="bl-world-console" src={art} alt="" loading="lazy" decoding="async" draggable={false} />
     </button>
     {open && <Modal title="Community World" showBrand={false} className="bl-world-preview" onClose={close} closeLabel="Close Community World" closeIcon="×">

@@ -1,3 +1,4 @@
+import { requestEarth } from "../earth/entrance";
 import { useEffect, useId, useRef, useState } from "react";
 import { matchdayUrl } from "../../lib/matchdayRoutes";
 import BallersIcon from "../ballers/BallersIcon";
@@ -121,7 +122,7 @@ export default function MatchdayFeatureNav({ route, playerId, signedIn, canWrapp
       <div className="bl-feature-rail">
         {groups.map(({ name, entries, destination, world }, index) => <div className="bl-feature-group" key={name}>
           {world ? <button type="button" className="bl-feature-trigger bl-desktop-world-trigger" aria-haspopup="dialog"
-            aria-expanded={worldOpen} onPointerEnter={close} onClick={() => { close(); setWorldOpen(true); }}>World</button> : entries ? <>
+            aria-expanded={worldOpen} onPointerEnter={close} onClick={() => { close(); requestEarth(()=>setWorldOpen(true)); }}>World</button> : entries ? <>
             <div className="bl-feature-heading" onPointerEnter={event => {
               if (event.pointerType === "mouse" && matchMedia(hoverQuery).matches) show(index);
             }} onKeyDown={event => {
