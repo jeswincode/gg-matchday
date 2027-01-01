@@ -321,6 +321,41 @@ test("the mobile account keeps live presence, theme and profile controls", async
   await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
 });
 
+test("small mobile picker stays usable without native popovers", async ({ page }) => {
+  await appearance(page, 320, 480, "dark", "reduce");
+  await directoryFixture(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLElement.prototype, "showPopover", { configurable: true, value: undefined });
+  });
+  await page.goto(pickerUrl);
+  const selected = card(page, previousName);
+  await expect(selected).toBeFocused();
+  const avatar = page.getByRole("button", { name: "Ballers account" });
+  const menu = page.getByRole("group", { name: "Ballers account", exact: true });
+  await expect(menu).toBeHidden();
+  await expect(selected).toBeInViewport({ ratio: 1 });
+  await avatar.tap();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("button", { name: "Gold" }).tap();
+  await expect(page.locator("html")).toHaveAttribute("data-ballers-entry-theme", "gold");
+  await avatar.tap();
+  await expect(menu).toBeHidden();
+  await avatar.tap();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(avatar).toBeFocused();
+  await avatar.tap();
+  await page.touchscreen.tap(15, 110);
+  await expect(menu).toBeHidden();
+  await avatar.tap();
+  await menu.getByRole("button", { name: "Account profile settings" }).tap();
+  await expect(page.getByRole("dialog", { name: "Account profile settings" })).toBeVisible();
+  await expect(menu).toBeHidden();
+  await page.keyboard.press("Escape");
+  await selected.tap();
+  await expect(workspace(page).locator(".bl-mobile-home h1")).toBeVisible();
+});
+
 test("a failed account check can be retried after a single community selection", async ({ page }) => {
   await appearance(page, 390, 844, "dark");
   await directoryFixture(page);

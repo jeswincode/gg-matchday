@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { foundingCommunityId } from "../../shared/foundingCommunity.js";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 const seededName = "E2E Rating Explanation Match";
 const recordUrl = "/?tab=matches&action=record";
@@ -339,53 +340,77 @@ test("organizers can save a result and Results confirms the successful write", a
 
 test("mobile dock preserves the chosen ladder, roster, calendar date and result return path", async ({ page, request }, info) => {
   test.skip(!isPhone(info), "This checks the mobile dock.");
-  const results = await (await request.get("http://127.0.0.1:5000/api/matches")).json();
-  const match = results.find(item => item.name === seededName);
-  const day = Number(match.date.slice(8, 10));
-  await page.goto("/?tab=players&e2eRole=guest");
-  const dock = page.getByRole("navigation", { name: "Main navigation" });
-  const search = page.getByRole("searchbox", { name: "Search players" });
-  await search.fill("Player One");
-  await dock.getByRole("button", { name: "Rankings" }).click();
-  await page.getByRole("button", { name: "Defense", exact: true }).click();
-  await page.getByText("Filters", { exact: true }).click();
-  const filters = page.getByRole("group", { name: "Leaderboard filters" });
-  const period = filters.getByRole("combobox", { name: "Period" });
-  const periods = await period.locator("option").evaluateAll(options => options.map(option => option.value));
-  await period.selectOption(periods[1]);
-  await dock.getByRole("button", { name: "Clubs" }).click();
-  await expect(page.getByRole("heading", { name: "Club football" })).toBeVisible();
-  await dock.getByRole("button", { name: "Rankings" }).click();
-  await expect(page.getByRole("button", { name: "Defense", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(period).toHaveValue(periods[1]);
-  await dock.getByRole("button", { name: "Players" }).click();
-  await expect(search).toHaveValue("Player One");
-  await dock.getByRole("button", { name: "Matches" }).click();
-  const views = page.getByRole("group", { name: "Matches views" });
-  await views.getByRole("button", { name: "Calendar" }).click();
-  const date = page.getByRole("group", { name: "Quick calendar dates" }).getByRole("button", { name: new RegExp(" " + day + "$") });
-  await date.click();
-  const result = page.locator(".ballers-tile-open").filter({ hasText: seededName });
-  await expect(result.locator(".ballers-tile-score")).toBeVisible();
-  await result.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
-  const position = await page.evaluate(() => window.scrollY);
-  await dock.getByRole("button", { name: "Home" }).click();
-  await dock.getByRole("button", { name: "Matches" }).click();
-  await expect(views.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-pressed", "true");
-  await expect(date).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
-  await result.click();
-  await expect(page.getByRole("region", { name: "Final score" })).toBeInViewport();
-  await page.getByRole("button", { name: "Lineups", exact: true }).click();
-  const lineup = page.getByRole("region", { name: "Recorded lineups" });
-  await lineup.getByRole("button", { name: /E2E Player One/ }).click();
-  await expect(page).toHaveURL(/tab=players.*player=/);
-  await page.goBack();
-  await expect(lineup).toBeVisible();
-  await closeMatch(matchDetail(page, info), info).click();
-  await expect(date).toHaveAttribute("aria-pressed", "true");
-  await expect(result).toBeFocused();
-  await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
+  // Record this calendar result through the real date-only API. The shared
+  // pending-vote seed intentionally stores an instant and must remain voteable
+  // during the hours when India's new day precedes UTC midnight.
+  const api = "http://127.0.0.1:5000/api";
+  const playerOne = "65a000000000000000000001";
+  const playerTwo = "65a000000000000000000002";
+  const headers = {
+    "X-E2E-Test-Token": "gg-matchday-e2e-only-secret",
+    "X-E2E-Test-Role": "editor",
+    "X-E2E-Test-Player-Id": playerOne,
+  };
+  const calendarName = "E2E Mobile Calendar Result";
+  const recordedDate = clubDateKey();
+  const saved = await request.post(api + "/matches", { headers, data: {
+    date: recordedDate, name: calendarName,
+    teamA: { label: "Calendar Home", score: 1 }, teamB: { label: "Calendar Away", score: 0 },
+    participants: [{ player: playerOne, team: "A", performanceCodes: [], ownGoals: 0 },
+      { player: playerTwo, team: "B", performanceCodes: [], ownGoals: 0 }],
+    events: [{ player: playerOne, type: "goal" }],
+  } });
+  expect(saved.status(), await saved.text()).toBe(201);
+  const { match } = await saved.json();
+  const day = Number(recordedDate.slice(8, 10));
+  try {
+    await page.goto("/?tab=players&e2eRole=guest");
+    const dock = page.getByRole("navigation", { name: "Main navigation" });
+    const search = page.getByRole("searchbox", { name: "Search players" });
+    await search.fill("Player One");
+    await dock.getByRole("button", { name: "Rankings" }).click();
+    await page.getByRole("button", { name: "Defense", exact: true }).click();
+    await page.getByText("Filters", { exact: true }).click();
+    const filters = page.getByRole("group", { name: "Leaderboard filters" });
+    const period = filters.getByRole("combobox", { name: "Period" });
+    const periods = await period.locator("option").evaluateAll(options => options.map(option => option.value));
+    await period.selectOption(periods[1]);
+    await dock.getByRole("button", { name: "Clubs" }).click();
+    await expect(page.getByRole("heading", { name: "Club football" })).toBeVisible();
+    await dock.getByRole("button", { name: "Rankings" }).click();
+    await expect(page.getByRole("button", { name: "Defense", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(period).toHaveValue(periods[1]);
+    await dock.getByRole("button", { name: "Players" }).click();
+    await expect(search).toHaveValue("Player One");
+    await dock.getByRole("button", { name: "Matches" }).click();
+    const views = page.getByRole("group", { name: "Matches views" });
+    await views.getByRole("button", { name: "Calendar" }).click();
+    const date = page.getByRole("group", { name: "Quick calendar dates" }).getByRole("button", { name: new RegExp(" " + day + "$") });
+    await date.click();
+    const result = page.locator(".ballers-tile-open").filter({ hasText: calendarName });
+    await expect(result.locator(".ballers-tile-score")).toBeVisible();
+    await result.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    const position = await page.evaluate(() => window.scrollY);
+    await dock.getByRole("button", { name: "Home" }).click();
+    await dock.getByRole("button", { name: "Matches" }).click();
+    await expect(views.getByRole("button", { name: "Calendar" })).toHaveAttribute("aria-pressed", "true");
+    await expect(date).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
+    await result.click();
+    await expect(page.getByRole("region", { name: "Final score" })).toBeInViewport();
+    await page.getByRole("button", { name: "Lineups", exact: true }).click();
+    const lineup = page.getByRole("region", { name: "Recorded lineups" });
+    await lineup.getByRole("button", { name: /E2E Player One/ }).click();
+    await expect(page).toHaveURL(/tab=players.*player=/);
+    await page.goBack();
+    await expect(lineup).toBeVisible();
+    await closeMatch(page.getByRole("article", { name: calendarName }), info).click();
+    await expect(date).toHaveAttribute("aria-pressed", "true");
+    await expect(result).toBeFocused();
+    await expect.poll(() => page.evaluate(top => Math.abs(window.scrollY - top), position)).toBeLessThanOrEqual(3);
+  } finally {
+    await request.delete(api + "/matches/" + match._id, { headers });
+  }
 });
 
 test("mobile highlights show a published winner and one sheet with Back, Escape, and independent scrolling", async ({ page, request }, info) => {

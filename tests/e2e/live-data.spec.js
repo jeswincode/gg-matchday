@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { enterSignedInMatchday, isPhone, openCalendar, rankingsTab } from "./entry-helpers.js";
-import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
+import { clubDateKey, clubTimeZone } from "../../src/features/clubs/clubPresentation.js";
+
+// Matchday season rollover follows IST, even when the CI runner is on UTC.
+test.use({ timezoneId: clubTimeZone });
 
 const api = "http://127.0.0.1:5000/api";
 const playerOne = "65a000000000000000000001";
@@ -24,7 +27,7 @@ async function enter(page, role = "guest", player = "unlinked") {
 
 test("open calendar and leaderboard follow a saved match and recover after reconnecting", async ({ page, browser, request }, testInfo) => {
   const { viewport, isMobile, hasTouch, deviceScaleFactor } = testInfo.project.use;
-  const calendar = await browser.newPage({ baseURL: testInfo.project.use.baseURL, viewport, isMobile, hasTouch, deviceScaleFactor });
+  const calendar = await browser.newPage({ baseURL: testInfo.project.use.baseURL, viewport, isMobile, hasTouch, deviceScaleFactor, timezoneId: clubTimeZone });
   try {
     await Promise.all([enter(page), enter(calendar)]);
     await Promise.all([
@@ -42,10 +45,7 @@ test("open calendar and leaderboard follow a saved match and recover after recon
     for (const viewer of [page, calendar]) {
       viewer.on("framenavigated", frame => { if (frame === viewer.mainFrame()) navigations++; });
     }
-    const date = isMobile ? clubDateKey() : await calendar.evaluate(() => {
-      const now = new Date();
-      return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(value => String(value).padStart(2, "0")).join("-");
-    });
+    const date = clubDateKey();
     const name = `Live Matchday fixture ${Date.now()}`;
     const data = {
       date, name, teamA: { label: "Live Home", score: 1 }, teamB: { label: "Live Away", score: 0 },

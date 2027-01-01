@@ -98,6 +98,7 @@
   }
 
   .bl-community-page[data-mobile-picker-page] > .bl-app-footer {
+    min-height: 100vh;
     min-height: 100dvh;
   }
 
@@ -140,6 +141,12 @@
     color: var(--bl-ink);
     box-shadow: 0 12px 36px color-mix(in srgb, var(--bl-bg) 78%, transparent);
     font: 700 .875rem/1.25 "Ballers Body", sans-serif;
+  }
+  .bl-picker-account[hidden] { display: none; }
+  .bl-picker-account {
+    max-height: calc(100vh - 84px);
+    max-height: calc(100dvh - 84px);
+    overflow-y: auto;
   }
   .bl-picker-account :is(button, a) {
     display: flex;
@@ -278,5 +285,33 @@
   .bl-launch[data-mobile-launch][data-reveal] :is(.bl-launch-word, .bl-launch-light) { animation: none; }
   .bl-mobile-room-stage[data-room-phase="exit"] {
     animation: bl-mobile-room-out 100ms linear both !important;
+  }
+}
+
+/* Chrome 106 does not support dynamic viewport units. A calc() containing
+   var() may become invalid at computed-value time rather than use the
+   previous declaration, so explicitly override it inside feature detection. */
+@supports not (height: 100dvh) {
+  @media (max-width: 767px) {
+    .bl-picker-scene[data-mobile-room] {
+      min-height: calc(var(--bl-legacy-picker-height, 100vh) - var(--bl-picker-header-height, 73px));
+    }
+    [data-mobile-room] .bl-community-picker {
+      padding-block: clamp(14px, 3.2vh, 29px) max(12px, env(safe-area-inset-bottom));
+    }
+    .bl-community-page[data-mobile-picker-page] > .bl-app-footer {
+      padding: clamp(42px, 8vh, 104px) clamp(20px, 5vw, 96px) max(32px, env(safe-area-inset-bottom));
+    }
+    .bl-community-page[data-mobile-picker-page] .bl-header {
+      background: var(--bl-bg);
+    }
+  }
+}
+
+@supports not (color: color-mix(in srgb, white, black)) {
+  @media (max-width: 767px) {
+    [data-mobile-room] .bl-community-plate:not([data-empty]) .bl-card-surface::after {
+      background: linear-gradient(12deg, var(--bl-surface) 22%, var(--bl-panel) 56%, var(--bl-soft));
+    }
   }
 }
