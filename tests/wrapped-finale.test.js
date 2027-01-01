@@ -43,6 +43,14 @@ test("attendance, peak day, all-rounder, winning, scoring, consistency and defen
   assert.equal(story([...series(11,i=>({assists:i<10?1:0})),absent]).title,"The Consistent Contributor");
   assert.equal(story([...series(9,i=>({defense:i<3?9.8:7})),absent]).title,"The Defensive Wall");
 });
+test("official recorded match awards, perfect ratings and shared goals support independent candidates",()=>{
+  const fixtures=[...series(8,()=>({})),absent];
+  assert.equal(story(fixtures,{potm:3}).title,"The Matchday Spotlight");
+  assert.equal(story(fixtures,{bestMatches:{perfectCount:2}}).title,"The Perfect Performances");
+  const bestTeammate={name:"A Mate",matchesTogether:4,winsTogether:2,winRate:50,combinedGoals:9,sharedTeamGoals:12,teamGoalShare:75};
+  assert.match(story(fixtures,{bestTeammate}).detail,/A Mate scored 9 of your teams' 12 goals together/);
+  assert.equal(story(fixtures,{bestTeammate:{...bestTeammate,teamGoalShare:150}}).title,"Part of the Story");
+});
 test("streak is by appearances, invalid goals from absent players do not form part of it; ties are repeatable",()=>{
   const first=series(5,()=>({goals:2}));
   const rest=series(5,()=>({goals:1}));

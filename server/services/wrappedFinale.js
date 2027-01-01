@@ -122,7 +122,7 @@ export function buildWrappedFinale({facts, playerId, personal}) {
     `You recorded ${count(g,"goal")} and ${count(a,"assist")}, plus a peak defensive performance of ${p.defensePeak}.`);
   add(share !== null && share >= .5 && g>=5,78,"The Go-To Goalscorer",
     `You supplied ${percent(share)} of your teams' goals, scoring ${g} of ${p.teamGoals}.`);
-  add(partner?.matchesTogether>=3 && partner.teamGoalShare>=75 && partner.combinedGoals>=5, 77.5, "The Scoring Connection",
+  add(partner?.matchesTogether>=3 && partner.teamGoalShare>=75 && partner.teamGoalShare<=100 && partner.combinedGoals>=5, 77.5, "The Scoring Connection",
     `You and ${partner?.name} scored ${partner?.combinedGoals} of your teams' ${partner?.sharedTeamGoals} goals together (${partner?.teamGoalShare}%).`);
   add(partner?.matchesTogether>=3 && partner.winRate>=75 && partner.winsTogether>=3,77,"The Winning Connection",
     `You and ${partner?.name} won ${partner?.winsTogether} of ${partner?.matchesTogether} matches together.`);
