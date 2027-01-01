@@ -1,3 +1,4 @@
+import { requestEarth } from "../earth/entrance";
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CompanionPlayer from "./CompanionPlayer";
@@ -43,6 +44,7 @@ export default function CompanionStage({ account, look, celebration, legacy, mob
   function selectAction(action) {
     setMenuMode(null);
     token.current?.focus({ preventScroll: true });
+    if(action==="world" && !legacy && account) requestEarth();
     // Keep the existing hold/drag menu and its gesture controller intact.
     // Games leases only this signed-in mobile Companion and the real dock.
     if (action === "games" && mobile && !legacy && account && !gameActive) {
