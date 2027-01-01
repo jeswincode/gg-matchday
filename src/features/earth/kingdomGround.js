@@ -41,11 +41,32 @@ export function kingdomGround(c,map,kit){
   // The urban area ends at the real shoreline. Quay modules shade the edge
   // while the server's water tiles remain impassable.
   if(map.terrain==="river"||map.terrain==="coast"){
-    c.fillStyle=water;c.fillRect(-250,43*KINGDOM_TILE_Y,width+500,350);
+    c.fillStyle=water;
+    c.fillRect(-250,45*KINGDOM_TILE_Y,width+500,350);
+    c.fillRect(-250,map.shoreLine(0)*KINGDOM_TILE_Y,250,60);
+    c.fillRect(width,map.shoreLine(map.width-1)*KINGDOM_TILE_Y,250,60);
     boat(c,width*.38,44*KINGDOM_TILE_Y+38,.75);
     boat(c,width*.71,44*KINGDOM_TILE_Y+65,.66);
     for(let x=2;x<map.width-1;x+=4){
-      const [u,v]=kingdomPoint(x,42.5);paintAsset(c,kit,"quay",u,v,ART_SCALE);
+      const [u,v]=kingdomPoint(x,map.shoreLine(x)-.5);paintAsset(c,kit,"quay",u,v,ART_SCALE);
+      // A restrained reflection from the lit streets on the actual water.
+      const light=c.createLinearGradient(0,v+10,0,v+65);
+      light.addColorStop(0,"#f7b56c44");light.addColorStop(1,"#f7b56c00");
+      c.fillStyle=light;
+      for(let j=0;j<8;j++)c.fillRect(u+Math.sin(j*2.6+x)*7,v+12+j*6,2+(j%3)*4,1.5);
+    }
+  }
+  // Contact shadows and local warm light bind the independently exported
+  // meshes to the ground; never change the authoritative walking grid.
+  for(const o of map.objects){
+    if(o.kind==="bridge"||o.kind==="club"||!o.origin)continue;
+    const [u,v]=kingdomPoint(o.origin.x,o.origin.y);
+    const rx=Math.max(6,o.w*KINGDOM_PPM*.43),ry=Math.max(3,o.d*KINGDOM_TILE_Y*.38);
+    c.save();c.translate(u,v);c.scale(1,ry/rx);
+    c.fillStyle="#251b2930";c.beginPath();c.ellipse(3,3,rx,rx,0,0,Math.PI*2);c.fill();c.restore();
+    if(o.kind==="lamp"){
+      const glow=c.createRadialGradient(u,v,1,u,v,30);glow.addColorStop(0,"#ffcc8055");glow.addColorStop(1,"#ffcc8000");
+      c.save();c.translate(u,v);c.scale(1,.5);c.translate(-u,-v);c.fillStyle=glow;c.fillRect(u-30,v-30,60,60);c.restore();
     }
   }
   const fountain=map.objects.find(o=>o.kind==="fountain");
@@ -58,15 +79,35 @@ export function kingdomGround(c,map,kit){
   }
   // Real background assets extend the town beyond the first walkable block.
   // These instances are outside the navigable map; they are not phantom doors.
-  for(let x=-5;x<map.width+6;x+=5){
-    const [u,v]=kingdomPoint(x,.4);
-    if((x+5)%10===0)paintAsset(c,kit,map.terrain==="coast"?"palm":map.terrain==="forest"||map.terrain==="hills"?"fir":"broadleaf",u,v,ART_SCALE);
-    else paintAsset(c,kit,kit.assets["rowhouse-east"]?"rowhouse-"+(x%2?"east":"west"):"rowhouse",u,v,ART_SCALE*.95);
+  const vegetation=map.terrain==="coast"?"palm":map.terrain==="forest"||map.terrain==="hills"?"fir":"broadleaf";
+  const backdrop=[];
+  for(let i=0;i<26;i++){
+    const x=-4+i*3.0+Math.sin(i*7+map.seed%17)*1.4;
+    const y=-6+Math.sin(i*2.03)*3;
+    backdrop.push({x,y,name:i%4===0?vegetation:"rowhouse",scale:ART_SCALE*(.65+(i%5)*.035)});
+  }
+  for(let i=0;i<15;i++){
+    const x=-3+i*5+Math.sin(i*1.8)*1.5,y=-.8+Math.sin(i*2.7)*1.7;
+    backdrop.push({x,y,name:i%3===0?vegetation:"rowhouse-"+(i%2?"east":"west"),scale:ART_SCALE*(.85+(i%3)*.05)});
+  }
+  for(const item of backdrop.sort((a,b)=>a.y-b.y)){
+    const [u,v]=kingdomPoint(item.x,item.y);
+    paintAsset(c,kit,item.name,u,v,item.scale);
   }
   for(let j=0;j<9;j++){
     for(const side of [-1,1]){
-      const [u,v]=kingdomPoint(side<0?-2:map.width+2,j*6+4);
+      const y=j*6+4;if((map.terrain==="river"||map.terrain==="coast")&&y>=map.shoreLine(side<0?0:map.width-1))continue;
+      const [u,v]=kingdomPoint((side<0?-2:map.width+2)+Math.sin(j*1.9)*2.1,y);
       paintAsset(c,kit,map.terrain==="coast"?"palm":map.terrain==="forest"||map.terrain==="hills"?"fir":"broadleaf",u,v,ART_SCALE*1.1);
+    }
+  }
+  // Natural land beyond navigable bounds frames inland districts without
+  // creating inaccessible fake doors. Keep the actual walkable field intact.
+  if(map.terrain!=="river"&&map.terrain!=="coast"){
+    for(let i=0;i<29;i++){
+      const x=-5+i*2.8+Math.sin(i*1.6),y=map.height+1+i%4;
+      const [u,v]=kingdomPoint(x,y);
+      paintAsset(c,kit,i%6===0?"bloom":vegetation,u,v,ART_SCALE*(.8+(i%3)*.12));
     }
   }
 }

@@ -28,7 +28,12 @@ export function generatedKingdomMap(zone, kingdom, facilities, page = 0) {
   const bridgeTerrain=terrain==="river"||terrain==="forest";
   // The river version includes an actual east channel and a crossable
   // horizontal bridge. Coastal, hillside, forest and metro have distinct land.
-  const water = (x, y) => (shore && y >= 43) || (bridgeTerrain && x >= 53 && x <= 60) || (terrain==="hills" && (x-59)**2/42+(y-40)**2/32<1);
+  const shoreLine = x => 43 + Math.round(Math.sin((x+kingdom.seed%13)*.2)*1.2);
+  const channelLeft = y => Math.abs(y-36)<4?53:53+Math.round(Math.sin(y*.17)*1.8);
+  const channelRight = y => Math.abs(y-36)<4?60:60+Math.round(Math.sin(y*.12+1)*1.4);
+  const water = (x, y) => (shore && y >= shoreLine(x)) ||
+    (bridgeTerrain && x >= channelLeft(y) && x <= channelRight(y)) ||
+    (terrain==="hills" && (x-59)**2/42+(y-40)**2/32<1);
   const deck = (x, y) => bridgeTerrain && x >= 52 && x <= 61 && y >= 35 && y <= 37;
   const rock = (x, y) => terrain === "hills" && (y <= 2 || (x < 4 && y < 19) || (x > 60 && y < 22));
   const objects = [], tiles = new Uint8Array(width * height);
@@ -92,6 +97,11 @@ export function generatedKingdomMap(zone, kingdom, facilities, page = 0) {
   for(const [x,y] of [[5,18],[14,18],[20,18],[32,18],[39,18],[49,18],[5,27],[14,27],[20,27],[32,27],[39,27],[49,27],[18,33],[34,33]])add("lamp",x,y);
   // Cluster supporting architecture at the sides and rear. These are real
   // closed structures, with no invented facilities or club names.
+  for(const yy of [7,12]){
+    for(const xx of [5,15,22,35,40,49,58]){
+      if((xx+yy+kingdom.seed)%4!==0)house(xx+(kingdom.seed%3)-1,yy);
+    }
+  }
   for(const yy of [20,30,41]){
     for(const xx of [3,50])house(xx,yy);
   }
@@ -111,6 +121,12 @@ export function generatedKingdomMap(zone, kingdom, facilities, page = 0) {
     if(x%3===0||y%3===0)continue;
     const vegetation=terrain==="coast"?(i%4===0?"bloom":"palm"):terrain==="hills"||terrain==="forest"?(i%5===0?"bloom":"fir"):(i%4===0?"bloom":"broadleaf");
     add("tree",x,y,"","",vegetation);
+  }
+  // Additional planted street edges and small parks, rather than a bare
+  // grass grid. Match the terrain kit and keep entrances and spawn clear.
+  for(const [x,y] of [[7,25],[14,31],[18,37],[23,42],[36,37],[40,30],[48,32],[49,40],[7,34],[13,20],[40,19],[33,10],[20,10]]){
+    const veg=terrain==="coast"?"palm":terrain==="forest"||terrain==="hills"?"fir":"broadleaf";
+    add("tree",x,y,"","",(x+y+kingdom.seed)%3===0?"bloom":veg);
   }
   if(!shore){
     for(const y of [43,46])for(const x of [5,13,21,34,42,49,57]){
@@ -156,7 +172,7 @@ export function generatedKingdomMap(zone, kingdom, facilities, page = 0) {
       if(n===start)break;n=parent[n];
     }
   }
-  return {zone,width,height,spawn,objects,walkable,city:true,field:false,generated:true,terrain,seed:kingdom.seed+page*2143,elevation:deckHeight,
+  return {zone,width,height,spawn,objects,walkable,city:true,field:false,generated:true,terrain,shoreLine,seed:kingdom.seed+page*2143,elevation:deckHeight,
     surface:(x,y)=>deck(x,y)?"deck":water(x,y)?"water":rock(x,y)?"rock":
-      ((x>=15&&x<=39&&y>=16&&y<=34)||y===16||y===25||y===40||x===9||x===26||x===45||deck(x-1,y)||deck(x+1,y)||paved.has(cell(x,y)))?"paving":"grass"};
+      ((x>=15&&x<=39&&y>=16&&y<=34)||(y===16&&x>=5&&x<=49)||(y===25&&x>=5&&x<=49)||(y===40&&x>=5&&x<=49)||((x===9||x===26||x===45)&&y>=12&&y<=40)||deck(x-1,y)||deck(x+1,y)||paved.has(cell(x,y)))?"paving":"grass"};
 }
