@@ -114,7 +114,8 @@ test("duo, scoring streak, tied best ratings, all season chapters and the opposi
   assert.equal(night.matchId, "game-2");
   assert.equal(night.playerGoals + night.teammateGoals, 5);
   assert.equal(night.playerAssists + night.teammateAssists, 5);
-  assert.equal(result.personal.archetype.title, "The Game Breaker");
+  assert.equal(result.personal.archetype.title, "The Winning Difference");
+  assert.match(result.personal.archetype.detail, /won 9 of 10 matches/);
   assert.equal(result.community.clubMatches, 2);
   assert.equal(result.community.clasicoMatches, 2);
   assert.equal(result.community.dualMatches, 1);
@@ -128,7 +129,7 @@ test("duo, scoring streak, tied best ratings, all season chapters and the opposi
   assert.equal(result.keepsake[0].value, "2026");
   assert.equal(result.keepsake[19].chapterId, "identity");
   assert.equal(result.keepsake[19].value, "2027");
-  assert.equal(result.keepsake[19].title, "The Game Breaker");
+  assert.equal(result.keepsake[19].title, result.personal.archetype.title);
   assert.equal(new Set(result.keepsake.map(face => face.title + " / " + face.value + " / " + face.detail)).size, 20);
   assert.ok(result.chapters.flatMap(c => c.beats).every(b => b.value === undefined || typeof b.value === "string"));
   assert.ok(!chapter(result, "community").beats.some(b => b.headline === "Draws on the record"));
@@ -174,7 +175,7 @@ test("no evidence means no invented names or personal achievements; club gaps an
   });
   assert.equal(partial.community.awards.length, 1);
   assert.ok(partial.community.awards[0].provisional);
-  assert.equal(partial.personal.archetype.title, "The Rising Baller");
+  assert.equal(partial.personal.archetype.title, "Instant Impact");
   assert.ok(chapter(partial, "personal").beats.some(b => b.headline === "Your average match rating"));
   assert.ok(chapter(partial, "honours").beats.every(b => b.eyebrow === "PROVISIONAL HONOURS"));
   assert.ok(chapter(partial, "honours").beats.flatMap(b => b.items || []).every(i => i.detail.includes("not finalized")));
