@@ -76,7 +76,7 @@ export function interiorMap(zone,rooms,terrain){
     if(!best||bestDistance>0.65**2)throw Error("Unreachable interior anchor "+terrain+"/"+type+" "+w+","+d);
     return best;
   }
-  const spawn=closest(layout.spawn[0],layout.spawn[1]+1.4);
+  const spawn=closest(layout.spawn[0],layout.spawn[1]+2.6);
   // Exclude any isolated walkable slivers that cannot be reached by the player.
   const reachable=new Uint8Array(tiles.length),queue=[spawn.y*width+spawn.x];reachable[queue[0]]=1;
   for(let i=0;i<queue.length;i++)for(const n of [queue[i]-1,queue[i]+1,queue[i]-width,queue[i]+width]){
