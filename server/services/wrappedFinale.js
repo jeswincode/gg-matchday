@@ -52,7 +52,8 @@ function profiles(facts) {
   return out;
 }
 
-const dayDetail = d => `On ${d.day}, you recorded ${count(d.goals,"goal")} and ${count(d.assists,"assist")} in ${count(d.matches,"match","matches")}.`;
+const contributions = (goals, assists) => [goals > 0 && count(goals,"goal"), assists > 0 && count(assists,"assist")].filter(Boolean).join(" and ");
+const dayDetail = d => `On ${d.day}, you recorded ${contributions(d.goals,d.assists)} in ${count(d.matches,"match","matches")}.`;
 
 // Select an evidence-backed narrative, not a new official award or GG Rating.
 // Eligibility gates keep tiny samples out of season-long claims. Candidate
@@ -75,7 +76,7 @@ export function buildWrappedFinale({facts, playerId, personal}) {
   };
   if (n === 1) {
     const result = w ? " in a win" : "";
-    return total ? {title:"Instant Impact",detail:`Your only appearance, on ${day.day}: ${count(g,"goal")} and ${count(a,"assist")}${result}.`}
+    return total ? {title:"Instant Impact",detail:`Your only appearance, on ${day.day}: ${contributions(g,a)}${result}.`}
       : {title:month ? `${month} Cameo` : "First Chapter", detail:`You made your season appearance on ${day.day}${result}.`};
   }
   if (n < 5) {
@@ -92,7 +93,7 @@ export function buildWrappedFinale({facts, playerId, personal}) {
       detail:`You made ${n} appearances in ${month}, with a peak defensive performance of ${p.defensePeak}.`};
     return {title:"First Chapter",detail:`You made ${count(n,"appearance")}${month ? ` in ${month}` : ""}${p.defensePeak !== null ? `, with a peak defensive performance of ${p.defensePeak}` : ""}.`};
   }
-  add(n === facts.length, 110, total ? "The Ever-Present Threat" : "The Ever-Present",
+  add(n === facts.length, 110, total/n >= .75 ? "The Ever-Present Threat" : "The Ever-Present",
     total ? `You played every match: ${n}/${facts.length}, with ${total} goal contributions in ${p.contributionGames} appearances.`
       : `You played every one of your community's ${facts.length} matches.`);
   add(goalDay.matches >= 2 && goalDay.goals >= 5 && goalDay.goals === highest(x=>x.goalDay.goals),
@@ -111,12 +112,18 @@ export function buildWrappedFinale({facts, playerId, personal}) {
     `You scored ${g} goals in ${n} matches, including ${p.scoringRun} consecutive scoring appearances.`);
   add(p.defenseCount>=5 && p.defenseNines>=2 && p.defenseAverage>=7, 93, "The Defensive Wall",
     `You recorded ${p.defenseNines} defensive performances of 9.0 or above, peaking at ${p.defensePeak}.`);
+  add(personal.potm >= 3 && personal.potm/n >= .3, 90, "The Matchday Spotlight",
+    `You were named Player of the Match ${personal.potm} times in ${n} appearances.`);
+  add(personal.bestMatches?.perfectCount >= 2, 89, "The Perfect Performances",
+    `You recorded ${personal.bestMatches?.perfectCount} match ratings of exactly 10.0 across the season.`);
   add(day.matches >=2 && day.goals+day.assists>=6 && (day.goals+day.assists)/Math.max(1,total)>=.2, 83,
     `The ${day.month} Standout`,dayDetail(day));
   add(g>=3 && a>=3 && p.defenseCount>=3 && p.defenseAverage>=7,79,"The Versatile Teammate",
     `You recorded ${count(g,"goal")} and ${count(a,"assist")}, plus a peak defensive performance of ${p.defensePeak}.`);
   add(share !== null && share >= .5 && g>=5,78,"The Go-To Goalscorer",
     `You supplied ${percent(share)} of your teams' goals, scoring ${g} of ${p.teamGoals}.`);
+  add(partner?.matchesTogether>=3 && partner.teamGoalShare>=75 && partner.combinedGoals>=5, 77.5, "The Scoring Connection",
+    `You and ${partner?.name} scored ${partner?.combinedGoals} of your teams' ${partner?.sharedTeamGoals} goals together (${partner?.teamGoalShare}%).`);
   add(partner?.matchesTogether>=3 && partner.winRate>=75 && partner.winsTogether>=3,77,"The Winning Connection",
     `You and ${partner?.name} won ${partner?.winsTogether} of ${partner?.matchesTogether} matches together.`);
   add(g/n>=1 && g>=5,72,"The Finisher",`You scored ${g} goals in ${n} appearances, averaging ${Number((g/n).toFixed(2))} per match.`);

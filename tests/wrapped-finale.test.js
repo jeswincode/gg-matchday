@@ -15,7 +15,7 @@ const story=(facts,personal={})=>buildWrappedFinale({facts,playerId:"p",personal
 
 test("limited appearances get specific positive stories without inflated season claims",()=>{
   assert.equal(story([absent]),null);
-  assert.deepEqual(story([fact({assists:2,win:true})]),{title:"Instant Impact",detail:"Your only appearance, on 3 March: 0 goals and 2 assists in a win."});
+  assert.deepEqual(story([fact({assists:2,win:true})]),{title:"Instant Impact",detail:"Your only appearance, on 3 March: 2 assists in a win."});
   assert.equal(story([fact({goals:4,win:true}),fact({goals:2})]).title,"The One-Day Explosion");
   assert.equal(story(Array.from({length:4},()=>fact({assists:1}))).title,"The Four-Match Marathon");
   assert.equal(story([fact(),fact(),fact({win:true})]).title,"The March Battle");
