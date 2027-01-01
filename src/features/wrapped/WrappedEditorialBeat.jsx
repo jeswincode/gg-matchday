@@ -106,7 +106,7 @@ function HonourBoard({awards,podiums,linked,Trophy,preview,year}) {
 function Identity({personal,year}) {
   const identity=personal?.archetype;
   return <div className="ss-finale"><Marker>EVERY MATCH MADE YOU</Marker><div className="ss-identity-emblem"><div/><div/><BallersIcon name={identity?"profile":"trophy"}/></div>
-    <div className="ss-finale-question">{identity?"So, what kind of Baller were you?":"What's next for Matchday?"}</div><div className="ss-finale-reveal"><span>{identity?`YOUR ${year} IDENTITY`:`BALLERS · ${year+1}`}</span><h2 className="ss-headline">{identity?.title||"See you on the pitch"}</h2><Tip>{identity?.detail||"A new season begins."}</Tip><Rule/><span>{year+1} · SEE YOU ON THE PITCH</span></div>
+    <div className="ss-finale-question">{identity?"What defined your season?":"What's next for Matchday?"}</div><div className="ss-finale-reveal"><span>{identity?`YOUR ${year} STORY`:`BALLERS · ${year+1}`}</span><h2 className="ss-headline">{identity?.title||"See you on the pitch"}</h2><Tip>{identity?.detail||"A new season begins."}</Tip><Rule/><span>{year+1} · SEE YOU ON THE PITCH</span></div>
   </div>;
 }
 function StreakRecord({record,winning,linked,bigProps,beat}) {

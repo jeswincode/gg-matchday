@@ -319,6 +319,12 @@ test("Dossier requests older matches on demand and keeps profile tabs independen
   await setup(page, 390, "dark");
   const rows = await seed(page);
   const player = rows[0];
+  // Keep the direct-link detail and asynchronously loaded roster consistent.
+  // Otherwise the real roster can clear this synthetic profile after it opens.
+  await page.route(/\/api\/(?:workspaces\/[^/]+\/)?players(?:\?.*)?$/, route => route.fulfill({ json: [
+    { _id: viewer, name: "Sam Patel", position: "Midfielder" },
+    ...rows.map(row => ({ _id: row.playerId, name: row.name, position: row.position })),
+  ] }));
   const history = Array.from({ length: 24 }, (_, index) => ({
     ...match, _id: id(900 + index), name: index === 23 ? "Older club fixture" : "League match " + index,
     date: new Date(Date.UTC(Number(season), 11, 24 - index)).toISOString(),

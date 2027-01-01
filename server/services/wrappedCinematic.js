@@ -4,6 +4,7 @@ import { id, isClasico } from "./statistics.js";
 import { buildWrappedEditorial } from "./wrappedEditorial.js";
 import { personalizeWrappedHighlights } from "./wrappedPersonalHighlights.js";
 import { effectiveMatchRating } from "./ratings/index.js";
+import { buildWrappedFinale } from "./wrappedFinale.js";
 
 const dates = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: SEASON_TIME_ZONE });
 const months = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: SEASON_TIME_ZONE });
@@ -260,35 +261,6 @@ function pairEvidence(facts, self, partner) {
   };
 }
 
-function playerArchetype(self, personal, community) {
-  const n = personal.matches;
-  if (!n) return null;
-  // A descriptive, non-competitive identity, not an award. Use per-game
-  // thresholds and require enough appearances before declaring a dominant
-  // trait. A newcomer is never called an elite specialist from one match.
-  if (n < 5) return { title: "The Rising Baller", detail: "Your first chapter on the pitch." };
-  const goals = personal.goals / n, assists = personal.assists / n;
-  const ratedDefense = self.defensiveRatedMatches >= 3 && self.defensivePerformanceAverage !== null;
-  if (goals >= 1 && assists >= .4 && goals + assists >= 1.8) return {
-    title: "The Game Breaker",
-    detail: "You changed games with goals and assists.",
-  };
-  if (goals >= 1 && goals > assists) return { title: "The Finisher", detail: "You kept finding the back of the net." };
-  if (assists >= .75 && assists >= goals) return { title: "The Playmaker", detail: "You kept creating chances." };
-  if (ratedDefense && self.defensivePerformanceAverage >= 7 &&
-      (self.defensiveCleanSheetRate >= .2 || self.defensivePerformanceAverage >= 8)) return {
-    title: "The Wall", detail: "You made the defensive work count.",
-  };
-  if (personal.potm / n >= .2 || self.winRate >= .7) return {
-    title: "The Difference Maker", detail: "Your performances made an impact.",
-  };
-  if (community.matches > 0 && n / community.matches >= .8) return {
-    title: "The Ever-Present", detail: "You kept showing up for your community.",
-  };
-  if (goals + assists >= .75) return { title: "The Spark", detail: "You kept adding to the scoreline." };
-  return { title: "The Team Player", detail: "Every appearance was part of the story." };
-}
-
 function awardMetric(award) {
   if (award.metric === "goals") return plural(award.value, "goal");
   if (award.metric === "assists") return plural(award.value, "assist");
@@ -361,12 +333,13 @@ export function buildWrappedCinematic({
       goalContributions: personal.goals + personal.assists, scoringAppearances: ownFacts.filter(f => f.goals.get(self.playerId) > 0).length,
       threeGoalMatches: ownFacts.filter(f => f.goals.get(self.playerId) >= 3).length,
       longestScoringStreak: streaks.get(self.playerId)?.maximum || 0,
-      bestMatches: bestTied, archetype: playerArchetype(self, personal, community),
+      bestMatches: bestTied,
     });
     if (partner && personal.bestTeammate) Object.assign(personal.bestTeammate, {
       playerId: partner.playerId, drawsTogether: partner.drawsTogether, lossesTogether: partner.lossesTogether,
       ...pairEvidence(facts, self, partner),
     });
+    personal.archetype = buildWrappedFinale({facts, playerId:self.playerId, personal});
   }
 
   const chapters = [];

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import localTestConfig from "../../playwright.config.js";
+import { clubDateKey } from "../../src/features/clubs/clubPresentation.js";
 
 const localTestToken = localTestConfig.webServer[0].env.E2E_TEST_AUTH_SECRET;
 const fixtureId = "651000000000000000000002";
@@ -24,10 +25,14 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   page.on("request", request => {
     if (request.resourceType() === "media" || new URL(request.url()).pathname === "/ggmatchdaybg.mp4") videoRequests.push(request.url());
   });
-  const fixtureDay = new Date(Date.now() + 864e5);
+  const now = Date.now();
+  const todayKey = clubDateKey(now);
+  const fixtureDay = new Date(now + 864e5);
+  const fixtureKey = clubDateKey(fixtureDay);
+  const fixtureDateNumber = Number(fixtureKey.slice(-2));
   await page.route(url => url.pathname.endsWith("/clubs/matches"), route => route.fulfill({ json: [{
     _id: fixtureId, clubAId: homeId, clubBId: awayId, status: "accepted",
-    fixtureDate: fixtureDay.toISOString().slice(0, 10), scheduledAt: fixtureDay.toISOString(),
+    fixtureDate: fixtureKey, scheduledAt: fixtureDay.toISOString(),
     prediction: { clubAPercent: 55, clubBPercent: 45 },
   }] }));
   await page.route(url => url.pathname.endsWith("/clubs"), route => route.fulfill({ json: [
@@ -64,15 +69,15 @@ test("the mobile match centre keeps calendar dates, fixed odds, rankings and hon
   await expect(page.locator(".calendar-grid")).toBeHidden();
   await page.locator(".ballers-matte-month").click();
   await expect(page.locator(".calendar-grid")).toBeVisible();
-  if (fixtureDay.getUTCMonth() !== new Date().getUTCMonth()) await page.getByRole("button", { name: "Next month" }).click();
-  await quickDates.getByRole("button", { name: new RegExp(" " + fixtureDay.getUTCDate() + "$") }).click();
+  if (fixtureKey.slice(0, 7) !== todayKey.slice(0, 7)) await page.getByRole("button", { name: "Next month" }).click();
+  await quickDates.getByRole("button", { name: new RegExp(" " + fixtureDateNumber + "$") }).click();
   const kickoff = page.locator(".bl-match-fixture-row").filter({ hasText: "Test Home" }).filter({ hasText: "Test Away" });
   await kickoff.click();
   const preview = page.getByRole("dialog", { name: "Fixture preview" });
   await expect(preview.getByText("Draw", { exact: true })).toBeVisible();
   await expect(preview.locator('img[src="/ballers-mark.png"]')).toBeVisible();
   await preview.getByRole("button", { name: "Close dialog" }).click();
-  await expect(quickDates.getByRole("button", { name: new RegExp(" " + fixtureDay.getUTCDate() + "$") })).toHaveAttribute("aria-pressed", "true");
+  await expect(quickDates.getByRole("button", { name: new RegExp(" " + fixtureDateNumber + "$") })).toHaveAttribute("aria-pressed", "true");
   await kickoff.click();
   await preview.getByRole("button", { name: "Open fixed odds" }).click();
   await expect(page.getByLabel("Booked fixture")).toHaveValue(fixtureId);

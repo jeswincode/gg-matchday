@@ -58,3 +58,32 @@ without that API. The feature requires no server write or external upload.
 The design is the approved Floodlight Editorial poster, adapted in both
 Floodlights and Club Gold with a text-free background and freshly rendered
 type/statistics from the selected edition.
+
+## Personal finale story
+
+The final slide, physical ball's closing face and share title use the same
+server-calculated narrative. The existing `personal.archetype` response field
+is kept for compatibility, but it is now selected by `wrappedFinale.js` from
+season-scoped match evidence rather than broad player labels.
+
+* Attendance = valid appearances / community matches; contribution consistency
+  = appearances with a credited goal or assist / appearances.
+* Matchday goals and assists are grouped by the existing IST calendar; the
+  highest-goal day and highest-contribution day use the earliest tied day.
+* Winning, scoring and goal-or-assist runs count consecutive appearances,
+  ignoring absences and resetting on an appearance without the achievement.
+* Team goal share = credited individual goals / normalized own-side goals over
+  the player's appearances, and is unavailable when the denominator is zero
+  or the numerator exceeds it. Assists are separate.
+* Defensive stories use actual recorded defensive performances, never the
+  computed GG defensive rating, and require at least five rated appearances
+  for a season-long defensive claim.
+* Season candidates have explicit minimum counts and bounded priority scores;
+  full attendance and a joint/unique community-best multi-match scoring day
+  take priority over broader identities. Fewer than five appearances use
+  smaller-sample stories with actual dates/counts instead. A player with no
+  evidence receives the community closing, not an invented achievement.
+
+No title is an official award. It does not alter ratings, rankings, seasons,
+saved awards, match data, or access permissions. All names, dates, counts and
+months are generated from the selected season and workspace.
