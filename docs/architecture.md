@@ -14,6 +14,11 @@ Single home for rating formulas, weights, thresholds, and rating-related tests.
 ### `server/services/statistics.js`
 Builds statistics from matches and delegates rating calculations to the ratings service. It owns aggregation, not formula definitions.
 
+### `server/services/votedAssistCorrection.js`
+
+The existing Match Record edit form permits a verified admin to add exactly one missing assist to a voted, unlinked, regularly classified GG-v3 match in the current open award period. Reopen the match before editing, increment only the missing assist, review the recalculated rating, and save. Other edits, prior-period records, El Clásico and linked Club matches remain locked. The server compares the original match revision, roster, score, codes and events, atomically appends the assist and recalculates the affected player's existing match-rating formula. Votes, finalized recognition and other participants remain unchanged; a private receipt is saved and career/season statistics are refreshed through the normal match pipeline.
+
+
 ## Frontend feature ownership
 
 The Phase 2 frontend boundaries now cover the major application surfaces:

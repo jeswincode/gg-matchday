@@ -562,3 +562,76 @@ test("match creation retries cannot fork records, stale corrections cannot overw
     assert.equal(data.match.submissionDigest, undefined);
   }
 });
+
+test("admin may add exactly one missing assist to a voted regular current-period match without rewriting recognition", async () => {
+  const [helper, scorer, opponent] = await Player.create([{ name: "Correction helper" }, { name: "Correction scorer" }, { name: "Correction opponent" }]);
+  const date = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const body = {
+    date, name: "Assist correction fixture", teamA: { label: "Team A", score: 2 }, teamB: { label: "Team B", score: 0 },
+    participants: [helper, scorer, opponent].map((player, index) => ({ player: String(player._id), team: index < 2 ? "A" : "B", performanceCodes: [], ownGoals: 0 })),
+    events: [{ player: String(helper._id), type: "goal", minute: 3 }, { player: String(scorer._id), type: "goal", minute: 6 }],
+  };
+  const created = await request("/matches", { token: "admin", method: "POST", body });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const id = created.data.match._id;
+  const path = `/matches/${id}`;
+  const vote = await request(`${path}/votes`, { token: "viewer", method: "POST", body: { playerId: String(scorer._id) } });
+  assert.equal(vote.status, 201);
+  const snapshot = await Match.findById(id).lean();
+  const previousStats = (await request(`/stats/player/${helper._id}`)).data;
+  const corrected = { ...body, expectedUpdatedAt: snapshot.updatedAt.toISOString(), events: [...body.events, { player: String(helper._id), type: "assist" }] };
+  const save = (value, token = "admin") => request(path, { token, method: "PUT", body: value });
+  assert.equal((await save(corrected, "viewer")).status, 403);
+  await User.updateOne({ firebaseUid: "test-other" }, { $set: { role: "editor" } });
+  try { assert.equal((await save(corrected, "other")).status, 409); }
+  finally { await User.updateOne({ firebaseUid: "test-other" }, { $set: { role: "viewer" } }); }
+  for (const bad of [
+    { ...corrected, expectedUpdatedAt: undefined }, { ...corrected, name: "Changed name" },
+    { ...corrected, teamA: { ...body.teamA, score: 3 } },
+    { ...corrected, participants: body.participants.map((p, i) => i ? p : { ...p, performanceCodes: ["finisher"] }) },
+    { ...corrected, events: [{ ...body.events[0], minute: 10 }, body.events[1], corrected.events[2]] },
+    { ...corrected, events: [...body.events, { player: String(opponent._id), type: "assist" }] },
+    { ...corrected, events: [...corrected.events, corrected.events[2]] },
+  ]) assert.equal((await save(bad)).status, 409, JSON.stringify(bad));
+  const saved = await save(corrected);
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.match.corrections, undefined);
+  const stored = await Match.findById(id).select("+corrections").lean();
+  assert.deepEqual(stored.events.slice(0, 2), snapshot.events);
+  assert.equal(stored.events[2].type, "assist");
+  assert.equal(String(stored.events[2].player), String(helper._id));
+  assert.deepEqual(stored.teamA, snapshot.teamA);
+  assert.deepEqual(stored.teamB, snapshot.teamB);
+  assert.deepEqual(stored.classification, snapshot.classification);
+  assert.deepEqual(stored.participants.slice(1), snapshot.participants.slice(1));
+  assert.equal(stored.participants[0].rating, +(snapshot.participants[0].rating + 0.7).toFixed(1));
+  assert.equal(stored.participants[0].defensivePerformance, snapshot.participants[0].defensivePerformance);
+  assert.equal(stored.corrections.length, 1);
+  assert.equal(stored.corrections[0].kind, "missing-assist");
+  assert.equal(stored.votingClosed, false);
+  assert.equal(stored.voteVersion, snapshot.voteVersion);
+  assert.equal(await Vote.countDocuments({ match: id, player: scorer._id }), 1);
+  assert.equal((await save(corrected)).status, 409);
+  const read = await request(path);
+  assert.equal(read.status, 200);
+  assert.equal(read.data.voting.total, 1);
+  assert.equal(read.data.match.participants[0].rating, stored.participants[0].rating);
+  const afterStats = (await request(`/stats/player/${helper._id}`)).data;
+  assert.equal(afterStats.stats.assists, previousStats.stats.assists + 1);
+  assert.equal(afterStats.seasons[0].assists, previousStats.seasons[0].assists + 1);
+  assert.equal(afterStats.stats.goals, previousStats.stats.goals);
+  const finalized = await request(`${path}/finalize-vote`, { token: "admin", method: "POST" });
+  assert.equal(finalized.status, 200, JSON.stringify(finalized.data));
+  const closed = await Match.findById(id).lean();
+  const awardBefore = await Award.findOne({ key: `motm:${id}` }).lean();
+  const second = { ...corrected, expectedUpdatedAt: closed.updatedAt.toISOString(), events: [...corrected.events, { player: String(scorer._id), type: "assist" }] };
+  const secondSaved = await save(second);
+  assert.equal(secondSaved.status, 200, JSON.stringify(secondSaved.data));
+  const closedAfter = await Match.findById(id).lean();
+  assert.equal(String(closedAfter.motmWinner), String(scorer._id));
+  assert.equal(closedAfter.votingClosed, true);
+  assert.equal(closedAfter.voteVersion, closed.voteVersion);
+  assert.deepEqual(await Award.findOne({ key: `motm:${id}` }).lean(), awardBefore);
+  assert.equal(await Vote.countDocuments({ match: id }), 1);
+  assert.equal((await request(path, { token: "admin", method: "DELETE" })).status, 409);
+});
