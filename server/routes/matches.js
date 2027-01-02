@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { hasAdminRoleAuthority } from "../services/adminIdentityPolicy.js";
+import { planVotedAssistCorrection } from "../services/votedAssistCorrection.js";
 import { reviewCorrection } from "../services/clubCorrections.js";
 import { detectMatch, resolveRecord } from "../services/matchClassification.js";
 import { prepareMatch } from "../services/validation.js";
@@ -434,6 +436,8 @@ function publicRecord(match) {
   const record = match.toObject();
   delete record.submissionKey;
   delete record.submissionDigest;
+  delete record.correction;
+  delete record.corrections;
   return record;
 }
 
@@ -632,7 +636,28 @@ router.put(
         return res.status(409).json({ message: "This match changed. Reopen it to review the latest result." });
       }
       if (!ensureClubsMutationSafety(res)) return;
-      if (await Vote.exists({match:previous._id})) return res.status(409).json({message:"Matches with votes are locked to preserve final votes and recognition."});
+      if (previous.votingClosed || previous.motmWinner || await Vote.exists({ match: previous._id })) {
+        if (!hasAdminRoleAuthority({ role: req.user.role, emailVerified: req.firebaseUser?.email_verified,
+          testOnly: req.firebaseUser?.testOnly === true, environment: process.env.NODE_ENV })) {
+          return res.status(409).json({ message: "Matches with votes are locked to preserve final votes and recognition." });
+        }
+        if (await hasLinkedClubMatch(previous._id)) {
+          return res.status(409).json({ message: "Linked Club Matches require separate correction review." });
+        }
+        let plan;
+        try { plan = planVotedAssistCorrection(previous.toObject(), req.body); }
+        catch (error) { return res.status(409).json({ message: error.message }); }
+        // Atomic, revision-checked append; neither recognition nor other match facts
+        // are writable on this path. The private audit receipt records the correction.
+        const corrected = await Match.findOneAndUpdate({ _id: previous._id, updatedAt: previous.updatedAt,
+          voteVersion: previous.voteVersion, correction: null }, {
+          $push: { events: plan.added, corrections: { kind: "missing-assist", actor: req.user._id,
+            player: plan.playerId, previous: previous.updatedAt, at: new Date(), rating: plan.rating } },
+          $set: { "participants.$[target].rating": plan.rating },
+        }, { arrayFilters: [{ "target.player": plan.playerId }], returnDocument: "after", runValidators: true });
+        if (!corrected) return res.status(409).json({ message: "This match changed. Reopen it to review the latest result." });
+        return confirmMatch(res, corrected, 200, [String(plan.playerId)]);
+      }
       const linkedSettled = await hasLinkedClubMatch(previous._id, { settledOnly: true });
       if (linkedSettled === true) {
         return res.status(409).json({ message: "This Match Record is locked because it has a linked Club Match. The Club Match must remain linked to its Match Record." });
